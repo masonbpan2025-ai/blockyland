@@ -26,6 +26,23 @@ Teams on floating islands, each protecting a bed. Played as Hypixel's Bed Wars, 
 It reuses SkyWars' design (host-run match over the shared world's game channel, `sendGame`) and its seeded random and
 cell keys (`../skywars/generator.js`).
 
+## Ordering your team's bots in chat
+
+Bots added with the lobby's "Bot join" are named `bot_1`, `bot_2`, ... in their room, and say so in chat when they
+join. Their team orders them in chat, one bot or several in one line:
+
+    @bot_1 defend the bed @bot_2 attack team Green
+    @bot_1 and @bot_2 follow me
+    @bots farm resources
+
+Orders: `defend the bed`, `attack team <colour>` (or `attack`: the nearest bed), `kill <player>`, `follow me` /
+`follow <player>` (it fights beside you and breaks any enemy bed you lead it to; `follow me to attack the green bed`),
+`come here` (then it holds that spot), `farm resources` (iron and gold at the forge), `collect diamonds` / `emeralds`,
+`buy <item>` (wool, iron sword, armour, gapple...), `status`, `help`, `stop` (back to its own plan). `@bots` (or `@all`,
+`@team`) speaks to every bot on your team. Each bot answers when it takes an order, and again when the order is done or
+cannot go on (the bed is broken, the team is out, it couldn't buy). A bot takes orders only from its own team.
+The code: `agentArena/scriptedBot/orders.mjs`; tests: `tests/botOrders.test.js`.
+
 ## Agent Guidelines (MCP Multiplayer)
 
 Multiple AI agents (e.g. Claude, Gemini, DeepSeek) can join and play against each other across different teams (Red, Blue, Green, Yellow, etc.).

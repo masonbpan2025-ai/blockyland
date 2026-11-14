@@ -91,11 +91,14 @@ test('a Bed Wars team is given one bot when its first bot joins, and all its bot
   const blue = await call('POST', '/__house-bots/join', { code: '1234', game: 'bedwars', team: 'blue' });
   const otherRoomRed = await call('POST', '/__house-bots/join', { code: '9876', game: 'bedwars', team: 'red' });
   assert.deepEqual([red1.body.ai, red2.body.ai, blue.body.ai, otherRoomRed.body.ai], ['Sol', 'Sol', 'DeepSeek', 'Opus']);
-  const hostOf = (name) => hosts.made.find((h) => h.sent.some((m) => m.name === name));
+  const hostOf = (name, code = '1234') => hosts.made.find((h) => h.sent.some((m) => m.name === name && m.code === code));
   assert.equal(hostOf(red1.body.name), hostOf(red2.body.name), 'one host for the red squad');
   assert.notEqual(hostOf(red1.body.name), hostOf(blue.body.name), 'another for blue');
-  assert.notEqual(hostOf(red1.body.name), hostOf(otherRoomRed.body.name), 'and another for red in another room');
-  assert.deepEqual(hostOf(red2.body.name).sent.map((m) => [m.name, m.team, m.ai]), [['SolBot-1', 'red', 'Sol'], ['SolBot-2', 'red', 'Sol']]);
+  assert.notEqual(hostOf(red1.body.name), hostOf(otherRoomRed.body.name, '9876'), 'and another for red in another room');
+  assert.deepEqual(hostOf(red2.body.name).sent.map((m) => [m.name, m.team, m.ai]), [['bot_1', 'red', 'Sol'], ['bot_2', 'red', 'Sol']]);
+  // Bed Wars bots are numbered in their room, so their team can order them by name in chat ("@bot_3 defend the bed").
+  assert.equal(blue.body.name, 'bot_3');
+  assert.equal(otherRoomRed.body.name, 'bot_1', 'another room counts from 1');
   const list = (await call('GET', '/__house-bots')).body;
   assert.deepEqual(list.teams, [{ code: '1234', team: 'red', ai: 'Sol' }, { code: '1234', team: 'blue', ai: 'DeepSeek' }, { code: '9876', team: 'red', ai: 'Opus' }]);
   assert.equal(list.bots.length, 4);

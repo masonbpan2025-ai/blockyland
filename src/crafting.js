@@ -480,6 +480,31 @@ function isPlankSlot(slot) {
   return def.name.endsWith(' Planks') || def.name.endsWith(' Bamboo Mosaic') || def.name === 'Bamboo Mosaic';
 }
 
+/**
+ * What vanilla makes from the `#minecraft:planks` tag (wooden tools: `#minecraft:wooden_tool_materials`, which is
+ * the planks): every planks slot takes any wood, Overworld or Nether, and the woods may be mixed in one grid. The
+ * recipe tables list one wood per recipe, so a single wood already matches; this is for a mix. Other wooden recipes
+ * (slabs, stairs, doors, fences, signs) name their own wood in vanilla and are not here.
+ */
+const PLANKS_TAG_RESULTS = new Set(['wooden_sword', 'wooden_pickaxe', 'wooden_axe', 'wooden_shovel', 'wooden_hoe', 'stick', BLOCKS.CRAFTING_TABLE]);
+
+/** A wooden block's planks (Oak Planks, Crimson Planks, ...): the `#minecraft:planks` tag. */
+function isPlanksTag(slot) {
+  if (!slot || !(slot.count > 0)) return false;
+  const id = slot.isBlock || typeof slot.id === 'number' ? slot.id : (ITEMS[slot.id]?.blockId ?? BLOCKS[String(slot.id).toUpperCase()]);
+  return Boolean(BLOCK_DEFS[id]?.name?.endsWith(' Planks'));
+}
+
+/** A grid with two or more woods of planks, read as oak throughout: its result when that is a planks-tag recipe. */
+function mixedPlanksResult(grid, width, height, recipesList) {
+  const woods = new Set();
+  for (const cell of grid) if (isPlanksTag(cell)) woods.add(matchValue(cell));
+  if (woods.size < 2) return null;
+  const asOak = grid.map((cell) => (isPlanksTag(cell) ? { ...cell, id: BLOCKS.OAK_PLANKS, isBlock: true } : cell));
+  const result = findMatchingRecipe(asOak, width, height, recipesList);
+  return result && PLANKS_TAG_RESULTS.has(result.id) ? result : null;
+}
+
 function matchBedCrafting(grid, width, height, minR, minC, shapeW, shapeH) {
   if (shapeW !== 3 || shapeH !== 2) return null;
   const w0 = woolColourOf(grid[minR * width + minC]);
@@ -586,6 +611,10 @@ export function findMatchingRecipe(grid, width, height, recipesList) {
       if (match) return recipe.result;
     }
   }
+
+  // Planks of different woods together (crimson, warped, oak...), for the recipes that take any planks.
+  const mixed = mixedPlanksResult(grid, width, height, recipesList);
+  if (mixed) return mixed;
 
   // Re-dyeing a wool, carpet or bed: one item of any colour and one dye (wikiRecipeFixes.js).
   return redyeResult(grid);

@@ -35,7 +35,7 @@ export function forkBotHost(log = () => {}) {
  * on('message' | 'exit', fn), kill()); `random()` draws bots.
  */
 export function houseBotsPlugin({ maxBots = MAX_BOTS, spawnHost = null, random = Math.random, spares: spareCount = SPARES } = {}) {
-  const bots = new Map(); // name -> { host, game, code, team, ai }
+  const bots = new Map(); // 'code/name' -> { name, host, game, code, team, ai } (a Bed Wars name, bot_1, repeats across rooms)
   const teams = new Map(); // "code/team" -> { host, ai } (Bed Wars)
   const spares = []; // bot hosts loaded and waiting
   let counter = 0, logger = () => {};
@@ -50,13 +50,13 @@ export function houseBotsPlugin({ maxBots = MAX_BOTS, spawnHost = null, random =
     const host = (spawnHost ?? (() => forkBotHost((l) => logger(`[house bot] ${l}`))))();
     host.on('message', (m) => {
       if (m?.type === 'left' || m?.type === 'failed') {
-        bots.delete(m.name);
+        for (const [k, b] of bots) if (b.host === host && b.name === m.name) bots.delete(k);
         if (m.type === 'failed') logger(`[house bot] ${m.name} could not join: ${m.reason}`);
       } else if (m?.type === 'joined') logger(`[house bot] ${m.name} joined`);
     });
     host.on('exit', () => {
       const i = spares.indexOf(host); if (i >= 0) spares.splice(i, 1);
-      for (const [name, b] of bots) if (b.host === host) bots.delete(name);
+      for (const [k, b] of bots) if (b.host === host) bots.delete(k);
       for (const [k, t] of teams) if (t.host === host) teams.delete(k);
     });
     return host;
@@ -76,8 +76,16 @@ export function houseBotsPlugin({ maxBots = MAX_BOTS, spawnHost = null, random =
       if (!squad) { squad = { host: takeHost(), ai: drawBot('bedwars', random).name }; teams.set(key, squad); }
       ({ host, ai } = squad);
     } else { host = takeHost(); ai = drawBot('skywars', random).name; }
-    const name = `${ai}Bot-${++counter}`;
-    bots.set(name, { host, game, code, team, ai });
+    // A Bed Wars bot is bot_1, bot_2, ... in its room (the lowest number free), the name its team orders it by in chat
+    // ("@bot_1 defend the bed": agentArena/scriptedBot/orders.mjs).
+    let name;
+    if (game === 'bedwars') {
+      const taken = new Set([...bots.values()].filter((b) => b.code === code).map((b) => b.name));
+      let n = 1;
+      while (taken.has(`bot_${n}`)) n++;
+      name = `bot_${n}`;
+    } else name = `${ai}Bot-${++counter}`;
+    bots.set(`${code}/${name}`, { name, host, game, code, team, ai });
     host.send({ type: 'join', name, code, game, team, ai, url });
     return { ok: true, name, ai };
   }
@@ -85,7 +93,7 @@ export function houseBotsPlugin({ maxBots = MAX_BOTS, spawnHost = null, random =
   const api = {
     name: 'house-bots',
     /** For tests: what is running. */
-    state: () => ({ bots: [...bots].map(([name, b]) => ({ name, game: b.game, code: b.code, team: b.team, ai: b.ai })), teams: [...teams].map(([k, t]) => ({ key: k, ai: t.ai })), spares: spares.length }),
+    state: () => ({ bots: [...bots.values()].map((b) => ({ name: b.name, game: b.game, code: b.code, team: b.team, ai: b.ai })), teams: [...teams].map(([k, t]) => ({ key: k, ai: t.ai })), spares: spares.length }),
     join,
     warm,
     configureServer(server) {

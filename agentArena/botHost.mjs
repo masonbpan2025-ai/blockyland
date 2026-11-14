@@ -14,6 +14,7 @@
 import { pathToFileURL } from 'node:url';
 import { AI_BOTS, aiBot } from './bots/ai/index.mjs';
 import { arenaBlocks } from './arenaWorld.mjs';
+import { attachBotOrders, greeting } from './scriptedBot/orders.mjs';
 
 const send = (m) => { try { process.send?.(m); } catch { /* parent gone */ } };
 const modules = new Map(); // entry -> module
@@ -35,9 +36,13 @@ export async function startBot({ name, code, game, team = null, ai, url, difficu
   const { ScriptedBotSession } = modules.get(bot.entry);
   // It builds its own arena (no world from the host), and builds or digs its way out when stuck.
   const session = new ScriptedBotSession({ code, name, url, difficulty, buildWorld: arenaBlocks, escapeWhenStuck: true });
-  session.handlePlayerChat = async () => ({ ok: true }); // a house bot plays; it does not chat
+  // In Bed Wars it takes orders from its team in chat ("@bot_1 defend the bed") and answers (scriptedBot/orders.mjs);
+  // elsewhere it plays and does not chat.
+  if (game === 'bedwars') attachBotOrders(session);
+  else session.handlePlayerChat = async () => ({ ok: true });
   await session.connect({ timeoutMs: 20000, team });
   session.startHouseBrain();
+  if (game === 'bedwars') session.sendChat(greeting(name, team));
   sessions.set(name, session);
   // The room closed (or the bot was dropped): this bot is done.
   const watch = setInterval(() => {
