@@ -1,4 +1,6 @@
 #!/bin/sh
-# Runs the preflight checks (scripts/preflight.mjs) before every git push: the game must build and its start-screen
-# buttons must work in a real browser. Enabled by `npm install` (the "prepare" script sets core.hooksPath to .githooks).
+# Before every git push: no large files or run output in the pushed commits (scripts/checkLargeFiles.mjs), then the
+# preflight checks (scripts/preflight.mjs): the game must build and its start-screen buttons must work in a real
+# browser. Enabled by `npm install` (the "prepare" script sets core.hooksPath to .githooks).
+node scripts/checkLargeFiles.mjs --pre-push || exit 1
 exec node scripts/preflight.mjs

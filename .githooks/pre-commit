@@ -1,0 +1,4 @@
+#!/bin/sh
+# Refuses a commit that adds videos, audio, run logs, recordings, game replays, archives, run or film-media folders, or
+# any file over 2 MB (scripts/checkLargeFiles.mjs; AGENTS.md, "Commit, push and deploy"). Enabled by `npm install`.
+exec node scripts/checkLargeFiles.mjs --staged

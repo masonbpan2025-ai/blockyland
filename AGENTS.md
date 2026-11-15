@@ -131,3 +131,27 @@ file.
   `--no-verify`.
 - Tests that start the game must **click** the start buttons, not call `game.generateNewWorld()`: a suite that calls
   the function directly cannot notice buttons that do nothing.
+
+## Commit, push and deploy: no large files, no run output
+
+The repository and the live site hold source and the assets the game needs, nothing else. Films are published on
+YouTube by the user, and the Films page only links them.
+
+- **Never commit, push or deploy** videos, audio, run logs, process files, recordings, game replays or archives
+  (`.mp4 .webm .mov .wav .mp3 .log .pid .mcpr .zip`...), nor anything under `agentArena/runs/`,
+  `agentArena/workspace/`, `replication/runs/`, `recordings/`, `outputs/`, `test-results/`, `public/movies/` or
+  `public/cinema-*/`, nor any file over 2 MB. `scripts/checkLargeFiles.mjs` enforces it: the pre-commit hook checks
+  what is staged, the pre-push hook checks every pushed commit, and the deploy checks the built site (no file over
+  6 MB, 60 MB in all). Do not skip a hook with `--no-verify`. A real exception needs the user's request, and goes in
+  `ALLOWED` in that script with the reason.
+- **Commit only your own changes.** Several agents share this working tree. Stage files by name, never `git add -A`
+  or `git add .`. When a file you changed also holds someone else's uncommitted edits, stage only your lines (build
+  the staged copy from `git show HEAD:<file>` and `git update-index --cacheinfo`), and leave theirs in the tree.
+- **Deploy with `npm run deploy:cloudflare`, only after pushing.** It runs `scripts/deploy-clean.mjs`: it builds the
+  pushed commit in a clean temporary checkout (never the working folder, which holds other agents' uncommitted work
+  and gigabytes of film media), runs the preflight checks, deploys the share worker, checks the built site, uploads
+  it, and removes the checkout. `npm run deploy:cloudflare:dry-run` does all of it but the two deploys. Never run
+  `wrangler pages deploy` on a `dist/` built from the working folder.
+- **The Films page (`movies.html`, `src/cinema/movieCatalog.js`) changes only when the user asks** and gives the
+  YouTube links. Never upload a rendered film, its poster or its media to the site or to git to make the page work;
+  a film's card uses YouTube's thumbnail, and links only code that is committed.

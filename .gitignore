@@ -106,3 +106,19 @@ public/cinema-arena/
 
 # Agent Arena runs: recordings, videos, transcripts (large; kept out of git)
 agentArena/runs/
+
+# Run output, agent state and film media: never committed (scripts/checkLargeFiles.mjs refuses them as well).
+# Films are published on YouTube and linked from movies.html; see AGENTS.md, "Commit, push and deploy".
+*.log
+*.pid
+recordings/
+replication/runs/
+agentArena/workspace/
+tmp-ws-gate/
+.horizon-cache/
+.local/
+public/cinema-*/
+scripts/antigravity-*.json
+scripts/antigravity-*.txt
+scripts/mcp-*.json
+scripts/current-request.json

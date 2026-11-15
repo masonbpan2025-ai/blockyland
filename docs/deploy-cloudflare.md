@@ -28,7 +28,10 @@ This setup deploys the Vite game to Cloudflare Pages and its world-sharing signa
    npx wrangler pages deploy dist --project-name blockyland
    ```
 
-   Later, `npm run deploy:cloudflare` repeats the Worker deploy, build, and Pages upload.
+   That first build is the only one made by hand. Later, `npm run deploy:cloudflare` (`scripts/deploy-clean.mjs`)
+   repeats the Worker deploy, build and Pages upload from a clean checkout of the pushed commit, never from the working
+   folder, and refuses a built site with videos, logs, film media or oversized files in it (AGENTS.md, "Commit, push
+   and deploy").
 
 ## Attach `blockyland.online`
 

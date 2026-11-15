@@ -87,7 +87,7 @@ export const AREAS = {
   // --- save/load ---
   mods: ['generalState', 'voxelDash', 'practiceMaps', 'tournamentHouseRules', 'voxelDash3d', 'modStructure', 'modInspectorIsolation', 'rescueAdventure', 'modAuthority', 'campaignPresentation', 'skywars', 'skywarsClient', 'skywarsMaps', 'skywarsNewMaps', 'bedrockBridging', 'bedwars', 'bedwarsClient', 'bedwarsLayouts', 'closingZone', 'spectate', 'spectatorFlight', 'miningSimulator'],
   persist: ['mapManager', 'survivalSaveLoad', 'mobStatePersistence'],
-  tooling: ['testGraph', 'testSlots', 'agentsMap', 'publicTree', 'dataLock']
+  tooling: ['testGraph', 'testSlots', 'agentsMap', 'publicTree', 'largeFiles', 'dataLock']
 };
 
 function allTestFiles() {
