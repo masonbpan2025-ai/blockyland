@@ -16,11 +16,13 @@ try {
   await page.route('**/src/main.js', r => r.fulfill({ contentType: 'application/javascript', body: '' }));
   await page.route('**/assets/game-*.js', r => r.fulfill({ contentType: 'application/javascript', body: '' }));
   // Only check that the right YouTube film is embedded; the YouTube player itself is not loaded.
-  await page.route(/youtube(-nocookie)?\.com|ytimg\.com/, r => r.fulfill({ contentType: 'text/html', body: '' }));
+  await page.route(/youtube(-nocookie)?\.com/, r => r.fulfill({ contentType: 'text/html', body: '' }));
+  // YouTube thumbnails (the arena films' posters, and any poster missing locally): a 1x1 image, so they decode.
+  await page.route(/ytimg\.com/, r => r.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') }));
   await page.route('**/@vite/client', r => r.fulfill({ contentType: 'application/javascript', body: 'export const injectQuery=(u,q)=>u+"?"+q;export const createHotContext=()=>({accept(){},prune(){},dispose(){},on(){}});export const updateStyle=()=>{};export const removeStyle=()=>{};' }));
   await page.goto(base, { waitUntil: 'domcontentloaded' });
   await page.getByRole('link', { name: 'Movies', exact: true }).click(); await page.waitForURL(/\/movies(\.html)?(\?|$)/); result.navigation = true; // Cloudflare Pages serves it at /movies
-  await page.locator('.movie-card').last().waitFor(); assert.equal(await page.locator('.movie-card').count(), 3);
+  await page.locator('#arena-list .movie-card').last().waitFor(); assert.equal(await page.locator('#movie-list .movie-card').count(), 3); assert.equal(await page.locator('#arena-list .movie-card').count(), 3);
   await page.locator('.poster img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
   assert.match(await page.locator('.intro').innerText(), /demonstration of storytelling/);
   await page.locator('.prompt summary').first().click(); assert.match(await page.locator('.prompt pre').first().innerText(), /守株待兔/);
@@ -37,6 +39,20 @@ try {
     assert.equal(new URL(page.url()).searchParams.get('watch'), id);
     result.films.push({ id, youtube, embed: src });
   }
+  // The Agent Arena films: each embeds its own YouTube film and points to its code on GitHub.
+  for (const [id, youtube] of [['arena-five-bots', 'pXiKf2fv12g'], ['arena-five-bots-r2', '9GTnPNXu6Kg'], ['arena-bedwars-five-r2', '4G7j1cVB9jQ']]) {
+    const card = page.locator(`#arena-list [data-movie="${id}"]`);
+    assert.equal(await card.locator('.film-links a').first().getAttribute('href'), `https://www.youtube.com/watch?v=${youtube}`);
+    assert.equal(await card.locator('.film-links a').count(), 1, 'no 3D preview link: the recordings are not deployed');
+    await card.locator('summary', { hasText: 'See the code' }).click();
+    const code = await card.locator('.film-code a').evaluateAll(links => links.map(a => a.href));
+    assert.ok(code.length >= 4 && code.every(href => href.startsWith('https://github.com/masonbpan2025-ai/blockyland/')), code.join(' '));
+    if (galleryOnly) continue;
+    await card.locator('button.poster').click();
+    const src = await card.locator('.player iframe').getAttribute('src');
+    assert.ok(src.startsWith(`https://www.youtube-nocookie.com/embed/${youtube}?`), src);
+    result.films.push({ id, youtube, embed: src });
+  }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(base + 'movies.html', { waitUntil: 'domcontentloaded' });
   await page.locator('.poster img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
@@ -45,6 +61,8 @@ try {
   if (!galleryOnly) {
     await page.goto(base + 'movies.html?watch=well-see-claude', { waitUntil: 'domcontentloaded' });
     await page.locator('[data-movie="well-see-claude"] .player iframe').waitFor();
+    await page.goto(base + 'movies.html?watch=arena-bedwars-five-r2', { waitUntil: 'domcontentloaded' });
+    await page.locator('[data-movie="arena-bedwars-five-r2"] .player iframe').waitFor();
     result.deepLink = true;
   }
   assert.deepEqual(errors, []); result.errors = errors;

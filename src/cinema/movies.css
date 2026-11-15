@@ -22,3 +22,6 @@
 .player{position:relative;aspect-ratio:16/9;background:#0b100d;border-radius:3px;overflow:hidden}.player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.player .poster{height:100%}
 .film-links{display:flex;flex-wrap:wrap;gap:6px 18px;margin:-4px 0 14px;font-size:13px}.film-links a{color:var(--gold);text-decoration:none}.film-links a:hover{text-decoration:underline}
 @media(max-width:1000px){.movie-grid{grid-template-columns:minmax(0,1fr);gap:38px}.movie-card p{max-width:none}}
+/* Agent Arena films: their own gallery after the demo films, and the code behind each film */
+.collection.arena{border-top:1px solid var(--line)}.arena-lede{max-width:860px;margin:-6px 0 26px;color:var(--muted);line-height:1.7}.arena-lede a{color:var(--gold)}
+.film-code{list-style:none;margin:0;padding:0;display:grid;gap:9px}.film-code a{font:12px ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--paper);text-decoration:none;border-bottom:1px solid #5b6650;word-break:break-all}.film-code a:hover{color:var(--gold);border-color:var(--gold)}.film-code span{display:block;font-size:11px;color:var(--muted);margin-top:3px}

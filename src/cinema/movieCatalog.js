@@ -59,3 +59,41 @@ Finally show that every pointy shape follows ⅓·S·H: a cone, a tetrahedron, e
 
 ${QUALITY}` },
 ]);
+
+// Agent Arena films: not written from a prompt but recorded from real games. Four AI models each wrote a bot, starting
+// from the scripted bot, then the bots played on their own (agentArena/). The films are cut from the recordings,
+// with commentary, by the arena film tools (src/cinema/ARENA_FILM_GUIDELINES.md). Results are from each run's
+// summary (agentArena/runs/<run>/summary.json); runtimes are the rendered films'.
+const repo = 'https://github.com/masonbpan2025-ai/blockyland';
+const blob = (path) => `${repo}/blob/master/${path}`;
+const tree = (path) => `${repo}/tree/master/${path}`;
+export const ARENA_FILMS = Object.freeze([
+  { id: 'arena-five-bots', title: 'Five Bots', english: 'SkyWars free-for-all', duration: 568,
+    theme: 'SkyWars · 5 games', youtube: 'pXiKf2fv12g',
+    description: 'Claude Opus 5.5, GPT-6.1 Sol, Gemini 3.8 Flash and DeepSeek V4.1 Flash each wrote a SkyWars bot, then the bots fought five free-for-alls on five maps they had never seen, with the scripted bot as the fifth player. Gemini took the series: two wins and 15 points.',
+    code: [
+      { label: 'scriptedArena.mjs', href: blob('agentArena/scriptedArena.mjs'), note: 'Runs the series: coding time, practice, the games' },
+      { label: 'bots/ai/skywars/', href: tree('agentArena/bots/ai/skywars'), note: 'The four bots the models wrote' },
+      { label: 'playbooks/skywars.mjs', href: blob('agentArena/scriptedBot/playbooks/skywars.mjs'), note: 'The scripted bot every model started from' },
+      { label: 'arenaSeriesEdits.js', href: blob('src/cinema/arenaSeriesEdits.js'), note: 'The film’s edit and commentary' },
+    ] },
+  { id: 'arena-five-bots-r2', title: 'Five Bots: the Rematch', english: 'SkyWars with the closing zone', duration: 434,
+    theme: 'SkyWars · 5 games', youtube: '9GTnPNXu6Kg',
+    description: 'The same five bots on the same five maps, now with a closing zone that squeezes every match to a finish. Gemini won again with two wins and 14 points, and the scripted bot also won two games.',
+    code: [
+      { label: 'closingZone.js', href: blob('src/mods/closingZone.js'), note: 'The zone that ends a timed match' },
+      { label: 'bots/ai/skywars/', href: tree('agentArena/bots/ai/skywars'), note: 'The four bots the models wrote' },
+      { label: 'skywars-film-edit.mjs', href: blob('scripts/skywars-film-edit.mjs'), note: 'Cuts the film from the recording' },
+      { label: 'fiveBotsR2Edit.js', href: blob('src/cinema/fiveBotsR2Edit.js'), note: 'The film’s edit and commentary' },
+    ] },
+  { id: 'arena-bedwars-five-r2', title: 'Bed Wars Arena', english: 'Five squads, second round', duration: 919,
+    theme: 'Bed Wars · 5 games', youtube: '4G7j1cVB9jQ',
+    description: 'Each model’s bot plays all four players of a squad, against the other models’ squads and the scripted bot’s, in five ten-minute games. In this second round Sol, Gemini and DeepSeek refined their bots and beds take real digging time. The scripted bot won: two wins and 13 points, ahead of Sol’s 12.',
+    code: [
+      { label: 'bedwarsArena.mjs', href: blob('agentArena/bedwarsArena.mjs'), note: 'Runs the Bed Wars series' },
+      { label: 'bedwarsRefine.mjs', href: blob('agentArena/bedwarsRefine.mjs'), note: 'The second round of coding' },
+      { label: 'bots/ai/bedwars/', href: tree('agentArena/bots/ai/bedwars'), note: 'The four bots the models wrote' },
+      { label: 'playbooks/bedwars.mjs', href: blob('agentArena/scriptedBot/playbooks/bedwars.mjs'), note: 'The scripted bot every model started from' },
+      { label: 'bedwarsFiveR2Edit.js', href: blob('src/cinema/bedwarsFiveR2Edit.js'), note: 'The film’s edit and commentary' },
+    ] },
+].map(Object.freeze));
