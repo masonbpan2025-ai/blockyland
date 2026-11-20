@@ -1,0 +1,114 @@
+# Text and picture: show what the words say
+
+Every line of a film (narration and dialogue) makes promises: something happens, someone does something, something is
+somewhere, something changes. The picture must keep them, while the line is heard or just after it, in the same order,
+done by the right characters, in a setting that fits. Written after *Room 309: The Iron Door*, where the user found the
+narration and the picture apart again and again:
+
+| Line | What it promised | What was on screen |
+| --- | --- | --- |
+| 神激光枪，最大功率！ / 而且我们有两把枪！ | a laser blast, then both guns firing | a thin line hidden behind Pipilu's head; Luxixi never fired; the guns looked like torches |
+| 接着是洞穴蜘蛛、岩浆史莱姆，还有一群僵尸矿工…… | three dangers, one after another | the twins standing at the diamond door |
+| 有的做饭…有的扫地…有的盖房子…一天就盖了十层楼 | cooking, sweeping, building fast | one golem standing still; a building that was already there |
+| 可是卫兵抢先一步，把铁门狠狠关上… | the guards get there first | the twins arrived first and watched the door shut |
+| 完了！我们回不去了！ → 嘘！别出声！跟我来。 | (a gap) | a cut from the gate straight into the alley: no chase, no reason to hide |
+| 很久以前，铁傀儡和村民快乐地生活在一起。白天帮他们种地、盖房子；夜里…赶走僵尸。后来，来了两个强大的外来者…却偷偷吸走铁傀儡的能量 | village life, farming, building, a night fight, an arrival, a betrayal, a defeat | golems and villagers standing still for 44 s; two Saiyans hovering in place |
+| 一大群铁傀儡穿过铁门，来到了人类世界 | golems coming through the door | a camera move over a street with no golems in view |
+
+And from *The Age of Broken Blocks* (the Gemini 4 cut), where the check said clean and the user still found them:
+
+| Line | What it promised | What was on screen |
+| --- | --- | --- |
+| Around it stood five great realms. In the volcanic west, Warlord Ignis and his Redstone Legion. In the misty southern marshes, Spymaster Vira and her Bog-Benders. | each realm while it is named | the Legion for under 4 s, then the Bog-Benders while Ignis was still being named; the subtitle ran off both sides of the frame |
+| The jester tumbled into the fountain. | water | a dry marble basin (the stage did not draw water blocks) |
+| Wolves chased piglins, a ravager flattened a frog, and Lord Florin tumbled headfirst into the moat! | three gags in order | the frog squashed while "wolves" was said, too far away to see; Florin lying in a dry ditch |
+
+Why the checks missed them: a claim held if it was true for 0.4 s anywhere in the line, so "the Redstone Legion is on
+screen" passed on 3.8 s of a 14.7 s line; no claim was written for the frog or for water; nothing measured the
+subtitles. The check now does all three (section 3).
+
+And one the other way round: a scene that needs words. The twins' report to the Bull Demon King was one line
+("We found a big secret!"), too thin to carry the story from the Iron World to his plan; it became three, told in turn.
+
+## 1. Rules
+
+1. **Every action a line names is seen.** Read each line and list what it says happens: verbs (ran, slammed, built,
+   drained), objects (a laser, a building, zombies), places (the human world, the alley), outcomes (the frame buckled,
+   the golem split, ten storeys). Each one must be on screen, recognisable, while it is said or within a second or two
+   after. A list ("spiders, slimes and zombies") is a montage: one quick shot per item, in the order said.
+2. **In the order told.** "The guards got there first" means the slam comes before the twins arrive. If the words say
+   "then", the picture shows the before and the after.
+3. **Done by whom the line says.** "Both guns" means both twins fire; "the golems built" means golems doing the work.
+4. **The setting fits the words.** Night for "by night"; a field for farming; the human side of the door for "came
+   through the door into the human world". A building said to be built in a day must not already be standing before.
+5. **Nobody stands still through a story.** When a line tells of events, the characters on screen act them out; when
+   characters talk, they move as people do when they tell something (gestures that mime the words, turning to each
+   other, listening, reacting). No more than about 3 s of a line with nobody on screen moving more than breathing and
+   glances, unless the stillness is the point (a held breath, a shock) and short. A flashback told by a narrator is
+   action, never a tableau.
+6. **Gaps are scenes too.** Between two lines something has to happen that the second line depends on (a reason to
+   hide, a journey): give it screen time (a `pause` in the story file) and stage it (the gate chase).
+7. **Make it visible at film scale.** Effects must read in the shot: a laser is bright and thick enough to see, its
+   source and target in frame, not hidden behind a head; small creatures are lit and big enough; props look like what
+   they are (a ray gun, not a torch).
+8. **One sentence, one picture.** A sentence about one place or one thing is told over that place or thing, from its first
+   word to its last: the cut comes between sentences, not in the middle of one. Long narration that walks through
+   places is split into one line per sentence (each with its own subtitle and its own shot), or given parts (below).
+9. **Subtitles fit the frame.** A subtitle wider than the frame is cut off at both edges: split the line, or give it
+   `parts` so it is shown a piece at a time as the voice says each piece.
+10. **What the words say a thing is, the picture shows it is.** A fountain or a moat holds water (the stage draws water
+   only with `meshWorld(stage, { water: true })`); someone who "falls into the moat" ends up in the water, not beside it.
+11. **When the picture cannot carry the story, the words must.** If a scene jumps (they explain to someone what
+   happened), the dialogue says enough for the next scene to make sense, in the characters' voices.
+
+## 2. How to do it
+
+- **Before staging a scene**, write a beat list from its lines: for each phrase, the action, who does it, where, and
+  how long the phrase lasts in the voiced clip (`public/cinema-iron/audio/manifest.json`), then one shot per beat.
+  Name the beat times as constants tied to the line (`V_FARM = X('d-long-ago', 6.8)`), so a re-voiced line moves its
+  beats with it.
+- **Declare the claims** in the film: for each line that promises something visible, what must be on screen
+  (`SHOWS` in ironFilm.js, checked by `claimChecker` in `cineStory.js`):
+  `'p-full-power': [['the full-power laser beam', () => seen(laser)], ...]`. A claim may widen its window for an
+  action in the pause after its line: `[label, test, { after: 9 }]`.
+- **Tie a claim to its words** when the line has several: `[label, test, { words: 'a ravager flattened a frog' }]` must hold
+  through most (60%, or `share`) of the time those words are spoken, not just for a moment somewhere in the line.
+  When the words are spoken comes from the line's `parts` if it has them, else from their place in its text.
+- **Splitting a voiced line** at its sentences, keeping the voice: `node film/scripts/split-voice.mjs
+  <audio dir> <id> <newId>=<text> ...` cuts the clip at the quietest moment near each boundary and writes the new
+  clips and manifest entries (`--dry` shows the cuts first). Where a line has no clean pause (clauses run together),
+  keep it whole and give it `parts` instead: `[[0, en, zh], [3.2, en, zh], ...]`, each part shown from that many seconds
+  into the line (`PARTS` in brokenStoryGemini4.js).
+- **New lines** go in the story file with a voice direction, then are voiced:
+  `node scripts/narrate-claude.mjs <film> <id> <id> --tts=gemini` (ffmpeg on the PATH). Only lines whose text changed
+  are voiced again.
+- Movement follows `CHARACTER_MOVEMENT.md`; fights follow `FIGHT_SCENES.md`; nothing goes through anything solid.
+
+## 3. How to check it
+
+```
+node film/scripts/check-film-story.mjs <page>                 the claims: each must be on screen long enough; every
+                                                          subtitle inside the frame (WIDE); every sentence of a line
+                                                          told over one scene, 70% or more (SPLIT)
+node film/scripts/check-film-story.mjs <page> --still          also every line told over a still picture (3 s or more)
+node film/scripts/check-film-story.mjs <page> --sheets[=ids]   a sheet per line: stills at its start, middle and end with
+                                                          its words, in outputs/<theme>/<film>/story-sheets
+```
+
+The claims and the stillness are measured; neither sees everything (occlusion, the wrong character doing it, a claim
+nobody wrote). So **read the sheets**: for every line, compare the words with the three stills and ask the questions of
+section 1. Tile them (ffmpeg `xstack`) a scene at a time. Fix what is missing, add a claim for it, check again.
+
+Then the usual: `check-film-motion.mjs`, `check-film-solids.mjs`, `check-film-shots.mjs` must stay clean.
+
+What the stillness check found in Room 309 after the gestures went in, and what fixed each:
+
+- a speaker whose scene posed its arms (a hand held out, a gun) barely moved: the gesture now adds a beat on top;
+- a speaker in an aiming stance (legs set): a speaking pose for the line, the gun lowered, the free fist up;
+- close-ups where only a head shows ("No lunch" counted nobody on screen): a medium shot, waist up or whole;
+- the pinned, the kneeling and the drained: they strain against it (an arm trying to lift and shaking, a head rising
+  and dropping), weaker as it goes, never a statue;
+- a narration that ends "they stand before the fourth door" over 6 s of two figures standing: the walk in paced to the
+  words, arriving as the words do;
+- "at last they came to a great door" over figures already there: they walk up to it, heads tipping back;
+- an alarm with nobody reacting: a jump, guns to the ready, heads turning to look for it.
