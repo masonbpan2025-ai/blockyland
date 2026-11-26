@@ -1,0 +1,808 @@
+# Camera shots in Blockyland films
+
+How to choose, move, cut and shake the camera so a scene reads clearly and a fight hits hard. In Claude Code, load the
+`camera-shots` skill; any other agent reads this guide.
+
+Our figures are block rigs: they cannot act a blow with the whole body the way a hand-animated character can. The
+camera and the edit make up for it. After episode 1 of *The Age of Broken Blocks* a reviewer wrote:
+
+> Upgrade combat feel without full manual keyframing: camera shake on impacts, hit-stop (2-3 frame freeze on sword
+> strikes), knockback arcs, and faster cuts (1.5-2.5 seconds per shot) during battles. Dynamic editing and camera
+> recoil hide stiff character rigs dramatically well.
+
+That was the fights. The shots themselves are held to a reference trailer, `outputs/references/pillager-invasion/`
+(35 shots in 57 s). The user's words on the gap between it and our episodes: "camera shot skills", among "lighting,
+smooth skin, how natural characters move, facial expression, smooth and intense battle". The roadmap's line: the
+reference has "low angles, Dutch tilts, a camera travelling with the action, whip-pans, orbits, a push-in on every held
+shot, shallow focus, median shot 1.2 s"; our episodes are "eye-level or high, level, often still, everything sharp or a
+hat filling the frame". Sections 10-16 are that reference measured, the tools that make each of its shots a call, and
+the check that holds a film to its numbers. Section 17 is the archer's shot the user asked for by name: the lens going
+in on the draw, the release in slow motion, the pull-out to where the arrow is going, the arrow arriving.
+
+This guide turns both into numbers, code and a check. It sits beside the guides it draws on: blow-by-blow choreography
+is `FIGHT_SCENES.md` (§5 cameras, §7e intensity), whole-film pace and battle structure is `WAR_ANIMATION.md` (§1-2),
+the sound that lands with each blow is `SOUND_EFFECTS.md`, lens optics are `CINEMA_RENDERING.md`, and the general camera
+rules (guards, 180° line, nothing in the lens) are `src/cinema/CINEMA_GUIDELINES.md` §5. Where they give numbers for
+the same thing, this guide's numbers are the ones the check measures.
+
+## Known limits (2026-11-26: read before using the skill)
+
+The skill had one review against the reference (round 01: not yet, 6 majors) and one fix round, which no critic
+reviewed again (the user's rule of one review: the user's own look at the Theater bundle decides). What is still short,
+by what a viewer sees first; the fix round's own account is `outputs/skill-tests/camera-shots/round-02/DELIVERY.md`.
+
+- **The archer's shot** (section 17, `archerShot`) does what the user asked (the lens goes in on the draw, the release
+  again in slow motion, the pull-out to where the arrow is going, the arrival), with these limits:
+  - The pull-out's wide of an archer and a target 18 m apart is two small figures on a field for 8 frames. Stage the
+    target nearer or on higher ground, or follow the arrow (`arrowCam`) instead of the wide.
+  - In the slow motion the lens is nearly on the line of fire (a real arrow at 1/15 speed travels 6 m in 53 frames),
+    so the archer is seen down his bow arm and the arrow grows 2.4 times where the reference's grows 3.6. A
+    three-quarter angle needs a slower arrow or a shorter slow motion.
+  - The trail is faint (pale sparks 3-7 cm across) and the arrow does not glow as the reference's bolt does; the
+    release at full speed is two frames of streak.
+  - The archer stands and is right-handed; the lenses are solved once at the full draw; the target is framed where it
+    stands when struck (a target that rides in is not followed); no crossbow; nothing checks what stands between the
+    lenses and the figures.
+  - The close-up is only as good as the face and the light: in the test Galen's face is turned 50 degrees from the key
+    and reads dark, the string hand is hidden, and the target stands waiting until it is struck.
+- **Slow motion** (`slowMo`, `timeRamp`): everything in the scene is posed with the scene's time. Baked cloth and
+  debris do not slow, a blink inside it lasts 15 times as long (keep blinks out), and sound is by cue times only.
+- **A whip-pan in Theater Mode** needs `smear: smearOf(cam)` on its shot and shows as 5 ghosts on its fastest frames,
+  not a blur. The test's whip rests on the face for 4-5 frames and crosses in 4; the reference's smears from its
+  second frame.
+- **One shot through a blow** (`blowOrbit` with `side`): after the strike the view is from over the attacker's head and
+  is only as good as the ground and light under it (in the test, a dark head over dark ground with the defender half
+  hidden); a two-handed raise hides the head in the profile wide.
+- **`frameFor`** sizes a standing figure, feet to head: a crouch, a landing or a figure on the ground comes back
+  `short`. With a raised weapon's tip and the men behind (`also`) both inside the picture, a hero reaches about 70% of
+  the frame's height, not the reference's 105%.
+- **The flash montage** in the test: the second flash opens on gauntlets over a face (clear from its third frame), and
+  the sizes run wide, medium, close, medium-close where the reference runs wide, close, medium, close.
+- **Not tools yet**: a run at the lens (`travelCam` with numbers found by trial for this film), a crowd shot, an
+  aerial, a night. Round 01's ten minor findings on the test's other shots (CS-07 to CS-16 in
+  `outputs/skill-tests/camera-shots/round-01/critic/REVIEW.md`) were not touched.
+- **The check reads the lens and boxes, not the picture**: it cannot see whether a whip is smeared, a streak, a trail
+  or a dark frame, and it measures only the first figure of a `subject`. Look at every shot, in the bundle too.
+- **The test film's carries** were changed by the lead after the fix round (seven lines, from the pose library's last
+  arms round) so that held swords, a shield and a mace no longer pass into their holders' arms: by that round's run on
+  an identical copy, `check-film-grips` goes from 30 stretches to 2 (the mace for one sample at 0:15.5 and once in the
+  slam) and `check-film-acting` from 9 findings to 1 (the archer standing still inside the slow motion). The bundle was
+  rebuilt on that film (16:00) and `check-theater` says `clean`; camera, crowdcam, motion, solids and bodies were clean
+  on the film before those seven lines and have not been run again since.
+
+## 1. The tools
+
+| What | Where |
+| --- | --- |
+| A shot | `{ at, scene, name, cam, lens? }` in the film's shot list; `cam(t, k)` returns `{ pos, look, fov, roll?, lens? }`, `k` runs 0 to 1 over the shot. Films wrap `C.fixed`, `C.move`, `C.front` as `fx`, `mv`, `fr` |
+| Whip-pan stitch between two cameras | `whipCam(camA, camB, t0, dur)` in `src/cinema/claudeDirector.js` |
+| Orbit or flanking chase round a moving fighter | `orbitCam(target, { r, h, a0, a1, fov })` |
+| Arrow follow-cam and tail POV | `arrowCam(posFn, velFn, { mode })` |
+| One hand-placed kick | `kickCam(cam, [{ t, dir, amp, punch, roll }])` |
+| Shake, roll and punch-in for every blow, from the impacts | `impactCam(cam, impacts)` in `src/cinema/cineCamera.js` |
+| Hit-stop with catch-up, from the impacts | `hitStop(impacts)` in `cineCamera.js` (a `cineFight.js` fight has its own: the move's `stop`) |
+| Shot pace of a battle, battle windows from the blows | `cutPace(shots, windows)`, `combatWindows(impacts)` in `cineCamera.js` |
+| A lens for a figure at a size, from a side and a height, its weapon and head inside the picture, others inside too | `frameFor(subject, { size, side, height, tilt, whole, weapon, also })`, `shotKind(name)`, `framedShot({ pose, subject, keys })` (`cineCamera.js`; section 11) |
+| The move every hold has | `pushIn(cam, { from, rate })`, `truck(cam, { from, across, up, along, pan })`, `snapZoom(cam, { at, by })` (section 12) |
+| Travelling beside a charge, ahead of it, a run at the lens | `travelCam(subjectAt, { side, dist, height, ahead, gain, aim, tilt })` (section 14) |
+| A whip-pan cut that lands on a face | `whipIn(cam, { at, frames, from })` on the incoming shot; `from` is what the cut lands on (section 13) |
+| The shutter a whip needs where a frame is one sample (Theater Mode) | `smear: smearOf(cam)` on the shot (section 13) |
+| One shot through a blow, from her face side and over her head on the strike | `blowOrbit(center, { at, side, swing, h1, target })` (section 14) |
+| The side a face is clear from (an arm over it) | `bestSide(fig, options, { sides, poses })` (section 11) |
+| Slow motion: the scene's clock on a ramp, never caught up | `slowMo({ from, to, rate, rate1, back })`, `timeRamp(keys)` (section 17) |
+| The archer's shot, whole: three shots, the clock, the body, the arrow, the impact | `archerShot({ archer, rig, pose, base, target, aim, at })`, `archerShotTimes`, `drawAndLoose`, `arrowFlight`, `createArrowTrail` in `src/cinema/cineArcherShot.js` (section 17) |
+| A rack focus | `rackFocus(cam, { from, to, at, frames, fstop })` (section 15) |
+| A foreground wipe | `wipeAcross(cam, { at, frames, dist })` gives the place; posts beside a travelling lens (section 13) |
+| A cut list at the reference's pace, a flash montage | `sequence(start, parts)`, `flashMontage(start, flashes)`, `paceOf(shots)` (section 13) |
+| How a figure sits in the visible picture (the letterbox counted) | `inPicture(c, subject)`, `headSeen(camera, fig, others)` (section 16) |
+| The check | `node film/scripts/check-film-camera.mjs <page> [--from= --to=] [--table]` |
+
+An impact is `{ t, weight, res?, by?, to?, at?, dir?, hero?, felt? }`: `weight` 1 light, 2 medium, 3+ heavy (a
+`brokenBattle.js` or `cineFight.js` impact already has `t`, `weight`, `res`, `by`, `to`); `at` where it lands; `dir`
+the way the one struck goes; `hero` a blow the hero gives or takes; `felt` an event the whole shot feels even off
+screen (a ram on the gate, an explosion).
+
+## 2. Shot vocabulary
+
+Figures here are 1.8-3 m tall. Sizes at a 16:9 frame:
+
+| Shot | Frames | Lens | Use |
+| --- | --- | --- | --- |
+| Extreme wide | the army, the city, the whole field | fov 46-56, deep focus | geography, scale; who is where before the clash |
+| Wide | a group or a whole duel with ground round it | fov 40-50 | the shape of a fight, knockback arcs, a charge |
+| Medium two-shot | two fighters head to knee | fov 34-42, `D ≈ 7 m` for 2.3-3 m figures (`FIGHT_SCENES.md` §5) | exchanges of blows |
+| Close-up | a face, shoulders | fov 22-30, `fstop 2.2-2.8` focused on the head | reactions, decisions, pain, the breather |
+| Insert | a hand, a blade, a crack, a dropped weapon | fov 20-30, rack focus | the detail the story turns on |
+
+Angles: **low** for power (a giant, a king, the hero rising), **high or overhead** for the small, the beaten, and
+for the geography of a collision, **ground level** for feet, hooves, a body landing. A roll (Dutch angle) of 3-8° in
+the chaos of a battle, never in calm dialogue. Measured on the reference (section 10): the tilt on an action shot is
+**10-14°** (a close-up 10-13°, a run at the lens 11°, the start of a duel 14°), a hold is level, and nothing passes 25°.
+The eye's height is not a default: the reference films a line-up and a run from below the knee, a charge from the
+knee, a hero from under the waist, a close-up from the chest, and at least 14 of its 35 shots from below the waist.
+
+Moves: every shot moves a little (a creep of 2-5% over the shot, `WAR_ANIMATION.md` §2), a **track** alongside a run or
+a charge at its speed, an **orbit** round a bind or a standoff, a **crane** to calm the pace after a run of cuts, and
+the **whip-pan** to stitch two angles in 4-6 frames.
+
+Composition: leave room in front of a face and in front of a body's motion (lead room); 15-20% headroom over tall
+helmets and crowns; three-quarter views, never the back of a head; nothing within 1.6 m of the lens; the 180° line
+held through an exchange, crossed only on a whip-pan or a cut to a neutral shot (a straight-on, an overhead).
+
+## 3. Pace: how long a shot runs
+
+| Kind of scene | Shot length |
+| --- | --- |
+| Dialogue, court, quiet | 2.5-4.5 s; a single face rarely past 3 s |
+| Establishing a place | 3-4.5 s, slowly moving |
+| **Battle (any window with blows in it)** | **1.5-2.5 s average, none over 2.5 s** |
+| A burst round the heaviest blow | 0.4-1.2 s, three or four shots |
+| A breather inside a battle (a face, the wide of the whole field) | up to 3.5 s, declared as a hold, at most one per 10 s |
+| **A trailer, a montage, a cold open, any scene cut like the reference** (section 13) | **median 1.2 s** (0.8-1.4); action 0.5-1.2 s; holds of 2.4-3.8 s at most a quarter of the shots; nothing over 4 s; a flash montage of 9-frame shots |
+
+- **Shorter than 0.4 s** reads as a glitch, not a cut, except the white flash cuts of a cold open and a flash montage:
+  three or more shots of exactly 9 frames at 30 fps in a row, one action each (section 13).
+- A battle that is only wides is a documentary; one that is only close-ups loses where everyone is. Alternate: a wide
+  of the field (2-2.5 s), two or three medium or close shots of one duel (1.5-2 s each), back to a wide.
+- **Cut on action**: on the contact frame of a blow or one or two frames before it, at the top of a swing, mid-stride,
+  at the apex of a jump. Never cut on a body standing still.
+- **Match direction across a cut**: a body thrown screen-right leaves the first shot moving right and enters the next
+  moving right.
+- **Keep a hit-stop inside one shot.** Cut into the contact on its first frame or cut after the catch-up; a cut in the
+  middle of a freeze makes it look like a dropped frame.
+- Declare a hold in the film's `pilot.combat()` (section 7); anything else over 2.5 s in a battle fails the check.
+
+## 4. The impact: hit-stop, shake, punch-in
+
+Three layers land on the same frame. The bodies stop; the camera does not.
+
+| Blow | Hit-stop (bodies frozen) | Shake (first-frame kick, metres at ~7 m) | Roll | Punch-in (fov narrower) |
+| --- | --- | --- | --- | --- |
+| light, blocked, dodged (weight 1 or `res: block`) | none | 0.04 | none | none |
+| parry (steel on steel) | 1 frame | 0.08 | 0.01 rad | none |
+| medium, landed (weight 2) | **2-3 frames** (`stop` 2/24 s) | 0.10 | 0.012 rad | 3% |
+| heavy: launch, shatter, finisher (weight 3+) | **3-4 frames** (`stop` 3/24 s) | 0.22 | 0.03 rad | 5-8% |
+| the hero's blows given or taken | as above | ×1.25 | as above | +1% |
+| ram on a gate, explosion, a giant's stamp (`felt`) | none or 3 frames | 0.22-0.45 | 0.03 | 5-8% |
+
+These are `impactTier` in `cineCamera.js`; give an impact `stop`, `shake` or `punch` to override one.
+
+**Hit-stop.**
+- The bodies hold the contact pose: the blade in the body, the shield bent back. Everything else keeps running: the
+  camera kick, sparks, the flash, dust, embers, the sound's transient on the first frame. That contrast is what reads
+  as weight; freezing the whole picture reads as a dropped frame.
+- **After the freeze the bodies catch up over 0.1-0.15 s**: they run faster until they are back on time. They never
+  jump to where they would have been (`hitStop` and `cineFight.js` both do this). Episode 1's hand-written `hitstop`
+  returned `t` straight after the freeze, so every heavy blow ended with a 0.1 s jump of every body in the melee.
+- Two blows inside one freeze and its catch-up are one freeze.
+- **In a melee, freeze each pair, not the whole crowd**: give every fighter his own `hitStop` of the blows he gives
+  or takes, and pose him at that time. One freeze for everyone merged blows of neighbouring duels into one stop and left
+  most of them at a single frame (episode 1's first test, 2026-11-22).
+- Frames held: `stop / (1/24)` or one more, depending on where the contact falls between frames. Two frames is the
+  least the eye reads as a stop; more than four on anything but the climax is slow motion.
+
+**Shake.**
+- A **directional kick** on the impact frame, along the blow (the way the one struck is thrown), then a damped rebound,
+  settled within 0.5 s. A random jitter with no direction reads as an earthquake.
+- A small **handheld tremor** rides on the kick (several unrelated frequencies, never a clean sine) and a little roll.
+- Scaled for distance: calibrated at ~7 m. A wide 30 m away needs more metres to move the picture the same amount
+  (`impactCam` scales it 0.6-2.5×). What matters is what the viewer sees: 1-3% of the frame width for a heavy blow in a
+  medium shot, 0.5-1% for the rumble of a wide.
+- **Only for what the shot sees or feels.** A blow out of the picture shakes the lens at a quarter (`impactCam` checks
+  the impact's `at` against the frame); a ram on the gate behind the defenders shakes it fully (`felt`). Episode 1 shook
+  every shot of the siege on every heavy blow, wherever it was.
+- **Stack sensibly**: a melee with a blow every 0.3 s must not turn into continuous shaking. Keep heavy shakes for the
+  heavy blows, so the light ones leave the lens nearly steady and the next heavy one has something to break.
+
+**Tracking stability (zero unintended ground/camera shake at start of motion).**
+- **Never fight an actor's `route(accel)` curve with an independent `k = ease(...)` pan:** at the start of movement (`t = 0` or right after a stationary pause), `route()` accelerates smoothly while a fixed-eased `pos.x + dx * k` moves on its own curve—causing rubber-banding and apparent ground shudder across foreground blocks. Derive tracking cameras directly from the moving subject's smoothed position/velocity (`heroAt(t)`) or lock off (`fixed`) cleanly as hooves pass.
+- **Never pipe raw gait bounce (`g.lift`, ~3 Hz gallop bounce) directly into close-up camera Y:** riding shoulder close-ups keep the rider's head and horizon steady (`<= 0.12×` low-pass damping at most), letting canyon cliffs/pillars streak horizontally behind instead of shaking vertically every stride.
+- **Ground-level hoof shots (`HORSE_RIDING.md` §4):** keep at least `0.45 m` vertical clearance above ground tiles or use a locked/matched camera so foreground floor texels never swim or tremble near `camera.near`.
+
+**Punch-in.** The lens narrows 5-8% on the heaviest blows in a frame and eases back over half a second. It reads as the
+camera flinching toward the blow. Never on a blow out of the picture.
+
+## 5. Knockback on camera
+
+The arc itself is physics: ballistic, out of `knockbackVector` and `flightTime` (`FIGHT_SCENES.md`, `src/mobMotion.js`);
+3-7 body heights for a heavy blow. The camera's job is to let it be seen:
+
+- **The one thrown stays in the picture for most of the flight**: frame wide enough for the whole arc, or pan with the
+  body, or cut on the launch to a fixed camera at the landing that looks up where the body is and tilts down to the
+  ground (`C.move` with a moving look).
+- **Lead room in the direction of flight**: the striker on one side of the frame, the empty space the body will cross
+  on the other.
+- **The landing gets its own small impact**: a 0.08-0.12 shake, dust, a scar in the ground that stays
+  (`createTerrainScars`).
+- A low angle under an upward blow lets the body fly out of the top of the frame; an overhead shows a body skidding
+  along the ground.
+
+## 6. Hiding stiff rigs
+
+What the camera does for a body that cannot bend like a drawn one:
+
+- **Cut before a pose holds.** A block figure looks stiff after about a second in the same pose; cut at 0.8-1.2 s in a
+  melee, or move the camera across it.
+- **Shoot the contact, not the whole body**, when the swing is a simple arc: a close shot of the blade meeting the
+  shield, then the reaction on the face.
+- **Motion blur sells speed** the rig does not have: the whip-pan, the fast strike (2-3 frames), the cinematic
+  renderer's shutter (`createStage({ cine: true })`).
+- **Foreground wipes**: a body, a banner, a blade crossing the lens hides a cut and adds depth.
+- **Reaction shots carry weight**: the face of the one struck, a comrade's face, after the blow.
+- **The background fights too**: a wide with nothing moving behind the duel shows every stiff figure at once.
+
+## 7. Building it into a film
+
+Make the impacts once, from the choreography, and drive the time, the camera and the sound from the same list:
+
+```js
+import { hitStop, impactCam } from './cineCamera.js';
+
+const BAT = createBattle(BLOWS);                       // brokenBattle.js (or createFight in cineFight.js)
+const IMPACTS = BAT.impacts.map(i => ({ ...i, at: contactPoint(i), dir: throwDir(i), hero: i.by === HERO || i.to === HERO }));
+const bodyTime = hitStop(IMPACTS);                     // pose every fighter at bodyTime(t), not t
+for (const sh of shots) if (sh.scene === 'battle') sh.cam = impactCam(sh.cam, IMPACTS);
+
+// for the check
+window.pilot.impacts = () => IMPACTS.map(({ t, weight, res, by, to, at, felt, hero }) => ({ t, weight, res, by, to, at, felt, hero }));
+window.pilot.combat = () => [{ name: 'the siege', from: SIEGE0, to: SIEGE1, holds: ['The whole field'] }];
+```
+
+- Pose the fighters at `bodyTime(t)`; keep particles, sparks, the camera, the light and the sound on `t`.
+- Wrap each battle shot's camera **after** any handheld drift wrapper, so the kick sits on top of the drift.
+- `pilot.combat()` is optional: without it the check takes the battle windows from the impacts (blows less than 3 s
+  apart are one fight). Name long shots you mean as holds there.
+- Tie each impact's sound to `t` (`SOUND_EFFECTS.md` §3): the transient on the kick frame.
+
+## 8. Checks
+
+`node film/scripts/check-film-camera.mjs <page> [--from=s --to=s] [--pace-only] [--json]` reads `pilot.impacts()`,
+renders the frames round every medium and heavy blow, and reports:
+
+| Kind | Problem |
+| --- | --- |
+| `pace` | a battle window averaging outside 1.2-2.5 s a shot; a battle shot over 2.5 s (3.5 s if a declared hold); a shot under 0.4 s |
+| `shake` | a blow in the picture (or `felt`) where the lens does not move off a straight line (1% of the frame for heavy, 0.4% for medium) and does not punch in 3% |
+| `punch` | a heavy blow in the picture with no punch-in of 3% or more |
+| `hit-stop` | the two bodies of a landed heavy blow holding the contact fewer than 3 frames, of a medium fewer than 2, of a parry fewer than 1 |
+| `knockback` | a body thrown by a blow in the picture for less than half its flight |
+| `jitter` | uncommanded alternating vertical/pitch camera oscillation (`>= 4` sign flips at `>= 0.035 m` per 24 fps step) outside any `impactCam` shake window. A reversal counts when both of its sides are a real step (0.02 m a frame squared): one commanded move, a crane down to the ground in 4 frames, is one reversal and not jitter |
+
+The same script then measures every shot against the shot grammar (section 16: a locked camera, a face, a weapon or
+a whole figure out of the picture, sizes, lens heights, tilts, whips, the pace of the film). Frames are counted at the
+film's own rate when the page gives it (`window.pilot.fps`), else at 24: a stop of 3 frames at 30 fps is 2.4 frames of a
+24 fps grid and was reported as 2.
+
+Notes (not failures): a heavy blow out of the picture; a blow with a cut within 4 frames (shake not measured); bodies
+not in `pilot.cast`. It must say `clean` for the battle before a render, next to the other film checks
+(`check-film-shots`, `check-film-motion` and the rest). Unit tests of the module: `tests/cineCamera.test.js` (the
+fights) and `tests/cineShots.test.js` (the shot grammar).
+
+**The lens in the crowd and the blocked frame**: `node film/scripts/check-film-crowdcam.mjs <page> [--from= --to=]
+[--step=.25]` renders every shot every quarter second and reports a camera inside a figure (an instanced soldier,
+rider or beast from `cineArmy.js`, or an actor), a crowd figure filling the frame from under 1.4 m, and a frame more
+than 30% covered by anything (a wall, a pillar, a banner, a table, a body) closer than 2.2 m, measured on a depth
+render, unless the shot is a close-up on an actor. It must say `clean` for the whole film before a render.
+
+**Quickly, while placing cameras**: `node film/scripts/check-film-occlusion.mjs <page> [--from= --to=]` measures the
+start, middle and end of every shot only (the film exposes `pilot.nearCover`, `src/cinema/cineOcclusion.js`): how much
+of the frame's middle band is covered by anything within 1.4 m of the lens. It runs in minutes where the crowd check
+takes an hour; run the crowd check before a render all the same.
+
+**Heads whole, faces to the lens**: `node film/scripts/check-film-framing.mjs <page> [--from= --to=]` checks every
+spoken line at three moments (the film exposes `pilot.framing`, `src/cinema/cineFraming.js`): the speaker's head cut by
+the top of the frame, a crown, a hat or a helm included, and the speaker's back to the lens for the whole line; and any
+head big enough to read cut by the top in the middle of a shot. Episode 2's critics found a crown or a witch's hat cut
+off, and a speaker filmed from behind, in every round, and no check saw either. Tall headgear needs room above it: aim
+higher or widen the lens, never cut the crown.
+
+**Scout a camera before you place it** (episode 2: of the cameras moved blind to clear a blocked frame, half were
+blocked again, by slabs, posts or eaves the author could not see from the code): `node film/scripts/scout-camera.mjs
+<page> <candidates.json> <outDir>` takes candidate cameras `{ t, pos, look, fov, rel }` (`rel`: an actor's name, the
+positions then offsets from where it stands at t), and for each prints how much of the frame is blocked within 1.4 m
+and saves a still. Choose from the stills, not the numbers alone: 0% blocked can still be a frame of the tops of heads.
+
+Then watch it. A clean check says the numbers are there; whether it reads is the viewer's call. Render a clip of the
+battle (`scripts/render-film.mjs --movie=<film> --from= --to=`) and look at the heaviest three blows frame by frame.
+
+## 9. Mistakes made once (do not repeat)
+
+Measured on episode 1 of *The Age of Broken Blocks* (`broken-blocks-gemini4.html`) with `check-film-camera.mjs` on
+2026-11-22, when this guide was written: 33 blows in three battle windows, 40 problems.
+
+- **The pace was mostly right; two shots were not.** The siege averaged 1.51 s a shot, but "Run!" ran 3.54 s and
+  "The second walker" 2.6 s with fighting in them. A good average does not excuse one long shot.
+- **A one-frame hit-stop on a medium blow.** Medium blows froze for 0.04 s, under one frame at 24 fps: every one of
+  them held its contact 1 frame, which the eye does not read as a stop.
+- **Heavy blows held 1-2 frames.** A stop of 0.1 s held only 1-2 frames depending on where the contact fell; heavy
+  blows need `stop` 3/24 s.
+- **A jump after the freeze.** The hand-written `hitstop` returned the real time straight after the freeze, so the
+  bodies jumped 0.1 s ahead. Catch up instead (`hitStop` in `cineCamera.js`).
+- **The ram shook the lens too little to see.** The five ram blows on the gate moved the picture 0.3-0.9% of the frame
+  with no punch-in. A `felt` event that big is a heavy impact.
+- **Shake by the clock, not by the shot.** The film's `shaken()` wrapped every shot and shook on every blow's time,
+  seen or not. Shake for what the shot sees or feels (`impactCam`).
+- **A launched body out of frame.** Vex-Ahl's blow on a Praetorian at 551.8 s threw him out of the picture for more
+  than half the flight.
+- **A clash flash that whited out the duel.** Bram vs Vex-Ahl's parries blew the middle of the frame into a
+  yellow-white orb. It took three fixes: the flash point light moved 0.9 m off the contact toward the lens (at the
+  contact it lit armour centimetres away, so even intensity 20 burned white) and dropped to 4-6 over 0.12 s; the 2D
+  contact glow shrunk to ≤ 60 px with no white centre; spark materials from 4× to under 2× HDR. Check the contact
+  frame itself with bloom on.
+- **Ground/horizon trembling at the start of riding movement.** Driven by feeding un-damped `horseGait.lift` (~3 Hz gallop bounce) directly into close-up `cam.pos.y` / `cam.look.y`, and mixing fixed `k = ease(...)` low-angle pan against an accelerating `route()` at floor height (`0.36 m`). Lock close-ups steadily to the subject and keep impact shakes strictly inside `impactCam` windows.
+- **Cameras placed blind in an army** (episode 2, 2026-11-23). Shots written as coordinates beside new instanced
+  armies, never looked at: one sat in the Wuzhong cavalry ("why does the camera zoom into the horse butt?"), one in
+  the marching ranks (giant heads), one behind the raiders (the backs of their shields), and when the battle moved
+  4 m north the cameras stayed where they were, looking at grass. Look at a still of every shot, run
+  `check-film-crowdcam.mjs`, and when the action moves, move its cameras with it. A camera low in a crowd: the crowd
+  parts round the lens (episode 2's `placeY` pocket of 2.6 m), or go up on a crane.
+- **Frames blocked by the set**: a banner over half the summit, the feast camera ending inside the table, a stone
+  block in front of a fleeing prince, the dark Qin wall filling a Westmarch shot. The depth check finds them now.
+- **A face shot placed by guesswork** (episode 2's raider chief, 2026-11-24). Three cameras aimed at the chief's
+  position showed his back, his shoulder, then only his men: none was on the line he faced. Read the actor's position
+  and yaw at the moment (the film's `pilot.cast`), put the camera on his facing line (forward = (-sin yaw, -cos yaw)),
+  2.4-3 m out at eye height, and bring the actor clear of his crowd for his line.
+- **Cameras inside towers and tower tops**: a wall's towers stand 5 m above the walk and 1 m out from its face; a
+  camera "over the wall" near a tower sees only stone or sky. Look for the towers on the top-down before placing.
+- **A camera left inside a wall** (episode 2, "They run, and the horse goes after them", 2026-11-24; the user: "why
+  would you ever let the camera focusing on the wall like this"). The shot was placed before the city's towers were
+  built and ended inside tower 72; the frame was one grey wall. `check-film-crowdcam.mjs` passed it: a depth render
+  from inside a block sees through the block's back faces. `node film/scripts/check-film-scenery.mjs <page>` now finds
+  the lens inside a block and any frame that is more than 45% wall closer than 3 m (and leaves across the view, and
+  things the scene's season forbids: `SCENE_CONSISTENCY.md`). Run it, and `check-film-shots.mjs`, after every set change.
+- **Cameras left behind by a set change** (episode 2, 2026-11-23/24). The Yan and Westmarch battles were rebuilt with
+  towers, a pine grove and houses round cameras that were already placed: shots ended inside a tower, a pine trunk,
+  a house's timber wall, a guard (0.48 m) and a mariner (0.26 m). Moving one camera out of a man put it into the next.
+  Rerun stills and `check-film-crowdcam.mjs --from= --to=` after any change to the set or the crowd, and move the camera
+  until the check is clean, not one step. A camera 1 m above a spear rank (G0 + 3) gets raised arms across the lens:
+  put it at least 2.4 m above the heads, or behind the last rank.
+- **Every battle ends on its defeat**: the moment the enemy breaks (weapons thrown down, the turn to run, the fear on
+  their faces) and a shot of the flight with the dropped weapons in the foreground. The user: "the battle should end
+  up with camera showing how the enemies are defeated, throwing their weapons on the floor and ran for their life".
+
+Made on the camera-shots skill test (`skilltest-camera-shots.html`, 2026-11-26), each found by looking at the first
+stills or by the check, before the critic saw it:
+
+- **A lens typed by hand for a close-up of a runner showed the top of her head and her sword.** The first cut placed
+  the close-up with distances and heights typed into `travelCam`: a runner leans 25°, so a lens at the height of her
+  head looked down on her hair, and the sword she carried in front of her was across her face. The check said her face
+  was out of the picture for 10 frames. A close-up of a moving figure is `framedShot` with a key every 7 frames
+  (`ease: false`), from below the chin, on the side away from the weapon hand.
+- **A sword on the shoulder hid the head for the whole of a travelling wide** (`head-hidden`, 56 frames): from the
+  sword-hand side a blade carried on that shoulder lies across the head. Film a figure that carries something from its
+  other side, and choose that side for every shot of the run so the direction on screen holds.
+- **A sword laid across a face in a close-up**: `shoulderArms` filmed from `frontRight`. From `frontLeft` the blade is
+  behind the head. The check does not see this (the head is "seen" round a thin blade); a still does.
+- **A low hero showed the underside of a chin.** The pose leans back; the lens was at the knee. Lean the pose over the
+  lens and pitch the head down at it (section 11).
+- **The sword left the picture for 3 frames inside a raise**, though both ends of the move were framed with the weapon
+  floor: the lens was still travelling between its two keys while the sword was already up. Give the second key an
+  `at` a few frames before the pose it frames (the lens arrives first).
+- **A push-in took the weapon back out**: framed with a third of the blade inside, 8% a second left less than a third
+  after half a second. Frame at half under a push.
+- **A crane that kept its subject centred measured as a still** (1.1% a second at the subject). The picture did move:
+  the ground behind slid past. The check now measures the flow at the subject and 8 m behind it and takes the larger;
+  and the crane was slow all the same: 0.3 m a second at 9 m is under the reference's 2.5%.
+- **Two flashes framed on their last pose lost the face on their first frames** (a lunge travels half a metre in 6
+  frames). Two keys, the wind-up and the hit: the lens goes with the action.
+- **A two-handed wind-up over the head hid the face for 5 of a flash's 9 frames** (`head-hidden`): the arms and the
+  haft are in front of the head from any lens in front of it. The hit was moved from the 7th frame to the 5th, so 3
+  frames are the wind-up and 5 are the blow landed and pressed. An action whose wind-up covers the face gets fewer
+  frames of wind-up, or a lens from the side.
+- **The last shot faded with the film**: the director fades the last 0.8 s, so a final shot of 1.2 s was a third of a
+  second of picture. Give the last shot 0.8 s more than it needs.
+- **The film's last shot was the back of a head, and the check said `clean`.** The scout looked at a point on her
+  right; the close-up was framed from her front left; the head turned away. The face's four corners were inside the
+  picture and nothing hid the head, which was all the check asked. It now reads which way the face looks
+  (`face-away`), and a look target is put on the lens's side of a face that a close-up is about.
+- **A crane down to a ground-level wide was reported as jitter** by the old vertical-oscillation rule (section 8): it
+  counted every reversal of the handheld drift once one large step was in the window. Fixed in the check.
+- **A test of the limits found one of them loose**: an eye-level lens (0.9 of the height) passed as a close-up, whose
+  range ran to 0.95. The reference's is from the chest (0.66); the range now ends at 0.8.
+
+## 10. The reference's shot grammar, measured
+
+`outputs/references/pillager-invasion/` at 30 fps, 2026-11-26. Moments were found on `frames30/sec_NN.jpg`; every
+number was read on a full-size frame (1920 wide) or a full-resolution crop. Sizes are the subject's share of the
+frame's height, feet to the top of the head (over 100%: the frame cuts the legs). The reference has no letterbox;
+ours takes 5.3% at the top and at the bottom, and every size below is given to our tools as a share of the **visible
+picture** (`LETTERBOX` in `cineCamera.js`).
+
+| Kind of shot (`SHOT_KINDS`) | Ref shot | Subject size | Lens height | Dutch tilt | The camera's move | Length |
+| --- | --- | --- | --- | --- | --- | --- |
+| `twoShot`: a held two-shot | 1 (0.67-4.5 s) | heads a quarter to a third of the width | under the chins, looking up | 0 | push-in: a head grows 41% in 3.73 s, **9% a second**; a rack focus of 12-15 frames | 3.8 s |
+| `lineUp`: a line of figures | 7 (12.97-15.8) | whole figures **67-68%**, feet 7% above the bottom edge, 25% clear above the heads | **below the knee** (the far ground 88-93% down the frame) | **0** | a dolly along the line: **11.6% of the frame's width a second**; no push | 2.8 s |
+| `crowdHold`: a company from the front | 8 (15.8-19.6) | front rank's heads 22-23%, cut at the thigh | above the heads | 0 | a crane: the front rank moves **2.5% of the height a second**, the back rank a third of that | 3.8 s |
+| `closeUp`: a face deciding | 11 (24.73-25.27) | helmet to chin **52%**, the head 36% of the width, 3% clear above it | the chest, looking up 10° | **10-13°** | push-in **8% a second** | 16 frames, then a 5-frame whip out |
+| `travel`: beside a charge | 12 (25.4-28.9) | runners **30-37%** (60% close in) | **the knee** (the horizon through the runners' shins) | 0 in the wide, 8-10° close in | the lens runs with them a little faster than they do: the background passes at **53% of the width a second**, the runners slip back 3-12% a second | 3.4 s |
+| `lowHero`: an order, a raised weapon | 16 (34.33-35.6) | the body **1.10 to 1.55 frames high** (1.43 times in 24 frames), cut at the thigh, helmet 12% under the top, at 65% across; **the whole sword inside for the 12 frames it is up**, the tip 3% under the edge; three or four of his men whole along the bottom, 12-15% of the height | **the knee to the hip**, looking up 25-30° | 0-5° | a push of 40% a second through the raise | 1.3 s |
+| `runAtLens` | 17 (35.6-36.67) | grows to **86%** | **the ground** (0.2-0.3 m), flowers at the lens | **10-12°** | the runner comes faster than the lens gives ground | 1.07 s |
+| `blow`: one shot through a blow | 19 (38.47-40.53) | 46% in the leap; 120% in the orbit; **40% at the top of the raise, the whole weapon inside with 27% of the height clear above it**, the one struck in the frame | the ground (horizon 83% down) | **14° on the cut, 10.6° half a second in, 0° from the raise** | round the fighter **66° in 10 frames (200° a second)**; a whip out of 4-5 frames to the wide; a whip in over the 3 frames of the strike; the lens drifts through the hold | 2.07 s |
+| `flash`: a flash montage | 31-34 (54.03-55.23) | heads 40-50% | varies | varies | each has a move of its own | **9 frames each**, four of them |
+
+And between shots:
+
+| Cut | Ref | Measured |
+| --- | --- | --- |
+| Whip-pan cut | 8.10 s | **the cut is on the first frame of the whip**: the outgoing shot is sharp to its last frame (8.067), the incoming one opens smeared, is smeared for **11 frames** and has settled 12 frames after the cut. It is a pull-back and a drop as well as a pan |
+| Whip inside a shot | 25.27, 39.43, 39.77 s | 4-5 frames out of the close-up (7 by the review's count). With the strike of shot 19 it is not a whip in: the lens goes **65-75° round her and 45° up in 5 frames** (f1193-1198), to look down on the blade. One shot can hold two set-ups; the aerial at 29.03 s is a hard cut (round 01's review: 36 shots, the longest 4.30 s) |
+| Snap zoom | 48.73 s | a hard cut, 10 sharp frames, then 1-2 smeared frames and the group 15% larger |
+| Foreground wipe | 38.47-38.63 s, 8.33-8.5 s | a body covers 25-30% of the frame within 1-2 m of the lens for **6 frames** on the cut; a beast and a wagon pass the lens inside the first 15 frames |
+| Rack focus | 0.80-1.30 s | the near face sharp, then soft in **12-15 frames**; over 2-6 frames **before** the far figure acts (the visor lifts at 1.50) |
+| Pace | cuts.txt | 35 shots, **median 1.2 s**, mean 1.6; 51% are 1.2 s or shorter; 17% are holds of 2.4 s or more; the longest single set-up 3.83 s; the shortest shot outside the montage 0.47 s |
+
+Round 01's review corrected five readings of this table (its `reference-notes.md`): the blow's raise is in profile and
+her face is to the lens before it, not "filmed from behind"; the strike's move is a swing round and over her, not a
+whip in; the aerial is a cut; shot 16 grows 1.43 times with the whole sword in; and **shots 13 and 14 are filmed from
+head height and above, level** (the test film's shots 5 and 8 are paired with them and filmed from the shin: good
+shots, not those shots). The rows above carry the corrected numbers.
+
+What may leave the frame: the top of a helmet in a close-up (never brows, eyes or mouth); a banner on a back; a
+weapon's far end through a long hold, never the whole of it (the whole weapon is in the picture on the frames it
+arrives and for as long as it is up: 12 frames in shot 16; the hilt, the guard and a third of the blade stay through a
+hold that goes on after); legs below the thigh in a low hero shot and a
+crowd hold, never the feet of a line-up or a landing.
+
+What the reference never does: a locked camera (its slowest move is the 2.5% a second of shot 8); an eye-level, level
+shot of a standing figure; a whip that starts on the outgoing shot.
+
+Not measured this round: the straight-down aerial (29.0-30.9 s), shots 2, 9, 10 and 23; shot 18's tilt and the
+flashes' sizes are from sheet tiles and are descriptions, not limits. The orbit's 66° rests on two estimated distances
+(the lens 2.5 m from her, him 3 m beyond); the bearing between them changes 36° in 10 frames, which is measured.
+
+## 11. A lens from a size: `frameFor`
+
+Until now a camera for a size was found by trial: coordinates typed, a still drawn, moved, drawn again. The body-acting
+test's four re-shot cameras took a whole round, and two of them were its last two majors: a landing filmed from behind
+at 2 m ("a block of tunic") and an order framed at 100% on a straight arm with the whole sword outside the frame for 11
+frames. `frameFor` is the call instead:
+
+```js
+import { frameFor, framedShot, shotKind, pushIn } from './cineCamera.js';
+
+// one frame: the figure as it stands now
+const c = frameFor(captain, { ...shotKind('lowHero'), side: 'frontLeft', x: .2 });   // { pos, look, fov, roll, fit }
+// a shot: pose(t) is the scene's director; each key is solved once, when the film is built
+const hero = pushIn(framedShot({ pose: t => order(t), subject: captain, keys: [
+  { t: T0 + 2 / 30, ...shotKind('lowHero'), side: 'frontLeft', x: .2, weapon: .5 },      // the slouch, the sword low
+  { t: T_RAISE + 2 / 30, ...shotKind('lowHero'), side: 'frontLeft', x: .2, weapon: .5 }, // the raise: the lens tilts up with it
+] }), { from: T0, rate: .08 });
+```
+
+- **`size`** is the figure's share of the visible picture's height, feet to the top of the head (the letterbox is
+  counted: a fist "at 18% of the frame" was 13% under the visible edge). `shotKind(name)` gives a kind's size, lens
+  height, tilt and lens from the table above. Over about 0.94 the frame cuts the legs: the head is then put 12% under
+  the top, as the reference's captain is.
+- **`side`**: `front`, `frontLeft`, `frontRight`, `left`, `right`, `back`, `backLeft`, `backRight`, or degrees round
+  the figure from the way it faces (positive toward its sword hand). The camera is placed from the figure's own
+  facing, so the face-shot mistake of section 9 (three cameras aimed at a chief's position, none on the line he faced)
+  cannot be made. **A crouch, a landing: from the side of the hand that goes down and 30° to the front**
+  (`side: 'frontLeft'` or `'frontRight'`), level with the crouched head, never from behind.
+- **`height`**: `ground` (0.18 m), `shin` (0.15 of the figure), `knee` (0.28), `waist` (0.5), `chest` (0.7), `eye`,
+  `over` (above the heads), `high`, or metres above the feet. There is no default at the eye's height on purpose.
+- **`tilt`**: degrees of Dutch.
+- **`whole: true`**: every corner of the figure is inside the picture: weapon, cape, crest, plume. The lens backs off
+  until it is, and `fit.short` says the size gave way. For a landing, a line-up, the top of a raise in a wide.
+- **`weapon: 1/3`**: that share of each weapon, from the hand, is inside the picture (the reference's floor through a
+  hold). The lens re-aims first and backs off only if it must. **Ask for more than the floor when the shot pushes in**:
+  a push of 8% a second takes a 2 m blade from half inside to a third inside in a second (`weapon: .5` under a push).
+- **`x`** puts the subject's middle across the frame (-1..1; the reference's captain is at 0.3), **`headroom`** the
+  clear picture above the head.
+- **`also: [figures or points]`**: others that must be inside the picture too, head to feet, without being sized or
+  centred (the men behind a hero). A straight raised arm with a sword tilts a knee-high lens up until the men 10 m
+  beyond are cut by the bottom edge; with `also` the lens backs off until they are in, and `fit.short` says what
+  that cost. It costs a lot: with the tip of a raised blade and the men both inside, a hero reaches about 70% of the
+  height, not the reference's 105% (its men stand on lower ground). Choose: the men in the shot before, or a smaller hero.
+- `fit` holds what was reached: `{ size, dist, weapon, headOut, out, short }`. Read it; do not assume.
+- A subject can be several figures (the size is the tallest's; all their heads are kept in) or plain points.
+- `frameFor` reads the figure in the pose it is in. `framedShot` poses it for you at each key's time and travels
+  between keys on a smooth step; outside the keys it holds, so wrap it in a move (section 12). A key may have an `at`:
+  the lens is there at `at` and frames the pose of `t` (it arrives before a fast move, as an operator who knows what
+  is coming does). `ease: false` travels at an even speed between keys: for a subject that itself moves evenly, or
+  that the lens must stay on through a fast move, give a key every 2-7 frames (a close-up of a runner: every 7; a
+  sword going up in 9 frames: every 2).
+- **The side is found by looking when an arm is in the way**: `bestSide(fig, { size, height, fov }, { sides: [-28, 28,
+  -55, 55, 0], poses: [() => scene(t0), () => scene(tHit)] })` tries each side, measures how much of the head a lens
+  there sees past the figure's own arms (`headSeen`) in each pose, and returns the first of the best with its score
+  (`{ side, seen, facing, all }`). A two-handed wind-up, a shield arm, the hand that goes down in a landing: which side
+  is clear depends on the pose. Read `seen`: under 0.6 no side shows the face (the test film's mace: 0.4 from the best),
+  and the shot is then about the fists, or the action starts later.
+- What it does not do: it does not look for walls or bodies between the lens and the subject (run
+  `scout-camera.mjs` or the crowd check), it does not turn the pose toward the lens (`cineActing.showToLens`), and it
+  does not know a face from the back of a head beyond the side you name.
+
+**A low lens under a body that leans back shows the underside of a chin.** The reference's captain leans over the lens
+at his knee and looks down into it. With the lens at the knee, give the pose 15° of lean toward the lens and pitch the
+head down at it (the test film's order: `lean: .26, headPitch: -.42` added to `commandRaise`).
+
+## 12. Every shot moves
+
+The reference has no locked shot. Its slowest camera, a crane over a waiting crowd, moves the picture 2.5% of its
+height a second; a hold on faces pushes in 8-9% a second; a line-up is passed at 11.6% of the width a second.
+
+- **`pushIn(cam, { from, rate })`**: the subject grows `rate` of its size a second from the shot's first frame, with an
+  optional `arc` (degrees a second round the subject) and `rise`. 0.08-0.09 on a face, 0.05 on a group.
+- **`truck(cam, { from, across, up, along, pan })`**: metres a second to the lens's right, up, forward. `pan: 1` is a
+  dolly (the look travels too), `pan: 0` a crane or an arc (the lens keeps its subject). Give `from` the middle of the
+  shot to centre the move on the framing you solved.
+- **A move starts on the first frame of the shot and is still going on the last.** The director hands a camera `k`
+  already eased, so a move written on `k` stands still at each cut: the body-acting critic measured a lens moving 0.0 cm
+  a frame at the top of a raise and a dolly that "eases to rest at each cut". Every move here is a straight function
+  of `t`.
+- **Bodies that wait need the lens to travel**: 0.3 m a second or more, or a push of 4% a second or more. Idles move
+  a body 0.1-0.5 cm a frame, which under a locked camera is a still.
+- The director's own handheld drift (about a centimetre) is not a move: it measures 0.2% of the height a second.
+
+## 13. The cuts
+
+- **Pace.** `sequence(start, [{ frames | len, ...shot }])` lays a cut list on whole frames; `paceOf(shots)` says its
+  median and what is wrong with it against the reference (`TRAILER_PACE`: median 0.8-1.4 s, holds of 2.4 s or more at
+  most a quarter of the shots, no set-up over 4 s, nothing under 0.4 s but a run of flashes). Write the cut list first,
+  as lengths in frames beside the reference shot each is paired with, then stage for it. A scene that is to feel like
+  the reference is cut like it: sixteen shots in 22 s, not six.
+- **A whip-pan cut**: `whipIn(cam, { at, frames: 11, pan, pull, up, roll })` on the **incoming** shot. The cut is the
+  first frame of the whip; the outgoing shot is left sharp. `pan` 45-60°, `pull` 0.2-0.3 to arrive from closer in and
+  drop back as the reference does.
+  **A whip-pan cut lands on something.** The reference's (8.10 s) lands on a face that fills the frame, head 90% of
+  the height, readable on the first frame, and whips OUT from it for 12 frames. Without a subject the cut is 3-4 frames
+  of smeared field (round 01). Give `from`: a figure (it is framed as a close-up, its head 60-70% of the picture's
+  height) or a camera of your own (`from: () => frameFor(sergeant, { size: 2.6, height: 'chest', side: -32, tilt: 12,
+  fov: 30 })`); the lens is on it for `hold` frames (1), then whips to the shot in `frames` (11). `pan`, `pull`, `up`
+  and `roll` are not read then. In the plan: `whip: true, whipOn: true`.
+  **A whip is a smear, and Theater Mode's Cinema preset draws one sample a frame**, so there a whip was a run of sharp
+  frames. A shot that carries `smear: smearOf(cam)` is drawn with 5 shutter samples on the frames in which its own
+  lens moves the picture more than its height a second, and as before on every other frame (`cineTheater.js` reads
+  `shot.smear`: any function `t => samples`; the export renderer has its own shutter and does not read it). Put it on
+  every shot with a whip, a snap or a fast pull: `{ at, scene, name, cam, smear: smearOf(cam) }`. Those frames cost 5
+  renders each: 10-12 frames a whip.
+- **A whip inside a shot**: `whipCam(camA, camB, t0, 5 / 30)` (`claudeDirector.js`): a close-up, 16 frames, then out
+  to a wide of the same staging with no cut. One shot can hold two or three set-ups this way; `paceOf` counts it as
+  one shot, so a shot over 4 s is allowed only when it is cut up like this (say so in the film).
+- **A snap zoom**: `snapZoom(cam, { at: cut + 10 / 30, by: .15, frames: 2 })`: ten sharp frames, then 15% tighter.
+- **A foreground wipe.** Two ways. Something that crosses the lens on a cut: `wipeAcross(cam, { at, frames: 6, dist:
+  1.3 })` gives the place for it frame by frame (a runner, a banner, a shield; 1-2 m from the lens it is a blur;
+  under 9 frames). And things a travelling lens passes: thin posts, pennant poles, planted spears 1.3 m from its track
+  cross the frame in 8 frames each and cover under a tenth of it (the test film's poles). Nothing thicker: at 1.3 m a
+  block is half the frame's width and the crowd check calls it blocked.
+- **A flash montage**: `flashMontage(start, [shot, shot, shot, shot])`: exactly 9 frames each, three or more.
+  One action each, **timed to end on the cut** (the blow lands on the 7th frame; the reference's bolt leaves 2 frames
+  before its cut); the subject on the other side of the frame each time; a different ground and light behind each;
+  each with a push (`rate: .3`) so that even 9 frames move. **Four sizes, not one**: the reference's are a wide, a
+  close-up, a medium and a close-up (about 0.5, 2.1, 1.0, 1.8 of the height); no two neighbours within 30% of each
+  other. **Each is read on its first frame**: the face within 72° of the lens and 0.6 of the head seen on frame 1
+  (`bestSide`); a close-up is two keys framed on the head (start and blow) so the lens goes with it.
+- **Cut on action, into movement**: a shot opens with the lens and the subject already moving. Faces are another
+  matter: no blink and no change of expression in the frames round a cut (`FACIAL_ACTING.md`; give the face script the
+  cut list).
+
+## 14. Travelling, a run at the lens, one shot through a blow
+
+- **Beside a charge**: `travelCam(route, { side, dist: 7.6, height: .5, ground, ahead: -1.5, gain: .5 })`. The lens is
+  at the knee, level, square to the way they run, a little behind the leader so there is room in front of him, and
+  gains half a metre a second on them. The ground streams at over half the frame's width a second; the runners hold
+  their place. It reads the heading from the path and averages the subject's place over half a second, so no stride
+  reaches the lens (section 4, tracking stability). Put the runners on lanes 1.2-1.5 m apart and at different lags, and
+  know which lanes the lens is between: a lens 0.4 m from a lane is inside the man who runs on it.
+- **Close on a runner**: frame it on the runner, not from typed distances: `framedShot({ pose, subject: her, ease:
+  false, keys: [0, 7, 14, 21, 28].map(n => ({ t: T0 + n / 30, ...shotKind('closeUp'), height: 1.0, side: -28 })) })`:
+  a key every 7 frames, even travel between them, from in front of her and a little to the side, a metre up (below
+  her chin). A runner leans 25°: from the height of her own head the lens sees the top of it (the test film's first
+  cut, typed into `travelCam`, showed her hair). What she carries must not be between the lens and her face: a sword
+  carried in front of the body is across the face from her sword-hand side, and on the shoulder it is across the head
+  from that side. Film her from the other side (`side` negative) **and keep that side for every shot of the run and
+  through the whip that follows** (crossing her line flips the way she runs on screen). The whole charge is then laid
+  out for that side: the lanes, the lens's track, the posts it passes.
+- **Ahead of the front rank**: `aim: 1, ahead: 7, gain: -1.6, dist: .7, height: .3`: on the ground, looking back at
+  them, letting them close.
+- **A run at the lens**: `aim: 1, ahead: 9.4, gain: -4.3, dist: .5, height: .22, tilt: 11, fov: 34`: he gains 4.3 m a
+  second on a lens on the ground and ends 86% of the height.
+- **One shot through a blow**: `blowOrbit(center, { at: contact, side: 'frontLeft', swing: 70, into: [4, -1], h1: 2.5,
+  tight: 3, near, wide, target })` wrapped in `impactCam`. **Her face first, the blow on screen.** The reference
+  (shot 19) has her face to the lens through the leap and the landing, her profile at the top of the raise, and on
+  the strike the lens goes 65-75° round her in 5 frames and up over her head, to look down 35-40° at the blade on the
+  shield; it is behind her only after that. So: `side` is where the lens STARTS, measured from the line to the one she
+  strikes (`'frontLeft'`: three-quarter front, on the side away from a right-hander's weapon), whichever way the fight
+  faces in the world; the orbit ends `square` degrees round (90: a pure profile; 76 for a two-handed raise); it whips
+  out in 4 frames to a wide at ground level for the top of the raise; `swing` degrees more go round her WITH the
+  strike, over `into` (frames before and after the contact), rising to `h1` (2.2-2.6 m: 1.3 of her height and more);
+  it drifts 10-14° a second through every hold. The lens is never within `clear` (1 m) of the one struck. In the plan:
+  `contact: T, over: true`, and `wholeAt` for the top of the raise (section 16). `wide` of 6.8 m at a 42° lens makes
+  her 40% of the height. Without `side`, `a0` and `sweep` are world degrees as before, and the lens goes wherever the
+  fight happens to face (round 01: the back of her head for 62 frames).
+
+## 15. Focus
+
+Every close and medium shot of the reference has a soft background, and what is in front of the subject is soft too.
+The look rig gives each shot that names a look and a subject its lens (`CINEMATIC_LOOK.md`); the camera's part:
+
+- **A rack focus**: `rackFocus(cam, { from: near, to: far, at, frames: 12, fstop: 1.6 })`. The pull is over a few
+  frames before the far figure does anything; the near figure stays in the frame, soft, and slides toward its edge
+  as the push-in goes on. `fstop` 1.4-2.2 on a close two-shot, or the near face does not soften enough to read.
+  **The lens travels to the one the focus goes to.** The reference's sharp face goes from 28% of the height to 38%
+  while the soft one slides out to a sliver 10% of the width wide. A push that grows both alike ends on a large soft
+  face (round 01: soft 28% of the width, sharp 16%). Give the shot a second key framed on the far figure alone:
+  `framedShot({ pose, ease: false, subject: t => (t > T0 + 1 ? him : [her, him]), keys: [{ t: T0, ...shotKind('twoShot'),
+  size: 1.3 }, { t: T1, ...shotKind('twoShot'), size: 1.4, facing, x: .5 }] })` (`facing` the same in both, so the lens
+  does not swing), and in the plan `soft: her`.
+- Focus on the face, not on the point the camera looks at, whenever the two differ (the rig does this for a subject).
+- A whip, a snap zoom and a 9-frame flash need no pull: the shutter is the blur.
+
+## 16. The check for the shot grammar
+
+`check-film-camera.mjs` draws **every frame of every shot** and reads the lens from the camera itself, so a wrapper
+nobody declared is still measured. The film provides it with one line and a plan:
+
+```js
+import { auditCamera } from './cineCamera.js';
+// what each shot is, and the figure whose box, head and weapon must be in the picture
+const plan = { 'II: the order': { kind: 'lowHero', subject: captain }, 'V: the blow': { kind: 'blow', subject: kes, wholeAt: [T_TOP0, T_TOP1] } };
+window.pilot.checkCamera = (o = {}) => auditCamera({ render: t => window.pilot.renderFrame(t), camera: stage.camera, shots: window.pilot.shotList(), plan, cast, fps: 30, ...o });
+```
+
+A plan entry: `kind` (a name of `SHOT_KINDS`, or `free`), `subject` (a figure, several with the measured one first, or
+`false`), `weapon: true` (its weapon must be in the picture; `lowHero` asks already), `whole: true` or `wholeAt: [from,
+to]` (the whole figure inside, all through or for a stretch), `whip: true` (it opens with a whip-in), `back: true` (it
+is filmed from behind on purpose), `lets: [kinds]` (faults this shot is allowed; say why beside it). Since round 02:
+`weaponAt: [from, to]` (the frames the shot is about the weapon: 0.95 of it inside), `soft: figure` (the one a rack
+focus leaves), `whipOn: true` (the whip lands on a face), `contact: t` and `over: true` (a blow: her face before the
+contact, the lens over her head after it), `size: [min, max]` and `lens: [min, max]` (a shot's own range: the only
+limits a `free` shot has, so state them), and beside the plan `arrows: [...]` for `auditCamera` (section 17:
+`archerShot` returns it).
+
+| Kind | Problem | The reference's number |
+| --- | --- | --- |
+| `still` | the picture moves under 2% of its height a second, at the subject or 8 m behind it, whichever moves more (the median over the shot; the lens's travel, turn and zoom, not the subject's own motion) | the slowest camera, shot 8: 2.5% |
+| `dead` | 8 frames in a row under 0.5% a second: a move eased to rest | none |
+| `face-out` | the subject's brows-to-chin outside the visible picture for more than 2 frames | never |
+| `crown` | more than 12% of the head past the picture in a shot that is not a close-up (headgear and the letterbox counted) | 25% clear above a line-up; a close-up may cut a helmet |
+| `weapon-out` | under a third of the weapon's length in the picture for more than 2 frames, in a shot that shows it | hilt, guard and a third of the blade through a hold |
+| `head-hidden` | under half the subject's head seen past its own body and the others, for more than 4 frames | - |
+| `face-away` | the subject's face turned from the lens over the shot (the median): past 110° in any shot (the back of a head: `check-film-framing.mjs`'s limit), past 72° in a `closeUp`, a `twoShot` or a `lowHero`. A `blow` is held by its own rule below and may be filmed from behind, as the reference's raise is; any other shot says `back: true` | faces to the lens in shots 1, 7, 8, 11, 16, 17 |
+| `box-out` | the whole figure (weapon, cape, crest) more than 2% past the picture for more than 2 frames, in a shot or a stretch that shows it whole | the top of shot 19's raise: 27% clear above the tip |
+| `size`, `height`, `tilt` | outside the kind's range: the table of section 10 with room either side (`SHOT_KINDS[kind].limits`) | section 10 |
+| `tilt` | any tilt over 25° | NOTES.md: 10-25° |
+| `whip` | a whip-in whose first frames move the picture under its own height a second, or that has not settled 14 frames after the cut | smeared 11 frames, settled at 12 |
+| `weapon-cut` | under 0.95 of the weapon inside the picture on any frame of `weaponAt` | shot 16: the whole sword for the 12 frames it is up, the tip 3% under the edge |
+| `first-frame` | a shot of 12 frames or fewer that opens with the face more than 72° from the lens, or under 0.6 of the head seen | the four flashes: each readable on frame 1 |
+| `montage` | two flashes side by side within 30% of each other's size | a wide, a close-up, a medium, a close-up |
+| `whip-empty` | a whip that lands on a face (`whipOn`) with no head 60% of the picture's height on frame 1 or 2 | 8.10 s: a head 90% of the height |
+| `face-away` (a blow) | with `contact`: her face on the lens's side on under 60% of the frames before it | shot 19: all of the leap and the landing, profile at the raise |
+| `blow-low` | with `over`: the lens never above 1.3 of her height in the 8 frames after the contact | over her head, 35-40° down |
+| `soft-larger` | on the last frame the head the focus left is wider in the picture than the sharp one, or over 15% of the width | shot 1: sharp 30% of the width, soft a sliver of 10% |
+| `release` | an arrow's release outside a close-up (kind `archerDraw`), under 8 frames into it or under 3 before its cut | shot 35: 10 frames held, the cut 5 after |
+| `arrow-out` | the arrow out of the picture on any frame of its slow motion | in the picture on 52 of 52 |
+| `slow-rate` | a slow motion outside 1/20 to 1/11 of full speed, or under 30 frames long | 1/18 at first, 1/12 at the end, 52-53 frames |
+| `target-out` | what the arrow was shot at out of the picture on the frames round its arrival | (the user's rule; the reference never shows the target) |
+| `pace` | the median outside 0.8-1.4 s; holds of 2.4 s or more over a quarter of the shots; a shot over 4 s; a shot under 0.4 s that is not one of three or more flashes | median 1.2; 17%; 3.83 s; 0.47 s |
+| `eye-level` | under 40% of the shots filmed from below 0.35 of the subject's height (round 01's limit, 0.5, let a lens at the waist count as low) | the low shots are at the ground, the shin or the knee: 0.05-0.3 |
+| `level` | under 15% of the shots with 8° of tilt or more | 6 of 35 at least |
+
+`--table` prints each shot's numbers; `--grammar-only` and `--no-grammar` run one half. The pace and the two counts are
+for a scene cut at the reference's pace: a dialogue scene passes `pace: null` to `auditCamera`.
+
+What it cannot see: whether a whip is smeared in the picture a viewer gets (it reads the lens, not pixels: look at the
+Theater bundle's own frames), a streak or a trail, a thin thing across a face (a sword on a shoulder in a close-up passes: the head is "seen" round
+it), the underside of a chin from a low lens, what stands between the lens and the subject other than figures (`check-film-crowdcam.mjs`, `check-film-scenery.mjs`), whether a pose reads
+from this side (`check-film-acting.mjs`), focus, and whether the shot is worth looking at. Draw every shot and look.
+
+The limits were tried both ways before they were set (`tests/cineShots.test.js`): the reference's own measured numbers
+pass as each kind, its cut list passes, and the same shots filmed plainly (the lens at 0.9 of the height, level,
+locked) fail. The test film's control, `skilltest-camera-shots.html?camera=plain` (one eye-level, level, locked shot
+per staging), must fail it.
+
+## 17. The archer's shot: the draw, the release in slow motion, where the arrow goes, the hit
+
+The user's words (2026-11-26): "the zoomed in/out slow motion camera shot ... where it zoomed in to the archer and the
+bow as the archer pulls the bow, and show the slow motion of how the arrow shoot out, and then zoom out to show where
+the arrow is going. This is especially useful for shooting how Galen shoot the arrow to Haldor in episode 2 of broken
+blocks." The reference is shot 35 (55.23-57.47 s; `frames30/sec_56.jpg` to `sec_58.jpg`). It has two of the four beats:
+it opens at full draw and never shows the target. Measured on every frame
+(`outputs/skill-tests/camera-shots/round-02/REFERENCE-02.md`):
+
+| Beat | The reference | The option of `archerShot` (its default) |
+| --- | --- | --- |
+| The close-up, full speed | 15 frames: 10 held at full draw, the release on the 11th, the arrow gone on the 14th, the cut 5 frames after the release | `hold: 10`, `after: 5` |
+| What is in it | the drawn arrow 44% of the width across the middle; the bow fist a third of the height at 66% across; one eye over the arrow at 26-38% across; the bow out of the top and the bottom; level with the arrow, square to it, from the bow-hand side | `arrowShare: .42` (string hand to bow hand); the lens on the chest side, 16° toward the target |
+| Its move | a creep in of 15-20% a second, the picture sliding 6% of the width; **no kick and no whip on the release**: the release is the body's | `creep: .15` |
+| The release | the arrow a smear over its own length on the release frame, a streak half the width long on the next, its tail on the third | the arrow at a bow's speed (1.7 m a frame) with a drawn streak as long as it went in the frame (`makeStreak`, laid by `drawAndLoose`; none in slow motion), under the shutter; `smear` for Theater |
+| The cut | hard; **the wide takes the action back to the release**: the arrow is at the bow again | the clock's `back` |
+| The slow motion | 52-53 frames in which the arrow moves 1/18 of its release speed at first and 1/12 at the end; never back to full speed | `slow: 53`, `rate: [1 / 18, 1 / 12]` |
+| The wide | from ahead of the archer on the side the arrow goes; the archer 63% of the height growing to 72% (5-6% a second), his head 23% across; the arrow from the bow to 62-68% across, growing 3.6 times as it comes; space still open ahead of it | `size: .62`, `push: .055`, `x: -.5`, `lead: .36` |
+| Focus | on the archer for two thirds of it, then on the arrow | `rack: 2 / 3` |
+| The trail | sparks left in the air between the bow and the arrow: a gap of 4% of the width at first, 30% at the end, 6-9 sprites | `createArrowTrail` |
+| The archer's body | nearly still: a follow-through of a tenth of a second stretched over 1.7 s | the scene's clock |
+
+**The four beats as built** (`archerShot`: three shots; add your own establishing shot before it so the target has been
+on screen: ARCHERY.md section 3):
+
+1. **`draw`, the lens goes in while he pulls** (kind `archerDraw`). From a medium (the archer 0.95 of the height) to
+   the close-up over the 18 frames of the pull, fastest as the pull begins, arriving with the anchor; then the creep
+   through 10 frames at full draw; the release; 5 frames more. The bow arm is straight along the arrow and the string
+   hand at the chin, its elbow folded and level (`drawAndLoose` lays the bow arm straight: `solveBow` alone folded a
+   long-armed figure's 94°).
+2. **`loose`, the release again, slowly** (kind `arrowSlow`). The cut takes the scene's clock back to the release
+   and runs it at 1/18 rising to 1/12 for 53 frames. A real arrow at 55 m/s goes 6 m in those frames, so the lens is a
+   long one a long way off (it stands 1.5 times as far from the archer as the arrow gets: 20° of view at this speed),
+   nearly on the line of fire, and the bearing is solved so that the arrow is 68% across when the slow motion ends.
+   Level with the arrow, so it keeps one height in the picture as it comes.
+3. **... and the lens pulls out to where it is going** (the same shot). Over 18 frames the lens opens and travels to a
+   wide that holds archer, arrow and target, from the target's end of the line (he is the nearer and the larger; both
+   the archer and the arrow stay in the picture all through the move), while the clock comes up to 1/8; then up to
+   full speed as the arrow closes.
+4. **`hit`, the arrow arrives.** A cut 2 frames before it lands (on the action) to a three-quarter front of the one
+   struck, from the archer's side of him, the arrow coming in from the side it has flown from in every shot (all four
+   lenses are on one side of the line of fire). **Full speed and a hit-stop of 3 frames, not slow motion again**: the
+   slow motion was for the release, which nobody can see at speed; an arrival is a blow, and a blow lands hard
+   (section 4). The scene holds 3 frames and is NOT caught up (the film is already longer than the action);
+   `impactCam` kicks the lens along the arrow.
+
+```js
+import { archerShot, archerShotTimes, archerYaw, createArrowTrail } from './cineArcherShot.js';
+import { attachBowWithStrings } from './cineBow.js';
+
+// in the story file, for the cut list (numbers only): the three shots' lengths in frames
+const ARCH = archerShotTimes({ at: 0, distance: 18, speed: 55 }).shots;      // [{ id: 'draw', frames: 37 }, { id: 'loose', frames: 79 }, { id: 'hit', frames: 28 }]
+
+// in the film: the archer side-on, the target posed where it is when it is struck, then one call
+const rig = attachBowWithStrings(galen);
+const seq = archerShot({ archer: galen, rig, pose: q => poseGalen(q), base: { x, z, yaw: archerYaw([x, 0, z], mark), twist: .3, headYaw: .9 },
+  target: haldor, aim: haldor.props.buckle, times: archerShotTimes({ at: AT.draw, distance: 18, speed: 55 }) });
+scene.add(seq.arrow, seq.streak); const trail = createArrowTrail(scene);       // hide arrow, streak and trail in the film's reset
+// the scene's director: everything in the scene is posed with the scene's time, never the film's
+function archer(t) { const s = seq.directAt(t); poseHaldor(s); trail.update(seq.flight, s); }   // s = seq.clock(t)
+// the shots: seq.shots = [{ id, at, frames, kind, cam, smear }]; the arrival's camera takes the impact
+const cams = { draw: seq.cams.draw, loose: seq.cams.loose, hit: impactCam(seq.cams.hit, [seq.impact]) };
+// the check: auditCamera({ ..., plan: { ...seq.plan by shot name }, arrows: seq.arrows }); the film's impacts: [..., seq.impact]
+```
+
+**Slow motion** (`slowMo`, `timeRamp`) is the scene's clock on a ramp of rates. It is not `hitStop`: a hit-stop
+freezes 2-4 frames and catches up; slow motion is never made up, so everything after it in the scene is later on the
+film's clock by `warp.lost(t)`.
+
+- **What reads the scene's clock**: every body (pose it with `warp(t)`), what flies, particles and trails that are
+  functions of time, a hit-stop, and the beats of an acting face inside the slow stretch (no blink in it: it would
+  last 15 times as long).
+- **What stays on the film's clock**: the camera's own move (the reference's lens pushes 5-6% a FILM second through
+  its slow motion), the cut list, the look, and the sound.
+- **Sound**: a cue goes at `warp.film(event)`, the film time at which the scene reaches the event. The release sounds
+  once, at full speed, in the close-up. Through the slow motion: one long low breath of air (the pass-by 15 times as
+  long, an octave or two down), never the full-speed effect again. The arrival sounds at `seq.times.hit`.
+- **A cloth or debris bake** (`cineBake.js`) is simulated over film time and does not slow: a cape keeps flapping at
+  full speed. Keep baked cloth out of a slow shot.
+- A ramp is geometric (halfway through a ramp from 1/16 to 1 the rate is 1/4): a linear one sits near full speed for
+  most of its length.
+
+**For episode 2** (Galen on the ledge, Haldor galloping in; `brokenFilmEp2.js`). Its shot is 7 m: 0.13 s of flight.
+`archerShotTimes({ distance: 7 })` keeps 30 slow frames (the slow stretch takes at most 0.55 of the flight) and the
+arrow is still in the air when the lens has pulled out. The lines it takes:
+
+```js
+const RIG = { bowG: GA.props.longbow, staticStr: BOW_STRING, drawn: DRAWN };          // episode 2's own bow and string halves
+const SEQ = archerShot({ archer: GA, rig: RIG, pose: q => GA.poseFn(GA, { ...q, y: G(...ARCHER) }),
+  base: { x: ARCHER[0], z: ARCHER[1], yaw: yawAim, twist: .3, headYaw: .9, headPitch: .05 },
+  target: HA, aim: HA.props.buckle, at: X('ha-hit', 1.6) });                         // HA posed first where he is at the hit
+scene.add(SEQ.arrow, SEQ.streak);
+// canyon director: const s = SEQ.directAt(t); and Haldor, his horse and Balin from s, not t
+// shot list, in place of 'Galen waits behind the slabs' and 'The arrow strikes the buckle':
+...SEQ.shots.map(sh => shot(sh.at, 'canyon', sh.id, sh.id === 'hit' ? impactCam(sh.cam, [SEQ.impact]) : sh.cam, { smear: sh.smear })),
+```
+
+and three things to do by hand there: (1) every cue after the shot moves later by `SEQ.warp.lost(SEQ.times.end)`
+(about 2 s: the "URK!" goes at `SEQ.times.hit`); (2) Haldor is riding: the lenses are placed for where he is when he
+is struck, so pose him and his horse at the hit before the call, and expect him to ride INTO the pull-out's wide;
+(3) `ARROW_SHOTS` for `check-film-archery.mjs` takes `release: SEQ.times.release`, `impact: SEQ.times.hit` and a speed
+range read against the scene's clock, not the film's (that check reads film time: in slow motion it will call the
+flight too long; say so beside it).
+
+**What it does not do**: a moving archer (the lenses are solved once, at the full draw); a target that moves far in the
+flight; a crossbow (no draw: use `slowMo` and `arrowFlight` with your own shots); a left-handed archer; anything
+between the lens and the archer (the wide's lens is 10 m down the line of fire: scout it); a streak painted on the
+release frame for a renderer with no shutter other than `smear`.
+
+Mistakes made building it (round 02): a real arrow at 1/15 leaves a 30° frame in 40 frames (the lens must be far and
+long: the fault the check now names `arrow-out`); a wide framed at a size over `1 - 2 * margin` is hung from its
+figures' heads, with the ground filling the picture (ask for 0.7 or less when you want it centred); a pull-out to the
+archer's end of the line loses him from the frame half-way (go to the target's end); a glow of 0.9 on the arrow burns
+to a white bar under a look's bloom (0.22); `solveBow`'s bow hand at 0.68 m folds a long arm 94°; a string drawn to the
+middle of the string hand, which sits by the chin, ends 6 cm inside the head (`check-film-bodies`): it is drawn to the
+fingers, 9 cm ahead along the arrow, and the arrow's tail is there too.
