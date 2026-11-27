@@ -1,7 +1,11 @@
 # The cinematic look
 
-How a Blockyland film is lit and coloured, shot by shot: named looks a film applies with one line, what each is for,
-the numbers a good frame measures, and the check that holds every shot to them.
+How a Blockyland film is lit and coloured, shot by shot: the default look that films the scene's own light, named looks
+for the stagings that match them, the numbers a good frame measures, and the check that holds every shot to them.
+
+**The default look is `natural`. A named look is used only when the story's setup matches it very well.** The
+user, 2026-11-26: "add to the guideline that the default is natural, unless the story suggested a setup that matches
+some mode in cinematic mode very well". Section 4 has the question to ask of each named look.
 
 The renderer itself (accumulation, depth of field, bloom, ambient occlusion, light shafts, bounce light) is
 `CINEMA_RENDERING.md`: this guide is what to ask of it. The tools are `src/cinema/cineLook.js` (the rig and the looks)
@@ -13,14 +17,24 @@ shots 1, 7, 9, 10, 11, 17, 24), after the user put it beside *The Age of Broken 
 single-source light, black interiors, faces in shadow, grey-brown palettes". The reference is the standard for craft
 (light, colour, depth), never for content.
 
-## Known limits (after its third and last review, 2026-11-26)
+## Known limits (the skill is closed, 2026-11-27)
 
-The skill has had its three critic rounds (`SKILL_BUILDER_CRITIC.md` section 8) and its verdict is still "not yet".
+**The skill is closed**: the user, 2026-11-27, after watching round 04's test (`natural` and the Theater close-up fix):
+"CINEMATIC_LOOK is good". Before that it had its three critic rounds (`SKILL_BUILDER_CRITIC.md` section 8), whose last
+verdict was "not yet"; the limits below are what is still short.
 Nothing in its test looks broken. What it reached: faces at the reference's exposure with a lit and a shade side, held
 when the key is turned; no flooded planes; a blue night; a check that faults a flooded rim, a flash-lit face and a hot
 cheek. These are open; the frames and numbers are in `outputs/skill-tests/cinematic-look/round-03/critic/REVIEW.md`.
 
-**Which look to use today.** Ready: `goldenHour`; `neutral` with `side: 'face'`; `overcastBattle` for wides and walks.
+**Start from the default look.** The
+user, 2026-11-26: "add to the guideline that the default is natural, unless the story suggested a setup that matches
+some mode in cinematic mode very well".
+Light a scene with `natural` (section 4: it takes the scene's time of day and its real sources, and adds the lens, an
+exposure for the face, a fill and haze, and no light the scene does not have); leave it for a named look only when
+the scene answers that look's question with a clear yes. `natural` was built in round 04 and the user closed the skill on
+its test (2026-11-27); its frames and numbers are in `outputs/skill-tests/cinematic-look/round-04/DELIVERY.md`.
+
+**Which named look to use today.** Ready: `goldenHour`; `neutral` with `side: 'face'`; `overcastBattle` for wides and walks.
 With care: `duskSmoke` (a red line on dark hair), `blueNight` (lamps behind the figures; it is cobalt), `backlitFire`
 (wide and medium shots, Theater's Cinema preset only). Not yet in close and medium shots: `pinkDusk`.
 
@@ -49,10 +63,17 @@ With care: `duskSmoke` (a red line on dark hair), `blueNight` (lamps behind the 
 10. **A shot's look cannot change `key` and `fill` together** (it throws). Change one, or build the look with
     `withLook` first.
 11. **Watch in Theater's Cinema preset.** In Fast the fire has no gold air, the fog is a third darker, and the rim's
-    line is hard.
+    line is hard. Since round 04 (2026-11-27) Cinema draws a close-up's background and shadows smooth with one render,
+    and a paused frame is refined to sixteen (section 8). What is still short there: a figure IN FRONT of the focus
+    keeps a firm outline (it is blurred inside its own shape only); the export's own background blur is rougher
+    than Theater's now (0.010-0.012 against 0.004 on the same patch, and 0.003 for the reference) because an export
+    still uses the eight-tap fill and the look's full grain: `?cine.lensGather=1` on an export page draws it with the
+    gather blur, and making that the export's default is a decision for the films' owner.
 12. **The check does not see** the rim's line, a black plane, a violet shade, any face but the subject's, or a hot
     cheek in a medium shot. Its `flat-face` in medium shots and `no-silhouette` on a large near figure cannot be
-    believed. Unit tests do not hold the band's colour, place or strength.
+    believed. Nor can `shadow-teeth` on a medium shot whose face is wholly in the key's shade (round 04: it reported
+    0.3-0.7 on three such shots whose faces show no sawtooth at 500%; it holds on close-ups, where it has its mutant):
+    look at the frame. Unit tests do not hold the band's colour, place or strength.
 
 ## 1. What good looks like, in numbers
 
@@ -332,6 +353,118 @@ the subject. So the lighting is set for the shot, as a film crew relights each s
 
 ## 4. The looks
 
+### Start from `natural`
+
+**The default look is `natural`. A named look is used only when the story's setup matches it very well.** The
+user, 2026-11-26: "add to the guideline that the default is natural, unless the story suggested a setup that matches
+some mode in cinematic mode very well".
+
+Every named look invents its light: a key from a set angle round the lens, a sky, a band of light on the outline,
+lamps. Each is one staging. The user on `blueNight` used for a night that is not its staging: "blueNight assumed
+lighting coming from the back, but if the story is just night without lighting coming from the back, it creates a glow
+around people's outline which looks weird because there is no light source around. Shouldn't there be a default mode
+that has the cinematic effect such as blurred background when zoomed in, etc, and works for all kinds of settings? I
+feel the cinematic look we have now are for special setups, but there should be a default setup which works for any
+setup if the setup doesn't fit into any of the cinematic look mode".
+
+`natural` films the scene's own light, and it comes from one of two places.
+
+**A film that already lights its scenes keeps its light.** The user, to the session that will move episode 1 onto it:
+`natural` "would be the default mode and it won't change the movie's original light setup". A shot under `natural`
+that names no `time` and no `sun` is lit by what the film's own `light()` has put on the stage for it: the sun's
+place, colour and strength, the sky, the ambient light, the haze, the exposure, the film's lamps, its bloom and its
+grade are left exactly as the film set them (a unit test holds each). `natural` then adds the lens (the background soft
+by the size of the shot), a weak fill near the lens in the stage's own sky and ground colours (a tenth of the sun, 0.3
+at most; `fill: { intensity: 0 }` for none) and, in Theater Mode, the fine shadow map round the subject; where the
+film's sun or a declared source stands behind the subject it draws a thin edge in that light's colour (`key: { edge: 0 }`
+for none). Nothing of the figures' own shading is changed unless the shot asks for it: `expose: true` gives each
+figure the exposure for its face that the named looks give.
+
+How a film hands its light over: it does nothing new. Its `light()` goes on setting its sun, sky and lamps for the
+shot, as it does for a shot with no look, and the rig reads the stage after it:
+
+```js
+const rig = createLookRig(stage, { default: 'natural' });      // every shot that names no look: the film's light, and the lens
+function light(scene, t) {                                     // the film's own light, as it always was
+  const shot = shotAt(t);
+  if (shot.look && rig.enabled && !rig.keeps(shot, t)) return; // a named look lights the shot itself; natural with no time does not
+  rig.off(); applyLook(stage, MY_LIGHT[scene]);
+}
+```
+
+With `default:` a shot has no `look` of its own and an existing `light()` already does this; `rig.keeps(shot, t)` is for
+a shot that names `natural` itself (`look: { name: 'natural', subject: hero }`). Name the subject where you can: it is
+what the lens focuses on. The film's lamps go on lighting the scene as its own lights; list them in `sources` only so
+that `natural` knows where they stand.
+
+**`natural` draws no band of light on the outline unless the shot asks for it** (`look: { name: 'natural', edge: true }`,
+or 0-1), and then only where a declared source stands behind the subject. It was on by default for a morning: in the
+horse-riding test a low sun behind the rider put a pale band over the top of his dark hair, and the user wrote "the
+rider has a weird glow and outline maybe from cinematic look. Just use natural cinematic look" (2026-11-27). A light
+behind a figure still lights its edges as any light does; only the drawn band is off.
+
+**A scene with no light of its own declares its setting**, as data, and `natural` supplies the light and adds only
+what is true of any well-shot film:
+
+```js
+const rig = createLookRig(stage, { default: 'natural' });        // a shot that names no look: the film's own light, kept, and the lens
+// or the setting of each scene: default: shot => ({ name: 'natural', ...SETTING[shot.scene] })
+const SETTING = { yard: { time: 'day', sun: [-.4, .7, .5] }, cellar: { time: 'interior', sources: [lamp] }, road: { time: 'night' } };
+// a shot may also say it itself, and name its subject (what the lens focuses on and the face it exposes for):
+{ at: 12, scene: 'road', name: 'Close', cam, look: { name: 'natural', subject: hero, time: 'night', sources: [{ at: [4, 5, -2], kind: 'fire', color: '#ffa040', intensity: 9 }] } }
+```
+
+- **`time`**: `'day'`, `'overcast'`, `'dusk'`, `'night'`, `'interior'` (`NATURAL_TIMES` in `cineLook.js`; with none, and no `sun`,
+  the film's own light is kept, above): the
+  light of the sky at that hour (its colour, how dark and how soft its shadows are), the sky, the haze, the exposure.
+  By day and at dusk it comes from the sun; under cloud, at night and indoors from overhead, because there is no one
+  place it comes from.
+- **`sun`**: the set's own sun, if it has a place in the world: `[x, y, z]` toward it, or `{ dir, color, intensity }`.
+  A scene keeps its sun in one place for all its shots (a named look moves its key with the lens; `natural` never
+  does).
+- **`sources`**: the scene's real lights, the same data `rig.practical()` takes: `{ at, kind: 'fire' | 'lamp' |
+  'window', color, intensity }` (candela: 1 lights one block away as a key of 1 does), or the practicals themselves
+  (what `rig.practical()` returned: they have their own lamp and are only known about). A moon is
+  `{ kind: 'moon', dir: [x, y, z] }`: it takes the night sky's place as the key and casts real shadows. The two
+  strongest sources at the subject are lit by the rig's lamps from where they stand (no shadows from them: the
+  stage has one shadow-casting light); a third needs a practical of the film's own.
+- **What it adds, whatever the setting**: the lens (the background soft by the size of the shot: section 8 for how
+  Theater Mode draws it), each figure's exposure for its own face, a weak fill near the lens in the colours of the
+  scene's own sky and ground, haze by distance in the sky's colour, bloom over white only (things that give light), a
+  mild grade.
+- **What it never adds**: a light the scene does not have. **There is no band of light on a figure's outline unless
+  the shot asks for one (`edge: true`) and a declared source stands behind the subject as the lens sees it** (100° or
+  more round from the lens); then it is on
+  that side only, in that source's colour, and stronger the further round the source is (nothing at 100°, all of it
+  from 150°). A torch beside the subject lights its side and draws no band. A plain night with no source is lit as one
+  is: a dim, nearly neutral light from the sky overhead (blue light on skin is grey: the night's blue is in the sky,
+  the haze and the shadows' lift), nothing from behind, and the figures stand off the ground by focus, value and haze.
+- No frame of the reference shows a plain night without a backlight (its night rank, shot 10, has a glow behind it),
+  so that setting has no reference numbers: it is held to the limits a night frame has (a face over 0.10 and not blue,
+  half the frame under 0.17, no black hole) and to its own rule, no edge without a source.
+
+### What each named look assumes
+
+A named look is a staging. Ask its question of the scene; **a clear yes, or `natural`**. (`LOOK_ASSUMES` in
+`cineLook.js` holds this table for the check.)
+
+| Look | It assumes | Ask of your scene | Its edge of light needs a source declared behind the subject |
+| --- | --- | --- | --- |
+| `natural` | nothing: the scene says its time and sources | (the default) | it draws one only where a source is |
+| `neutral` | a clear day, the sun high to one side of the lens | is it a plain clear day outdoors, with nothing to say? | no (the open sky) |
+| `goldenHour` | a low sun to one side of the lens, blue in the shade | does my scene have a low sun? | no (the open sky) |
+| `pinkDusk` | the minutes after sunset under a pink sky | has the sun just gone down under a pink sky? | no (the open sky) |
+| `duskSmoke` | dusk, a fire low behind two figures, its smoke close behind them | is there a fire, and smoke, close behind the figures at dusk? | **yes** |
+| `backlitFire` | flames, an explosion or a burning sky behind the figures | are there flames behind the figures? | **yes** |
+| `blueNight` | a night with a warm light low behind the figures (lamps, a fire) and mist round it | is there a warm light low behind the figures at night? | **yes** |
+| `overcastBattle` | thick fog with a soft rose glow in it, behind and to one side | is the scene in thick fog that glows on one side? | no (the fog is the source) |
+
+A shot under a look whose edge needs a source declares it: `look: { name: 'blueNight', subject: rank, sources: lamps }`
+(the practicals that stand behind the figures: what `rig.practical()` returned; a practical that is out is no source).
+The look test declares its lanterns to `blueNight` and its fires to `backlitFire` and `duskSmoke` this way. The check faults a rim with none: `unmotivated-rim` (section 10).
+
+### The named looks
+
 | Look | The idea | Key / fill / rim | Use it for | Reference |
 | --- | --- | --- | --- | --- |
 | `neutral` | a clear day | warm white 3.6 from 62° / sky blue 0.4, a weak warm bounce 0.15 / white, lamp 0.4, band 0.45 | plain daylight; the base to vary | |
@@ -438,9 +571,43 @@ The rig runs the same in Theater Mode (it is called from the same frame function
 | --- | --- | --- | --- | --- |
 | key, fill, rim, ambient, sky, haze, exposure, practicals, environment reflections | yes | yes | yes | yes |
 | the lit air, bloom, the grade (saturation, contrast, lift, gain), film grain | no | yes (the air in 16 steps) | yes (28 steps) | yes (40 steps) |
-| depth of field | no | one sample: the background is blurred by a filter (up to 24 px), the foreground too, edges less clean | two samples and the filter | a real lens |
-| soft shadow edges (`key.soft`), motion blur | no | no | slight | yes |
+| depth of field | no | one render: a gather blur at half size, twice (512 taps in effect), each tap counted only if its own blur reaches the pixel from the pixel's side of the focus | two renders, each with the gather blur | a real lens (16 positions) and an 8-tap fill |
+| shadow edges | three's 5 turned taps on the stage's map | 16 fixed taps on a map fitted to the shot (5 mm wide on a close-up's face) | the same | the stage's map, softened by 16 positions of the sun (`key.soft`) |
+| motion blur | no | no | slight | yes |
 | ambient occlusion | no | no | yes | yes |
+| film grain | no | 0.004 at most | 0.004 at most | the look's (0.012) |
+| a PAUSED frame | as played | refined to 16 renders in about 0.9 s (motion blur, occlusion, the sun's soft shadows, the gather blur) | the same | |
+
+### A close-up in Theater Mode (round 04)
+
+The user watched the look test's bundle in the Cinema preset on 2026-11-26, paused at 0:05 on the golden-hour close-up,
+and wrote: "the CINEMATIC_LOOK zoomed in view is not right. If you look at this screenshot, background is like look
+through a semi transparent glass, not smooth at all. People's look is quite rough and has a lot of small triangular
+spike patterns. If you look at the zoomed in view of the outputs\references\pillager-invasion, the background is
+blurred but quite smooth, and the people's face is also very clear and smooth with no spiky patterns".
+
+What was wrong, each verified by putting the old path back at run time in one page load
+(`outputs/skill-tests/cinematic-look/round-04/`):
+
+| What the user saw | What drew it | Measure, that frame | Now |
+| --- | --- | --- | --- |
+| a background "like semi transparent glass" | the whole blur was 28 taps on a spiral over up to 37 pixels: 28 copies of a pixel-noisy background, with the look's grain (made for a 1080p video) enlarged by the page on top | background roughness 0.0184 (the probe, without grain: 0.0140); the reference's blurred background 0.0030-0.0034 | the gather blur (`cineRender.js` `settings.lensGather`), grain capped at 0.004: 0.0036 (0.0030 without grain) |
+| "small triangular spike patterns" on the face | the key's shadow map covered 48 x 48 blocks on 2048 texels: a face was 21 texels wide, so a brim's shadow edge was a sawtooth of 23 mm teeth; and three.js r186 filters a shadow with five taps on a disc turned by noise at every pixel, a dither that sixteen renders average away and one render shows | shadow raggedness (`edgeTeeth`) 0.71 | the map is fitted to the shot (10 blocks across for this close-up: 102 texels on the face) and filtered with sixteen fixed taps over 5 mm (`settings.shadowFit`, `softShadowKernel`): 0.10 |
+| light under the brim | the stage's shadow biases: 5.6 cm of depth and 3 cm along the normal | (seen) | biases of a few texels: about 1 cm |
+| rough skin and armour | the test's figures were the cast kit's noisy block textures and painted faces | (the surface skill's measures) | the test's figures are surfaced (`surfaceFigure`) and wear the facial-acting skill's faces |
+
+How the Cinema preset draws a close-up now, in order: the scene once, with the key's shadow map fitted to the subject
+(`shadowBox`: 5 blocks each way for a frame up to 1.5 blocks tall at the subject, 7, 10, 14, 19, then the stage's 24;
+steps, so a lens that moves does not rescale the map; the light is moved by under a texel so the map's texels stay on
+the same points of the world while the subject sways) and every shadow filtered with sixteen fixed taps; the lit air
+into its own buffer; the picture to half size with each pixel's blur radius; two gather passes; the blurred picture
+laid over the sharp one where a pixel is out of focus, with the lit air under the blur; bloom, the grade, grain of at
+most 0.004. When the picture is paused, the same frame is drawn again with the export's sixteen renders and shown in
+under a second (`THEATER_MODE.md`, "A paused frame is refined").
+
+The check measures both faults in the picture a bundle plays:
+`node film/scripts/heavy.mjs node film/scripts/check-film-look.mjs <page.html> --theater` (`bg-rough`, `shadow-teeth`;
+section 10).
 
 Seen in the bundle's own frames (round 1's critic): Cinema's light and colour are within 0.02 of the export's on
 figures; its one-sample lens left a speckle on every blurred background (acutance 0.064-0.066 against the export's
@@ -520,6 +687,21 @@ bundle's own frames too, since that is what is watched first.
 ```powershell
 node film/scripts/heavy.mjs node film/scripts/check-film-look.mjs <page.html> [--from= --to=] [--stills=<dir>] [--json=<file>] [--query=look=off]
 ```
+
+`unmotivated-rim`: a rim of light on the subject's outline (0.08 or more on 8% of it, measured as every rim is: the
+frame against itself without the rim) under a look whose edge needs a source behind the subject (the table in section
+4), in a shot that declares no source to the side of the subject or behind it. It is the user's case: a plain night
+under `blueNight`. The same shot passes with the lamp behind the figures declared, and under `natural`, which draws
+no edge there and is not asked for one (`no-rim` is not raised where a look says it draws no edge).
+
+With `--theater` (or `--theater=ultra`) it draws every shot as a Theater bundle's Cinema (or Ultra) preset plays it,
+one render a frame, and that is the picture two of its kinds are about: `bg-rough` (a close shot's far background
+rougher than 0.0045 at the scale of a few pixels: column `rough`; the reference 0.003, the one-render blur before
+round 04 0.005-0.015) and `shadow-teeth` (the edge of the key's shadow on the face ragged: column `teeth`, over 0.25;
+0.66-0.71 before round 04, 0.05-0.20 after, on close-ups: in a medium shot believe it only where a shadow's edge
+crosses the face, known limit 12; it is not measured under a key whose shadows are faint, an overcast or a night sky).
+`bg-rough` is not raised where the background is darker than 0.15: a dark frame's roughness is relative to little.
+Run it both ways before a film's bundle goes to the user.
 
 It draws each shot at two moments with the cinematic renderer at the export's 16 samples, twice (once without the rim,
 to measure what the rim adds on the outline and how much of it is still there 15% of a head further in), in a close

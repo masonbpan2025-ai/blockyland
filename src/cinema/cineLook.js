@@ -29,7 +29,7 @@
 // ?look=off on the page, or the L key, turns every look off (the film's own light() then lights every shot).
 import * as T from 'three';
 import { focalLengthMm } from './cineLens.js';
-import { frameStats, acutance, rimStats, offShare, judgeLook, LOOK_LIMITS } from './cineLookMetrics.js';
+import { frameStats, acutance, rimStats, offShare, roughness, edgeTeeth, judgeLook, LOOK_LIMITS } from './cineLookMetrics.js';
 
 const DEG = Math.PI / 180;
 
@@ -187,6 +187,184 @@ LOOKS.duskSmoke = withLook(LOOKS.pinkDusk, {
   sky: { zenith: '#4a4a88', mid: '#74486f', horizon: '#8a4a74', anti: '#4a4a88' }, blur: { close: 24, far: 12 },
 });
 
+// ------------------------------------------------------------------ natural: the scene's own light
+// Every look above invents its light: a key from a set angle round the lens, a sky, a band of light on the outline,
+// lamps. Each is one staging, and a scene that is not that staging has nothing to use. The user, 2026-11-26:
+// "blueNight assumed lighting coming from the back, but if the story is just night without lighting coming from the
+// back, it creates a glow around people's outline which looks weird because there is no light source around.
+// Shouldn't there be a default mode that has the cinematic effect such as blurred background when zoomed in, etc, and
+// works for all kinds of settings?" and: "the default is natural, unless the story suggested a setup that matches
+// some mode in cinematic mode very well".
+//
+// `natural` films the scene's own light. The story's setting says where the light comes from, as data:
+//   time     'day' | 'overcast' | 'dusk' | 'night' | 'interior' (NATURAL_TIMES): the light of the sky at that hour, its
+//            colour, how hard its shadows are, the sky, the haze, the exposure
+//   sun      the set's own sun or moon, if it has one place in the world: [x, y, z] toward it, or { dir, color, intensity }
+//   sources  the scene's real lights: [{ at, kind: 'fire' | 'lamp' | 'window' | 'moon', color, intensity }], the data
+//            rig.practical() takes (intensity in candela: 1 at one block), or the practicals themselves (what
+//            rig.practical() returned: they have their own lamp, and are only known about); a moon is { kind: 'moon',
+//            dir: [x, y, z] }. The two strongest at the subject are lit by the rig's lamps from where they stand
+// and the look adds what is true of any well-shot film: the lens (the background soft by the size of the shot), an
+// exposure for the face, a weak fill near the lens in the scene's own sky and ground colours so no shadow on a face is
+// black, haze by distance in the sky's colour, bloom on what gives light, a mild grade.
+// A film that already lights its scenes keeps its light. A shot under natural that declares no `time` and no `sun` is
+// lit by what the film's own light() has put on the stage for it (the user: natural "would be the default mode and it
+// won't change the movie's original light setup"): the sun's place, colour and strength, the sky, the ambient light,
+// the haze, the exposure, the film's lamps, its bloom and grade all stay as the film set them, in the export pixel for
+// what they light. natural then adds only the lens, a weak fill near the lens in the stage's own sky and ground
+// colours (a tenth of the sun, 0.3 at most; fill: { intensity: 0 } for none) and, where the film's sun or a declared
+// source is behind the subject, a thin edge in its colour. `expose: true` also gives each figure the exposure for its
+// face that the named looks give (the film's light on the figures is then changed, by design). `time` or `sun`
+// declared: natural supplies the light itself, from NATURAL_TIMES.
+// What it never adds is a light the scene does not have. There is no band of light on a figure's outline unless a
+// declared source (the sun, a moon, a fire, a lamp, a window) stands behind the subject as the lens sees it (100
+// degrees or more round from the lens); then the band is on that side, in that source's colour, stronger the further
+// round the source is. A plain night with no source is lit as one is: a dim light from the sky overhead, nothing from
+// behind, the figures separated from the ground by focus, value and haze.
+const DAY_SKY = { zenith: '#3f84e0', mid: '#78b0f0', horizon: '#d4e6f6', glow: '#fff0c8', anti: '#a8ccf4', glowWide: .1, clouds: .36, cloud: '#ffffff', disc: 1 };
+/** The light of the sky at each time `natural` knows. sun: where the sky's light comes from when the set does not say
+ *  (a unit vector toward it; overcast, night and interior: from overhead, because there is no one place), its colour,
+ *  its strength, how dark its shadows are (shadow, 0-1) and how soft (radians); fill: the fill's strength. */
+export const NATURAL_TIMES = {
+  day: { sun: { dir: [-.45, .78, .45], color: '#fff0d8', intensity: 3.4, shadow: 1, soft: .03 }, fill: .35,
+    ambient: { sky: '#a8c8f0', ground: '#8a9468', intensity: .5 }, sky: DAY_SKY,
+    haze: { color: '#bcd4f0', start: 2.5, reach: 120, hills: .5 }, air: { strength: .3, density: .004, g: .6, reach: 60 },
+    exposure: 1.05, grade: { saturation: 1.06, contrast: 1.03, lift: [0, 0, 0], gain: [1, 1, 1], grain: .012 } },
+  overcast: { sun: { dir: [-.42, .8, .42], color: '#ece8e0', intensity: 2.1, shadow: .3, soft: .2 }, fill: .4,
+    ambient: { sky: '#c6cad4', ground: '#84827a', intensity: .7 },
+    sky: { zenith: '#8e98a8', mid: '#a4acba', horizon: '#bcc2cc', glow: '#d0d4dc', anti: '#a0a8b6', glowWide: .1, clouds: .7, cloud: '#c8ccd4', disc: 0 },
+    haze: { color: '#b4bac6', start: 1.8, reach: 70, hills: .9 }, air: { strength: 0, density: .006, g: .5, reach: 40 },
+    exposure: 1.0, grade: { saturation: 1.0, contrast: 1.03, lift: [.006, .006, .01], gain: [1, 1, 1], grain: .012 } },
+  dusk: { sun: { dir: [-.82, .17, .3], color: '#ffb48c', intensity: 2.6, shadow: .9, soft: .06 }, fill: .65,
+    ambient: { sky: '#8e9ae0', ground: '#8a6c7a', intensity: .62 },
+    sky: { zenith: '#5a68c0', mid: '#9a8ed0', horizon: '#f0b8a8', glow: '#ff9a70', anti: '#7e84cc', glowWide: .45, clouds: .45, cloud: '#f0c8c8', disc: 1 },
+    haze: { color: '#aaa6dc', start: 2, reach: 70, hills: .7 }, air: { strength: .35, density: .006, g: .6, reach: 60 },
+    exposure: 1.12, grade: { saturation: 1.08, contrast: 1.04, lift: [.01, .006, .02], gain: [1, 1, 1], grain: .012 } },
+  // a plain night: a dim light from the whole sky, a little cool, never blue (blue light on skin is grey); the blue of a
+  // night is in the sky, the haze and the shadows' lift. The moon, if the scene has one, is a declared source
+  night: { night: true, sun: { dir: [.12, .96, .26], color: '#c6ccde', intensity: 1.15, shadow: .4, soft: .15 }, fill: .34,
+    ambient: { sky: '#4a5682', ground: '#34384a', intensity: 1.0 },
+    sky: { zenith: '#050b1a', mid: '#12244a', horizon: '#243a70', glow: '#30488a', anti: '#16284e', glowWide: .1, clouds: .4, cloud: '#1a2a50', disc: 0 },
+    haze: { color: '#1e2c56', start: 1.5, reach: 45, hills: 1 }, air: { strength: 0, density: .01, g: .6, reach: 40 },
+    exposure: 1.2, grade: { saturation: 1.04, contrast: 1.04, lift: [.004, .008, .026], gain: [.97, .99, 1.03], grain: .014 } },
+  // a room: the sky's light is what comes down through the roof (none, if the roof is built: it casts the shadow), the
+  // walls give back a dim warm grey, and the window or the lamp is a declared source
+  interior: { interior: true, sun: { dir: [.1, .97, .2], color: '#e8e2d6', intensity: .6, shadow: 1, soft: .1 }, fill: .42,
+    ambient: { sky: '#8e877c', ground: '#5e554a', intensity: .56 }, sky: DAY_SKY,
+    haze: { color: '#bcd4f0', start: 8, reach: 200, hills: .5 }, air: { strength: 0, density: .004, g: .6, reach: 40 },
+    exposure: 1.0, grade: { saturation: 1.04, contrast: 1.04, lift: [.006, .005, .004], gain: [1, 1, 1], grain: .012 } },
+};
+const MOON = { color: '#c4d0f4', intensity: 1.5 };
+const unit3 = v => { const n = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / n, v[1] / n, v[2] / n]; };
+const xyz = p => p?.isVector3 ? p.toArray() : p?.isObject3D ? p.getWorldPosition(new T.Vector3()).toArray() : Array.isArray(p) ? p : null;
+/** A look of `natural` at one time of day, before the scene's sources and the lens's place are known. */
+function naturalBase(time) {
+  const K = NATURAL_TIMES[time];
+  const fill = '#' + new T.Color(K.ambient.sky).lerp(new T.Color(K.ambient.ground), .4).getHexString(); // the sky's and the ground's own colours
+  return {
+    name: 'natural', natural: true, time, ref: null, ...(K.night ? { night: true } : {}), ...(K.interior ? { interior: true } : {}),
+    key: { color: K.sun.color, intensity: K.sun.intensity, az: 55, el: 45, soft: K.sun.soft, shadow: K.sun.shadow, shade: .5, edge: 0 },
+    fill: { color: fill, intensity: K.fill, az: 16, el: 8 },
+    rim: { color: '#000000', intensity: 0, az: 120, el: 30, edge: 0 },
+    ambient: K.ambient, sky: K.sky, haze: K.haze, air: K.air, exposure: K.exposure, env: .12,
+    bloom: { strength: .22, radius: .55, threshold: 1.05 }, grade: K.grade,
+    blur: { close: 48, medium: 14, wide: 3, far: 18 },
+  };
+}
+LOOKS.natural = naturalBase('day');
+/**
+ * What each look assumes of the scene: the staging it invents, the question a scene must answer with a clear yes to
+ * use it (otherwise: natural), and whether its light on the outline needs a source behind the subject (`behind`): a
+ * shot under such a look declares that source (look: { name: 'blueNight', subject, sources: [lamp] }), and the check
+ * faults a rim with none (unmotivated-rim).
+ */
+export const LOOK_ASSUMES = {
+  natural: { staging: 'nothing: the scene says its time of day and its sources', ask: null, behind: true },
+  neutral: { staging: 'a clear day, the sun high to one side of the lens, a pale edge of sky light', ask: 'is it a plain clear day outdoors?', behind: false },
+  goldenHour: { staging: 'a low sun to one side of the lens, blue in the shade', ask: 'does my scene have a low sun?', behind: false },
+  pinkDusk: { staging: 'the minutes after sunset under a pink sky, the last light low to one side', ask: 'has the sun just gone down under a pink sky?', behind: false },
+  duskSmoke: { staging: 'dusk, with a fire low behind two figures and its smoke close behind them', ask: 'is there a fire, and smoke, close behind the figures at dusk?', behind: true },
+  backlitFire: { staging: 'flames, an explosion or a burning sky behind the figures', ask: 'are there flames behind the figures?', behind: true },
+  blueNight: { staging: 'a night with a warm light low behind the figures (lamps, a fire) and mist round it', ask: 'is there a warm light low behind the figures at night?', behind: true },
+  overcastBattle: { staging: 'thick fog with a soft rose glow in it, behind and to one side', ask: 'is the scene in thick fog that glows on one side?', behind: false },
+};
+/**
+ * Where a direction from the subject (a unit vector) lies round the subject as the lens sees it: az 0 toward the lens,
+ * 90 to its side, 180 behind the subject; side +1 on the lens's right, -1 on its left; el above the horizon (degrees).
+ * The opposite of lightDirection(camera, subject, az, el, side). camera and subject are [x, y, z].
+ */
+export function aroundSubject(camera, subject, dir) {
+  let bx = camera[0] - subject[0], bz = camera[2] - subject[2]; const n = Math.hypot(bx, bz); if (n < 1e-6) { bx = 0; bz = 1; } else { bx /= n; bz /= n; }
+  const h = Math.hypot(dir[0], dir[2]), el = Math.atan2(dir[1], h) / DEG;
+  if (h < 1e-4) return { az: 0, side: 1, el };
+  const hx = dir[0] / h, hz = dir[2] / h;
+  return { az: Math.acos(Math.min(1, Math.max(-1, hx * bx + hz * bz))) / DEG, side: hx * bz - hz * bx >= 0 ? 1 : -1, el };
+}
+/** A declared source as natural reads it: where it is from the subject, how strong it is there (E, the light of one
+ *  candela at one block), and whether it has a lamp of its own (a practical of the rig). null: no place, or out. */
+function sceneSource(s, sub) {
+  if (!s) return null;
+  const lit = !!s.light?.isLight, kind = s.kind ?? 'lamp';
+  if (kind === 'moon' || kind === 'sun') { const d = xyz(s.dir ?? s.at); return d ? { kind, dir: unit3(d), color: s.color, intensity: s.intensity, E: s.intensity ?? MOON.intensity } : null; }
+  const at = xyz(s.at ?? s.group ?? (s.isObject3D ? s : null)); if (!at) return null;
+  const dx = at[0] - sub[0], dy = at[1] - sub[1], dz = at[2] - sub[2], d = Math.max(.5, Math.hypot(dx, dy, dz));
+  const intensity = s.intensity ?? (lit ? s.light.intensity : 6), reach = s.distance ?? (lit ? s.light.distance : 0);
+  const E = reach > 0 && d > reach ? 0 : intensity / Math.max(1, d * d);
+  return E > 1e-3 ? { kind, at, d, dir: [dx / d, dy / d, dz / d], color: s.color ?? (lit ? '#' + s.light.color.getHexString() : '#ffb060'), intensity, lit, E } : null;
+}
+/** Does a declared source of this look stand to the side of the subject or behind it as the lens sees it (from
+ *  degrees or more round from the lens: 60 unless given), where an edge of light on the outline could come from? */
+export function sourceBehind(look, camera, subject, from = 60) {
+  const cam = xyz(camera), sub = xyz(subject); if (!cam || !sub) return false;
+  return (look?.sources ?? []).some(s => { const q = sceneSource(s, sub); return q && aroundSubject(cam, sub, q.dir).az >= from; });
+}
+/**
+ * The light of a scene for one lens and subject: natural's look with its key, lamps and edge worked out from what the
+ * scene declares. setting: { time, sun, sources, edge } (a shot's look: { name: 'natural', subject, time, sources };
+ * `edge: true` asks for the band of light on the outline where a source stands behind the subject: off by default).
+ * Returns { look, keyDir, side, rimSide, key: { az, el, side, overhead }, lamps: [the local sources, strongest first,
+ * each with az, el, side, E], behind: [the sources that stand behind the subject: what an edge of light may come from],
+ * edged, motivated }.
+ * stageLight: { dir, color, intensity, ambient: { sky, ground, intensity } }, the light the film's own light() has put
+ * on the stage: given (by the rig, for a shot that declares no time and no sun), it IS the scene's light and the look
+ * comes back marked `own`: the rig then leaves the stage's sun, sky, ambient, haze, exposure and grade alone.
+ * Pure: the rig calls it every frame (createLookRig frame()), and a test can read it without a renderer.
+ */
+export function naturalLight(setting = {}, camera, subject, stageLight = null) {
+  const kept = !!stageLight, time = kept ? 'day' : setting.time ?? 'day';
+  const K = kept ? { ...NATURAL_TIMES.day, sun: { dir: stageLight.dir, color: stageLight.color, intensity: stageLight.intensity, shadow: 1 }, ambient: stageLight.ambient, fill: Math.min(.3, .1 * stageLight.intensity) } : NATURAL_TIMES[time];
+  if (!K) throw new Error(`cineLook natural: no time "${time}" (${Object.keys(NATURAL_TIMES).join(', ')})`);
+  const cam = xyz(camera), sub = xyz(subject), all = (setting.sources ?? []).map(s => sceneSource(s, sub)).filter(Boolean);
+  // the light of the sky: the set's own sun if it has one, a declared moon at night, the time's own otherwise
+  const sky = all.find(s => s.kind === 'moon' || s.kind === 'sun'), own = setting.sun ? (Array.isArray(setting.sun) || setting.sun.isVector3 ? { dir: xyz(setting.sun) } : setting.sun) : {};
+  const sun = { ...K.sun, ...(sky ? { dir: sky.dir, color: sky.color ?? MOON.color, intensity: sky.intensity ?? MOON.intensity, shadow: .85, soft: .03 } : {}), ...own };
+  const keyDir = unit3(sun.dir), k = aroundSubject(cam, sub, keyDir), overhead = keyDir[1] > .92; // overhead is neither in front nor behind
+  const edge = az => { const x = Math.min(1, Math.max(0, (az - 100) / 50)); return x * x * (3 - 2 * x); }; // 0 at 100 degrees round, 1 from 150
+  // natural draws NO band on the outline unless the shot asks for one (`edge: true`, or 0-1): even with the sun behind the
+  // rider, the band read as "a weird glow and outline" to the user (2026-11-27, the horse-riding test). A light behind a
+  // figure still lights its edges the way any light does; only the drawn band is off by default.
+  const E = setting.edge === true ? 1 : Math.min(1, Math.max(0, +setting.edge || 0));
+  const lamps = all.filter(s => s !== sky).map(s => ({ ...s, ...aroundSubject(cam, sub, s.dir) })).sort((a, b) => b.E - a.E);
+  const [l1, l2] = lamps, keyBehind = !overhead && k.az >= 120 && sun.intensity > 0;
+  const behind = [...(keyBehind || (!overhead && k.az >= 100) ? [{ kind: sky?.kind ?? (K.night ? 'sky' : 'sun'), az: k.az, side: k.side, color: sun.color }] : []), ...lamps.filter(s => s.az >= 100)];
+  let base = naturalBase(time);
+  if (kept) { // the film's light: nothing of the figures' shading is changed unless the shot asks for the face's exposure
+    const fill = '#' + new T.Color(K.ambient.sky).lerp(new T.Color(K.ambient.ground), .4).getHexString();
+    base = withLook(base, { own: true, time: null, ambient: K.ambient, fill: { color: fill, intensity: K.fill }, ...(setting.expose ? {} : { key: { face: 0, ramp: 0, shade: 0 }, specCap: 1e6 }) });
+  }
+  const look = withLook(base, {
+    // the key is the light of the sky, from where it is in the world
+    key: { color: sun.color, intensity: sun.intensity, soft: sun.soft, shadow: sun.shadow ?? 1, az: overhead ? 40 : k.az, el: k.el, edge: keyBehind ? E * (.25 + .45 * edge(k.az)) * (kept ? .6 : 1) : 0, ...(overhead && !kept ? { ramp: 0 } : {}) }, // a light from overhead has no side to shade a figure from: no ramp (it halved a torch's light on the face)
+    // with the sun behind the subject the face is in its shade: the fill is what a film would bounce back at it
+    fill: { intensity: base.fill.intensity * (keyBehind ? 2 : 1) },
+    // the strongest lamp, fire or window: lit from where it stands; an edge only once it is behind the subject
+    rim: l1 ? { color: l1.color, intensity: l1.lit ? 1e-4 : l1.E, az: l1.az, el: l1.el, from: l1.d, edge: keyBehind ? 0 : E * .5 * edge(l1.az) * Math.min(1, l1.E / .5), plane: .5 } : base.rim,
+    ...(l2 && !l2.lit ? { bounce: { color: l2.color, intensity: l2.E, az: l2.az, el: l2.el, from: l2.d } } : {}),
+  });
+  // edged: an edge of light is drawn; motivated: a declared source stands to the side of the subject or behind it
+  return { look, keyDir, side: l2 ? l2.side : -k.side, rimSide: l1 ? l1.side : k.side, key: { ...k, overhead }, lamps, behind, edged: E > 0 && (keyBehind || !!(l1 && l1.az >= 100)), motivated: (!overhead && k.az >= 100) || lamps.some(q => q.az >= 60) };
+}
+
 const isColour = v => typeof v === 'string' && v[0] === '#';
 const mixValue = (a, b, k) => {
   if (b === undefined) return a; if (a === undefined) return b;
@@ -222,6 +400,19 @@ export function lightDirection(camera, subject, az, el, side = 1) {
 export function shotSize(fovDeg, distance) {
   const tall = 2 * distance * Math.tan(fovDeg * DEG / 2);
   return tall < 1.7 ? 'close' : tall < 5 ? 'medium' : 'wide';
+}
+
+/**
+ * Half the width, in blocks, of the square the key's shadow map covers round the subject when the map is fitted to
+ * the shot (settings.shadowFit): the first of `steps` that reaches `pad` blocks plus `k` times the height of the frame
+ * at the subject (`tall`, blocks), the last one otherwise (24: the stage's own map). Steps, not a ramp: a lens that
+ * moves in or out inside a shot would rescale the map every frame and every shadow edge would crawl; a step is one
+ * shift of under a texel. A close-up 1.4 blocks tall gets 5 (2.4 mm a texel on a 4096 map, 4.9 mm on a 2048 one, where
+ * the stage's 24 gives 11.7 and 23.4 mm: a face 0.5 blocks wide was 21 texels across, and a brim's shadow on it a
+ * sawtooth), a medium shot 3.6 tall gets 10, a wide shot keeps 24.
+ */
+export function shadowBox(tall, { steps = [5, 7, 10, 14, 19, 24], pad = 2, k = 2 } = {}) {
+  return steps.find(h => h >= pad + k * tall) ?? steps.at(-1);
 }
 
 /**
@@ -501,7 +692,10 @@ const pointOf = (p, out) => p.isVector3 ? out.copy(p) : p.isObject3D ? p.getWorl
  *                             it): the film's own light() must then light every shot, so a film can be seen with and
  *                             without its looks
  */
-export function createLookRig(stage, { install = true, enabled = lookSwitch() } = {}) {
+export function createLookRig(stage, { install = true, enabled = lookSwitch(), default: defaultLook = null } = {}) {
+  // default: the look of a shot that names none: 'natural', { name: 'natural', time: 'night', sources: [...] }, or
+  // (shot, t) => one of those (a film whose scenes have different settings). Without it such a shot is left to the
+  // film's own light(), as it always was. A shot opts out with look: false.
   const { scene, sun, hemi, renderer } = stage;
   // the fill and the rim are lamps near the subject, not suns: their light falls off with the square of the distance, so
   // they shape the figures and leave the far ground to the key, the sky and the haze (a fill that is a second sun lights
@@ -513,7 +707,7 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch() } 
   // the figures' shader (lookShade): one set of uniforms for every figure of the stage, neutral until a look is on
   const SU = { lookRimColor: U(new T.Color(0, 0, 0)), lookRimDirV: U(new T.Vector3(0, 0, 1)), lookUpV: U(new T.Vector3(0, 1, 0)), lookLensXZ: U(new T.Vector2(0, 1)), lookGains: U(new Array(12).fill(1)), lookGainDef: U(1), lookPlaneK: U(.5), lookBandW: U(.045), lookRimK: U(0), lookRampG: U(0), lookSpecCap: U(1e6), lookKeyXZ: U(new T.Vector2(0, 0)), lookRimXZ: U(new T.Vector2(0, 0)), lookShadeTint: U(new T.Color(1, 1, 1)), lookEdgeBoth: U(0), lookCenters: U(Array.from({ length: 12 }, () => new T.Vector3())), lookCount: U(0) };
   const figures = []; // the figures of the scene, for the ramp: each vertex falls off across the figure it is nearest to
-  const prepared = new WeakSet(), mute = { rim: false, model: false }, faceSides = new WeakMap(), figQ = Array.from({ length: 12 }, () => new T.Quaternion()), figTone = new Array(12).fill(null);
+  const prepared = new WeakSet(), mute = { rim: false, model: false, shadow: false }, shadowStrength = sun.shadow?.intensity ?? 1, faceSides = new WeakMap(), figQ = Array.from({ length: 12 }, () => new T.Quaternion()), figTone = new Array(12).fill(null);
   /** Give figures the look's shading (lookShade). The rig calls it for every figure it sees; call it yourself for
    *  anything that is not a figure with a head (an instanced army's template, a prop that must take the edge). */
   function prepare(roots) {
@@ -536,6 +730,40 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch() } 
     cineBase ??= { strength: c.bloom.strength, radius: c.bloom.radius, threshold: c.bloom.threshold, saturation: c.settings.saturation, contrast: c.settings.contrast, sunAngle: c.settings.sunAngle, lift: [...(c.settings.lift ?? [0, 0, 0])], gain: [...(c.settings.gain ?? [1, 1, 1])], grain: c.settings.grain, lensFill: c.settings.lensFill, lensTaps: c.settings.lensTaps, farBlur: c.settings.farBlur, shafts: c.settings.shafts, shaftDensity: c.settings.shaftDensity, shaftG: c.settings.shaftG, shaftDistance: c.settings.shaftDistance, shaftStart: c.settings.shaftStart ?? 0 };
     return c;
   };
+
+  // The key's shadow map fitted to the shot: settings.shadowFit of the cinematic renderer (Theater Mode's presets set it;
+  // an export does not and keeps the stage's map: its sixteen renders, each with the sun at another point of its disc,
+  // average a coarse map smooth, and one render cannot). The map covers shadowBox() blocks round the subject instead of
+  // 24, so a face is hundreds of texels across instead of 21; its filter is softShadowKernel()'s sixteen fixed taps (a
+  // negative shadow.radius) over `soft` blocks (0.005: 5 mm, what the look's soft sun gives a brim's shadow on a
+  // forehead), at least one texel; and the biases are a few texels instead of the stage's 5.6 cm of depth and 3 cm
+  // along the normal, which let light in under a brim. What lies outside the box has no shadow from the key, as what
+  // lay outside the stage's 24 blocks never had. The light is moved by under a texel so that the map's texels stay on
+  // the same points of the world while the subject sways (a map that slides with the subject makes every edge crawl).
+  // shadowFit: true, or { steps, pad, k (shadowBox), soft, maxRadius, bias, normalBias (texels), mapSize, kernel: false }.
+  let shadowSaved = null;
+  function fitShadow(fit, tall, kd) {
+    const sh = sun.shadow, cam = sh.camera;
+    if (!fit) {
+      if (shadowSaved) { [cam.left, cam.right, cam.top, cam.bottom] = shadowSaved.box; cam.updateProjectionMatrix(); sh.bias = shadowSaved.bias; sh.normalBias = shadowSaved.normalBias; sh.radius = shadowSaved.radius; shadowSaved = null; }
+      return;
+    }
+    const o = typeof fit === 'object' ? fit : {};
+    shadowSaved ??= { box: [cam.left, cam.right, cam.top, cam.bottom], bias: sh.bias, normalBias: sh.normalBias, radius: sh.radius };
+    if (o.mapSize && sh.mapSize.x !== o.mapSize) { sh.mapSize.set(o.mapSize, o.mapSize); sh.map?.dispose(); sh.map = null; }
+    const half = shadowBox(tall, o), texel = 2 * half / sh.mapSize.x;
+    if (cam.right !== half) { cam.left = cam.bottom = -half; cam.right = cam.top = half; cam.updateProjectionMatrix(); }
+    const r = Math.min(o.maxRadius ?? 2.5, Math.max(1, (o.soft ?? .005) / texel));
+    sh.radius = o.kernel === false ? r : -r;
+    sh.normalBias = (o.normalBias ?? 1.2) * r * texel;
+    sh.bias = -(o.bias ?? 1) * (1 + r) * texel / (cam.far - cam.near);
+    // the light's own axes (three's shadow camera looks down kd with the world's up): x = up x kd, y = kd x x
+    let xx = kd[2], xz = -kd[0]; const xl = Math.hypot(xx, xz); if (xl < 1e-6) return; xx /= xl; xz /= xl;
+    const yx = kd[1] * xz, yy = kd[2] * xx - kd[0] * xz, yz = -kd[1] * xx, at = sun.target.position;
+    const u = at.x * xx + at.z * xz, w = at.x * yx + at.y * yy + at.z * yz, du = Math.round(u / texel) * texel - u, dw = Math.round(w / texel) * texel - w;
+    P.set(xx * du + yx * dw, yy * dw, xz * du + yz * dw);
+    sun.position.add(P); at.add(P); sun.target.updateMatrixWorld();
+  }
 
   // The key must reach the subject. A low sun is easily hidden by a tree or a ridge, and the face is then lit by the
   // fill alone (blue faces at golden hour). The ray from the subject toward the key is walked through the world's
@@ -564,7 +792,7 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch() } 
   // instead of rendering black (a metal has almost no diffuse colour: with nothing to reflect it is a hole).
   let pmrem = null; const envs = new Map(), envBase = { map: scene.environment ?? null, intensity: scene.environmentIntensity ?? 1 };
   function envFor(look) {
-    const name = look.name ?? 'custom';
+    const name = (look.name ?? 'custom') + (look.time ? ':' + look.time : ''); // natural's sky is its time's
     if (!envs.has(name)) {
       pmrem ??= new T.PMREMGenerator(renderer);
       const mat = sky.material.clone(), u = mat.uniforms;
@@ -590,7 +818,11 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch() } 
     // the key: the stage's sun, the one light with shadows
     // mute.model: the probe's flat frame (one light from the lens, no ramp, no fill): what the paint alone looks like
     const kd = mute.model ? lightDirection(cam, sub, 0, 25, 1) : keyDir ? (keyDir.isVector3 ? keyDir.clone().normalize().toArray() : new T.Vector3(...keyDir).normalize().toArray()) : keyDirection(look, cam, sub, side, memo);
-    place(sun, kd, look.key.from ?? 70); sun.color.set(look.key.color); sun.intensity = look.key.intensity;
+    // look.own (natural over a film's own light): the sun's place, colour and strength stay as the film set them
+    if (!look.own) { place(sun, kd, look.key.from ?? 70); sun.color.set(look.key.color); sun.intensity = look.key.intensity; }
+    // key.shadow (1 unless a look says otherwise): how dark the key's shadows are: an overcast sky and a night sky cast
+    // faint ones. mute.shadow: the probe draws the frame without them to read the shadow's outline
+    if (sun.shadow && 'intensity' in sun.shadow && (!look.own || mute.shadow)) sun.shadow.intensity = mute.shadow ? 0 : look.key.shadow ?? 1;
     // Each figure's exposure. What lights a face is the key's strength times the cosine between the key and the plane of
     // the head the lens sees. A look's own key stands 62-68 degrees to the side (that plane gets 0.3-0.4 of it); a shot
     // that turns the key toward the lens for a box nose or for two faces lights it twice as hard (a lit cheek at 170-200
@@ -619,9 +851,9 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch() } 
     const away = local ? Math.max(9, dist * 1.25) : 400;
     const rd = lightDirection(cam, sub, look.rim.az, look.rim.el, rimSide);
     lamp(fill, lightDirection(cam, sub, look.fill.az, look.fill.el, -side), look.fill, away);
-    lamp(rim, rd, look.rim, away); if (mute.rim) rim.intensity = 0; // mute.rim: the probe draws the frame without the rim to measure what the rim adds
+    lamp(rim, rd, look.rim, look.rim.from ?? away); if (mute.rim && !look.natural) rim.intensity = 0; // rim.from: a lamp that stands at a real place (natural's sources) // mute.rim: the probe draws the frame without the rim to measure what the rim adds
     // the bounce: the warm light off the ground, low beside the lens on the key's side (a face under a backlight)
-    if (look.bounce) lamp(bounce, lightDirection(cam, sub, look.bounce.az, look.bounce.el, side), look.bounce, away); else bounce.intensity = 0;
+    if (look.bounce) lamp(bounce, lightDirection(cam, sub, look.bounce.az, look.bounce.el, side), look.bounce, look.bounce.from ?? away); else bounce.intensity = 0;
     if (mute.model) fill.intensity = rim.intensity = bounce.intensity = 0;
     // the figures' shader: the edge in the rim's colour, the ramp along the key, the cap on mirror highlights
     const backlit = look.key.az >= 120, ed = backlit ? kd : rd; // with the key behind, the key is the edge the shader adds
@@ -641,6 +873,8 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch() } 
     }
     SU.lookRampG.value = mute.model ? 0 : look.key.ramp ?? (look.key.az >= 120 ? 0 : (size ?? shotSize(camera.fov ?? 40, dist)) === 'close' ? 1.1 : 1); SU.lookSpecCap.value = look.specCap ?? .55;
     { const n = Math.hypot(kd[0], kd[2]) || 1; SU.lookKeyXZ.value.set(kd[0] / n / .3, kd[2] / n / .3); } // the ramp runs its whole range over 0.3 blocks either side of a part's middle
+    const sizeNow = size ?? shotSize(camera.fov ?? 40, dist);
+    if (!look.own) { // (an own-light look keeps the film's ambient light, sky, haze, hills, clouds, exposure and reflections)
     hemi.color.set(look.ambient.sky); hemi.groundColor.set(look.ambient.ground); hemi.intensity = look.ambient.intensity;
     // the sky, its glow on the key's side
     const u = sky.material.uniforms, k = look.sky;
@@ -649,7 +883,6 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch() } 
     sky.visible = true; if (stage.sky) stage.sky.visible = false;
     // haze: from just beyond the subject, in the colour of the sky near the horizon
     scene.fog.color.set(look.haze.color);
-    const sizeNow = size ?? shotSize(camera.fov ?? 40, dist);
     scene.fog.near = look.haze.from ?? Math.max(2, dist * (sizeNow === 'close' ? look.haze.close ?? look.haze.start : look.haze.start)); scene.fog.far = scene.fog.near + look.haze.reach;
     tmp.set(look.haze.color);
     // drawn straight to the screen (Theater Mode's Fast preset, ?cine=off) there is no lit air: a backlit look would lose
@@ -668,11 +901,14 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch() } 
     renderer.toneMappingExposure = look.exposure;
     if (look.env !== 0) { scene.environment = envFor(look); scene.environmentIntensity = look.env ?? .15; }
     if (stage.clouds) stage.clouds.visible = !!look.boxClouds; // the look's sky has its own clouds
+    }
     const c = cineState();
     if (c) {
+      if (!look.own) { // (and the film's bloom, grade, grain and sun softness)
       Object.assign(c.bloom, look.bloom);
       c.settings.saturation = look.grade.saturation; c.settings.contrast = look.grade.contrast; c.settings.lift = look.grade.lift; c.settings.gain = look.grade.gain;
       c.settings.sunAngle = look.key.soft ?? cineBase.sunAngle; c.settings.grain = look.grade.grain ?? cineBase.grain;
+      }
       c.settings.lensFill = look.blur?.smooth ?? .95; // a busy background (leaves, blossom) blurs to one soft tone, not to copies of itself
       // one render must carry the whole blur in Theater Mode's Cinema preset: more taps there; and what is far behind
       // the focus gets extra blur, so the lens need not open until the subject's own nose is soft
@@ -680,9 +916,14 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch() } 
       c.settings.lensTaps = 28; c.settings.farBlur = (look.blur?.far ?? 0) * (sz === 'close' ? 1 : sz === 'medium' ? .4 : 0);
       // the lit air: from the subject outward (the air between the lens and the subject stays clear, as the haze does)
       const air = look.air;
+      if (!look.own) { // (and the film's lit air)
       c.settings.shafts = air?.strength ?? 0; c.settings.shaftDensity = air?.density ?? .005; c.settings.shaftG = air?.g ?? .6;
       c.settings.shaftStart = air?.from ?? dist * (air?.start ?? .9); c.settings.shaftDistance = c.settings.shaftStart + (air?.reach ?? 60);
+      }
     }
+    // an own-light look with the shadow map fitted (Theater Mode): the map is centred on the subject; the light's direction is the film's
+    if (look.own && c?.settings.shadowFit) { const len = sun.position.distanceTo(sun.target.position) || 70; sun.target.position.copy(S); sun.position.set(S.x + kd[0] * len, S.y + kd[1] * len, S.z + kd[2] * len); sun.target.updateMatrixWorld(); }
+    fitShadow(c?.settings.shadowFit, 2 * dist * Math.tan((camera.fov ?? 40) * DEG / 2), kd);
     Object.assign(current, { on: true, look, name: look.name ?? 'custom', size: sizeNow, side, distance: dist });
     current.subject.copy(S);
     return current;
@@ -691,6 +932,8 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch() } 
   function off() {
     if (!current.on) return;
     fill.intensity = 0; rim.intensity = 0; bounce.intensity = 0; sky.visible = false; if (stage.sky) stage.sky.visible = true;
+    fitShadow(null); // the stage's own shadow map again
+    if (sun.shadow && 'intensity' in sun.shadow) sun.shadow.intensity = shadowStrength;
     SU.lookRimK.value = 0; SU.lookRampG.value = 0; SU.lookSpecCap.value = 1e6; SU.lookGains.value.fill(1); SU.lookGainDef.value = 1; // the figures draw as they always did
     renderer.toneMappingExposure = exposureBase; scene.environment = envBase.map; scene.environmentIntensity = envBase.intensity;
     hillMats.forEach((m, i) => m.color.copy(hillBase[i]));
@@ -704,6 +947,7 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch() } 
   /** A shot's look as { look, subject, size, side, keyDir }: its name, an object, or { name | look, ...options, ...changes }. */
   function specOf(shot, t) {
     let s = typeof shot.look === 'function' ? shot.look(t) : shot.look;
+    if (s === undefined && defaultLook) s = typeof defaultLook === 'function' ? defaultLook(shot, t) : defaultLook; // the rig's default look
     if (!s || s.off) return null;
     if (typeof s === 'string') s = { name: s };
     if (s.key && s.fill) s = { look: s };
@@ -711,8 +955,16 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch() } 
     let look = given ?? LOOKS[name];
     if (!look) throw new Error(`cineLook: shot "${shot.name}" asks for an unknown look "${name}"`);
     if (Object.keys(changes).length) look = withLook(look, changes);
-    return { look, subject: typeof subject === 'function' ? subject(t) : subject, size, side, rimSide, keyDir, local };
+    return { look, subject: typeof subject === 'function' ? subject(t) : subject, size, side, rimSide, keyDir, local, changes };
   }
+  /** Does a shot's natural look say where its light comes from (a time of day, a sun)? If not, the film's own light is the scene's. */
+  const declares = spec => 'time' in (spec.changes ?? {}) || 'sun' in (spec.changes ?? {});
+  /** The light the film has put on the stage, as natural reads it: the sun's direction, colour and strength, the ambient light. */
+  const stageLight = () => ({ dir: P.subVectors(sun.position, sun.target.position).normalize().toArray(), color: '#' + sun.color.getHexString(), intensity: sun.intensity, ambient: { sky: '#' + hemi.color.getHexString(), ground: '#' + hemi.groundColor.getHexString(), intensity: hemi.intensity } });
+  /** rig.keeps(shot, t): is this shot lit by the film's own light under natural (no time, no sun declared)? A film's
+   *  light() must then set its light for the shot as it does for a shot with no look:
+   *    function light(scene, t) { const shot = shotAt(t); if (shot.look && rig.enabled && !rig.keeps(shot, t)) return; rig.off(); applyLook(stage, ...); } */
+  const keeps = (shot, t = 0) => { const sp = rigApi.enabled && shot ? specOf(shot, t) : null; return !!sp?.look.natural && !declares(sp); };
   const HEAD = new T.Vector3();
   /** The point a subject is lit and focused at: an actor's head, the middle of several heads, a point. */
   function subjectPoint(subject, out) {
@@ -773,13 +1025,23 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch() } 
       }
       side = fs * (spec.look.key.az >= 120 ? -1 : 1);
     }
-    apply(spec.look, { camera: stage.camera, subject: at, side, rimSide: spec.rimSide ?? -side, keyDir: spec.keyDir, size: spec.size, t, memo: shot.lookOf ?? shot, local: spec.local !== false });
+    // natural: the light is worked out from what the scene declares, for this lens and subject (naturalLight)
+    const where = at ?? stage.camera.getWorldDirection(new T.Vector3()).multiplyScalar(6).add(stage.camera.position);
+    const nat = spec.look.natural ? naturalLight(spec.look, stage.camera.position, where, declares(spec) ? null : stageLight()) : null;
+    if (nat) { const { time: _t, sun: _s, sources: _q, ...own } = spec.changes ?? {}; if (Object.keys(own).length) nat.look = withLook(nat.look, own); } // what the shot itself changes of the look (an exposure, a blur) is kept
+    if (nat) apply(nat.look, { camera: stage.camera, subject: where, side: nat.side, rimSide: nat.rimSide, keyDir: spec.keyDir ?? nat.keyDir, size: spec.size, t, memo: shot.lookOf ?? shot, local: spec.local !== false });
+    else apply(spec.look, { camera: stage.camera, subject: at, side, rimSide: spec.rimSide ?? -side, keyDir: spec.keyDir, size: spec.size, t, memo: shot.lookOf ?? shot, local: spec.local !== false });
+    // what the check asks of an edge of light (unmotivated-rim): does this look's edge need a source behind the subject,
+    // and does the shot declare one there
+    current.needsSource = LOOK_ASSUMES[spec.look.name]?.behind === true;
+    current.sourceBehind = nat ? nat.motivated : sourceBehind(spec.look, stage.camera.position, where);
+    current.rimExpected = !nat;
   }
   /** Each shot that names a look gets the look's lens (focused on the subject, the background blurred by the look's
    *  amount for the shot's size), unless the shot or its camera sets a lens of its own. */
   function shots(list) {
     return list.map(shot => {
-      if (!shot.look || shot.lens) return shot;
+      if ((shot.look === undefined ? !defaultLook : !shot.look) || shot.lens) return shot;
       const cam = shot.cam, F = new T.Vector3();
       return {
         ...shot, lookOf: shot,
@@ -816,7 +1078,7 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch() } 
     return { group, light, glow: box, halo: disc, set(level) { light.intensity = intensity * level; box.visible = level > .001 || !!dark; mat.color.copy(dark ?? lit).lerp(lit, Math.min(1, level)); if (disc) { disc.visible = level > .001; disc.material.opacity = Math.min(1, level); } } };
   }
 
-  const rigApi = { apply, off, frame, shots, practical, prepare, current, fill, rim, bounce, sky, mute, shade: SU, LOOKS, enabled };
+  const rigApi = { apply, off, frame, shots, practical, prepare, current, fill, rim, bounce, sky, mute, shade: SU, LOOKS, enabled, default: defaultLook, keeps };
   if (install) {
     const before = stage.onFrame; stage.onFrame = (t, shot, cam) => { before?.(t, shot, cam); frame(t, shot, cam); };
     // L on a film page or a Theater bundle: every look off, and on again, at the moment on screen (a before and after
@@ -883,10 +1145,15 @@ export function createLookProbe({ stage, rig, cast = [], render }) {
     // The face's paint: the same frame under one flat light from the lens (close shots: the cheeks are judged there).
     // Two rectangles either side of a nose compare a white beard with bare skin; the paint is divided out with this.
     if (unrimmed && rig.current.on && rig.current.size === 'close') { rig.mute.model = true; try { draw(); flat = grab().small; } finally { rig.mute.model = false; } }
+    // The key's shadow as a shape: the same frame drawn first without the key's shadows (close and medium shots), so the
+    // outline of the shadow on the face can be read whatever the face is painted like (shadow-teeth)
+    let unshadowed = null; const keyShadow = stage.sun?.shadow;
+    if (render && keyShadow && 'intensity' in keyShadow && (rig?.current.size ?? 'medium') !== 'wide' && (rig?.current.look?.key?.shadow ?? 1) >= .8) { /* a key whose shadows are faint (an overcast or a night sky) has no shadow edge to judge */ const was = keyShadow.intensity; keyShadow.intensity = 0; if (rig?.mute) rig.mute.shadow = true; try { draw(); unshadowed = grab().px; } finally { keyShadow.intensity = was; if (rig?.mute) rig.mute.shadow = false; } }
     draw();
     const { px, small } = grab();
     const L = rig?.current.look;
     const out = { t, look: rig?.current.name ?? null, size: rig?.current.size ?? 'medium', night: !!L?.night, backlit: !!L?.backlit, figureMax: L?.figure ?? null, frame: frameStats(px, W, H, { step: 3 }) };
+    if (rig?.current.on) Object.assign(out, { needsSource: !!rig.current.needsSource, sourceBehind: !!rig.current.sourceBehind, rimExpected: rig.current.rimExpected !== false, time: L?.own ? 'own light' : L?.time ?? null });
     const actors = (subject ? [].concat(subject) : rig?.current.actors?.length ? rig.current.actors : cast).filter(o => o?.isObject3D && o.visible);
     if (!actors.length) { out.problems = judgeLook(out); return out; }
 
@@ -931,6 +1198,12 @@ export function createLookProbe({ stage, rig, cast = [], render }) {
       const { cx, cy, half } = best, rect = { x: cx - half * .8, y: cy - half * .75, w: half * 1.6, h: half * 1.6 };
       out.face = { ...frameStats(small, MW, MH, { rect, mask }), who: best.who, px: Math.round(half * 2 * sx) };
       headHalf = half;
+      if (unshadowed) { // where the frame is under 0.85 of itself without the key's shadows: the shadow on the face, at the frame's own size
+        const fr = { x: Math.max(0, Math.floor(rect.x * sx)), y: Math.max(0, Math.floor(rect.y * sy)), w: Math.ceil(rect.w * sx), h: Math.ceil(rect.h * sy) }, sh = new Uint8Array(W * H);
+        const lm = (p, i) => (.2126 * p[i] + .7152 * p[i + 1] + .0722 * p[i + 2]) / 255;
+        for (let y = fr.y; y < Math.min(H, fr.y + fr.h); y++) for (let x = fr.x; x < Math.min(W, fr.x + fr.w); x++) { const i = (y * W + x) * 4, lit = lm(unshadowed, i); if (lit > .1 && lm(px, i) < lit * .85 && lit - lm(px, i) > .03) sh[y * W + x] = 1; }
+        out.teeth = edgeTeeth(sh, W, H, { rect: fr, radius: 2 });
+      }
       // the two cheeks of that face: the same plane, left and right of the nose, below the eyes
       const cheek = (x0, buf = small) => frameStats(buf, MW, MH, { rect: { x: x0, y: cy - half * .15, w: half * .6, h: half * .7 }, mask });
       const cl = cheek(cx - half * .78), cr = cheek(cx + half * .18);
@@ -990,6 +1263,7 @@ export function createLookProbe({ stage, rig, cast = [], render }) {
     // sharpness at a third of 1920 pixels: a texture's pixels survive it, the one-pixel noise of a few lens samples does not
     const cell = Math.max(1, Math.round(W / 640));
     if (nBg > W * H * .03) out.sharp = { subject: acutance(px, W, H, { mask: subj, cell }), background: acutance(px, W, H, { mask: bg, cell }) };
+    if (nBg > W * H * .03) { out.rough = roughness(px, W, H, { mask: bg, radius: 2 }); out.roughAt = frameStats(px, W, H, { mask: bg, step: 4 }).mean; } // of the far background: a blur has none (bg-rough); roughAt: how bright that background is
     out.problems = judgeLook(out);
     return out;
   };

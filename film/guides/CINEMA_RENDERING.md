@@ -33,6 +33,21 @@ Where the lens blurs a pixel by more than the gaps between N lens positions, the
 so strong background blur reads as blur, not as N ghost copies. Very fast motion (a sword cut crossing 100 px in one
 shutter) can still show steps at 16 samples: raise `samples` for that shot's render.
 
+### One render a frame (Theater Mode's Cinema and Ultra presets)
+
+Everything above leans on the average. A frame of one render has none, so the pieces the average smooths must be drawn
+smooth by themselves. Each is a setting that is off unless something turns it on; Theater Mode's presets do
+(`THEATER_MODE.md`, "One render a frame"), an export does not, and an export frame is the same pixels with this code as
+without it (`outputs/skill-tests/cinematic-look/round-04/DELIVERY.md`).
+
+| Setting | What it draws | Notes |
+| --- | --- | --- |
+| `settings.lensGather` | the depth of field as a gather blur. The picture goes to half size with each pixel's blur radius in its alpha (the four pixels under each one, weighted toward the blurred ones, so a pixel on the subject's outline is background); it is blurred there twice (a disc of up to 32 taps, then one 0.3 as wide of up to 16: 512 taps in effect, each bilinear); and it is laid back over the sharp picture where a pixel is out of focus. A tap counts only if its own blur reaches the pixel and it is on the pixel's side of the focus: the subject is not smeared outward and the background is not pulled over it. An out-of-focus pixel beside a sharp one stays sharp (it is the subject's anti-aliased edge). The lit air is added before the blur | the radius is the fill's own (`lensFill`, `farBlur`): a look's blur is the same amount, drawn smooth. `settings.gatherTaps: [32, 16]` (48 and 24, and 64 and 32, measured no smoother on the look test's close-up). What is in FRONT of the focus is blurred inside its own outline only: a foreground shoulder keeps a firm edge |
+| `settings.grainMax` | caps `settings.grain` | 0.004 is one step of an 8-bit display |
+| `softShadowKernel()` (an export of `cineRender.js`, called once before the first frame) | where a light's `shadow.radius` is negative: sixteen shadow taps on a fixed disc of that radius (texels) instead of three.js r186's five taps on a disc turned by noise at every pixel | a positive radius is drawn exactly as before. It replaces lines of three's `shadowmap_pars_fragment` chunk and returns false (changing nothing) if three no longer has them: `tests/cineLook.test.js` holds that |
+| `settings.shadowFit` | read by the look rig (`cineLook.js`): the key's shadow map covers `shadowBox()` blocks round the subject instead of the stage's 24 each way | `CINEMATIC_LOOK.md` section 8 |
+| `cine.still(poseAt, { seed, samples = 16, gather })` | the frame `render()` would draw with `samples` renders, a few at a time: `s.step(count)` draws up to `count` more and returns true when the frame is finished and on the canvas | Theater Mode refines a paused frame with it. Nothing else may be drawn with the renderer between two steps |
+
 ## Using it in a film
 
 - A film opts in with `createStage({ cine: true })`. Any film built on `claudeDirector.js` can be tried with it
@@ -53,7 +68,7 @@ shutter) can still show steps at 16 samples: raise `samples` for that shot's ren
 | --- | --- |
 | `?cine` / `?cine=off` | force the cinematic renderer on or off |
 | `?samples=N` | renders averaged per frame (default 16 for an export, 1 for the live preview) |
-| `?cine.<setting>=<number>` | override one setting, e.g. `cine.aoIntensity=0`, `cine.grain=0`, `cine.debugAO=1` (shows the AO buffer) |
+| `?cine.<setting>=<number>` | override one setting, e.g. `cine.aoIntensity=0`, `cine.grain=0`, `cine.debugAO=1` (shows the AO buffer), `cine.lensGather=1` (the gather blur on a page that is not Theater Mode) |
 
 `node scripts/render-film.mjs --movie=test-reel --query=cine=off` renders to `outputs/cinema-lab/test-reel--cine=off/`, so a
 before-and-after pair never overwrites itself. `node film/scripts/probe-film.mjs <page> "<query>" <t1,t2> <outDir>` saves a

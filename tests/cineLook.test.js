@@ -6,8 +6,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { LOOKS, createLookRig, lightDirection, lookLens, shotSize, withLook, mixLooks, softenMetals, lookShade, lookBox, edgeBand, skinTone } from '../src/cinema/cineLook.js';
-import { frameStats, sharpness, acutance, rimStats, separation, offShare, deltaE, judgeLook } from '../src/cinema/cineLookMetrics.js';
+import { LOOKS, createLookRig, lightDirection, lookLens, shotSize, withLook, mixLooks, softenMetals, lookShade, lookBox, edgeBand, skinTone, shadowBox, naturalLight, aroundSubject, sourceBehind, NATURAL_TIMES, LOOK_ASSUMES } from '../src/cinema/cineLook.js';
+import { frameStats, sharpness, acutance, rimStats, separation, offShare, deltaE, judgeLook, roughness, edgeTeeth } from '../src/cinema/cineLookMetrics.js';
+import { softShadowKernel } from '../src/cinema/cineRender.js';
 import { apertureRadius, blurDiameterPx } from '../src/cinema/cineLens.js';
 
 const DEG = 180 / Math.PI;
@@ -37,6 +38,9 @@ const lumaOf = hex => { const n = parseInt(hex.slice(1), 16); return (.2126 * (n
 /** A light's height above the horizon as seen from the subject, in degrees. */
 const elevation = (subject, lightPos) => { const d = new T.Vector3().subVectors(lightPos, subject); return Math.asin(d.y / d.length()) * DEG; };
 const noEnv = look => withLook(look, { env: 0 });
+/** The looks that stage a light of their own (a rim behind the shoulder, an edge on the outline). `natural` stages none: it
+ *  films the light of the scene, and has an edge only where a declared source stands behind the subject (its tests are at the end). */
+const STAGED = Object.keys(LOOKS).filter(n => !LOOKS[n].natural);
 /** The angle at the subject, seen from above, between the way to the camera and the way to a light: 0° the light is
  *  at the lens, 180° it is straight behind the subject. Signed: positive on the camera's right. */
 function roundFromLens(camera, subject, lightPos) {
@@ -55,7 +59,7 @@ const CAMERAS = Array.from({ length: 24 }, (_, i) => { const a = i * 15 / DEG, r
 const SUBJECT = new T.Vector3(3, 4.7, -2);
 
 test('the rim light stands behind and to the side of the subject for every camera position, every look', () => {
-  for (const name of Object.keys(LOOKS)) for (const cam of CAMERAS) {
+  for (const name of STAGED) for (const cam of CAMERAS) {
     const stage = fakeStage(), rig = createLookRig(stage, { install: false });
     stage.camera.position.copy(cam);
     rig.apply(noEnv(LOOKS[name]), { subject: SUBJECT });
@@ -600,7 +604,7 @@ test('the rim is a band on the outline: 8-10% of a head wide, nothing in the mid
   assert.ok(shader.vertexShader.includes('attribute vec3 lookBox;') && shader.vertexShader.includes('vLookBox = vec4(lookBox'), 'and reads where a vertex is in its part’s box');
   // every look: the lamp is weak (a lamp lights whole planes: 1.0-1.6 flooded a helmet's side over 40% of the head), the
   // band is 9% of a head, the plane term is at most half of what it was
-  for (const name of Object.keys(LOOKS)) {
+  for (const name of STAGED) {
     const stage = fakeStage(), rig = createLookRig(stage, { install: false }); stage.camera.position.set(3, 4.5, 6);
     rig.apply(noEnv(LOOKS[name]), { subject: SUBJECT });
     assert.ok(LOOKS[name].rim.intensity <= .4, `${name}: the rim lamp is ${LOOKS[name].rim.intensity} (at most 0.4)`);
@@ -860,4 +864,300 @@ test('a pale face and a ruddy one are brought toward the same cheek: each figure
   const apart = (tone(PALE) * gp) / (tone(RUDDY) * gr), was = tone(PALE) / tone(RUDDY);
   assert.ok(was > 2 && apart < 1.35 && apart >= 1, `pale to ruddy ${was.toFixed(2)} as painted, ${apart.toFixed(2)} as lit (each keeps its tone: the pale one stays the paler)`);
   assert.ok(gp / fp >= .7 && gr / fr <= 1.35, 'within 0.7 to 1.35 of the gain without it');
+});
+
+// ------------------------------------------------------------------ round 04: a frame drawn with one render (Theater Mode)
+// The user on Theater Mode's close-up, 2026-11-26: "background is like look through a semi transparent glass, not smooth
+// at all. People's look is quite rough and has a lot of small triangular spike patterns." Two measures name the two
+// faults (roughness, edgeTeeth); the shadow map is fitted to the shot (shadowBox, settings.shadowFit); the shadow
+// filter loses its per-pixel turn (softShadowKernel). Expected values are worked here by hand.
+/** A grey picture (RGBA, 8-bit) from a function of (x, y) giving 0-255. */
+const greyFrame = (w, h, f) => { const px = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = Math.round(f(x, y)), i = (y * w + x) * 4; px[i] = px[i + 1] = px[i + 2] = v; px[i + 3] = 255; } return px; };
+
+test('roughness: a blur scores nothing, a pattern of a few pixels scores its amplitude', () => {
+  const W = 40, H = 30;
+  assert.equal(roughness(greyFrame(W, H, () => 128), W, H), 0, 'a flat region');
+  // an even ramp: every box of 5 x 5 is centred on its own middle value, so nothing is left over
+  assert.equal(roughness(greyFrame(W, H, (x, y) => 60 + 3 * x + 2 * y), W, H), 0, 'an even ramp (a soft blur seen close)');
+  // a checkerboard of 128 +- 20. Round a pixel, a box of 5 x 5 holds 13 of its own colour and 12 of the other: its mean
+  // is 128 +- 20/25, so the pixel stands 20 * 24/25 = 19.2 off it; over the region's mean of 128: 19.2 / 128 = 0.15.
+  // With a box of 3 x 3 (5 of its own, 4 of the other): 20 * 8/9 = 17.78, over 128: 0.1389
+  const checker = greyFrame(W, H, (x, y) => (x + y) % 2 ? 148 : 108);
+  assert.equal(roughness(checker, W, H, { radius: 2 }), .15);
+  assert.equal(roughness(checker, W, H, { radius: 1 }), .1389);
+  // only pixels whose whole box lies in the mask count: with the left half masked off, the right half scores the same
+  const mask = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = 20; x < W; x++) mask[y * W + x] = 1;
+  assert.equal(roughness(checker, W, H, { mask, radius: 2 }), .15);
+  // a pattern is found under a gradient: the ramp alone is 0, the ramp with +-6 on every third column is not.
+  // (not worked to a value here: a bound. It must be well over the limit a blur is held to, 0.0045)
+  const grid = greyFrame(W, H, (x, y) => 100 + x + (x % 3 ? 0 : 6));
+  assert.ok(roughness(grid, W, H) > .015, `a grid of 6 levels on a ramp scores ${roughness(grid, W, H)}`);
+});
+
+test('the look check names tonight’s background and passes the reference’s', () => {
+  const frame = { mean: .4, contrast: .5, black: 0, white: 0, colourfulness: .3, warm: .4, cool: .4, hues: 6, coloured: .8 };
+  const kinds = m => judgeLook({ frame, size: 'close', ...m }).map(p => p.kind);
+  // measured on pictures, 1280 wide (outputs/skill-tests/cinematic-look/round-04): the bundle's one-render close-up at
+  // 5.0 s as the user saw it 0.0177, the reference's blurred background at 0:02 0.0030-0.0034
+  assert.ok(kinds({ rough: .0177 }).includes('bg-rough'), 'the frame the user called "semi transparent glass"');
+  assert.ok(kinds({ rough: .0051 }).includes('bg-rough'), 'the smoothest of that night’s one-render close-ups (against the fire), by the probe');
+  assert.ok(!kinds({ rough: .0032 }).includes('bg-rough'), 'the roughest of the same six close-ups drawn with the gather blur');
+  assert.ok(!kinds({ rough: .0034 }).includes('bg-rough'), 'the reference');
+  assert.ok(!judgeLook({ frame, size: 'medium', rough: .0177 }).some(p => p.kind === 'bg-rough'), 'a medium shot’s background is blurred by 4-5 pixels: its detail is not judged as noise');
+  assert.ok(kinds({ teeth: { value: .6, flips: 120, outline: 200 } }).includes('shadow-teeth'), 'a ragged shadow edge on a face');
+  assert.ok(!kinds({ teeth: { value: .05, flips: 10, outline: 200 } }).includes('shadow-teeth'), 'a clean one');
+  assert.ok(!kinds({ teeth: { value: .9, flips: 18, outline: 20 } }).includes('shadow-teeth'), 'a shadow of a few pixels is not judged');
+});
+
+test('edgeTeeth: a straight edge at any angle scores 0, a comb of spikes scores the pixels a majority filter flips', () => {
+  const W = 44, H = 20, rect = { x: 2, y: 2, w: 40, h: 16 };
+  const shape = f => { const m = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (f(x, y)) m[y * W + x] = 1; return m; };
+  // a level edge: of the 9 pixels round an edge pixel 6 are inside, round the pixel above it 3: neither flips
+  assert.deepEqual(edgeTeeth(shape((x, y) => y >= 10), W, H, { rect, radius: 1 }), { value: 0, flips: 0, outline: 40 });
+  // an edge at 45 degrees (x + y <= 30): round a pixel on it, 6 of 9 are inside (those with dx + dy <= 0); round the
+  // pixel just outside, 3 of 9 (dx + dy <= -1): neither flips. With a box of 5 x 5: 15 and 10 of 25
+  assert.equal(edgeTeeth(shape((x, y) => x + y <= 30), W, H, { rect, radius: 1 }).flips, 0);
+  assert.equal(edgeTeeth(shape((x, y) => x + y <= 30), W, H, { rect, radius: 2 }).flips, 0);
+  // a comb: the lower half (rows 10-19), with a spike one pixel wide and three high (rows 7-9) on every fourth column
+  // (x = 4, 8, ... 40: ten spikes). With a box of 3 x 3 (inside when 5 or more of 9 are):
+  //   a spike's top pixel (row 7) has 2 round it and its middle pixel (row 8) has 3: both flip to outside
+  //   its foot (row 9) has itself, the pixel above and the three below: 5, it stays
+  //   the two pixels beside its foot have the foot, the pixel above the foot and three below: 5, they flip to inside
+  // so 4 flips a spike, 40 in all. Outline pixels (inside, a 4-neighbour outside): the 3 of each spike (30) and the
+  // pixels of row 10 that are not under a spike (40 - 10 = 30): 60. 40 / 60 = 0.667
+  const comb = shape((x, y) => y >= 10 || (y >= 7 && x % 4 === 0 && x >= 4 && x <= 40));
+  assert.deepEqual(edgeTeeth(comb, W, H, { rect, radius: 1 }), { value: .667, flips: 40, outline: 60 });
+});
+
+test('shadowBox: the key’s shadow map covers what the shot shows of the subject, in steps', () => {
+  // the frame's height at the subject: 2 · distance · tan(fov / 2). pad 2, k 2, steps 5, 7, 10, 14, 19, 24
+  const tall = (fov, d) => 2 * d * Math.tan(fov / 2 / DEG);
+  assert.ok(Math.abs(tall(30, 2.6) - 1.393) < .001);
+  assert.equal(shadowBox(tall(30, 2.6)), 5, 'the test’s close-up: 2 + 2 x 1.39 = 4.8 blocks');
+  assert.equal(shadowBox(tall(36, 5.6)), 10, 'its medium: 2 + 2 x 3.64 = 9.3');
+  assert.equal(shadowBox(tall(40, 8.5)), 19, 'a wide: 2 + 2 x 6.19 = 14.4');
+  assert.equal(shadowBox(12), 24, 'wider still: the stage’s own 24 blocks');
+  assert.equal(shadowBox(1.5), shadowBox(1.4), 'a lens that moves in a little does not rescale the map');
+  // a face half a block wide on a 2048 map: 0.5 / (48 / 2048) = 21 texels with the stage's box, 0.5 / (10 / 2048) = 102 fitted
+  assert.equal(Math.round(.5 / (2 * 24 / 2048)), 21); assert.equal(Math.round(.5 / (2 * shadowBox(1.39) / 2048)), 102);
+});
+
+test('settings.shadowFit fits the key’s shadow map to the shot; without it (an export) the stage’s map is left alone', () => {
+  const make = fit => {
+    const stage = fakeStage(), cine = stage.cineRenderer = fakeCine(); if (fit) cine.settings.shadowFit = fit;
+    const sh = stage.sun.shadow; Object.assign(sh.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 140 }); sh.camera.updateProjectionMatrix();
+    sh.mapSize.set(2048, 2048); sh.bias = -.0004; sh.normalBias = .03; // as claudeStage.js makes it in Theater Mode
+    const rig = createLookRig(stage, { install: false }); stage.camera.fov = 30; stage.camera.position.set(-2, 4.6, 3.3); stage.camera.updateProjectionMatrix();
+    return { stage, rig, sh };
+  };
+  const SUB = new T.Vector3(-1.45, 4.63, .7); // 2.66 blocks from the lens: the frame is 1.43 blocks tall there
+  // an export: nothing of the shadow changes
+  const plain = make(null); plain.rig.apply(noEnv(LOOKS.goldenHour), { subject: SUB });
+  assert.deepEqual([plain.sh.camera.right, plain.sh.bias, plain.sh.normalBias, plain.sh.radius], [24, -.0004, .03, 1]);
+  // Theater Mode's presets
+  const { stage, rig, sh } = make({ kernel: true }); rig.apply(noEnv(LOOKS.goldenHour), { subject: SUB });
+  assert.deepEqual([sh.camera.left, sh.camera.right, sh.camera.top, sh.camera.bottom], [-5, 5, 5, -5]);
+  const texel = 10 / 2048; // 4.9 mm
+  // the filter: 5 mm of softness is 1.02 texels; negative, so softShadowKernel's sixteen fixed taps draw it
+  assert.ok(Math.abs(sh.radius + .005 / texel) < 1e-9, `radius ${sh.radius}`);
+  // depth bias: (1 + radius) texels of the 139 blocks the map's depth spans, against the stage's 0.0004 x 139 = 5.6 cm
+  assert.ok(Math.abs(-sh.bias * 139 - 2.024 * texel) < 1e-6 && -sh.bias * 139 < .012, `${(-sh.bias * 139 * 1000).toFixed(1)} mm of depth bias`);
+  assert.ok(sh.normalBias < .008, `${(sh.normalBias * 1000).toFixed(1)} mm along the normal (the stage: 30)`);
+  // the map's texels stay on the same points of the world: the point the light aims at lies on a texel corner
+  const kd = new T.Vector3().subVectors(stage.sun.position, stage.sun.target.position).normalize(), x = new T.Vector3(0, 1, 0).cross(kd).normalize(), y = new T.Vector3().crossVectors(kd, x);
+  for (const axis of [x, y]) { const u = stage.sun.target.position.dot(axis) / texel; assert.ok(Math.abs(u - Math.round(u)) < 1e-6, `the target is ${u} texels along the light's axis`); }
+  assert.ok(stage.sun.target.position.distanceTo(SUB) < texel, 'moved by under a texel');
+  // a subject that sways by a third of a texel does not move the map
+  // a subject that sways by a few tenths of a millimetre leaves the map where it is, or steps it by whole texels
+  const at = stage.sun.target.position.clone(); rig.apply(noEnv(LOOKS.goldenHour), { subject: SUB.clone().add(new T.Vector3(.0003, 0, .0003)) });
+  const moved = stage.sun.target.position.distanceTo(at) / texel;
+  assert.ok(moved < .05 || (moved > .95 && moved < 1.46), `the map moved ${moved.toFixed(3)} texels`);
+  // a shot without a look gets the stage's map back
+  rig.off();
+  assert.deepEqual([sh.camera.right, sh.bias, sh.normalBias, sh.radius], [24, -.0004, .03, 1]);
+});
+
+test('softShadowKernel: a negative shadow radius is drawn with sixteen fixed taps, a positive one as three.js draws it', () => {
+  const stock = T.ShaderChunk.shadowmap_pars_fragment;
+  try {
+    assert.equal(softShadowKernel(), true, 'three.js still has the filter this replaces');
+    const now = T.ShaderChunk.shadowmap_pars_fragment;
+    assert.ok(now.includes('if ( shadowRadius < 0.0 )') && now.includes('vogelDiskSample( cineK, 16, 0.0 )'), 'the fixed disc: no per-pixel turn (phi is 0)');
+    assert.ok(now.includes('vogelDiskSample( 4, 5, phi )'), 'three’s own five turned taps are still there for a positive radius');
+    softShadowKernel(); assert.equal(T.ShaderChunk.shadowmap_pars_fragment, now, 'calling it again changes nothing');
+  } finally { T.ShaderChunk.shadowmap_pars_fragment = stock; }
+});
+
+// ------------------------------------------------------------------ round 04, part 2: natural, the default look
+// The user, 2026-11-26: "blueNight assumed lighting coming from the back, but if the story is just night without lighting
+// coming from the back, it creates a glow around people's outline which looks weird because there is no light source
+// around. Shouldn't there be a default mode ... [that] works for all kinds of settings?" natural films the scene's own
+// light: these tests hold that it adds no light the scene does not declare.
+const LENS = [0, 4.6, 6], WHO = [0, 4.6, 0]; // the lens 6 blocks south of the subject, level with it
+
+test('aroundSubject is the opposite of lightDirection: where a light stands round the subject as the lens sees it', () => {
+  for (const [az, el, side] of [[30, 20, 1], [80, 10, -1], [140, 35, 1], [175, 5, -1]]) {
+    const r = aroundSubject(LENS, WHO, lightDirection(LENS, WHO, az, el, side));
+    assert.ok(Math.abs(r.az - az) < 1e-6 && Math.abs(r.el - el) < 1e-6 && r.side === side, `${az} / ${el} / ${side} came back as ${r.az} / ${r.el} / ${r.side}`);
+  }
+  // worked by hand: the lens is at +z of the subject; a light due west (-x) is 90 degrees round, on the lens's left
+  const west = aroundSubject(LENS, WHO, [-1, 0, 0]); assert.ok(Math.abs(west.az - 90) < 1e-9); assert.equal(west.side, -1);
+  // a light straight behind the subject (-z) is 180 round; one 45 degrees up toward the lens is 0 round, 45 high
+  assert.ok(Math.abs(aroundSubject(LENS, WHO, [0, 0, -1]).az - 180) < 1e-9);
+  const up = aroundSubject(LENS, WHO, [0, Math.SQRT1_2, Math.SQRT1_2]); assert.ok(Math.abs(up.az) < 1e-6 && Math.abs(up.el - 45) < 1e-9);
+});
+
+test('a plain night has no light from behind and no edge on the outline; the rig draws none', () => {
+  const n = naturalLight({ time: 'night' }, LENS, WHO);
+  assert.ok(n.keyDir[1] > .92, 'the night sky lights from overhead');
+  assert.equal(n.edged, false); assert.equal(n.motivated, false); assert.equal(n.behind.length, 0);
+  assert.equal(n.look.rim.intensity, 0); assert.equal(n.look.rim.edge, 0); assert.equal(n.look.key.edge, 0);
+  // through the rig, for lenses all round the subject: the rim lamp is dark, the figures' shader adds no band, and the
+  // key stands above the subject, never behind it
+  for (const cam of CAMERAS.slice(0, 12)) {
+    const stage = fakeStage(), rig = createLookRig(stage, { install: false }); stage.camera.position.copy(cam); stage.camera.lookAt(SUBJECT); stage.camera.updateMatrixWorld();
+    const shot = { at: 0, name: 'night', cam: () => ({ pos: cam.clone(), look: SUBJECT.clone(), fov: 36 }), look: { name: 'natural', time: 'night', subject: SUBJECT, env: 0 } };
+    rig.frame(0, shot, shot.cam());
+    assert.equal(rig.rim.intensity, 0, 'no rim lamp'); assert.equal(rig.shade.lookRimK.value, 0, 'no band on the outline'); assert.equal(rig.bounce.intensity, 0);
+    const toKey = stage.sun.position.clone().sub(SUBJECT).normalize();
+    assert.ok(toKey.y > .92, 'the key is the sky overhead');
+    // a light from straight overhead has no side: nothing darkens one side of a figure against the other (a ramp there
+    // halved a torch's light on the face it lit, round 04)
+    assert.equal(rig.shade.lookRampG.value, 0, 'no side is shaded under a sky overhead');
+    assert.equal(rig.current.rimExpected, false, 'natural is never asked for an edge'); assert.equal(rig.current.sourceBehind, false); assert.equal(rig.current.needsSource, true);
+    assert.equal(rig.current.name, 'natural');
+  }
+});
+
+test('a torch lights its own side from where it stands; an edge appears only once it is behind the subject, on its side', () => {
+  const torch = at => ({ at, kind: 'fire', color: '#ffa040', intensity: 8 });
+  // 2 blocks west of the subject and level: 90 degrees round on the lens's left. Its light there: 8 candela / 2 squared = 2
+  const side = naturalLight({ time: 'night', sources: [torch([-2, 4.6, 0])] }, LENS, WHO);
+  assert.ok(Math.abs(side.look.rim.az - 90) < 1e-6 && side.rimSide === -1 && Math.abs(side.look.rim.intensity - 2) < 1e-9 && side.look.rim.from === 2);
+  assert.equal(side.look.rim.color, '#ffa040'); assert.equal(side.look.rim.edge, 0, 'beside the subject: it lights that side, there is no band');
+  assert.equal(side.edged, false); assert.equal(side.motivated, true);
+  // 2 blocks behind-left: (-1.414, 0, -1.414) is 135 degrees round. The edge: smoothstep((135 - 100) / 50 = 0.7) = 0.784, half of it: 0.392
+  // (the user, 2026-11-27: a band on the outline read as "a weird glow and outline": natural draws none unless the shot says edge: true)
+  const plain = naturalLight({ time: 'night', sources: [torch([-Math.SQRT2, 4.6, -Math.SQRT2])] }, LENS, WHO);
+  assert.equal(plain.look.rim.edge, 0, 'no band unless the shot asks'); assert.equal(plain.edged, false); assert.equal(plain.motivated, true);
+  const back = naturalLight({ time: 'night', edge: true, sources: [torch([-Math.SQRT2, 4.6, -Math.SQRT2])] }, LENS, WHO);
+  assert.ok(Math.abs(back.look.rim.az - 135) < 1e-6 && back.rimSide === -1);
+  assert.ok(Math.abs(back.look.rim.edge - .5 * (.7 * .7 * (3 - 1.4))) < 1e-9, `edge ${back.look.rim.edge}`); assert.equal(back.edged, true);
+  // the same torch on the right of the lens gives its edge on the right
+  assert.equal(naturalLight({ time: 'night', sources: [torch([Math.SQRT2, 4.6, -Math.SQRT2])] }, LENS, WHO).rimSide, 1);
+  // through the rig: the lamp stands where the torch is, with the torch's own strength, and the band is in its colour
+  const stage = fakeStage(), rig = createLookRig(stage, { install: false }); stage.camera.position.set(...LENS); stage.camera.lookAt(new T.Vector3(...WHO)); stage.camera.updateMatrixWorld();
+  const shot = { at: 0, name: 'torch', cam: () => ({ pos: new T.Vector3(...LENS), look: new T.Vector3(...WHO), fov: 36 }), look: { name: 'natural', time: 'night', edge: true, subject: new T.Vector3(...WHO), sources: [torch([-Math.SQRT2, 4.6, -Math.SQRT2])], env: 0 } };
+  rig.frame(0, shot, shot.cam());
+  assert.ok(rig.rim.position.distanceTo(new T.Vector3(-Math.SQRT2, 4.6, -Math.SQRT2)) < 1e-6, 'the lamp is at the torch');
+  assert.ok(Math.abs(rig.rim.intensity - 8) < 1e-6, `${rig.rim.intensity} candela`);
+  assert.ok(rig.shade.lookRimK.value > .35 && rig.shade.lookRimXZ.value.x < 0, 'the band, toward the torch');
+  assert.equal('#' + rig.shade.lookRimColor.value.getHexString(), '#ffa040'); assert.equal(rig.current.sourceBehind, true);
+  // the probe's frame "without the rim" keeps the torch's light (it is the scene's) and takes the band away
+  rig.mute.rim = true; rig.frame(0, shot, shot.cam()); assert.ok(Math.abs(rig.rim.intensity - 8) < 1e-6 && rig.shade.lookRimK.value === 0); rig.mute.rim = false;
+  // a torch that is out is no source
+  assert.equal(naturalLight({ time: 'night', sources: [{ ...torch([-2, 4.6, 0]), intensity: 0 }] }, LENS, WHO).lamps.length, 0);
+});
+
+test('the sun where the set has it: in front it models the face and edges nothing; behind, its colour edges the outline', () => {
+  const front = naturalLight({ time: 'day' }, LENS, WHO);
+  assert.ok(front.key.az < 100 && front.look.key.edge === 0 && !front.edged);
+  // the set's sun behind the subject and 30 degrees up: (0, 0.5, -0.866) is 180 round
+  const unasked = naturalLight({ time: 'day', sun: [0, .5, -.866] }, LENS, WHO);
+  assert.ok(unasked.look.key.edge === 0 && !unasked.edged && unasked.motivated, 'the sun behind the subject: no band unless asked');
+  const back = naturalLight({ time: 'day', edge: true, sun: [0, .5, -.866] }, LENS, WHO);
+  assert.ok(Math.abs(back.key.az - 180) < 1e-6 && back.edged && back.motivated && Math.abs(back.look.key.edge - .7) < 1e-9, 'a full edge: 0.25 + 0.45');
+  assert.ok(Math.abs(back.look.fill.intensity - 2 * front.look.fill.intensity) < 1e-9, 'the face is in the shade of the sun: twice the fill');
+  // a moon is a declared source that takes the place of the night sky
+  const moon = naturalLight({ time: 'night', edge: true, sources: [{ kind: 'moon', dir: [.3, .5, -.8] }] }, LENS, WHO);
+  assert.ok(moon.key.az > 150 && moon.edged && moon.look.key.color === '#c4d0f4');
+  // every time of day gives a whole look: its key no brighter than the day's, its ambient its own sky's colours
+  for (const [time, K] of Object.entries(NATURAL_TIMES)) {
+    const L = naturalLight({ time }, LENS, WHO).look;
+    assert.equal(L.time, time); assert.ok(L.key.intensity <= NATURAL_TIMES.day.sun.intensity && L.blur.close >= 40 && L.exposure > .7 && L.exposure < 1.3, time);
+    assert.deepEqual(L.ambient, K.ambient); assert.ok(L.bloom.threshold >= 1, `${time}: bloom only on what gives light`);
+  }
+  assert.throws(() => naturalLight({ time: 'teatime' }, LENS, WHO), /no time/);
+});
+
+test('natural is the default by choice: a rig made with it lights a shot that names no look; a rig made without leaves it alone', () => {
+  const shot = { at: 0, name: 'plain', cam: () => ({ pos: new T.Vector3(...LENS), look: new T.Vector3(...WHO), fov: 36 }) };
+  const plain = fakeStage(), rigA = createLookRig(plain, { install: false }); plain.camera.position.set(...LENS);
+  rigA.frame(0, shot, shot.cam()); assert.equal(rigA.current.on, false, 'as it always was: the film lights the shot itself');
+  assert.equal(rigA.shots([shot])[0], shot, 'and no lens from the rig');
+  const st = fakeStage(), rigB = createLookRig(st, { install: false, default: { name: 'natural', time: 'dusk', env: 0 } }); st.camera.position.set(...LENS);
+  rigB.frame(0, shot, shot.cam()); assert.equal(rigB.current.name, 'natural'); assert.equal(rigB.current.look.time, 'dusk');
+  const lens = rigB.shots([shot])[0].cam(0, 0).lens; assert.ok(lens && lens.fstop > 0, 'the default look brings its lens');
+  // a shot opts out with look: false, and a look the shot names itself wins
+  rigB.frame(0, { ...shot, look: false }, shot.cam()); assert.equal(rigB.current.on, false);
+  rigB.frame(0, { ...shot, look: { name: 'goldenHour', subject: new T.Vector3(...WHO), env: 0 } }, shot.cam()); assert.equal(rigB.current.name, 'goldenHour');
+  // a function gives each scene its own setting
+  const rigC = createLookRig(fakeStage(), { install: false, default: s => ({ name: 'natural', time: s.scene === 'cellar' ? 'interior' : 'day', env: 0 }) });
+  rigC.frame(0, { ...shot, scene: 'cellar' }, shot.cam()); assert.equal(rigC.current.look.time, 'interior');
+});
+
+test('the check names a rim with nothing to give it, and passes the same shot with a lamp declared or under natural', () => {
+  const frame = { mean: .25, contrast: .5, black: .02, white: 0, colourfulness: .2, warm: .4, cool: .4, hues: 5, coloured: .8, p50: .12 };
+  const kinds = m => judgeLook({ frame, size: 'medium', night: true, ...m }).map(p => p.kind);
+  const glow = { gain: .3, share: .5 }; // what the edge of blueNight adds on the outline
+  // the user's case: a plain night under blueNight, no lamp behind the figures
+  assert.ok(kinds({ needsSource: true, sourceBehind: false, rimLight: glow }).includes('unmotivated-rim'));
+  // the same look with the lamp behind the figures declared
+  assert.ok(!kinds({ needsSource: true, sourceBehind: true, rimLight: glow }).includes('unmotivated-rim'));
+  // the same night under natural: no edge is drawn, none is asked for
+  const plain = kinds({ needsSource: true, sourceBehind: false, rimExpected: false, rimLight: { gain: 0, share: 0 } });
+  assert.ok(!plain.includes('unmotivated-rim') && !plain.includes('no-rim'), plain.join(','));
+  // the pale edge of sky light of a day look needs no declared source
+  assert.ok(!kinds({ needsSource: false, sourceBehind: false, rimLight: glow }).includes('unmotivated-rim'));
+  // and which looks ask: the ones that stage a light behind the figures
+  assert.deepEqual(Object.keys(LOOK_ASSUMES).filter(n => LOOK_ASSUMES[n].behind).sort(), ['backlitFire', 'blueNight', 'duskSmoke', 'natural']);
+  assert.deepEqual(Object.keys(LOOK_ASSUMES).sort(), Object.keys(LOOKS).sort(), 'every look says what it assumes');
+  // sourceBehind: a lamp behind the subject counts, one in front of it does not, one that is out does not
+  const at = z => ({ sources: [{ at: [0, 4.6, z], kind: 'lamp', intensity: 6 }] });
+  assert.equal(sourceBehind(at(-3), LENS, WHO), true); assert.equal(sourceBehind(at(3), LENS, WHO), false);
+  assert.equal(sourceBehind({ sources: [{ at: [0, 4.6, -3], kind: 'lamp', intensity: 0 }] }, LENS, WHO), false); assert.equal(sourceBehind({}, LENS, WHO), false);
+});
+
+test('natural keeps a film’s own light: a shot that names no time of day is lit by what the film put on the stage', () => {
+  // the film's own setup, as its light() leaves the stage (claudeStage.js applyLook): a sun from the south-west, its
+  // colour and strength, the sky's ambient light, the haze, the exposure
+  const filmLight = stage => {
+    stage.sun.position.set(-31.5, 54.6, 31.5); stage.sun.target.position.set(0, 3, 0); stage.sun.color.set('#fff0d8'); stage.sun.intensity = 2.9;
+    stage.hemi.color.set('#d8e6f6'); stage.hemi.groundColor.set('#8a8a6a'); stage.hemi.intensity = 1.5;
+    stage.scene.fog.color.set('#d4dde4'); stage.scene.fog.near = 30; stage.scene.fog.far = 120; stage.renderer.toneMappingExposure = 1.0;
+  };
+  const seen = stage => JSON.stringify([stage.sun.color.getHexString(), stage.sun.intensity, stage.sun.position.clone().sub(stage.sun.target.position).normalize().toArray().map(v => +v.toFixed(6)),
+    stage.hemi.color.getHexString(), stage.hemi.groundColor.getHexString(), stage.hemi.intensity, stage.scene.fog.color.getHexString(), stage.scene.fog.near, stage.scene.fog.far, stage.renderer.toneMappingExposure]);
+  const stage = fakeStage(), cine = stage.cineRenderer = fakeCine(), rig = createLookRig(stage, { install: false, default: 'natural' }); stage.camera.position.set(...LENS);
+  const shot = { at: 0, name: 'plain', cam: () => ({ pos: new T.Vector3(...LENS), look: new T.Vector3(...WHO), fov: 36 }) };
+  filmLight(stage); const before = seen(stage), grade = JSON.stringify([cine.bloom, cine.settings.saturation, cine.settings.contrast, cine.settings.shafts, cine.settings.sunAngle]);
+  assert.equal(rig.keeps(shot), true, 'the film’s light() must go on lighting this shot');
+  rig.frame(0, shot, shot.cam());
+  assert.equal(seen(stage), before, 'the sun’s place, colour and strength, the ambient light, the haze and the exposure are the film’s');
+  assert.equal(JSON.stringify([cine.bloom, cine.settings.saturation, cine.settings.contrast, cine.settings.shafts, cine.settings.sunAngle]), grade, 'and its bloom, grade, lit air and sun softness');
+  assert.equal(rig.sky.visible, false, 'the stage’s own sky is not replaced');
+  assert.equal(rig.current.name, 'natural'); assert.equal(rig.current.look.own, true);
+  // what natural adds: a weak fill near the lens in the stage's own colours (a tenth of the sun: 0.29), and the lens
+  const away = Math.max(9, 6 * 1.25);
+  assert.ok(Math.abs(rig.fill.intensity - .29 * away * away) < 1e-6, `fill ${rig.fill.intensity}`);
+  assert.equal('#' + rig.fill.color.getHexString(), '#' + new T.Color('#d8e6f6').lerp(new T.Color('#8a8a6a'), .4).getHexString());
+  assert.ok(rig.shots([shot])[0].cam(0, 0).lens.fstop > 0, 'the background goes soft');
+  assert.ok(cine.settings.lensTaps === 28 && cine.settings.lensFill === .95);
+  // nothing of the figures' own light is changed: no gain, no ramp, no shade tint, no cap, no band, no rim lamp
+  assert.equal(rig.shade.lookGainDef.value, 1); assert.equal(rig.shade.lookRampG.value, 0); assert.equal(rig.shade.lookRimK.value, 0); assert.equal(rig.rim.intensity, 0);
+  assert.deepEqual(rig.shade.lookShadeTint.value.toArray(), [1, 1, 1]); assert.equal(rig.shade.lookSpecCap.value, 1e6);
+  // a shot that asks for it gets each figure's exposure for its face (the film's light on the figures is then changed)
+  rig.frame(0, { ...shot, look: { name: 'natural', expose: true } }, shot.cam()); assert.ok(rig.shade.lookRampG.value > 0 && rig.shade.lookSpecCap.value < 1);
+  // a shot that names a time of day is lit by natural's own table, and the film's light() is not needed for it
+  assert.equal(rig.keeps({ ...shot, look: { name: 'natural', time: 'night' } }), false); assert.equal(rig.keeps({ ...shot, look: { name: 'goldenHour' } }), false);
+  // the film's sun behind the subject: its colour edges the outline, at 0.6 of what natural's own sun would draw (0.7 x 0.6)
+  assert.equal(naturalLight({}, LENS, WHO, { dir: [0, .5, -.866], color: '#fff0d8', intensity: 2.9, ambient: { sky: '#d8e6f6', ground: '#8a8a6a', intensity: 1.5 } }).look.key.edge, 0, 'the own sun of a film behind the subject: no band unless asked');
+  const back = naturalLight({ edge: true }, LENS, WHO, { dir: [0, .5, -.866], color: '#fff0d8', intensity: 2.9, ambient: { sky: '#d8e6f6', ground: '#8a8a6a', intensity: 1.5 } });
+  assert.ok(Math.abs(back.look.key.edge - .42) < 1e-9 && back.look.own === true && back.look.key.color === '#fff0d8' && back.look.key.intensity === 2.9);
+  // Theater Mode's fitted shadow map: the map is centred on the subject, and the light still comes from where the film put it
+  filmLight(stage); cine.settings.shadowFit = { kernel: true }; const dir = stage.sun.position.clone().sub(stage.sun.target.position).normalize();
+  rig.frame(0, shot, shot.cam());
+  assert.ok(stage.sun.target.position.distanceTo(new T.Vector3(...WHO)) < .03, 'the map’s middle is the subject');
+  assert.ok(stage.sun.position.clone().sub(stage.sun.target.position).normalize().distanceTo(dir) < 1e-6, 'the direction is the film’s');
+  assert.equal(stage.sun.shadow.camera.right, 10, 'a medium shot 3.9 blocks tall: 2 + 2 x 3.9 = 9.8, the 10-block step');
 });

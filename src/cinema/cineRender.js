@@ -13,6 +13,15 @@
 // After the average: bloom on the HDR picture, then exposure, ACES tone mapping (the same curve the films used
 // before), sRGB, a little chromatic aberration and film grain. With N = 1 it is a real-time preview of the same look.
 //
+// One render a frame (Theater Mode's presets) cannot average anything, so what the average gave is drawn another way,
+// each opted into with a setting (the export's 16 renders use none of them and draw as they always did):
+//   settings.lensGather  the depth of field as a gather blur at half size, in two passes (GATHER below), instead of the
+//                        few taps a render that is one of sixteen needs
+//   settings.grainMax    the most film grain a frame may carry (a look's grain is made for a 1080p video)
+//   settings.shadowFit   read by the look rig (cineLook.js): the key's shadow map fitted to the shot
+//   softShadowKernel()   the shadow filter: sixteen taps on a fixed disc where a light's shadow.radius is negative
+//   cine.still(...)      the same frame drawn again with the export's renders, a few at a time (a paused frame)
+//
 //   const cine = createCineRenderer({ renderer, scene, camera, sun, width, height, samples: 16 });
 //   cine.render(dt => { poseEverythingAt(t + dt); return { focus, fstop }; }, { seed: t });
 import * as T from 'three';
@@ -55,6 +64,128 @@ void main() {
   if (debugAO > 0.5) c = vec3(ao * 0.4);
   gl_FragColor = vec4(c * weight, 1.0);
 }`;
+
+// The depth of field of a frame drawn with one render or a few (settings.lensGather). The per-render fill above is 8-32
+// taps on a spiral over a radius of up to 37 pixels: one of sixteen renders can be that coarse, the only one cannot (the
+// background came out as 28 copies of itself, "like look through a semi transparent glass": the user, 2026-11-26).
+// Here the picture is taken to half size with each pixel's blur radius beside it (GATHER_PRE), blurred there twice
+// (GATHER_BLUR: a disc of up to 32 taps, then a disc 0.3 as wide of up to 16 that fills the gaps between the first's
+// taps: 512 taps in effect, each a bilinear read; 48 and 24, and 64 and 32, measured no smoother), and laid back over the sharp picture where a pixel is out of focus
+// (GATHER_MIX). A tap counts only if its own blur reaches the pixel and it lies on the pixel's side of the focus: the
+// sharp subject is not smeared outward into the background, and the background is not pulled over the subject. What is
+// in front of the focus is blurred inside its own outline only (its outline stays firm, as it did).
+const GATHER_COC = `
+uniform sampler2D tDepth;
+uniform float near, far, focus, blurScale, fillScale, farBlur;
+float viewDepth(float d) { float z = d * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
+// the radius in pixels a pixel is blurred by (the fill's own amount), negative in front of the focus
+float cocAt(vec2 uv) {
+  float depth = viewDepth(texture2D(tDepth, uv).x);
+  float fill = blurScale * abs(1.0 / depth - 1.0 / focus) * fillScale + farBlur * smoothstep(focus * 1.6, focus * 3.2, depth);
+  return min(fill, 24.0 + farBlur) * (depth < focus ? -1.0 : 1.0);
+}`;
+// Half size: the four pixels under each one, weighted toward the blurred ones (a pixel on the subject's outline becomes
+// background, in the background's colour) and away from a single burning pixel (an ember would sparkle); the lit air is
+// added here, before the blur, so its ray-march noise is blurred with the background it lies in.
+const GATHER_PRE = `
+uniform sampler2D tColor; uniform sampler2D tShaft; uniform float shaftK; uniform vec2 texel;
+${GATHER_COC}
+varying vec2 vUv;
+void main() {
+  vec3 sum = vec3(0.0); float wsum = 0.0, coc = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec2 uv = vUv + (vec2(float(i - (i / 2) * 2), float(i / 2)) - 0.5) * texel;
+    vec3 c = texture2D(tColor, uv).rgb + texture2D(tShaft, uv).rgb * shaftK;
+    float k = cocAt(uv), w = max(abs(k), 0.25) / (1.0 + 0.5 * max(c.r, max(c.g, c.b)));
+    sum += c * w; wsum += w;
+    if (abs(k) > abs(coc)) coc = k;
+  }
+  gl_FragColor = vec4(sum / wsum, coc);
+}`;
+const GATHER_BLUR = `
+uniform sampler2D tHalf; uniform vec2 texelH; uniform float scale, phase; uniform int taps;
+varying vec2 vUv;
+void main() {
+  vec4 c0 = texture2D(tHalf, vUv);
+  float r = abs(c0.a) * scale;                               // this pixel's blur radius, in pixels of the full picture
+  if (r < 0.5) { gl_FragColor = c0; return; }
+  float side = c0.a < 0.0 ? -1.0 : 1.0, n = clamp(4.0 + r * r * 0.5, 6.0, float(taps)); // a small blur needs few taps
+  vec3 sum = c0.rgb; float wsum = 1.0;
+  for (int k = 0; k < 64; k++) {
+    if (float(k) >= n) break;
+    float d = r * sqrt((float(k) + 0.5) / n), a = float(k) * 2.39996323 + phase;
+    vec4 s = texture2D(tHalf, vUv + vec2(cos(a), sin(a)) * (d * 0.5) * texelH);
+    float w = clamp((abs(s.a) - d) * 0.5 + 1.0, 0.0, 1.0) * step(0.0, s.a * side);
+    sum += s.rgb * w; wsum += w;
+  }
+  gl_FragColor = vec4(sum / wsum, c0.a);
+}`;
+// The sharp picture with the blurred one laid over what is out of focus, its ambient occlusion, added into the
+// accumulator. An out-of-focus pixel beside a sharp one may be the subject's anti-aliased edge (the multisample resolve
+// mixed the subject into it): blurred whole, the outline would be left in steps; left sharp, a ring of sharp background
+// one pixel wide would run round the subject (the first build did that: specks along a helmet's outline). So the share
+// of it that is the subject is found from its colour (where it lies between the sharp neighbour and the background two
+// pixels the other way) and kept, and the rest is the blur. Of the four half-size pixels round a pixel only those
+// blurred on its side of the focus are read (a sharp one holds the subject's own colour: a fringe along its outline).
+const GATHER_MIX = `
+uniform sampler2D tColor; uniform sampler2D tShaft; uniform sampler2D tDof; uniform sampler2D tAO;
+uniform float shaftK, weight, aoIntensity, debugAO; uniform vec2 texel, texelH;
+${GATHER_COC}
+varying vec2 vUv;
+void main() {
+  vec3 raw = texture2D(tColor, vUv).rgb, c = raw + texture2D(tShaft, vUv).rgb * shaftK;
+  float k = cocAt(vUv), blur = abs(k), a = 0.0;
+  if (blur > 0.6) {
+    float kr = abs(cocAt(vUv + vec2(texel.x, 0.0))), kl = abs(cocAt(vUv - vec2(texel.x, 0.0))), ku = abs(cocAt(vUv + vec2(0.0, texel.y))), kd = abs(cocAt(vUv - vec2(0.0, texel.y)));
+    float m = min(min(kr, kl), min(ku, kd));
+    vec2 p = vUv / texelH - 0.5, f = fract(p), base = (floor(p) + 0.5) * texelH;
+    float side = k < 0.0 ? -1.0 : 1.0, ws = 0.0;
+    vec3 sum = vec3(0.0);
+    for (int i = 0; i < 4; i++) {
+      vec2 o = vec2(float(i - (i / 2) * 2), float(i / 2));
+      vec4 s = texture2D(tDof, base + o * texelH);
+      float w = mix(1.0 - f.x, f.x, o.x) * mix(1.0 - f.y, f.y, o.y) * smoothstep(0.0, 0.6, s.a * side);
+      sum += s.rgb * w; ws += w;
+    }
+    a = smoothstep(0.6, 2.0, blur) * smoothstep(0.0, 0.05, ws);
+    c = mix(c, sum / max(ws, 1e-5), a);
+    if (m < 0.6) {
+      vec2 toSharp = m == kr ? vec2(texel.x, 0.0) : m == kl ? vec2(-texel.x, 0.0) : m == ku ? vec2(0.0, texel.y) : vec2(0.0, -texel.y);
+      vec3 subj = texture2D(tColor, vUv + toSharp).rgb, bgnd = texture2D(tColor, vUv - 2.0 * toSharp).rgb, span = subj - bgnd;
+      float cover = abs(cocAt(vUv - 2.0 * toSharp)) < 0.6 ? 1.0 : clamp(dot(raw - bgnd, span) / max(dot(span, span), 1e-4), 0.0, 1.0);
+      c = mix(c, cover < 1.0 ? subj : raw, cover);
+    }
+  }
+  float ao = texture2D(tAO, vUv).r;
+  c *= mix(1.0, ao, aoIntensity * (1.0 - 0.75 * a)); // occlusion is drawn from the sharp depth: what is blurred keeps a quarter of it
+  if (debugAO > 0.5) c = vec3(ao * 0.4);
+  gl_FragColor = vec4(c * weight, 1.0);
+}`;
+
+/**
+ * The shadow filter for a frame drawn with one render: three's own (r186) reads five taps on a disc that is turned by
+ * a noise value at every pixel, which sixteen renders with the sun moved average away and one render shows as a
+ * dither pattern along every shadow edge. After this call a light whose shadow.radius is NEGATIVE is filtered with
+ * sixteen taps on a fixed disc of that radius (in shadow texels) instead: a smooth edge, the same on every frame. A
+ * light with a positive radius is filtered as before, so nothing changes until a radius is made negative (the look
+ * rig does it under settings.shadowFit). Call it before the first frame is drawn (programs compiled earlier keep the
+ * old filter); Theater Mode does. Returns false when three's shader no longer has the lines it replaces.
+ */
+export function softShadowKernel() {
+  const chunk = T.ShaderChunk.shadowmap_pars_fragment;
+  if (chunk.includes('cineK')) return true;
+  const stock = /shadow = \(\s*texture\( shadowMap, vec3\( shadowCoord\.xy \+ vogelDiskSample\( 0, 5, phi \) \* radius, shadowCoord\.z \) \) \+[\s\S]*?\) \* 0\.2;/;
+  const found = chunk.match(stock);
+  if (!found) { console.warn('cineRender softShadowKernel: three.js has changed its shadow filter; shadows keep its own'); return false; }
+  T.ShaderChunk.shadowmap_pars_fragment = chunk.replace(stock, () => `if ( shadowRadius < 0.0 ) {
+					shadow = 0.0;
+					for ( int cineK = 0; cineK < 16; cineK ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( cineK, 16, 0.0 ) * radius, shadowCoord.z ) );
+					shadow *= 0.0625;
+				} else {
+					${found[0]}
+				}`);
+  return true;
+}
 
 // In-scattered sunlight along the view ray, added to the picture (HDR, linear).
 const shaftsFragment = `
@@ -182,7 +313,7 @@ export function createCineRenderer(options) {
     shaftSteps: { value: settings.shaftSteps },
   }, T.CustomBlending);
   /** The air's glow, from the render just drawn (its depth, camera and shadow map), added once into the frame. */
-  function drawShafts(seed) {
+  function drawShafts(seed, target = accRT) {
     const u = shafts.uniforms, map = sun.shadow?.map?.depthTexture ?? null;
     u.tShadow.value = map; u.hasShadow.value = map && sun.castShadow ? 1 : 0;
     u.invProj.value.copy(camera.projectionMatrixInverse); u.camWorld.value.copy(camera.matrixWorld); u.camPos.value.setFromMatrixPosition(camera.matrixWorld);
@@ -190,22 +321,36 @@ export function createCineRenderer(options) {
     u.sunColor.value.copy(sun.color).multiplyScalar(sun.intensity * settings.shafts);
     u.density.value = settings.shaftDensity; u.g.value = settings.shaftG; u.maxDist.value = settings.shaftDistance; u.minDist.value = Math.max(0, settings.shaftStart ?? 0); u.seed.value = seed % 61;
     u.shaftSteps.value = Math.round(settings.shaftSteps ?? 40);
-    shafts.draw(renderer, accRT);
+    shafts.draw(renderer, target);
+  }
+
+  // The gather blur's passes and targets (settings.lensGather), made the first time a frame asks for them.
+  let G = null;
+  function gatherPasses() {
+    if (G) return G;
+    const hw = Math.ceil(width / 2), hh = Math.ceil(height / 2), half = () => new T.WebGLRenderTarget(hw, hh, { ...hdr, depthBuffer: false });
+    const coc = { tDepth: { value: depthTexture }, near: { value: camera.near }, far: { value: camera.far }, focus: { value: 10 }, blurScale: { value: 0 }, fillScale: { value: 0 }, farBlur: { value: 0 } };
+    const shaftRT = new T.WebGLRenderTarget(width, height, { ...hdr, depthBuffer: false }), shaftK = { value: 0 }, texel = { value: new T.Vector2(1 / width, 1 / height) }, texelH = { value: new T.Vector2(1 / hw, 1 / hh) };
+    G = {
+      coc, shaftRT, shaftK, a: half(), b: half(),
+      pre: fullscreen(GATHER_PRE, { ...coc, tColor: { value: sceneRT.texture }, tShaft: { value: shaftRT.texture }, shaftK, texel }),
+      blur: fullscreen(GATHER_BLUR, { tHalf: { value: null }, texelH, scale: { value: 1 }, phase: { value: 0 }, taps: { value: 48 } }),
+      mix: fullscreen(GATHER_MIX, { ...coc, tColor: { value: sceneRT.texture }, tShaft: { value: shaftRT.texture }, tDof: { value: null }, tAO: { value: gtao.pdRenderTarget.texture }, shaftK, weight: { value: 1 }, aoIntensity: { value: 0 }, debugAO: { value: 0 }, texel, texelH }, T.CustomBlending),
+    };
+    return G;
   }
 
   const right = new T.Vector3(), up = new T.Vector3(), sunOffset = new T.Vector3(), e1 = new T.Vector3(), e2 = new T.Vector3(), sunHome = new T.Vector3();
   let plan = samplePlan(settings.samples), planSize = settings.samples;
 
-  /**
-   * poseAt(dt) poses the whole scene and the camera at the frame's time + dt seconds, and may return
-   * { focus (world units from the camera), fstop }. Draws the finished frame onto the renderer's canvas.
-   */
-  function render(poseAt, { seed = 0 } = {}) {
-    if (planSize !== settings.samples) { plan = samplePlan(settings.samples); planSize = settings.samples; }
-    const n = plan.length, shutterSeconds = settings.shutter / settings.fps;
+  function clearTarget(target) {
     const clearColor = renderer.getClearColor(new T.Color()), clearAlpha = renderer.getClearAlpha();
-    renderer.setRenderTarget(accRT); renderer.setClearColor(0x000000, 0); renderer.clear(true, false, false); renderer.setClearColor(clearColor, clearAlpha);
-    for (let i = 0; i < n; i++) {
+    renderer.setRenderTarget(target); renderer.setClearColor(0x000000, 0); renderer.clear(true, false, false); renderer.setClearColor(clearColor, clearAlpha);
+  }
+  /** Render i of the plan, added into the accumulator. gather: the depth of field as the gather blur (settings.lensGather). */
+  function drawSample(plan, i, poseAt, seed, gather) {
+    const n = plan.length, shutterSeconds = settings.shutter / settings.fps;
+    {
       const s = plan[i];
       const lens = poseAt(n > 1 ? s.time * shutterSeconds : 0) ?? {};
       camera.updateMatrixWorld(true); camera.updateProjectionMatrix();
@@ -236,16 +381,70 @@ export function createCineRenderer(options) {
       // neighbours across the lens; nearer 1 the copies of a busy background (leaves) melt into one soft blur
       acc.uniforms.fillScale.value = n > 1 ? (settings.lensFill ?? .5) / Math.sqrt(n) : (dofRadius > 0 ? .45 : 0); acc.uniforms.angle.value = i * 1.618;
       acc.uniforms.farBlur.value = dofRadius > 0 ? (settings.farBlur ?? 0) * height / 1080 : 0; acc.uniforms.taps.value = n > 1 ? 8 : Math.min(32, Math.max(8, Math.round(settings.lensTaps ?? 8)));
+      const air = i === n - 1 && sun && settings.shafts > 0;
+      if (gather && dofRadius > 0) {
+        // the same amounts as the fill, drawn as the gather blur; the lit air goes in before the blur
+        const g = gatherPasses(), u = g.coc, taps = settings.gatherTaps ?? [32, 16];
+        u.near.value = camera.near; u.far.value = camera.far; u.focus.value = focus; u.blurScale.value = acc.uniforms.blurScale.value; u.fillScale.value = acc.uniforms.fillScale.value; u.farBlur.value = acc.uniforms.farBlur.value;
+        clearTarget(g.shaftRT); if (air) drawShafts(seed, g.shaftRT);
+        g.shaftK.value = air ? n : 0; // the air is drawn once a frame, with the last render: it is weighed in with that render's 1/n
+        g.pre.draw(renderer, g.a);
+        const b = g.blur.uniforms;
+        b.tHalf.value = g.a.texture; b.scale.value = 1; b.phase.value = i * 1.618; b.taps.value = Math.min(64, Math.max(8, taps[0])); g.blur.draw(renderer, g.b);
+        b.tHalf.value = g.b.texture; b.scale.value = .3; b.phase.value = 1.1 + i * 1.618; b.taps.value = Math.min(64, Math.max(6, taps[1])); g.blur.draw(renderer, g.a);
+        const m = g.mix.uniforms;
+        m.tDof.value = g.a.texture; m.weight.value = 1 / n; m.aoIntensity.value = acc.uniforms.aoIntensity.value; m.debugAO.value = acc.uniforms.debugAO.value;
+        g.mix.draw(renderer, accRT);
+        return;
+      }
       acc.draw(renderer, accRT);
-      if (i === n - 1 && sun && settings.shafts > 0) drawShafts(seed);
+      if (air) drawShafts(seed);
     }
-    camera.updateProjectionMatrix();
+  }
+  /** Bloom, exposure, tone mapping, the grade and grain: the accumulated frame onto the renderer's canvas. */
+  function present(seed) {
     bloom.render(renderer, null, accRT, 0, false);
     for (const k of ['grain', 'aberration', 'saturation', 'contrast']) finish.uniforms[k].value = settings[k];
+    if (settings.grainMax !== undefined) finish.uniforms.grain.value = Math.min(settings.grain, settings.grainMax);
     finish.uniforms.lift.value.fromArray(settings.lift ?? [0, 0, 0]); finish.uniforms.gain.value.fromArray(settings.gain ?? [1, 1, 1]);
     finish.uniforms.exposure.value = renderer.toneMappingExposure; finish.uniforms.seed.value = seed % 97;
     finish.draw(renderer, null);
   }
 
-  return { render, settings, bloom, gtao };
+  /**
+   * poseAt(dt) poses the whole scene and the camera at the frame's time + dt seconds, and may return
+   * { focus (world units from the camera), fstop }. Draws the finished frame onto the renderer's canvas.
+   */
+  function render(poseAt, { seed = 0 } = {}) {
+    if (planSize !== settings.samples) { plan = samplePlan(settings.samples); planSize = settings.samples; }
+    const n = plan.length;
+    clearTarget(accRT);
+    for (let i = 0; i < n; i++) drawSample(plan, i, poseAt, seed, !!settings.lensGather);
+    camera.updateProjectionMatrix();
+    present(seed);
+  }
+
+  /**
+   * The same frame as render() would draw it with `samples` renders (16: the export's), a few renders at a time, so a
+   * page stays live while a paused frame is refined (Theater Mode): const s = cine.still(poseAt, { seed });
+   * each s.step(count) draws up to `count` more renders and returns true once the frame is finished and on the canvas
+   * (until then the canvas keeps what it showed). The export's own depth of field unless gather: true, which blurs each
+   * render with the gather blur instead of the fill's eight taps (a smoother background than the export's own).
+   * Nothing else may be drawn with this renderer between two steps: start again instead.
+   */
+  function still(poseAt, { seed = 0, samples = 16, gather = false } = {}) {
+    const stillPlan = samplePlan(samples); let i = 0, shown = false;
+    clearTarget(accRT);
+    return {
+      samples: stillPlan.length, get drawn() { return i; }, get done() { return shown; },
+      step(count = 1) {
+        for (; count > 0 && i < stillPlan.length; count--, i++) drawSample(stillPlan, i, poseAt, seed, gather);
+        camera.updateProjectionMatrix();
+        if (i >= stillPlan.length && !shown) { present(seed); shown = true; }
+        return shown;
+      },
+    };
+  }
+
+  return { render, still, settings, bloom, gtao };
 }

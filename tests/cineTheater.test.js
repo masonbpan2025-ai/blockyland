@@ -80,3 +80,10 @@ test('orbitStep orbits around look target, zooms with wheel, and pans with WASD'
   assert.equal(panned.look[1], 4);
   assert.ok(panned.pos[1] > cam0.pos[1]);
 });
+
+test('a paused frame is refined unless the page or the bundle says not to', () => {
+  assert.equal(parseTheaterConfig('?theater', null, 60).refine, true, 'by default');
+  assert.equal(parseTheaterConfig('?theater&refine=off', null, 60).refine, false, 'the page query');
+  assert.equal(parseTheaterConfig('', { refine: false }, 60).refine, false, 'the bundle');
+  assert.equal(parseTheaterConfig('?refine=on', { refine: false }, 60).refine, true, 'the query wins over the bundle');
+});

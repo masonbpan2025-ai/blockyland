@@ -14,6 +14,10 @@ import { route, timed } from '../cineGait.js';
 import { watchLayers } from '../../outfitLayers.js';
 import { createLookRig, createLookProbe, LOOKS } from '../cineLook.js';
 import { createEpicSound } from '../epicSound.js';
+import { paintedFace } from '../ironFigure.js';
+import { replacePaintedFace, faceScript, auditFaces } from '../cineFaceAct.js';
+import { surfaceFigure } from '../cineFigureSurface.js';
+import { FACES } from './facialActingCast.js';
 import { wavBase64 } from '../claudeSound.js';
 
 const PI = Math.PI;
@@ -93,6 +97,16 @@ for (const [px, pz] of [...PYRES, CAMP]) {
   if (!small) for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) put(x0 + dx, GY, z0 + dz, B.COBBLESTONE);
   put(x0, GY, z0, small ? B.COBBLESTONE : B.OAK_LOG); if (!small) put(x0, GY + 1, z0, B.OAK_LOG);
 }
+// a room by a window (natural's interior): plank walls four high, a roof, a window two blocks square in its west wall.
+// Inside is x 19-25, z 18-24: the south-east corner of the meadow, behind every lens of the outdoor shots and too far
+// for its shadow to reach their frames.
+const ROOM = { x0: 18, x1: 26, z0: 17, z1: 25, window: [18.9, GY + 2, 21] };
+for (let x = ROOM.x0; x <= ROOM.x1; x++) for (let z = ROOM.z0; z <= ROOM.z1; z++) {
+  const wall = x === ROOM.x0 || x === ROOM.x1 || z === ROOM.z0 || z === ROOM.z1;
+  put(x, GY - 1, z, B.SPRUCE_PLANKS);
+  for (let y = GY; y <= GY + 3; y++) put(x, y, z, wall && !(x === ROOM.x0 && (z === 20 || z === 21) && (y === GY + 1 || y === GY + 2)) ? B.OAK_PLANKS : 0);
+  put(x, GY + 4, z, B.SPRUCE_PLANKS);
+}
 meshWorld(stage, { surfaces: { pbr: true } });
 Object.assign(stage, addSkyAndHorizon(stage, [
   [0, -190, 0, 1, 16, 0x7f8f96, 2], [190, 0, 1, 0, 14, 0x86948c, 4], [-190, 0, 1, 0, 14, 0x808e92, 6], [0, 190, 0, -1, 16, 0x7a8a8a, 8],
@@ -109,7 +123,7 @@ function makeFire([x, z, size], seed) {
   const FL = Array.from({ length: Math.round(8 + 6 * size) }, (_, i) => { const m = new T.Mesh(new T.BoxGeometry(.3, 1, .3), new T.MeshBasicMaterial({ color: new T.Color(i % 3 ? 1.7 : 2.2, i % 3 ? .62 : 1.15, i % 3 ? .1 : .32) })); flames.add(m); return m; });
   const N = Math.round(34 * size), embers = new T.InstancedMesh(new T.BoxGeometry(.055, .055, .055), new T.MeshBasicMaterial({ color: new T.Color(3.2, 1.35, .34) }), N), E = new T.Object3D();
   embers.frustumCulled = false; scene.add(embers);
-  return (t, level) => {
+  const play = (t, level) => {
     flames.visible = embers.visible = level > .01;
     lamp.set(level * (.86 + .14 * Math.sin(t * 13.1 + seed) * Math.sin(t * 7.3 + 1 + seed)));
     if (!flames.visible) return;
@@ -127,8 +141,11 @@ function makeFire([x, z, size], seed) {
     }
     embers.instanceMatrix.needsUpdate = true;
   };
+  play.lamp = lamp; // the fire as a source a look can be told of (sources: [...])
+  return play;
 }
 const pyres = PYRES.map((p, i) => makeFire(p, i * 3 + 1)), camp = makeFire(CAMP, 11);
+const FIRES = [...pyres.map(f => f.lamp), camp.lamp]; // what backlitFire's and duskSmoke's edge of light comes from: declared to those looks
 /** A paper lantern on a post: the rig's practical (a glowing box and its light) hung from a wooden arm. */
 function lanternPost(x, z, side) {
   const g = new T.Group(); g.position.set(x, GY, z); scene.add(g);
@@ -141,6 +158,12 @@ function lanternPost(x, z, side) {
 // behind the rank, in the gaps between its figures as the night lens sees them: the figures stand in front of the
 // lamps' mist (round 02 had them at the frame's edges, and nothing bright behind the rank)
 const lamps = [lanternPost(-2.9, -5.2, 1), lanternPost(1.6, -5.6, 1)];
+// the torch of "a night with one torch": a stake with a flame. The flame is a glowing box with no lamp of its own; its
+// light is declared to the look (sources: [TORCH]), which lights the scene from where it stands
+const TORCH = { at: [-1.6, GY + 1.95, 2.2], kind: 'fire', color: '#ffa040', intensity: 9 }; // to the left of the lens and a little in front of the captain: it lights that side of his face
+const torch = rig.practical({ at: TORCH.at, color: TORCH.color, intensity: 0, distance: 1, size: [.16, .3, .16], glow: 2.8, unlit: null });
+{ const stake = new T.Mesh(new T.BoxGeometry(.1, 1.85, .1), new T.MeshStandardMaterial({ color: 0x3a2a1e, roughness: .9 })); stake.position.set(TORCH.at[0], GY + .92, TORCH.at[2]); stake.castShadow = stake.receiveShadow = true; scene.add(stake); torch.stake = stake; }
+const WINDOW = { at: ROOM.window, kind: 'window', color: '#dce8ff', intensity: 12 };
 
 // ------------------------------------------------------------------ the figures (brokenCastGemini4.js: rigged, painted faces, armour)
 const bram = makeBram(), maren = makeMaren(), guard = citadelGuard(1, 'sword', { name: 'guard', crest: '#2a6ab4' });
@@ -148,8 +171,30 @@ const tall = citadelGuard(2, 'sword', { name: 'tall', crest: '#d8b030', tall: 1.
 const cast = [bram, maren, guard, tall, young];
 // swords only: a shield at rest hides half a figure behind a dark board, and this test is about light on figures
 for (const f of cast) if (f.props?.shield) { f.props.shield.removeFromParent(); delete f.props.shield; }
-// nothing is done to the cast's materials here: the rig gives every figure it sees the look's shading (the edge, the
-// ramp, the cap on mirror highlights), so the armour stays polished metal and cannot burn
+// nothing is done to the cast's materials for the light: the rig gives every figure it sees the look's shading (the
+// edge, the ramp, the cap on mirror highlights), so the armour stays polished metal and cannot burn
+//
+// Round 04 (the user, 2026-11-26: "People's look is quite rough"; "apply your FACIAL_ACTING skill to the CINEMATIC_LOOK
+// test theater mode so that I can see how the new cinematic look would work on the real face"): every figure gets the
+// facial-acting skill's face (a clean pixel skin with whites, irises, lids, brows and a mouth that act:
+// replacePaintedFace) and the character-surface skill's surfaces (flat clean pixels of one size on skin, cloth and
+// steel: surfaceFigure). The captain wears the face the facial-acting test designed and reviewed (FACES.bram), the queen
+// its scout's skin and eyes under her own brown hair; the three guards have faces made with the same calls, each checked
+// by auditFaceDesign (outputs/skill-tests/cinematic-look/round-04/tools/audit-faces.mjs). ?surface=off draws the
+// figures as rounds 1-3 had them: the cast kit's painted faces and noisy textures.
+const NEW_FIGURES = new URLSearchParams(location.search).get('surface') !== 'off';
+const FACE = {
+  bram: FACES.bram,
+  maren: { ...FACES.wren, hair: ['#5a3418', 1], fringe: [4, 2, 1, 1, 1, 1, 2, 4] },
+  guard: { skin: '#be8e6e', iris: '#1b348f', hair: ['#2a1a12', 1], fringe: [2, 1, 1, 1, 1, 1, 1, 2] },
+  tall: { skin: '#8a5a44', iris: '#48208a', hair: ['#1c1210', 1], fringe: [2, 1, 1, 1, 1, 1, 1, 2] },
+  young: { skin: '#aa785a', iris: '#00468c', hair: ['#3a2416', 1], fringe: [2, 1, 1, 1, 1, 1, 1, 2] },
+};
+if (NEW_FIGURES) for (const f of cast) {
+  const swap = replacePaintedFace(f, FACE[f.name], paintedFace);
+  f.userData.skinPlane = swap.skinPlane; f.userData.faceMode = swap.show;
+  f.userData.surfaceReport = surfaceFigure(f, { skin: FACE[f.name].skin });
+}
 const group = [maren, bram, guard], rank = [maren, bram, guard, tall, young];
 
 // where they stand: a line across the meadow (A), or, for the fog, the captain walking in toward the other four (F)
@@ -168,6 +213,61 @@ D.expressions('tall', [[0, 'stern'], [14.8, 'fierce'], [20.8, 'stern'], [28.6, '
 D.expressions('young', [[0, 'curious'], [8.6, 'worried'], [14.8, 'determined'], [20.8, 'curious'], [28.6, 'dread'], [34.6, 'happy']]);
 
 const UP = v(-2.5, GY + 3.4, 12); // something in the sky past the lens that the two-shot looks up at
+// The faces (FACIAL_ACTING.md section 5): one script for the film. No lines are spoken here, so every change is a beat:
+// in each close and medium shot a small change of feeling, 4-8 frames long with the head moving in the same frames, eyes
+// on a point or on each other, blinks at a human rate and never on a cut (CUTS: the shots' own start times, below).
+const N0 = 39; // the default look's stretch begins: six settings, a close-up and a medium of 2 s each, then the user's case
+const CUTS = [0, 2, 4.2, 6.2, 8.6, 11, 13, 14.8, 17.2, 19, 20.8, 22.6, 25, 26.8, 28.6, 31, 32.8, 34.6, 36, 37.4, ...Array.from({ length: 13 }, (_, i) => N0 + 2 * i), 65.2, 67.4, 69.4];
+const LENS_OUT = v(1.4, GY + 1.75, 5.4), LENS_ROOM = v(20.9, GY + 1.75, 22.4);
+const AHEAD = v(1.5, GY + 1.9, 10), ROAD = v(-2.6, GY + 2.5, 7.5), NEAR = v(2.6, GY + 1.0, 9.5), RIDGE = v(3.2, GY + 2.4, 12), DARK = v(-3.5, GY + 2.1, 8), SOUTH = v(.5, GY + 1.8, 12);
+const script = NEW_FIGURES ? faceScript({
+  cast: { bram, maren, guard, tall, young }, lines: [], duration: story.duration, cuts: CUTS,
+  opening: { bram: 'calm', maren: 'calm', guard: 'calm', tall: 'calm', young: 'calm' },
+  beats: [
+    // the plain day and the same shot under the look: the queen turns to the captain; he has seen something on the road
+    { t: 0, who: 'bram', emotion: 'calm', look: AHEAD }, { t: 0, who: 'maren', emotion: 'calm', look: AHEAD }, { t: 0, who: 'guard', emotion: 'calm', look: AHEAD },
+    { t: 1.0, who: 'maren', emotion: 'smile', look: 'bram', amount: .6 },
+    { t: 2.7, who: 'guard', emotion: 'thinking' }, { t: 3.3, who: 'bram', emotion: 'notice', look: ROAD },
+    // goldenHour close-up (the frame the user paused at 0:05): calm, then he sees it (brows up, eyes wide, the head
+    // lifting, settled by 4.9), then the jaw sets
+    { t: 4.2, who: 'bram', emotion: 'calm', look: AHEAD, snap: true },
+    { t: 4.6, who: 'bram', emotion: 'notice', look: ROAD, blink: false },
+    { t: 5.5, who: 'bram', emotion: 'resolve', look: ROAD, blink: false },
+    // the line-up: the young guard looks to his captain, the tall one doubts
+    { t: 6.2, who: 'bram', emotion: 'resolve', look: SOUTH, snap: true }, { t: 6.9, who: 'young', emotion: 'notice', look: 'bram' }, { t: 7.5, who: 'tall', emotion: 'doubt', look: SOUTH }, { t: 7.9, who: 'maren', emotion: 'resolve', look: SOUTH },
+    // dusk two-shot: the eyes, then the heads, go up past the lens
+    { t: 8.6, who: 'guard', emotion: 'calm', look: NEAR, snap: true }, { t: 8.6, who: 'maren', emotion: 'thinking', snap: true },
+    { t: 9.25, who: 'guard', emotion: 'notice', look: UP, blink: false }, { t: 9.5, who: 'maren', emotion: 'notice', look: UP },
+    { t: 10.15, who: 'guard', emotion: 'alarm', look: UP, amount: .8 }, { t: 10.4, who: 'maren', emotion: 'fear', look: UP, amount: .5 },
+    // dusk medium: the captain comes at the lens
+    { t: 11.0, who: 'bram', emotion: 'resolve', look: NEAR, snap: true }, { t: 11.7, who: 'bram', emotion: 'notice', look: RIDGE, blink: false }, { t: 12.45, who: 'bram', emotion: 'resolve', look: NEAR },
+    // against the fire: medium (the two look at each other), then her close-up
+    { t: 14.8, who: 'bram', emotion: 'resolve', look: SOUTH, snap: true }, { t: 14.8, who: 'maren', emotion: 'calm', look: SOUTH, snap: true },
+    { t: 17.2, who: 'bram', emotion: 'resolve', look: 'maren', snap: true }, { t: 17.2, who: 'maren', emotion: 'doubt', look: 'bram', snap: true },
+    { t: 17.85, who: 'bram', emotion: 'smile', look: 'maren', amount: .7 }, { t: 18.3, who: 'maren', emotion: 'smile', look: 'bram', amount: .6 },
+    { t: 19.0, who: 'maren', emotion: 'calm', look: SOUTH, snap: true }, { t: 19.55, who: 'maren', emotion: 'doubt', look: DARK, blink: false }, { t: 20.2, who: 'maren', emotion: 'resolve', look: SOUTH },
+    // the night: a sound in the dark
+    { t: 20.8, who: 'guard', emotion: 'calm', look: SOUTH, snap: true }, { t: 20.8, who: 'maren', emotion: 'calm', look: SOUTH, snap: true }, { t: 20.8, who: 'bram', emotion: 'calm', look: SOUTH, snap: true },
+    { t: 25.0, who: 'guard', emotion: 'calm', look: SOUTH, snap: true }, { t: 25.5, who: 'guard', emotion: 'notice', look: DARK, blink: false }, { t: 26.2, who: 'guard', emotion: 'doubt', look: DARK },
+    // the fog: they watch him come in; her face when he is there
+    { t: 28.6, who: 'maren', emotion: 'fear', look: 'bram', amount: .5, snap: true }, { t: 28.6, who: 'guard', emotion: 'doubt', look: 'bram', snap: true }, { t: 28.6, who: 'bram', emotion: 'resolve', snap: true },
+    { t: 31.6, who: 'maren', emotion: 'smile', look: 'bram', amount: .7 }, { t: 32.0, who: 'guard', emotion: 'calm', look: 'bram' },
+    { t: 32.8, who: 'maren', emotion: 'smile', look: 'bram', amount: .6, snap: true }, { t: 33.35, who: 'maren', emotion: 'thinking', blink: false }, { t: 34.05, who: 'maren', emotion: 'resolve', look: 'bram' },
+    // the plain day again: at ease
+    { t: 34.6, who: 'guard', emotion: 'calm', look: SOUTH, snap: true }, { t: 34.6, who: 'maren', emotion: 'calm', look: SOUTH, snap: true }, { t: 34.6, who: 'bram', emotion: 'calm', look: SOUTH, snap: true },
+    { t: 35.0, who: 'guard', emotion: 'smile', look: NEAR, blink: false },
+    { t: 36.45, who: 'maren', emotion: 'smile', look: 'bram' }, { t: 36.8, who: 'bram', emotion: 'smile', look: 'maren', amount: .7 },
+    // the default look, six settings: in each close-up the captain's face changes once; in each medium the queen answers him
+    ...['smile', 'thinking', 'resolve', 'notice', 'doubt', 'smile'].flatMap((emotion, i) => { const c = N0 + 4 * i, m = c + 2, lens = i === 5 ? LENS_ROOM : LENS_OUT; return [
+      { t: c, who: 'bram', emotion: 'calm', look: lens, snap: true }, { t: c + .55, who: 'bram', emotion, look: lens, blink: false, amount: .8 },
+      { t: m, who: 'bram', emotion: 'calm', look: 'maren', snap: true }, { t: m, who: 'maren', emotion: 'calm', look: 'bram', snap: true }, { t: m + .65, who: 'maren', emotion: 'smile', look: 'bram', amount: .6 },
+    ]; }),
+    { t: 63, who: 'bram', emotion: 'calm', look: LENS_OUT, snap: true }, { t: 63, who: 'maren', emotion: 'calm', look: LENS_OUT, snap: true }, { t: 63.9, who: 'maren', emotion: 'doubt', look: 'bram' },
+    { t: 65.2, who: 'bram', emotion: 'calm', look: LENS_OUT, snap: true }, { t: 65.2, who: 'maren', emotion: 'calm', look: LENS_OUT, snap: true }, { t: 66.1, who: 'bram', emotion: 'resolve', look: LENS_OUT },
+    { t: 67.4, who: 'bram', emotion: 'calm', look: LENS_OUT, snap: true }, { t: 67.4, who: 'maren', emotion: 'calm', look: 'bram', snap: true }, { t: 67.95, who: 'bram', emotion: 'smile', look: LENS_OUT, blink: false, amount: .8 },
+    { t: 69.4, who: 'bram', emotion: 'calm', look: 'maren', snap: true }, { t: 69.4, who: 'maren', emotion: 'calm', look: 'bram', snap: true }, { t: 70.05, who: 'maren', emotion: 'smile', look: 'bram', amount: .6 },
+  ],
+}) : null;
 // a guard at rest: the left arm loose, the sword low and forward in the right
 const ARMS = { armL: [.06, -.12], elbowL: .25, armR: [.14, .15], elbowR: .4 };
 function directAll(t) {
@@ -191,6 +291,22 @@ function directAll(t) {
   D.still(guard, P.guard[0], P.guard[1], P.guard[2], t, { ...sway(3), ...ARMS, crouch: .04 + .03 * Math.sin(t * .8), ...(fog ? { look: bram, lookAmt: .5 } : up > 0 ? { look: UP, lookAmt: up } : {}) });
   D.still(tall, P.tall[0], P.tall[1], P.tall[2], t, { ...sway(4, 1.3), ...ARMS, armR: [.2, .2], elbowR: .7, lean: -.02, ...(fog ? { look: bram, lookAmt: .5 } : {}) });
   D.still(young, P.young[0], P.young[1], P.young[2], t, { ...sway(5, .8), ...ARMS, crouch: .07, twist: .12 + .05 * Math.sin(t * .6), ...(fog ? { look: bram, lookAmt: .6 } : {}) });
+  // the faces: eyes, lids, brows, mouth and the head's share of each look, once every body is posed
+  if (script) { for (const a of cast) a.updateMatrixWorld(true); script.apply(t, undefined, { headShare: .5 }); }
+  for (const a of cast) { a.updateMatrixWorld(true); watchLayers(a); }
+}
+
+// The default look's stretch: the captain and the queen, on the meadow or in the room. Fires and lanterns are out; the
+// torch burns only in its own setting.
+const SET = { out: { bram: [0, 1.4, PI + .1], maren: [1.35, .9, PI - .2] }, room: { bram: [20.3, 19.6, PI + .35], maren: [21.75, 19.95, PI + .05] } };
+function directSet(t, where, lit = false, lanterns = false) {
+  // lanterns: the user's case with the lamps behind the figures lit and declared (window.pilot.lampCase: how the check is shown to pass it)
+  pyres.forEach(f => f(t, 0)); camp(t, 0); for (const l of lamps) { const on = lanterns && t < 65.2 && !!window.pilot?.lampCase; l.set(on ? 1 : 0); l.glow.visible = on; } // an unlit lantern is a box of one flat colour: in a night with no source it would look lit
+  torch.set(lit ? .9 + .1 * Math.sin(t * 11.3) * Math.sin(t * 6.1) : 0); torch.stake.visible = lit;
+  const P = SET[where], sway = (s, k = 1) => ({ headYaw: .1 * k * Math.sin(t * .7 + s), headPitch: .03 * Math.sin(t * .9 + s * 2), twist: .04 * Math.sin(t * .5 + s) });
+  D.still(bram, P.bram[0], P.bram[1], P.bram[2], t, { ...sway(1), ...ARMS, lean: .02 });
+  D.still(maren, P.maren[0], P.maren[1], P.maren[2], t, { ...sway(2), armL: [.34, -.08], elbowL: 1.0 + .1 * Math.sin(t * .6), armR: [.3, .08], elbowR: .95 });
+  if (script) { for (const a of cast) a.updateMatrixWorld(true); script.apply(t, undefined, { headShare: .5 }); }
   for (const a of cast) { a.updateMatrixWorld(true); watchLayers(a); }
 }
 
@@ -214,23 +330,23 @@ const shots = rig.shots([
     cam: (t, k) => ({ pos: v(-2.4 + 2.3 * k, GY + .7, 7.6), look: v(-.3 + .5 * k, GY + 1.4, .3), fov: 40 }), look: { name: 'goldenHour', subject: rank, key: { az: 52 } } }, // a rank facing the lens: the key nearer the lens, or every face is its shade side
   { at: 8.6, scene: 'hill', name: 'pinkDusk: low two-shot',
     cam: (t, k) => ({ pos: v(-1.9 + .25 * k, GY + 1.05, 2.9 - .2 * k), look: head(guard).add(v(-.55, -.02, 0)), fov: 34 }), // duskSmoke: smoke close behind them, lit magenta, and the camp fire's edge on helmet and shoulder
-    look: { name: 'duskSmoke', subject: guard, size: 'close', side: 1, rim: { edge: .3 } } }, // the guide's own advice under duskSmoke: at the band's own 0.45 the queen's black hair is outlined in red
+    look: { name: 'duskSmoke', subject: guard, size: 'close', side: 1, rim: { edge: .3 }, sources: [camp.lamp] } }, // the guide's own advice under duskSmoke: at the band's own 0.45 the queen's black hair is outlined in red
   { at: 11.0, scene: 'hill', name: 'pinkDusk: low medium',
     cam: (t, k) => ({ pos: v(2.6, GY + .42, 8.5 - .3 * k), look: head(bram).add(v(.25, -.5, 0)), fov: 40, roll: -.14 }), look: { name: 'pinkDusk', subject: bram, side: 1 } },
   { at: 13.0, scene: 'hill', name: 'pinkDusk: wide',
     cam: (t, k) => ({ pos: v(-8.5 + .8 * k, GY + 1.6, 12.5), look: v(.5, GY + 3.2, -4), fov: 44 }), look: { name: 'pinkDusk', subject: rank } },
   { at: 14.8, scene: 'hill', name: 'backlitFire: the rank against the fire',
-    cam: (t, k) => ({ pos: v(2.3 - 1.5 * k, GY + .42, 9.6), look: v(.2, GY + 2.0, -2), fov: 44, roll: .09 }), look: { name: 'backlitFire', subject: rank } },
+    cam: (t, k) => ({ pos: v(2.3 - 1.5 * k, GY + .42, 9.6), look: v(.2, GY + 2.0, -2), fov: 44, roll: .09 }), look: { name: 'backlitFire', subject: rank, sources: FIRES } },
   { at: 17.2, scene: 'hill', name: 'backlitFire: medium',
-    cam: (t, k) => ({ pos: v(-3.3 + .35 * k, GY + 1.25, 3.9), look: mid(bram, maren), fov: 36 }), look: { name: 'backlitFire', subject: [bram, maren] } },
+    cam: (t, k) => ({ pos: v(-3.3 + .35 * k, GY + 1.25, 3.9), look: mid(bram, maren), fov: 36 }), look: { name: 'backlitFire', subject: [bram, maren], sources: FIRES } },
   { at: 19.0, scene: 'hill', name: 'backlitFire: close-up',
-    cam: (t, k) => ({ pos: facePos(maren, 2.6 - .3 * k, -.8, -.12), look: head(maren).add(v(0, -.1, 0)), fov: 30 }), look: { name: 'backlitFire', subject: maren, side: 'face' } },
+    cam: (t, k) => ({ pos: facePos(maren, 2.6 - .3 * k, -.8, -.12), look: head(maren).add(v(0, -.1, 0)), fov: 30 }), look: { name: 'backlitFire', subject: maren, side: 'face', sources: FIRES } },
   { at: 20.8, scene: 'hill', name: 'Before: night as lit today', cam: nightCam, lookCheck: false },
-  { at: 22.6, scene: 'hill', name: 'After: blueNight, the rank', cam: nightCam, look: { name: 'blueNight', subject: rank } },
+  { at: 22.6, scene: 'hill', name: 'After: blueNight, the rank', cam: nightCam, look: { name: 'blueNight', subject: rank, sources: lamps } }, // the lanterns behind the rank: what the look's edge of light comes from
   { at: 25.0, scene: 'hill', name: 'blueNight: close-up',
-    cam: (t, k) => ({ pos: facePos(guard, 2.25 - .2 * k, -1.4, .12), look: head(guard).add(v(0, -.08, 0)), fov: 30, roll: -.08 }), look: { name: 'blueNight', subject: guard, side: 'face' } },
+    cam: (t, k) => ({ pos: facePos(guard, 2.25 - .2 * k, -1.4, .12), look: head(guard).add(v(0, -.08, 0)), fov: 30, roll: -.08 }), look: { name: 'blueNight', subject: guard, side: 'face', sources: lamps } },
   { at: 26.8, scene: 'hill', name: 'blueNight: low wide',
-    cam: (t, k) => ({ pos: v(-1.8 + 1.1 * k, GY + .3, 6.9), look: v(0, GY + 1.45, -1), fov: 46 }), look: { name: 'blueNight', subject: rank } },
+    cam: (t, k) => ({ pos: v(-1.8 + 1.1 * k, GY + .3, 6.9), look: v(0, GY + 1.45, -1), fov: 46 }), look: { name: 'blueNight', subject: rank, sources: lamps } },
   { at: 28.6, scene: 'hill', name: 'overcastBattle: into the fog',
     cam: (t, k) => ({ pos: v(1.5 - .3 * k, GY + .8, 12.6 - .8 * k), look: v(.3, GY + 1.45, 2), fov: 40 }), look: { name: 'overcastBattle', subject: bram, haze: { from: 3 } } },
   { at: 31.0, scene: 'hill', name: 'overcastBattle: medium',
@@ -243,12 +359,31 @@ const shots = rig.shots([
     cam: (t, k) => ({ pos: v(-2.0 + .45 * k, GY + .55, 5.3 - .3 * k), look: v(0, GY + 1.6, .3), fov: 36 }), look: { name: 'neutral', subject: group, side: 'face' } }, // the key on the side the faces are turned to: from the lens's left the queen's pale face was grey (0.24)
   { at: 37.4, scene: 'hill', name: 'neutral: wide',
     cam: (t, k) => ({ pos: v(4 + .6 * k, GY + 1.2 + .3 * k, 13 + 1.2 * k), look: v(0, GY + 4.2, -5), fov: 44 }), look: { name: 'neutral', subject: rank } },
+  // natural, the default look: the scene says its time of day and its sources, the look adds the lens, the exposure and
+  // a fill, and no light the scene does not have. One face, six settings, a close-up and a medium of each
+  ...[['setDay', 'a plain day', { time: 'day' }], ['setOvercast', 'an overcast day', { time: 'overcast' }], ['setDusk', 'dusk', { time: 'dusk' }], ['setNight', 'a plain night', { time: 'night' }],
+    ['setTorch', 'a night, one torch', { time: 'night', sources: [TORCH] }], ['setRoom', 'a room by a window', { time: 'interior', sources: [WINDOW] }]].flatMap(([scene, what, setting], i) => {
+    const room = scene === 'setRoom', c = N0 + 4 * i;
+    return [
+      { at: c, scene, name: `natural: ${what}, close-up`, cam: (t, k) => ({ pos: facePos(bram, 2.5 - .2 * k, room ? .5 : -.85, .04), look: head(bram).add(v(0, -.08, 0)), fov: 30 }), look: { name: 'natural', subject: bram, ...setting } },
+      { at: c + 2, scene, name: `natural: ${what}, medium`, cam: (t, k) => ({ pos: room ? v(22.9 - .2 * k, GY + 1.3, 24.2) : v(1.9 - .3 * k, GY + 1.25, 6.4), look: mid(bram, maren), fov: 36 }), look: { name: 'natural', subject: [bram, maren], ...setting } },
+    ];
+  }),
+  // the user's case: a plain night with nothing behind the figures. Under blueNight the outlines glow and there is no
+  // lamp (a look used where its staging is absent: shown on purpose, not counted by the check); then natural
+  { at: 63.0, scene: 'nightCase', name: 'Before: a plain night under blueNight', cam: (t, k) => ({ pos: v(1.5 - .2 * k, GY + 1.3, 4.9), look: mid(bram, maren), fov: 34 }), look: () => ({ name: 'blueNight', subject: [bram, maren], ...(window.pilot?.lampCase ? { sources: lamps } : {}) }), lookCheck: false },
+  { at: 65.2, scene: 'nightCase', name: 'After: the same night under natural', cam: (t, k) => ({ pos: v(1.5 - .2 * k, GY + 1.3, 4.9), look: mid(bram, maren), fov: 34 }), look: { name: 'natural', subject: [bram, maren], time: 'night' } },
+  // natural over a film's own light: no time of day is named, so the light is what this film's light() sets (the plain
+  // day of the first shot): its sun, sky, haze and exposure are kept; natural adds the lens and a weak fill
+  { at: 67.4, scene: 'setOwn', name: 'natural: the film’s own light, close-up', cam: (t, k) => ({ pos: facePos(bram, 2.5 - .2 * k, -.85, .04), look: head(bram).add(v(0, -.08, 0)), fov: 30 }), look: { name: 'natural', subject: bram } },
+  { at: 69.4, scene: 'setOwn', name: 'natural: the film’s own light, medium', cam: (t, k) => ({ pos: v(1.9 - .3 * k, GY + 1.25, 6.4), look: mid(bram, maren), fov: 36 }), look: { name: 'natural', subject: [bram, maren] } },
 ]);
 const shotAt = t => shots.findLast(s => t >= s.at) ?? shots[0];
 function light(sceneName, t) {
-  const shot = shotAt(t); if (shot.look && rig.enabled) return; // the rig lights it (stage.onFrame)
+  const shot = shotAt(t); if (shot.look && rig.enabled && !rig.keeps?.(shot, t)) return; // the rig lights it (stage.onFrame); a shot under natural that names no time keeps this film's own light, set below
   rig.off();
-  if (t < 20.8 || t >= 28.6) applyLook(stage, DAY, { fogNear: 30, fogFar: 120 }); else applyLook(stage, NIGHT, { fogNear: 22, fogFar: 90 });
+  const dark = (t >= 20.8 && t < 28.6) || (t >= 51 && t < 59) || (t >= 63 && t < 67.4);
+  if (!dark) applyLook(stage, DAY, { fogNear: 30, fogFar: 120 }); else applyLook(stage, NIGHT, { fogNear: 22, fogFar: 90 });
 }
 
 // ------------------------------------------------------------------ the label of each act: the look, and what it is held against
@@ -258,6 +393,11 @@ function overlay(ink, t) {
   ink.save(); ink.globalAlpha = Math.max(0, a);
   ink.textAlign = 'left'; ink.shadowColor = 'rgba(0,0,0,.9)'; ink.shadowBlur = 8; ink.shadowOffsetY = 1;
   const before = act.tag === 'before';
+  if (act.tag) { // a badge, as Theater Mode draws for a label with a kind: red for a fault shown on purpose, green for its fix
+    const words = before ? '✗  BEFORE  ·  the old light, shown on purpose' : '✓  AFTER  ·  the same shot under the look';
+    ink.save(); ink.shadowBlur = 0; ink.shadowOffsetY = 0; ink.font = '800 19px Arial, sans-serif';
+    ink.fillStyle = before ? '#b3261e' : '#1e7d3a'; ink.fillRect(40, 122, ink.measureText(words).width + 24, 30); ink.fillStyle = '#fff'; ink.fillText(words, 52, 143); ink.restore();
+  }
   ink.font = '700 30px Georgia'; ink.fillStyle = before ? '#ffb4a8' : '#fff4dc'; ink.fillText(rig.enabled || before ? act.look : `${act.look} (looks off)`, 40, 86);
   ink.font = '500 15px Georgia'; ink.fillStyle = '#f0e6cc'; ink.fillText(act.note, 41, 110);
   ink.font = '500 12px Georgia'; ink.fillStyle = 'rgba(240,230,204,.72)'; ink.textAlign = 'right'; ink.fillText('L: looks off / on', 1240, 668);
@@ -270,17 +410,26 @@ async function soundtrack() {
   E.strings(0, 8.6, ['D3', 'A3', 'F#4'], { gain: .026 }); E.strings(8.6, 6.2, ['B2', 'F#3', 'D4'], { gain: .026 });
   E.strings(14.8, 6, ['A2', 'E3', 'C4'], { gain: .03, trem: .2 }); E.strings(20.8, 7.8, ['F2', 'C3', 'A3'], { gain: .026 });
   E.strings(28.6, 6, ['E2', 'B2', 'G3'], { gain: .026 }); E.strings(34.6, 4.4, ['D3', 'A3', 'F#4'], { gain: .026 });
+  E.strings(39, 12, ['G2', 'D3', 'B3'], { gain: .024 }); E.strings(51, 12, ['E2', 'B2', 'G3'], { gain: .024 }); E.strings(63, 8.4, ['D3', 'A3', 'F#4'], { gain: .024 });
   const buffer = await ctx.startRendering();
   return { buffer, report: { silent: false, sweeps: E.sweeps } };
 }
 
-await D.mount({ shots, directors: { hill: directAll }, reset: () => {}, light, grade: () => 'none', overlay, soundtrack, wavBase64 });
+const SETS = { hill: directAll, setDay: t => directSet(t, 'out'), setOvercast: t => directSet(t, 'out'), setDusk: t => directSet(t, 'out'), setNight: t => directSet(t, 'out'), setTorch: t => directSet(t, 'out', true), setRoom: t => directSet(t, 'room'), setOwn: t => directSet(t, 'out'), nightCase: t => directSet(t, 'out', false, true) };
+await D.mount({ shots, directors: SETS, reset: () => { torch.set(0); torch.stake.visible = false; }, light, grade: () => 'none', overlay, soundtrack, wavBase64 });
 
 // ------------------------------------------------------------------ hooks for the checks
 const P = window.pilot;
 P.cast = cast; P.debug = { stage, cast, rig }; P.THREE = T; P.crowd = () => [];
 P.shotList = () => shots.map((s, i) => ({ name: s.name, scene: s.scene, at: s.at, end: shots[i + 1]?.at ?? story.duration, look: typeof s.look === 'string' ? s.look : s.look?.name ?? null, lookCheck: s.lookCheck !== false }));
 P.looks = LOOKS;
+/** check-film-faces.mjs: frozen faces, blinks, the declared emotion and look of every beat, features that stand off the skin. */
+if (script) {
+  P.faceScript = script;
+  const pixel = new Uint8Array(4);
+  const sample = (x, y) => { const gl = stage.renderer.getContext(); gl.readPixels(Math.round((x * .5 + .5) * (gl.drawingBufferWidth - 1)), Math.round((y * .5 + .5) * (gl.drawingBufferHeight - 1)), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); return [pixel[0], pixel[1], pixel[2]]; };
+  P.faceReport = (o = {}) => auditFaces({ script, renderFrame: t => P.renderFrame(t), camera: stage.camera, duration: story.duration, fps: story.fps, shotAt: t => shots.findLast(s => t >= s.at)?.at, sample, ...o });
+}
 /** check-film-look.mjs: the measured look of the frame just drawn (cineLook.js createLookProbe). */
 P.lookProbe = createLookProbe({ stage, rig, cast, render: t => P.renderFrame(t) });
 const SOLID_PASS = new Set([0, ...PLANTS].filter(x => x !== undefined));

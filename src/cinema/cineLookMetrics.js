@@ -131,6 +131,58 @@ export function acutance(px, width, height, o = {}) {
 }
 
 /**
+ * How rough a region is at the scale of a few pixels: the mean absolute difference between each pixel's brightness and
+ * the mean of the (2·radius+1)² pixels round it, over the region's mean brightness (at least 0.08). An out-of-focus
+ * background should have none: a lens blur a dozen pixels wide leaves nothing that changes within five. What scores is
+ * grain, a dither, a grid, or a blur made of too few copies of the picture ("like look through a semi transparent
+ * glass": the user on Theater Mode's one-render close-up, 2026-11-26). A flat region and an even ramp score 0; a
+ * checkerboard of ±a round m scores a·(1 - 1/(2·radius+1)²)/m. A pixel counts when its whole box is in the picture,
+ * the rect and the mask.
+ */
+export function roughness(px, width, height, { channels = 4, rect, mask, radius = 2 } = {}) {
+  const r = Math.max(1, Math.round(radius)), box = (2 * r + 1) ** 2;
+  const x0 = Math.max(r, Math.floor(rect?.x ?? 0) + r), y0 = Math.max(r, Math.floor(rect?.y ?? 0) + r);
+  const x1 = Math.min(width - r, Math.ceil((rect?.x ?? 0) + (rect?.w ?? width)) - r), y1 = Math.min(height - r, Math.ceil((rect?.y ?? 0) + (rect?.h ?? height)) - r);
+  let sum = 0, bright = 0, n = 0;
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    let s = 0, ok = true;
+    for (let v = -r; v <= r && ok; v++) for (let u = -r; u <= r; u++) {
+      const i = (y + v) * width + x + u; if (mask && !mask[i]) { ok = false; break; }
+      s += luma(px[i * channels], px[i * channels + 1], px[i * channels + 2]);
+    }
+    if (!ok) continue;
+    const i = (y * width + x) * channels, l = luma(px[i], px[i + 1], px[i + 2]);
+    sum += Math.abs(l - s / box); bright += l; n++;
+  }
+  return n ? round(sum / n / Math.max(.08, bright / n), 4) : 0;
+}
+
+/**
+ * How ragged the outline of a region is. `mask` is 1 inside the region (a shadow on a face: where the frame is darker
+ * than the same frame drawn without the key's shadows). A majority filter of (2·radius+1)² pixels leaves a straight
+ * edge at any angle where it is and wears teeth, speckle and dither away; the measure is the pixels it flips for each
+ * pixel of outline (an outline pixel: inside, with a 4-neighbour outside). A half plane, level or at 45 degrees, scores
+ * 0, a square's corner costs a pixel or two, a comb of one-pixel spikes three high every fourth pixel scores 0.667
+ * with radius 1. Pixels are counted inside `rect`, and where `within` (a second mask: the face) is set; the filter's
+ * box must be inside the picture. Returns { value, flips, outline }.
+ */
+export function edgeTeeth(mask, width, height, { rect, within, radius = 2 } = {}) {
+  const r = Math.max(1, Math.round(radius)), half = (2 * r + 1) ** 2 / 2;
+  const x0 = Math.max(r, Math.floor(rect?.x ?? 0)), y0 = Math.max(r, Math.floor(rect?.y ?? 0));
+  const x1 = Math.min(width - r, Math.ceil((rect?.x ?? 0) + (rect?.w ?? width))), y1 = Math.min(height - r, Math.ceil((rect?.y ?? 0) + (rect?.h ?? height)));
+  let flips = 0, outline = 0;
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const i = y * width + x; if (within && !within[i]) continue;
+    const on = mask[i] ? 1 : 0;
+    let s = 0;
+    for (let v = -r; v <= r; v++) for (let u = -r; u <= r; u++) if (mask[i + v * width + u]) s++;
+    if ((s > half ? 1 : 0) !== on) flips++;
+    if (on && (!mask[i - 1] || !mask[i + 1] || !mask[i - width] || !mask[i + width])) outline++;
+  }
+  return { value: outline ? round(flips / outline) : 0, flips, outline };
+}
+
+/**
  * How far a subject region stands off what is behind it, from the two regions' stats (frameStats):
  *   dLuma   subject brightness - background brightness (negative: a silhouette against a brighter ground)
  *   dE      the colour difference of the two mean colours (CIE76): a face can separate by colour at equal brightness
@@ -257,10 +309,27 @@ export function rimStats(px, width, height, mask, { channels = 4, band = 2, uppe
  *                 averaged over 3 x 3 pixels at 1920 wide) is 5.5 and 9.3 times the background's, 7.5 in its medium
  *                 with the mountains in haze, 2.6 in the fog: a close shot under 4.5 has too little depth of field.
  *                 Mediums and wides are measured and printed but not judged (the reference's line-up is 1.0: all sharp)
+ *   unmotivated   (no number: a rule) a rim of light on the subject's outline (rimGainWide on rimShare of it) under a
+ *                 look whose edge needs a source behind the subject (cineLook.js LOOK_ASSUMES: blueNight, backlitFire,
+ *                 duskSmoke, and natural, which draws none without one), in a shot that declares no source there: a
+ *                 glow round a figure with nothing to give it ("it creates a glow around people's outline which looks
+ *                 weird because there is no light source around": the user on blueNight used for a plain night)
+ *   bgRough       the roughness (above, radius 2) of the far background of a close shot. The reference's blurred
+ *                 background at 0:02 measures 0.0030-0.0034 (frames at 2.0 and 2.3 s, at 1280 wide, with the video's
+ *                 own compression in it). Theater Mode's one-render close-ups of 2026-11-26, which the user called
+ *                 "like look through a semi transparent glass", measured 0.0051-0.0150 in the six close shots of the
+ *                 look test (the probe's frames, without grain; 0.0184 on the frame as shown, with its grain), and the
+ *                 same shots with the gather blur 0.0015-0.0032: over 0.0045 the blur is a pattern, not a blur. Judged
+ *                 in close shots (a medium's background is blurred by 4-5 pixels: its detail is not noise)
+ *   shadowTeeth   the raggedness (edgeTeeth above, radius 2) of the key's shadow on the face that looks at the lens. The
+ *                 one-render frames with the stage's 24-block shadow map and three's turned five-tap filter scored
+ *                 0.66-0.71 ("a lot of small triangular spike patterns"), the same frames with the fitted map and the
+ *                 fixed sixteen-tap filter 0.05-0.15: over 0.25 the edge is a sawtooth or a dither. Judged in close and
+ *                 medium shots when the shadow's outline on the face is 60 pixels or more
  */
 export const LOOK_LIMITS = {
   mean: [.16, .66], contrast: .24, black: .12, white: .06, colourfulness: .12, oneNote: .18, hues: 4, nightMedian: .17,
-  faceMin: .10, faceMinDay: .28, faceFloor: .05, sepLuma: .10, sepE: 18, subjectOff: .6, rimGain: .15, rimGainWide: .08, rimShare: .08, rimSpread: .4, rimExcused: .3, cheeks: 1.1, cheekMax: .55, faceFlash: 1, figureFloor: .04, skinSat: .4, subjectWhite: .02, focusRatio: 4.5,
+  faceMin: .10, faceMinDay: .28, faceFloor: .05, sepLuma: .10, sepE: 18, subjectOff: .6, rimGain: .15, rimGainWide: .08, rimShare: .08, rimSpread: .4, rimExcused: .3, cheeks: 1.1, cheekMax: .55, faceFlash: 1, figureFloor: .04, skinSat: .4, subjectWhite: .02, focusRatio: 4.5, bgRough: .0045, shadowTeeth: .25,
 };
 
 /**
@@ -311,7 +380,8 @@ export function judgeLook(m, limits = LOOK_LIMITS) {
   if (m.rimLight) { // measured as light (the probe): what the rim adds on the outline
     // a figure that stands well off what surrounds it needs no rim (a dark shape on a pale sky or fog)
     const off = byFace ? m.behind.mean - m.face.mean : m.subject?.n && m.around?.n ? m.around.mean - m.subject.mean : 0; // how far under its ground
-    if ((m.rimLight.gain < rimNeed || m.rimLight.share < limits.rimShare) && off < limits.rimExcused) bad('no-rim', m.rimLight.gain, rimNeed, `no rim of light edges the subject (it adds ${m.rimLight.gain} on ${Math.round(m.rimLight.share * 100)}% of the outline)`);
+    // a look that says it draws no edge here (natural with no source behind the subject) is not asked for one
+    if (m.rimExpected !== false && (m.rimLight.gain < rimNeed || m.rimLight.share < limits.rimShare) && off < limits.rimExcused) bad('no-rim', m.rimLight.gain, rimNeed, `no rim of light edges the subject (it adds ${m.rimLight.gain} on ${Math.round(m.rimLight.share * 100)}% of the outline)`);
     if (m.rimLight.spread !== undefined && m.rimLight.gain >= rimNeed && m.rimLight.spread > limits.rimSpread) bad('rim-floods', m.rimLight.spread, limits.rimSpread, `the rim lights the plane, not the edge: ${Math.round(m.rimLight.spread * 100)}% of what it adds on the outline is still there 15% of a head further in (a band: under a third)`);
   } else if (m.rimEdge !== undefined) { // measured on a picture by two rectangles: the lit strip against the body beside it
     if (m.rimEdge < rimNeed) bad('no-rim', m.rimEdge, rimNeed, 'no rim of light edges the subject');
@@ -320,5 +390,10 @@ export function judgeLook(m, limits = LOOK_LIMITS) {
   if (m.figureMax && m.figureMax < .6 && m.size !== 'close' && m.subject?.n && (m.subject.p50 ?? 1) < limits.figureFloor) bad('figure-black', m.subject.p50, limits.figureFloor, 'half of the figure is black: a silhouette is a dark shape, not a hole (more ambient from the ground, a weak bounce)');
   if (m.subject?.n && (m.subject.white ?? 0) > limits.subjectWhite) bad('burnt-subject', m.subject.white, limits.subjectWhite, 'part of the subject is burnt to white: lower the rim or the key (pale metal clips first)');
   if (m.sharp && m.size === 'close' && m.sharp.background > 0 && m.sharp.subject / m.sharp.background < limits.focusRatio) bad('no-depth', round(m.sharp.subject / m.sharp.background, 2), limits.focusRatio, 'the background is as sharp as the subject: open the lens');
+  if (m.needsSource && m.sourceBehind === false && m.rimLight && m.rimLight.gain >= limits.rimGainWide && m.rimLight.share >= limits.rimShare) bad('unmotivated-rim', m.rimLight.gain, limits.rimGainWide, `a rim of light edges ${Math.round(m.rimLight.share * 100)}% of the subject's outline and the shot declares no source behind the subject: declare the lamp, fire or sun that gives it (sources: [...]), or light the shot with natural`);
+  // the two faults of a frame drawn with too few renders (Theater Mode's presets; an export's sixteen average them away)
+  // (in a background darker than 0.15 one level of the display's rounding is already 3% of the brightness: not judged)
+  if (m.rough !== undefined && m.size === 'close' && (m.roughAt ?? 1) >= .15 && m.rough > limits.bgRough) bad('bg-rough', m.rough, limits.bgRough, 'the out-of-focus background is not smooth: grain, a dither, or a blur made of a few copies of the picture');
+  if (m.teeth && m.size !== 'wide' && m.teeth.outline >= 60 && m.teeth.value > limits.shadowTeeth) bad('shadow-teeth', m.teeth.value, limits.shadowTeeth, 'the edge of the shadow on the face is ragged (a sawtooth or a dither): a finer shadow map on the subject, a wider smooth filter');
   return out;
 }

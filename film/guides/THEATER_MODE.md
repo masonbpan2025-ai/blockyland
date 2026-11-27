@@ -157,8 +157,9 @@ compared to the default director preview and offline export:
    - Shadow map size drops from `4096×4096` to `2048×2048` in Theater Mode.
    - Volumetric sun shafts expose `shaftSteps` (`16` in Cinema preset vs. `40` offline).
    - GTAO is skipped completely when `aoIntensity <= 0.001`.
-   - Single-pass 8-tap spiral depth of field activates at `samples === 1` whenever `fstop > 0`, giving real bokeh without
-     multi-sample accumulation.
+   - Depth of field at `samples === 1` is a gather blur at half size in two passes (`settings.lensGather`, whenever
+     `fstop > 0`), shadow edges are filtered with sixteen fixed taps, and a look rig fits the key's shadow map to the
+     shot: "One render a frame" below.
 
 ### Speed: as fast as the game
 
@@ -196,8 +197,44 @@ Viewers can switch presets live from the bottom bar (or via `?quality=`):
 | Preset | Renderer path | `samples` | `aoIntensity` | `shaftSteps` | Best for |
 | --- | --- | --- | --- | --- | --- |
 | `fast` (**Fast 60fps**, bundle default) | Direct `stage.renderer.render()` (`linearOut = 0`) | — | — | — | Everyday review, like the game; integrated GPUs, fast scrubbing |
-| `cinema` (**Cinema Bloom+DOF**, dev default) | `cineRender.js` single-pass HDR bloom + 8-tap spiral DOF + shafts | `1` | `0` | `16` | Everyday watching on any discrete or modern integrated GPU |
-| `ultra` (**Ultra 2× + AO**) | `cineRender.js` supersampled accumulation + half-res GTAO + shafts | `2` | `0.75` | `28` | High-end GPUs or paused hero frames / screenshots |
+| `cinema` (**Cinema Bloom+DOF**, dev default) | `cineRender.js` single-pass HDR bloom + gather-blur DOF + shafts | `1` | `0` | `16` | Everyday watching on any discrete or modern integrated GPU |
+| `ultra` (**Ultra 2× + AO**) | `cineRender.js` supersampled accumulation + half-res GTAO + shafts | `2` | `0.75` | `28` | High-end GPUs |
+
+### One render a frame: what Cinema and Ultra draw differently from the export
+
+The export averages sixteen renders of each frame, and the average is what makes its background blur and its shadow
+edges smooth. One render (Cinema) or two (Ultra) cannot average anything. Until 2026-11-26 they drew the export's own
+per-render pieces alone, and a close-up showed it. The user, on `skilltest-cinematic-look-theater` paused at 0:05 in
+Cinema: "background is like look through a semi transparent glass, not smooth at all. People's look is quite rough and
+has a lot of small triangular spike patterns." What the two presets do now (`applyQuality` in `cineTheater.js`; the
+Fast preset and the export do none of it):
+
+| | Was | Now | Setting |
+| --- | --- | --- | --- |
+| Background blur | 28 taps on a spiral over up to 37 pixels, with no regard for depth: 28 copies of the background, and the subject smeared into it | a gather blur at half size, twice (32 taps, then 16 over a disc 0.3 as wide), each tap counted only if its own blur reaches the pixel from the pixel's side of the focus | `cine.settings.lensGather` |
+| The lit air | added after the blur, with its ray-march noise | added before the blur: its noise is blurred with the background | (with `lensGather`) |
+| Shadow edges, every light | three.js r186's five taps on a disc turned by noise at every pixel: a dither along every edge | sixteen taps on a fixed disc, 1.5 texels wide: smooth, the same on every frame | `softShadowKernel()`; a light's `shadow.radius` negative |
+| The key's shadow under a look | one map for 48 x 48 blocks: a face was 21 texels wide, a brim's shadow on it a sawtooth; 5.6 cm of depth bias let light in under the brim | the map covers 10 to 48 blocks round the subject by the size of the shot (a close-up: 10, a face 102 texels wide), biases of a few texels, the map held still on the world while the subject sways | `cine.settings.shadowFit` (`cineLook.js` `shadowBox`) |
+| Film grain | the look's (0.012: made for a 1080p video; upscaled by the page it is a pattern) | at most 0.004, one step of the display: enough to hide banding in a smooth blur | `cine.settings.grainMax` |
+
+A film without a look rig gets the gather blur, the fixed shadow filter and the grain cap; the fitted shadow map is
+the rig's (it knows the subject).
+
+### A paused frame is refined
+
+A viewer who reviews a film pauses it, and a paused frame should be the film's real picture, not a sketch of it. When
+the picture has stood still for 0.18 s in Cinema or Ultra, Theater Mode draws the same frame again with the export's
+sixteen renders (the lens, the sun's disc, sub-pixel and shutter positions, ambient occlusion, 40 air steps:
+`cine.still()` in `cineRender.js`), a few renders each animation frame so the page stays live, and shows it when all
+sixteen are in. The badge at the top right counts (`refining 7/16`) and then says `still · 16 renders`. Anything that
+draws a frame starts it over: Play, a seek, a step with `,` / `.`, a preset, the orbit camera. `?refine=off` (or
+`refine: false` in `window.__THEATER_CONFIG__`) leaves a paused frame as it was played;
+`window.pilot.theater.getMetrics().still` is `{ drawn, samples, done, ms }`.
+
+What a refined frame has that a playing one has not: motion blur, ambient occlusion, shadow edges softened by the
+look's sun (`key.soft`), anti-aliasing from sixteen sub-pixel positions. So a paused frame is a little darker in
+creases than the frame that was playing. It keeps the fitted shadow map and the grain cap, so it is not the export's
+picture pixel for pixel: its shadows are finer than the export's.
 
 ---
 
@@ -236,7 +273,7 @@ subtitles cleanly above the controls.
 
 | Input | Action |
 | --- | --- |
-| `Space` / click the picture | Play / Pause (a drag orbits instead, when paused) |
+| `Space` / click the picture | Play / Pause (a drag orbits instead, when paused). A paused frame is refined to the export's sixteen renders: the badge says `still · 16 renders` when it is done |
 | Double-click the picture | Fullscreen (the play state is unchanged, as on YouTube) |
 | `←` / `→` | Seek `-5 s` / `+5 s` |
 | `,` / `.` (while paused) | Step backward / forward by 1 film frame (`1 / story.fps`) |
@@ -301,7 +338,7 @@ window.pilot.theater.setSubs('en');       // 'bi' | 'en' | 'zh' | 'off'
 window.pilot.theater.enterOrbit();        // detach camera at current frame
 window.pilot.theater.exitOrbit();         // return to scripted shot
 window.pilot.theater.renderFrame(110);    // render arbitrary t (benchmarking / stills)
-window.pilot.theater.getMetrics();        // { fps, frameMs, framesRendered, quality, audioMode, position, clipFrom, clipTo, orbitMode }
+window.pilot.theater.getMetrics();        // { fps, frameMs, framesRendered, quality, audioMode, position, clipFrom, clipTo, orbitMode, still }
 window.pilot.theater.chapters;            // [{ t, title, scene }, ...]
 ```
 

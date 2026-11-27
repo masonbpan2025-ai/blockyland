@@ -4,6 +4,7 @@
 // instant streaming soundtrack.mp3 playback, Fast/Cinema/Ultra quality switching, and Pause-to-Orbit 3D camera.
 import * as T from 'three';
 import { shutterTime } from './cineLens.js';
+import { softShadowKernel } from './cineRender.js';
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = k => { k = clamp(k); return k * k * (3 - 2 * k); };
@@ -37,7 +38,9 @@ export function parseTheaterConfig(search = '', globalCfg = null, duration = 0) 
   const compareToggle = Boolean(g.compareToggle);
   const skillHud = q.has('hud') ? q.get('hud') !== 'off' : Boolean(g.skillHud);
   const cameraMode = q.get('camera') ?? g.camera ?? null;
-  return { enabled, from, to, clipMode, quality, subs, audioUrl, audioOffset, clipLabel, startAt, customChapters, compareToggle, skillHud, cameraMode, sound };
+  // refine: a paused frame is drawn again with the export's renders (?refine=off, or refine: false, leaves it as played)
+  const refine = q.has('refine') ? q.get('refine') !== 'off' : g.refine !== false;
+  return { enabled, from, to, clipMode, quality, subs, audioUrl, audioOffset, clipLabel, startAt, customChapters, compareToggle, skillHud, cameraMode, sound, refine };
 }
 
 /** Build clickable chapter markers inside [from, to] from story.coldOpen, story.labels, and scene changes. */
@@ -170,13 +173,15 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#050706;color:#f4
 .th-tick{position:absolute;top:-3px;bottom:-3px;width:2px;background:rgba(255,255,255,.65);transform:translateX(-1px);pointer-events:none}
 .th-tip{position:absolute;bottom:24px;transform:translateX(-50%);background:rgba(12,16,14,.92);color:#fff6e0;border:1px solid rgba(255,240,200,.25);border-radius:6px;padding:4px 9px;font-size:11px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .1s}
 .th-scrub-wrap:hover .th-tip{opacity:1}
-.th-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.th-grp{display:flex;align-items:center;gap:6px}
+.th-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap}
+.th-grp{display:flex;align-items:center;gap:6px;flex:none}
+.th-row>.th-grp:first-child{flex:1 1 auto;min-width:0}
+.th-grp>.th-btn,.th-grp>.th-select{flex:none}
 .th-btn{background:rgba(255,255,255,.09);color:#f3ece0;border:1px solid rgba(255,255,255,.14);border-radius:6px;padding:5px 10px;font:600 12px/1.2 system-ui,sans-serif;cursor:pointer;transition:background .12s,border-color .12s}
 .th-btn:hover{background:rgba(255,255,255,.19);border-color:rgba(243,213,160,.55)}
 .th-btn.th-active{background:#e2c275;color:#121611;border-color:#e2c275}
-.th-time{font:600 12px/1 ui-monospace,Consolas,monospace;color:#e7dfc9;margin:0 4px}
-.th-shot{font-size:12px;color:#b8c2ae;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.th-time{font:600 12px/1 ui-monospace,Consolas,monospace;color:#e7dfc9;margin:0 4px;flex:none;min-width:13ch;white-space:nowrap}
+.th-shot{font-size:12px;color:#b8c2ae;flex:0 1 260px;min-width:0;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .th-select{background:rgba(18,22,20,.9);color:#f3ece0;border:1px solid rgba(255,255,255,.18);border-radius:6px;padding:4px 8px;font:600 11px/1.2 system-ui,sans-serif;cursor:pointer}
 `;
 
@@ -297,10 +302,9 @@ export async function mountTheater({
 
   const clipToggleBtn = $('.th-clip-toggle');
   function updateClipUI() {
-    if (config.clipMode) {
-      clipToggleBtn.style.display = '';
-      clipToggleBtn.textContent = fullUnlocked ? `Back to Clip (${formatTime(config.from)}–${formatTime(config.to)})` : `Full Film (${formatTime(story.duration)})`;
-    }
+    // A clip is its window and nothing else (the user, 2026-11-26: "there should not be a Full Film button for a theater
+    // mode clip"): a clip bundle builds only what its window shows and carries only its stretch of the soundtrack.
+    clipToggleBtn.style.display = 'none';
     const chapters = (!fullUnlocked && config.customChapters?.length)
       ? config.customChapters.filter(c => c.t >= clipFrom - .5 && c.t <= clipTo - .2)
       : buildChapters(story, shots, { from: clipFrom, to: clipTo });
@@ -328,6 +332,15 @@ export async function mountTheater({
   }
   let chapters = updateClipUI();
 
+  // One render a frame cannot average a blur or a shadow's edge smooth, as the export's sixteen do. The Cinema and Ultra
+  // presets draw both another way (cineRender.js): the depth of field as a gather blur (settings.lensGather), every
+  // shadow edge with sixteen fixed taps instead of five turned by noise at each pixel (softShadowKernel: a negative
+  // shadow.radius), the key's shadow map fitted to the shot where a look rig lights it (settings.shadowFit, cineLook.js),
+  // and film grain kept to one step of the display (settings.grainMax). The user's note of 2026-11-26 on a close-up in
+  // the Cinema preset: "background is like look through a semi transparent glass ... a lot of small triangular spike
+  // patterns".
+  const softShadows = cine ? softShadowKernel() : false, sunShadow = stage.sun?.shadow ?? null, sunRadius = sunShadow?.radius ?? 1;
+  let still = null, lastFrame = null; // the paused frame being refined (below)
   // Quality presets: Fast (direct WebGL), Cinema (1-sample bloom+DOF+16-step shafts), Ultra (2-sample+AO+28-step)
   function applyQuality(mode) {
     quality = cine ? mode : 'fast';
@@ -343,6 +356,13 @@ export async function mountTheater({
       cine.settings.aoIntensity = .75;
       cine.settings.shaftSteps = 28;
     }
+    if (cine) {
+      const drawn = quality !== 'fast';
+      cine.settings.lensGather = drawn; cine.settings.grainMax = drawn ? .004 : undefined;
+      cine.settings.shadowFit = drawn ? { kernel: softShadows } : undefined;
+      if (softShadows && sunShadow) sunShadow.radius = drawn ? -Math.max(1.5, Math.abs(sunRadius)) : sunRadius;
+    }
+    still = null;
   }
   applyQuality(quality);
 
@@ -375,6 +395,29 @@ export async function mountTheater({
 
   // Frame render metrics for live FPS HUD
   let framesRendered = 0, fpsEMA = 60, msEMA = 16, lastRenderStamp = performance.now();
+
+  // A paused frame is refined. The user reviews by pausing, and a frame of one render is a sketch of the export's
+  // frame of sixteen: so once the picture has stood still for STILL.after ms it is drawn again with the export's
+  // renders (lens, sun, sub-pixel and shutter positions, its ambient occlusion and its 40 air steps: cine.still), a
+  // few renders a tick so the page stays live, and shown when all are in. Anything that draws a frame (play, a seek,
+  // a setting, the orbit camera) starts it over. `still` is the frame on screen while paused: { t, shot, since, stepper, done }.
+  // Each of the sixteen is blurred with the gather blur, not the export's eight taps (cine.settings.stillGather = false
+  // for those): measured on the look test's close-up, the refined background is then as smooth as the playing one
+  // (roughness 0.0037 against 0.0080 with the export's taps, and 0.0030-0.0034 for the reference's).
+  const STILL = { samples: 16, after: 180, budget: 24, ao: story.cine?.ao?.intensity ?? .85, shaftSteps: story.cine?.shaftSteps ?? story.cine?.shafts?.steps ?? 40 };
+  function armStill() { still = lastFrame && config.refine && cine?.still && quality !== 'fast' ? { ...lastFrame, since: performance.now(), stepper: null, done: false, ms: 0 } : null; }
+  function refineStill(now) {
+    if (!still || still.done || now - still.since < STILL.after) return;
+    const { t, shot } = still, keep = { ao: cine.settings.aoIntensity, steps: cine.settings.shaftSteps };
+    cine.settings.aoIntensity = STILL.ao; cine.settings.shaftSteps = STILL.shaftSteps;
+    try {
+      still.stepper ??= cine.still(dt => { const ts = shutterTime(t, dt, shot); return lensFor(shot, poseFrame(ts, shot), ts); }, { seed: Math.round(t * story.fps), samples: STILL.samples, gather: cine.settings.stillGather !== false });
+      const t0 = performance.now();
+      while (!still.stepper.step(1) && performance.now() - t0 < STILL.budget);
+      if (still.stepper.done) { still.done = true; still.ms = Math.round(performance.now() - still.since); fpsEl.textContent = `still · ${still.stepper.samples} renders · ${quality}`; }
+      else fpsEl.textContent = `refining ${still.stepper.drawn}/${still.stepper.samples} · ${quality}`;
+    } finally { cine.settings.aoIntensity = keep.ao; cine.settings.shaftSteps = keep.steps; }
+  }
   const fpsEl = $('.th-fps');
   let prevGrade = '';
 
@@ -392,6 +435,8 @@ export async function mountTheater({
       cine.render(dt => { const ts = shutterTime(t, dt, shot); return lensFor(shot, poseFrame(ts, shot), ts); }, { seed: Math.round(t * story.fps) }); // no sample outside the shot (cineLens.js shutterTime)
       cine.settings.samples = keep;
     }
+    lastFrame = { t, shot };
+    if (playing) still = null; else armStill();
     const g = grade(shot.scene);
     if (g !== prevGrade) { webglCanvas.style.filter = g === 'none' ? '' : g; prevGrade = g; }
     if (fxInk) {
@@ -457,7 +502,9 @@ export async function mountTheater({
     if (activeLab) {
       labEl.textContent = activeLab.text;
       if (activeLab.kind) labEl.dataset.kind = activeLab.kind; else delete labEl.dataset.kind;
-      labEl.style.opacity = Math.min(ease((t - activeLab.from) / 1), 1 - ease((t - activeLab.to + .8) / .8)).toFixed(3);
+      // a badged label (kind) is up for its whole stretch: a slow fade left a 1.7 s "before" shot without its badge for most of it
+      const fadeIn = activeLab.kind ? .15 : 1, fadeOut = activeLab.kind ? .15 : .8;
+      labEl.style.opacity = Math.min(ease((t - activeLab.from) / fadeIn), 1 - ease((t - activeLab.to + fadeOut) / fadeOut)).toFixed(3);
     } else {
       labEl.style.opacity = '0';
     }
@@ -525,6 +572,7 @@ export async function mountTheater({
 
   function stopPlay() {
     playing = false;
+    armStill();
     streamEl?.pause();
     try { synthSrc?.stop(); } catch {}
     synthSrc = null;
@@ -764,6 +812,7 @@ export async function mountTheater({
       setCamOverride(orbitCamState);
       renderTheaterFrame(position);
     }
+    if (!playing) refineStill(now);
     requestAnimationFrame(tick);
   }
 
@@ -869,6 +918,7 @@ export async function mountTheater({
       clipFrom,
       clipTo,
       orbitMode,
+      still: still ? { drawn: still.stepper?.drawn ?? 0, samples: STILL.samples, done: still.done, ms: still.ms } : null,
     }),
   };
 }

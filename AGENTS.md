@@ -209,8 +209,30 @@ file.
   rig lights it (`createLookRig` in `src/cinema/cineLook.js`): a key, a fill, a rim drawn as a band on the outline, a
   graded sky, haze and lit air beyond the subject, bloom, a grade and a lens. Every close shot says `side: 'face'`.
   Never one flat sun, never a black shadow on a face, never a night that is only dark.
-- **The skill has had its three reviews and the last, 2026-11-26, was still "not yet"**: nothing broken, faces at the
-  reference's exposure and a blue night, but the rim reads as a drawn line on dark hair, dark skins are under-exposed
+- **The default look is `natural`; a named look is used only when the story's setup matches it very well** (the
+  user's rule, 2026-11-26: "the default is natural, unless the story suggested a setup that matches some mode in
+  cinematic mode very well"). `natural` takes its light from the scene (its time of day and the light sources the story
+  really has there) and adds only what any well-shot film has: a blurred background in close and medium shots, a face
+  exposed to be read, a soft fill, soft shadows, haze, bloom on what gives light. It never adds a light the scene does
+  not have, and **it draws no band of light on a figure's outline at all** unless the shot asks for one (`edge: true`,
+  and then only where a declared source stands behind the figure): even with the sun behind a rider the band read to
+  the user as "a weird glow and outline" (2026-11-27). Each named look assumes one staging
+  (`blueNight`: a night with a warm light low behind the figures; `backlitFire`: flames behind; `goldenHour`: a low sun):
+  ask "does my scene have this light?", and if the answer is not a clear yes, use `natural`. `natural` is
+  `LOOKS.natural` in `src/cinema/cineLook.js` (built 2026-11-27; the user reviewed it in the skill's test, not yet in an
+  episode). A film
+  makes it its rig's default with `createLookRig(stage, { default: 'natural' })`: every shot that names no look then
+  keeps the light the film's own `light()` sets (its sun, sky, haze, exposure, lamps and grade are not changed) and
+  gets the lens, a weak fill and Theater Mode's fine shadows. A scene with no light of its own declares its setting in
+  the shot: `look: { name: 'natural', subject, time: 'day' | 'overcast' | 'dusk' | 'night' | 'interior', sources: [{ at,
+  kind: 'fire' | 'lamp' | 'window', color, intensity }, { kind: 'moon', dir }] }`. A shot under `blueNight`,
+  `backlitFire` or `duskSmoke` declares the source behind its figures: `check-film-look.mjs` reports
+  `unmotivated-rim` otherwise. Run that check with `--theater` too: it measures the picture a Theater bundle plays
+  (`bg-rough`, `shadow-teeth`). **A paused Theater frame is refined to the export's sixteen renders in under a
+  second**: judge it once the badge says `still · 16 renders`.
+- **The skill is closed** (the user, 2026-11-27, after watching round 04's test: "CINEMATIC_LOOK is good"). Its three
+  critic reviews ended at "not yet" (2026-11-26): nothing broken, faces at the reference's exposure and a blue night,
+  but the rim reads as a drawn line on dark hair, dark skins are under-exposed
   and `pinkDusk` is not ready for close shots. Read "Known limits" at the top of the guide first: it says which looks
   to use today. `node film/scripts/check-film-look.mjs <page>` is run and its findings reported, but it is not a gate
   before a render: it does not see the rim's line or a black plane, and two of its findings cannot be believed.
