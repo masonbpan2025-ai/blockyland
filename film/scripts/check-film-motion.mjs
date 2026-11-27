@@ -1,10 +1,11 @@
-// Check that everyone in a film moves like a person (film/guides/CHARACTER_MOVEMENT.md): nobody slides over the ground
+// Check that everyone in a film moves like a person (film/guides/CHARACTER.md): nobody slides over the ground
 // without stepping, walks sideways to the way they face, jumps across a scene, or walks into someone else.
 // The film's director provides the check as window.pilot.checkMotion() (claudeDirector.js).
 //   node film/scripts/check-film-motion.mjs iron-door.html [--from=0] [--to=120] [--step=0.0417]
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import path from 'node:path';
+import { recordCheck } from './checkStamps.mjs';
 
 const page_ = process.argv[2];
 if (!page_) throw new Error('usage: node film/scripts/check-film-motion.mjs <page.html> [--from=s] [--to=s] [--step=s]');
@@ -23,5 +24,6 @@ try {
   for (const f of found) console.log(`${clock(f.from).padStart(7)}-${clock(f.to).padEnd(7)} ${f.who} ${f.kind}: ${f.why}`);
   console.log(found.length ? `${found.length} problem(s)` : 'clean: everyone steps, faces where they go, and keeps out of each other');
   if (errors.length) console.error(errors.join('\n'));
+  await recordCheck(page_, 'motion', { from: arg('from') ?? 0, to: arg('to') ?? Infinity, problems: found.length });
   process.exitCode = found.length ? 1 : 0;
 } finally { await browser?.close(); await server.close(); }

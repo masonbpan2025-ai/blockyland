@@ -6,6 +6,7 @@
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import path from 'node:path';
+import { recordCheck } from './checkStamps.mjs';
 
 const page_ = process.argv[2];
 if (!page_) throw new Error('usage: node film/scripts/check-film-solids.mjs <page.html> [--from=s] [--to=s] [--step=s] [--comic]');
@@ -33,5 +34,6 @@ try {
   for (const f of found) console.log(`${f.from.toFixed(2).padStart(8)}-${f.to.toFixed(2).padEnd(8)} ${f.what} goes through ${f.through}`);
   console.log(found.length ? `${found.length} problem(s)` : 'clean: nothing goes through anything solid');
   if (errors.length) console.error(errors.join('\n'));
+  await recordCheck(page_, 'solids', { from: arg('from') ?? 0, to: arg('to') ?? Infinity, problems: found.length, comic });
   process.exitCode = found.length ? 1 : 0;
 } finally { await browser?.close(); await server.close(); }

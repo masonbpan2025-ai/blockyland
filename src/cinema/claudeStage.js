@@ -5,6 +5,7 @@
 import * as T from 'three';
 import { World } from '../world.js';
 import { TextureManager } from '../textures.js';
+import { atlasSurfaceMaps, surfacedMaterial } from './cineSurfaces.js';
 import { ChunkMesher } from '../mesher.js';
 
 const BASE = import.meta.env?.BASE_URL ?? '/';
@@ -40,10 +41,22 @@ const TEXTURES = ['oak_planks.png', 'spruce_planks.png', 'dark_oak_planks.png', 
 /** Output frame: the live preview draws 1280×720; an export (?export) draws 1920×1080 from a 2× supersampled picture,
  *  which averages away the shimmer of thin texture lines on distant blocks. */
 const EXPORTING = new URLSearchParams(globalThis.location?.search ?? '').has('export');
+const THEATER = !EXPORTING && (new URLSearchParams(globalThis.location?.search ?? '').has('theater') || Boolean(globalThis.__THEATER_CONFIG__));
 export const FRAME = EXPORTING ? { width: 1920, height: 1080, supersample: 2 } : { width: 1280, height: 720, supersample: 1 };
+const QUERY = new URLSearchParams(globalThis.location?.search ?? '');
+/** The cinematic renderer (cineRender.js) for a film that asks for it with createStage({ cine }), or any film with
+ *  ?cine; ?cine=off draws the old way. An export averages 16 renders per frame (?samples=N), the preview/theater one. */
+export function cineSettings(requested) {
+  const q = QUERY.get('cine'), on = q === null ? (!!requested || THEATER) : q !== 'off' && q !== '0';
+  if (!on) return null;
+  // ?cine.<setting>=<number> overrides one setting (cineRender.js `settings`), e.g. ?cine.aoIntensity=0
+  const overrides = Object.fromEntries([...QUERY].filter(([k]) => k.startsWith('cine.')).map(([k, v]) => [k.slice(5), Number(v)]));
+  const theaterDefaults = THEATER ? { ao: { ...(typeof requested === 'object' ? requested.ao : {}), intensity: 0 }, shaftSteps: 16 } : {};
+  return { ...(typeof requested === 'object' ? requested : {}), ...theaterDefaults, samples: Number(QUERY.get('samples') ?? (EXPORTING ? 16 : 1)), overrides };
+}
 
 /** Renderer, lights, textures, prop materials and an empty authored world of (2·chunks+1)² chunks. */
-export async function createStage({ seed = 1907, chunks = 4, extraTextures = [] } = {}) {
+export async function createStage({ seed = 1907, chunks = 4, extraTextures = [], cine } = {}) {
   const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(FRAME.supersample); renderer.setSize(FRAME.width, FRAME.height);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -51,7 +64,8 @@ export async function createStage({ seed = 1907, chunks = 4, extraTextures = [] 
   const scene = new T.Scene(); scene.fog = new T.Fog(0xcfe0e6, 60, 230);
   const camera = new T.PerspectiveCamera(40, 16 / 9, .1, 600);
   const hemi = new T.HemisphereLight(0xdcecff, 0x7d7a52, 1.9), sun = new T.DirectionalLight(0xfff0d0, 3.2);
-  sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.normalBias = .03; sun.shadow.bias = -.0004;
+  const shadowRes = THEATER ? 2048 : 4096;
+  sun.castShadow = true; sun.shadow.mapSize.set(shadowRes, shadowRes); sun.shadow.normalBias = .03; sun.shadow.bias = -.0004;
   Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 140 }); sun.shadow.camera.updateProjectionMatrix();
   scene.add(hemi, sun, sun.target);
 
@@ -67,11 +81,15 @@ export async function createStage({ seed = 1907, chunks = 4, extraTextures = [] 
   for (let cx = -chunks; cx <= chunks; cx++) for (let cz = -chunks; cz <= chunks; cz++) world.getOrCreateChunk(cx, cz);
   const put = (x, y, z, id) => world.getChunk(Math.floor(x / 16), Math.floor(z / 16))?.setVoxel((x % 16 + 16) % 16, y, (z % 16 + 16) % 16, id);
   const fill = (x0, y0, z0, x1, y1, z1, id) => { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) put(x, y, z, id); };
-  return { renderer, scene, camera, hemi, sun, tex, M, textures, world, put, fill };
+  return { renderer, scene, camera, hemi, sun, tex, M, textures, world, put, fill, cine: cineSettings(cine) };
 }
 
-/** Light and mesh the authored world with the game's mesher (cutout leaves, no sorting). */
-export function meshWorld({ world, textures, scene }) {
+/** Light and mesh the authored world with the game's mesher (cutout leaves, no sorting). With { lights: true } the
+ *  light blocks (torches, lanterns) are drawn too, and their positions returned for the film to light. With
+ *  { water: true } (or { water: { color, opacity } }) draws the water blocks too.
+ *  { surfaces: true } (or { surfaces: { pbr, normalScale, strength } }) blocks get normal maps made from their textures,
+ *  and with pbr roughness and metalness too (cineSurfaces.js). */
+export function meshWorld({ world, textures, scene }, { lights = false, surfaces = false, water = false } = {}) {
   world.light.skyDarken = 0; world.light.update(40000);
   const mesher = new ChunkMesher(textures);
   // The game's atlas has no mipmaps, so distant floors flicker as the camera drifts; films get a mipmapped copy.
@@ -83,21 +101,43 @@ export function meshWorld({ world, textures, scene }) {
     g.imageSmoothingEnabled = true; g.drawImage(mipmaps.at(-1), 0, 0, size, size); mipmaps.push(c);
   }
   const atlas = new T.CanvasTexture(src); Object.assign(atlas, { mipmaps, generateMipmaps: false, magFilter: T.NearestFilter, minFilter: T.NearestMipmapLinearFilter, colorSpace: T.SRGBColorSpace });
-  for (const c of world.chunks.values()) {
-    const g = mesher.meshChunk(c, world);
-    for (const [key, source] of [['opaqueGeo', textures.opaqueMaterial], ['transparentGeo', textures.transparentMaterial]]) if (g[key]) {
-      const mat = source.clone(); mat.map = atlas; mat.transparent = false; mat.alphaTest = .4; const mesh = new T.Mesh(g[key], mat); mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh);
+  const sources = [], finish = surfaces && { ...(typeof surfaces === 'object' ? surfaces : {}) }; let waterMat = null, unseenWater = false;
+  const maps = finish && atlasSurfaceMaps(textures, finish);
+  const chunkMeshes = new Map(); // chunk key -> its block meshes (remesh() below swaps a chunk for an edited copy)
+  const meshesOf = (c, parent, lightOut) => {
+    const g = mesher.meshChunk(c, world), out = [];
+    for (const [key, source] of [['opaqueGeo', textures.opaqueMaterial], ['transparentGeo', textures.transparentMaterial], ...(lights ? [['lightGeo', textures.lightMaterial]] : [])]) if (g[key]) {
+      let mat = source.clone(); mat.map = atlas; mat.transparent = false; mat.alphaTest = .4;
+      if (maps && key === 'opaqueGeo') mat = surfacedMaterial(mat, maps, finish); // cut-outs (leaves, plants) stay matt
+      const mesh = new T.Mesh(g[key], mat); mesh.castShadow = key !== 'lightGeo'; mesh.receiveShadow = true; parent.add(mesh); out.push(mesh);
+      if (key === 'lightGeo' && lightOut) lightOut.push(...(g.lightGeo.userData.sources ?? []));
+    }
+    return { g, out };
+  };
+  for (const [ck, c] of world.chunks) {
+    const { g, out } = meshesOf(c, scene, sources); chunkMeshes.set(ck, out);
+    // { water: true }: the water blocks too (a moat, a fountain, the sea), clear blue over what lies beneath; without it
+    // a film's water blocks are not drawn at all and a pool shows its dry floor
+    if (!water && g.waterGeo) unseenWater = true;
+    if (water && g.waterGeo) {
+      waterMat ??= new T.MeshStandardMaterial({ color: typeof water === 'object' ? water.color ?? 0x3a68b8 : 0x3a68b8, roughness: .12, metalness: 0, transparent: true, opacity: typeof water === 'object' ? water.opacity ?? .84 : .84, depthWrite: false }); // a plain colour: the game draws water with its own shader, and the atlas tile alone is see-through
+      const mesh = new T.Mesh(g.waterGeo, waterMat); mesh.receiveShadow = true; mesh.renderOrder = 1; scene.add(mesh);
     }
   }
+  if (unseenWater) console.warn('meshWorld: this world has water blocks, but they are not drawn: pass { water: true } so a moat or a fountain is not dry');
+  // remesh(keys, parent): mesh those chunks again as the world now stands (after a film edits its blocks: a city in
+  // ruins) into `parent`, leaving the first meshes alone; the film shows one set or the other (brokenSetsGemini4.js).
+  const remesh = (keys, parent) => { const out = new Map(); for (const ck of keys) { const c = world.chunks.get(ck); if (c) out.set(ck, meshesOf(c, parent, null).out); } return out; };
+  return { lightSources: sources, water: waterMat, chunkMeshes, remesh }; // water: the water blocks' material (cineWater.js animateWater)
 }
 
 /** Sky dome (gradient + sun glow), horizon ground plane, mountain ranges and clouds. */
 export function addSkyAndHorizon({ scene }, ranges) {
   const sky = new T.Mesh(new T.SphereGeometry(500, 32, 16), new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new T.Color(0x7fb2dc) }, horizon: { value: new T.Color(0xdcebee) }, glow: { value: new T.Color(0xfff2d0) }, sunDir: { value: new T.Vector3(0, .5, -1).normalize() } },
+    uniforms: { linearOut: { value: 0 }, top: { value: new T.Color(0x7fb2dc) }, horizon: { value: new T.Color(0xdcebee) }, glow: { value: new T.Color(0xfff2d0) }, sunDir: { value: new T.Vector3(0, .5, -1).normalize() } },
     vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position + cameraPosition, 1.0); }',
-    fragmentShader: 'uniform vec3 top; uniform vec3 horizon; uniform vec3 glow; uniform vec3 sunDir; varying vec3 vDir; void main(){ float h = clamp(vDir.y * 1.6 + .08, 0., 1.); vec3 c = mix(horizon, top, pow(h, .7)); float s = max(dot(vDir, sunDir), 0.); c += glow * (pow(s, 12.) * .55 + pow(s, 400.) * 1.2); gl_FragColor = vec4(c, 1.); }',
+    fragmentShader: 'uniform float linearOut; uniform vec3 top; uniform vec3 horizon; uniform vec3 glow; uniform vec3 sunDir; varying vec3 vDir; void main(){ float h = clamp(vDir.y * 1.6 + .08, 0., 1.); vec3 c = mix(horizon, top, pow(h, .7)); float s = max(dot(vDir, sunDir), 0.); c += glow * (pow(s, 12.) * .55 + pow(s, 400.) * 1.2); if (linearOut > .5) c = pow(c, vec3(2.2)) * 1.25; gl_FragColor = vec4(c, 1.); }',
   }));
   sky.frustumCulled = false; sky.renderOrder = -1; scene.add(sky);
   const groundPlane = new T.Mesh(new T.PlaneGeometry(1600, 1600), new T.MeshLambertMaterial({ color: 0x6f8f4b })); groundPlane.rotation.x = -Math.PI / 2; groundPlane.position.y = 2.96; groundPlane.receiveShadow = true; scene.add(groundPlane);

@@ -1,5 +1,15 @@
 // Render the real Three.js film on a fixed clock, then encode with local FFmpeg.
 // No full Game startup, screen recording, cloud rendering, or API key required.
+//
+//   node scripts/render-film.mjs --movie=<film>                  render the film (resumes a render that stopped)
+//   node scripts/render-film.mjs --movie=<film> --redo=95-130    after changing a scene: re-render only 95–130 s (m:ss
+//                                                                works too, and lists: --redo=1:35-2:10,7:00-7:20); the
+//                                                                rest of the film is kept from the last render
+//   node scripts/render-film.mjs --movie=<film> --redo=none      after changing only narration or music: no frames are
+//                                                                rendered, the soundtrack is remixed onto the kept video
+//   node scripts/render-film.mjs --movie=<film> --from=90 --to=130   a clip for review (<film>-clip.mp4)
+//   --fresh renders every frame again. The storyboard (outputs/<theme>/<film>/storyboard.jpg) names each shot's time.
+// How --redo decides what to keep: film/guides/PARTIAL_RERENDER.md.
 import { chromium } from '@playwright/test';
 import { spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
@@ -8,6 +18,8 @@ import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { createServer } from 'vite';
+import { parseRedo, segmentGrid, planSegments, adoptOldSegments } from './filmSegments.mjs';
+import { outputDir } from './outputDirs.mjs';
 import { CLAUDE_STORY, CLAUDE_REVIEW_TIMES } from '../src/cinema/claudeStory.js';
 import { STUMP_STORY, STUMP_REVIEW_TIMES } from '../src/cinema/stumpStory.js';
 import { VOLUME_STORY, VOLUME_REVIEW_TIMES } from '../src/cinema/volumeStory.js';
@@ -17,6 +29,12 @@ import { ARENA_STORY, ARENA_REVIEW_TIMES } from '../src/cinema/arenaEdit.js';
 import { DUEL_STORY, DUEL_REVIEW_TIMES, arenaTimeline } from '../src/cinema/arenaDuelEdit.js';
 import { DS_LOW_VS_MAX_EDIT, DS_UNSEEN_EDIT, FFA5_DROPS_EDIT, FIVE_BOTS_EDIT, BEDWARS_FIVE_R2_EDIT, FIVE_BOTS_R2_EDIT } from '../src/cinema/arenaSeriesEdits.js';
 import { REPLICATION_STORY, REPLICATION_REVIEW_TIMES } from '../src/cinema/replicationEdit.js';
+import { REEL_STORY, REEL_REVIEW_TIMES } from '../src/cinema/reelStory.js';
+import { IRON_STORY, IRON_REVIEW_TIMES } from '../src/cinema/ironStory.js';
+import { WAR_STORY, WAR_REVIEW_TIMES } from '../src/cinema/warStory.js';
+import { BROKEN_STORY, BROKEN_REVIEW_TIMES } from '../src/cinema/brokenStory.js';
+import { BROKEN_STORY_G4 } from '../src/cinema/brokenStoryGemini4.js';
+import { BROKEN_STORY_EP2 } from '../src/cinema/brokenStoryEp2.js';
 import { REPLICATION_DRY8_STORY, REPLICATION_DRY8_REVIEW_TIMES } from '../src/cinema/replicationEditDry8.js';
 import { REPLICATION_DRY10_HAIKU_STORY, REPLICATION_DRY10_HAIKU_REVIEW_TIMES } from '../src/cinema/replicationEditDry10Haiku.js';
 import { REPLICATION_DRY10_SONNET_STORY, REPLICATION_DRY10_SONNET_REVIEW_TIMES } from '../src/cinema/replicationEditDry10Sonnet.js';
@@ -31,6 +49,13 @@ function seriesFilm(edit, page) {
   return { story: { duration: tl.duration, fps: edit.fps, posterTime: tl.posterTime }, page, review: tl.scenes.map(s => +(s.start + s.dur / 2).toFixed(2)), out: `outputs/${edit.id}` };
 }
 const FILMS = {
+  'test-reel': { story: REEL_STORY, page: 'test-reel.html', review: REEL_REVIEW_TIMES, out: 'outputs/test-reel' },
+  // skill tests (film/guides/tests/<SKILL>): short films that exercise one skill; the finished mp4 is copied there
+  'iron-door': { story: IRON_STORY, page: 'iron-door.html', review: IRON_REVIEW_TIMES, out: 'outputs/iron-door' },
+  'warring-states-1': { story: WAR_STORY, page: 'warring-states-1.html', review: WAR_REVIEW_TIMES, out: 'outputs/warring-states-1' },
+  'broken-blocks-gemini4': { story: BROKEN_STORY_G4, page: 'broken-blocks-gemini4.html', review: [60, 240, 445, 506, 520, 531], out: 'outputs/broken-blocks/broken-blocks-gemini4' },
+  'broken-blocks-2': { story: BROKEN_STORY_EP2, page: 'broken-blocks-2.html', review: [60, 240, 330, 380], out: 'outputs/broken-blocks/broken-blocks-2' },
+  'broken-blocks-1': { story: BROKEN_STORY, page: 'broken-blocks-1.html', review: BROKEN_REVIEW_TIMES, out: 'outputs/broken-blocks/broken-blocks-1' },
   'well-see-claude': { story: CLAUDE_STORY, page: 'well-see-claude.html', review: CLAUDE_REVIEW_TIMES, out: 'outputs/well-see-claude' },
   'stump-claude': { story: STUMP_STORY, page: 'stump-claude.html', review: STUMP_REVIEW_TIMES, out: 'outputs/stump-claude' },
   'volume-layers': { story: VOLUME_STORY, page: 'volume-layers.html', review: VOLUME_REVIEW_TIMES, out: 'outputs/volume-layers' },
@@ -54,6 +79,11 @@ const FILMS = {
 };
 if (!FILMS[movieId]) throw new Error(`Choose a film with --movie=: ${Object.keys(FILMS).join(', ')}`);
 const film = FILMS[movieId], PILOT = film.story, previewPage = film.page;
+film.out = outputDir(path.basename(film.out)); // outputs/<theme>/<film> (scripts/outputDirs.mjs)
+// --query=cine=off&samples=32 adds to the page's query (the cinematic renderer's switches, film/guides/CINEMA_RENDERING.md);
+// such a render goes to its own folder, outputs/<theme>/<film>--<query>, and is never published.
+const extraQuery = process.argv.find(a => a.startsWith('--query='))?.slice(8) ?? '';
+if (extraQuery) { if (process.argv.includes('--publish')) throw new Error('A render with --query cannot be published.'); film.out += '--' + extraQuery.replace(/[^\w=.-]+/g, '_'); }
 // An Agent Arena film must clear src/cinema/ARENA_FILM_GUIDELINES.md before it is rendered (scripts/check-arena-film.mjs):
 // the commentary voiced, unbroken and with no long silence, every elimination and bed on screen, every draw explained.
 // An arena film is any film whose page runs the arena film (arenaDuelFilm.js), whatever its name; its edit is the page's
@@ -74,8 +104,37 @@ if (/arenaDuelFilm\.js/.test(pageHtml) && !process.argv.includes('--preview') &&
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const from = Number(arg('from') ?? 0), to = Math.min(PILOT.duration, Number(arg('to') ?? PILOT.duration)), clip = from > 0 || to < PILOT.duration;
 if (clip && process.argv.includes('--publish')) throw new Error('A clip (--from/--to) cannot be published; render the whole film.');
+// --redo=<from>-<to>[,...] re-renders only the part of the film that changed (see the segments below and scripts/filmSegments.mjs)
+if (process.argv.includes('--redo')) throw new Error('--redo needs the part that changed: --redo=<from>-<to> (seconds, or m:ss), or --redo=none for the sound alone.');
+const redo = parseRedo(arg('redo'));
+// A film with the film checks (its page module sets window.pilot.checkSolids) renders only frames those checks have
+// cleared on its current sources: motion, solids, bodies, shots and story --still, each clean over the whole stretch to
+// be rendered (film/scripts/checkStamps.mjs). A failing check stops the render, whoever wrote the scene. --preview
+// renders and --redo=none (the sound alone) need no frames cleared; --unchecked renders anyway, for a draft only.
+let filmGate = false; // a film with the film checks: checked again below on the frames the render will really draw
+{
+  const mod = /<script[^>]+src="\/?([^"]+\.js)"/.exec(pageHtml)?.[1];
+  const filmCode = mod ? await readFile(mod, 'utf8').catch(() => '') : '';
+  const frames = redo ? redo : [[from, to]];
+  filmGate = /pilot\.checkSolids/.test(filmCode) && !process.argv.includes('--preview') && !process.argv.includes('--unchecked');
+  if (filmGate && frames.length) {
+    const { checksFor } = await import('../film/scripts/checkStamps.mjs');
+    const due = [];
+    for (const [a, b] of frames) for (const d of await checksFor(previewPage, a, Math.min(b, PILOT.duration))) due.push(`${d.check} (${a}-${b} s): ${d.why}`);
+    if (due.length) {
+      for (const d of due) console.log(`NOT CLEARED: ${d}`);
+      throw new Error(`${movieId}: the film checks have not cleared what this render would draw. Run them clean on the current sources (node film/scripts/check-film-<check>.mjs ${previewPage} --from=<s> --to=<s>; story with --still), then render. --unchecked renders anyway, for a draft only.`);
+    }
+    console.log(`Film checks: ${frames.map(([a, b]) => `${a}-${b} s`).join(', ')} cleared on the current sources.`);
+  }
+}
 const reviewTimes = process.env.REVIEW_TIMES ? process.env.REVIEW_TIMES.split(',').map(Number) : film.review.filter(t => t >= from && t <= to);
 const output = path.resolve(film.out); await mkdir(output, { recursive: true });
+// a film still laid out from estimates (story.draft: its lines are not voiced) would render without its voices
+if (PILOT.draft && !process.argv.includes('--preview') && !process.argv.includes('--draft')) {
+  const missing = PILOT.lines.filter(l => !l.voiced).length;
+  throw new Error(`${movieId}: ${missing} of ${PILOT.lines.length} lines are not voiced yet, so the film would be silent. Voice them first (node scripts/narrate-claude.mjs ${movieId} --tts=gemini, or --tts=openai), or pass --draft to render it anyway.`);
+}
 const previewOnly = process.argv.includes('--preview'), videoName = clip ? `${movieId}-clip.mp4` : movieId + '.mp4';
 const errors = []; let browser, encoder, server;
 try {
@@ -97,7 +156,7 @@ try {
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     // Other work in this shared repo must not hot-reload a film midway through export.
     await page.route('**/@vite/client', r => r.fulfill({ contentType: 'application/javascript', body: 'export const injectQuery=(u,q)=>u+(u.includes("?")?"&":"?")+q;export const createHotContext=()=>({accept(){},prune(){},dispose(){},on(){}});export const updateStyle=()=>{};export const removeStyle=()=>{};' }));
-    await page.goto(`${baseURL.replace(/\/$/, '')}/${previewPage}?export`, { waitUntil: 'commit', timeout: 120000 });
+    await page.goto(`${baseURL.replace(/\/$/, '')}/${previewPage}?export${extraQuery ? '&' + extraQuery : ''}`, { waitUntil: 'commit', timeout: 120000 });
     await page.waitForFunction(() => window.pilot?.ready, null, { timeout: 300000 });
     return page;
   }
@@ -137,37 +196,80 @@ try {
     await writeFile(path.join(output, 'soundtrack.wav'), Buffer.from(wav, 'base64'));
     const voiceReport = await page.evaluate(() => window.pilot.audioReport);
     await writeFile(path.join(output, 'audio-review.json'), JSON.stringify(voiceReport, null, 2));
-    const first = Math.round(from * PILOT.fps), frames = Math.round(to * PILOT.fps) - first, BATCH = Number(process.env.FRAME_BATCH ?? 1200);
-    // Each batch of frames is encoded to its own segment, so a run that stops partway resumes where it stopped. Segments
-    // belong to one version of the film: a fingerprint of the sources that shape a frame (the film's modules, the block
-    // table and mesher, the page) names their folder, and folders of other versions are deleted, so a film change never
-    // mixes old frames into a new cut. Other game code is left out: agents edit it all day, and it rarely changes a
-    // film frame. After a change there that does, pass --fresh to start again.
-    const hash = createHash('sha1').update(JSON.stringify({ movieId, from, to, BATCH, fps: PILOT.fps }));
-    // The player model draws every film's people (their armour included), so a change to it is a new cut too.
-    const sources = [...(await readdir('src/cinema')).filter(f => f.endsWith('.js')).sort().map(f => `src/cinema/${f}`), 'src/blocks.js', 'src/mesher.js', 'src/playerModel.js', previewPage];
-    for (const f of sources) hash.update(f).update(await readFile(f));
-    const segDir = path.join(output, `segments-${hash.digest('hex').slice(0, 12)}`);
-    for (const d of await readdir(output)) if (d.startsWith('segments-') && (path.join(output, d) !== segDir || process.argv.includes('--fresh'))) await rm(path.join(output, d), { recursive: true, force: true });
+    // Frames are encoded in short segments (FRAME_SEGMENT frames, 10 s by default), so a run that stops partway resumes
+    // where it stopped, and a change to one part of the film re-renders only that part (--redo, scripts/filmSegments.mjs).
+    // The browser is still restarted only every FRAME_BATCH frames (see openFilm).
+    // Segments belong to one version of the film: a fingerprint of the sources that shape a frame (the film's modules,
+    // the block table and mesher, the player model, the page) is kept in segments/manifest.json. When it changes, every
+    // segment is rendered again, unless --redo=<from>-<to>[,...] (seconds, or m:ss) names the part that changed: then
+    // only the segments those times touch are rendered and the rest are kept. --redo=none keeps every segment and
+    // remixes only the soundtrack. Other game code is left out of the fingerprint: agents edit it all day, and it rarely
+    // changes a film frame. After a change there that does, pass --fresh (or --redo naming the part) to render again.
+    const first = Math.round(from * PILOT.fps), frames = Math.round(to * PILOT.fps) - first;
+    const BATCH = Number(process.env.FRAME_BATCH ?? 1200), fresh = process.argv.includes('--fresh');
+    const fileList = [...(await readdir('src/cinema')).filter(f => f.endsWith('.js')).sort().map(f => `src/cinema/${f}`), 'src/blocks.js', 'src/mesher.js', 'src/playerModel.js', previewPage];
+    const contents = await Promise.all(fileList.map(f => readFile(f)));
+    const fingerprintOf = head => { const h = createHash('sha1'); if (head) h.update(head); fileList.forEach((f, i) => h.update(f).update(contents[i])); return h.digest('hex').slice(0, 12); };
+    const fingerprint = fingerprintOf('');
+    // a clip keeps its own segments, so reviewing a clip never costs the whole film's
+    const segDir = path.join(output, clip ? 'clip-segments' : 'segments'), manifestFile = path.join(segDir, 'manifest.json');
+    const key = JSON.stringify({ movieId, from, fps: PILOT.fps, ...(clip ? { to } : {}) });
+    let manifest = null; try { manifest = JSON.parse(await readFile(manifestFile, 'utf8')); } catch {}
+    if (!manifest && !clip && existsSync(path.join(output, movieId + '.mp4'))) {
+      const ffprobe = (process.env.FFMPEG_PATH ?? 'ffmpeg').replace(/ffmpeg(.exe)?$/i, m => m.replace(/ffmpeg/i, 'ffprobe'));
+      const framesIn = file => parseInt(execFileSync(ffprobe, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=nb_frames', '-of', 'default=nw=1:nk=1', file], { encoding: 'utf8', windowsHide: true }), 10);
+      // the fingerprint renders before the manifest gave their segment folder
+      const oldFingerprint = size => fingerprintOf(JSON.stringify({ movieId, from, to, BATCH: size, fps: PILOT.fps }));
+      manifest = await adoptOldSegments({ output, segDir, key, fingerprint, oldFingerprint, framesIn });
+      if (manifest) console.log(`Kept the ${Object.keys(manifest.segments).length} segments of the earlier render (${manifest.size / PILOT.fps} s each)${manifest.sources === fingerprint ? '' : ', of an earlier cut: name what changed since with --redo to keep them'}.`);
+    }
+    for (const d of await readdir(output)) if (d.startsWith('segments-')) await rm(path.join(output, d), { recursive: true, force: true });
     await mkdir(segDir, { recursive: true });
-    const segments = Array.from({ length: Math.ceil(frames / BATCH) }, (_, s) => ({ start: first + s * BATCH, count: Math.min(BATCH, frames - s * BATCH), file: path.join(segDir, `seg-${String(first + s * BATCH).padStart(6, '0')}.mp4`) }));
-    const done = segments.filter(s => existsSync(s.file)).length;
-    console.log(`Narration and original score mixed. Rendering ${frames} frames${clip ? ` (${from}s–${to}s)` : ''}${done ? `; ${done} of ${segments.length} segments are already done and are kept` : ''}.`);
+    const defaultSize = Math.round(PILOT.fps * 10), SEGMENT = Number(process.env.FRAME_SEGMENT ?? (fresh ? defaultSize : manifest?.size ?? defaultSize));
+    if (manifest?.key !== key || manifest?.size !== SEGMENT) manifest = null;
+    if (manifest) for (const [name] of Object.entries(manifest.segments ?? {})) if (!existsSync(path.join(segDir, name))) delete manifest.segments[name];
+    const segments = segmentGrid(first, frames, SEGMENT).map(s => ({ ...s, file: path.join(segDir, s.name) }));
+    const plan = planSegments({ segments, manifest, sources: fingerprint, frames, fps: PILOT.fps, redo, fresh });
+    if (plan.reason) console.log(plan.reason);
+    // segments kept under a new number (the film's length changed by whole segments): move them aside, then into place
+    const renames = plan.renames ?? new Map();
+    for (const old of renames.values()) await rename(path.join(segDir, old), path.join(segDir, old + '.moving'));
+    for (const f of await readdir(segDir)) if (f !== 'manifest.json' && !f.endsWith('.moving') && (!plan.keep.has(f) || renames.has(f))) await rm(path.join(segDir, f), { force: true });
+    for (const [now, old] of renames) await rename(path.join(segDir, old + '.moving'), path.join(segDir, now));
+    for (const f of await readdir(segDir)) if (f.endsWith('.moving')) await rm(path.join(segDir, f), { force: true });
+    manifest = { key, size: SEGMENT, sources: fingerprint, frames, segments: Object.fromEntries(segments.filter(s => plan.keep.has(s.name)).map(s => [s.name, s.count])) };
+    await writeFile(manifestFile, JSON.stringify(manifest, null, 2));
+    const todo = segments.filter(s => !plan.keep.has(s.name)), done = segments.length - todo.length;
+    // the gate again, on what will really be drawn: a change in the film's length (or --fresh) re-renders more than
+    // --redo named, and every one of those frames must have been cleared too
+    if (filmGate && todo.length) {
+      const { checksFor } = await import('../film/scripts/checkStamps.mjs'), due = [];
+      const secs = todo.reduce((r, s) => { const a = s.start / PILOT.fps, b = (s.start + s.count) / PILOT.fps, last = r.at(-1); if (last && Math.abs(last[1] - a) < 1e-6) last[1] = b; else r.push([a, b]); return r; }, []);
+      for (const [a, b] of secs) for (const d of await checksFor(previewPage, a, Math.min(b, PILOT.duration))) due.push(`${d.check} (${a.toFixed(1)}-${b.toFixed(1)} s): ${d.why}`);
+      if (due.length) {
+        for (const d of due) console.log(`NOT CLEARED: ${d}`);
+        throw new Error(`${movieId}: this render would draw frames the film checks have not cleared (${plan.reason ?? 'see above'}). Check them, or render a clip (--from= --to=) of what was checked.`);
+      }
+    }
+    const spans = todo.reduce((r, s) => { const last = r.at(-1); if (last && last[1] === s.start) last[1] = s.start + s.count; else r.push([s.start, s.start + s.count]); return r; }, []).map(([a, b]) => `${(a / PILOT.fps).toFixed(1)}–${(b / PILOT.fps).toFixed(1)} s`);
+    console.log(`Narration and original score mixed. ${todo.length ? `Rendering ${todo.reduce((n, s) => n + s.count, 0)} of ${frames} frames (${spans.join(', ')})` : `All ${frames} frames are already rendered`}${done ? `; ${done} of ${segments.length} segments are kept` : ''}.`);
     const run = (args, input) => { const p = spawn(process.env.FFMPEG_PATH ?? 'ffmpeg', ['-hide_banner', '-loglevel', 'warning', '-y', ...args], { stdio: [input ? 'pipe' : 'ignore', 'ignore', 'pipe'], windowsHide: true }); let stderr = ''; p.stderr.on('data', d => { stderr += d; }); p.done = new Promise((resolve, reject) => { p.on('error', reject); p.on('close', code => code === 0 ? resolve() : reject(new Error(`FFmpeg ${code}: ${stderr}`))); }); return p; };
-    let rendered = done ? segments.slice(0, done).reduce((n, s) => n + s.count, 0) : 0, nextReport = Math.round(frames / 10);
-    for (const seg of segments) {
-      if (existsSync(seg.file)) continue;
-      await page?.close().catch(() => {}); page = await openFilm();
+    const total = todo.reduce((n, s) => n + s.count, 0);
+    let rendered = 0, nextReport = Math.round(total / 10), sinceOpen = Infinity;
+    for (const seg of todo) {
+      if (sinceOpen >= BATCH) { await page?.close().catch(() => {}); page = await openFilm(); sinceOpen = 0; }
+      sinceOpen += seg.count;
       const tmp = seg.file.replace(/\.mp4$/, '.part.mp4');
       encoder = run(['-f', 'image2pipe', '-framerate', String(PILOT.fps), '-vcodec', 'mjpeg', '-i', 'pipe:0', '-an', '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-vf', 'scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', tmp], true);
       for (let i = 0; i < seg.count; i++) {
         const jpeg = await page.evaluate(time => window.pilot.capture(time), (seg.start + i) / PILOT.fps);
         if (!encoder.stdin.write(Buffer.from(jpeg, 'base64'))) await once(encoder.stdin, 'drain');
-        if (++rendered >= nextReport) { console.log(`Rendered ${rendered}/${frames} frames (${Math.round(rendered / frames * 100)}%).`); nextReport += Math.round(frames / 10); }
+        if (++rendered >= nextReport) { console.log(`Rendered ${rendered}/${total} frames (${Math.round(rendered / total * 100)}%).`); nextReport += Math.round(total / 10); }
       }
       encoder.stdin.end(); await encoder.done; encoder = null;
       if (errors.length) throw new Error(errors.join('\n'));
       await rename(tmp, seg.file); // only a finished segment gets its final name
+      manifest.segments[seg.name] = seg.count; await writeFile(manifestFile, JSON.stringify(manifest, null, 2));
     }
     // join the segments without re-encoding, and add the soundtrack (cut to the clip, loudness-normalised)
     const list = path.join(segDir, 'segments.txt'); await writeFile(list, segments.map(s => `file '${s.file.replace(/\\/g, '/')}'`).join('\n'));

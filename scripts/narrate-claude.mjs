@@ -1,4 +1,4 @@
-// Voices a Blockyland film: one neural TTS clip per line, one voice per character.
+﻿// Voices a Blockyland film: one neural TTS clip per line, one voice per character.
 // Writes public/<audio dir>/audio/<id>.wav plus manifest.json (trimmed duration,
 // lip-sync envelope at 48 Hz, and the pitch contour check for questions).
 //   node scripts/narrate-claude.mjs well-see-claude            # all lines of a film
@@ -6,19 +6,24 @@
 //   node scripts/narrate-claude.mjs civ-weddings --tts=openai  # acted voices from OpenAI (needs OPENAI_KEY)
 // With --tts=openai each line is performed from its character's `persona`, its scene's mood (MOODS), the lines just
 // before it and its own acting note (ACT). A line whose text and direction have not changed keeps its clip.
+//   node scripts/narrate-claude.mjs iron-door --tts=gemini   # Gemini 3.8 Flash TTS through OpenRouter (needs OPEN_ROUTER_API):
+// the same direction, spoken as each character's gmAge in its gm voice.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const FILMS = { 'well-see-claude': ['../src/cinema/claudeLines.js', 'public/cinema-claude/audio'], 'stump-claude': ['../src/cinema/stumpLines.js', 'public/cinema-stump/audio'], 'volume-layers': ['../src/cinema/volumeLines.js', 'public/cinema-volume/audio'], 'civ-1500': ['../src/cinema/civLines.js', 'public/cinema-civ/audio'], 'civ-weddings': ['../src/cinema/wedLines.js', 'public/cinema-weddings/audio'] };
+const FILMS = { 'well-see-claude': ['../src/cinema/claudeLines.js', 'public/cinema-claude/audio'], 'stump-claude': ['../src/cinema/stumpLines.js', 'public/cinema-stump/audio'], 'volume-layers': ['../src/cinema/volumeLines.js', 'public/cinema-volume/audio'], 'civ-1500': ['../src/cinema/civLines.js', 'public/cinema-civ/audio'], 'civ-weddings': ['../src/cinema/wedLines.js', 'public/cinema-weddings/audio'], 'iron-door': ['../src/cinema/ironStory.js', 'public/cinema-iron/audio'], 'warring-states-1': ['../src/cinema/warStory.js', 'public/cinema-war1/audio'], 'broken-blocks-1': ['../src/cinema/brokenStory.js', 'public/cinema-broken1/audio'], 'broken-blocks-gemini4': ['../src/cinema/brokenStoryGemini4.js', 'public/cinema-broken-g4/audio'], 'broken-blocks-2': ['../src/cinema/brokenStoryEp2.js', 'public/cinema-broken-ep2/audio'], 'broken-blocks-3': ['../src/cinema/brokenStoryEp3.js', 'public/cinema-broken-ep3/audio'] };
 const args = process.argv.slice(2), tts = (args.find(a => a.startsWith('--tts=')) ?? '--tts=edge').slice(6);
 const [film, ...only] = args.filter(a => !a.startsWith('--'));
 if (!FILMS[film]) throw new Error(`Choose a film: ${Object.keys(FILMS).join(', ')}`);
-const { LINES, VOICES, MOODS = {}, ACT = {} } = await import(FILMS[film][0]);
+// SPEAK: 'zh' voices each line's Chinese (the film is spoken in Chinese); STYLE: the film's own first line of direction
+const { LINES, VOICES, MOODS = {}, ACT = {}, SPEAK = 'en', STYLE, GM_STYLE } = await import(FILMS[film][0]);
+/** What is said: stage directions in brackets and quotation marks are not read out. */
+const spoken = l => SPEAK === 'zh' ? l.zh.replace(/ï¼ˆ[^ï¼‰]*ï¼‰|\([^)]*\)/g, '').replace(/["â€œâ€ã€Œã€]/g, '').trim() : l.say ?? l.en;
 const out = path.resolve(FILMS[film][1]);
-let jobs = LINES.filter(l => !only.length || only.includes(l.id)).map(l => ({ id: l.id, text: l.say ?? l.en, question: /\?\s*$/.test(l.en), ...VOICES[l.who] }));
+let jobs = LINES.filter(l => !only.length || only.includes(l.id)).map(l => ({ id: l.id, text: spoken(l), question: /\?\s*$/.test(l.en), ...VOICES[l.who] }));
 const tmp = mkdtempSync(path.join(os.tmpdir(), 'claude-voices-'));
 
 if (tts === 'openai') {
@@ -28,11 +33,11 @@ if (tts === 'openai') {
   jobs = jobs.map(job => {
     const i = LINES.findIndex(l => l.id === job.id), line = LINES[i];
     if (!job.oa) throw new Error(`No OpenAI voice (oa) for ${line.who}`);
-    const before = LINES.slice(Math.max(0, i - 2), i).filter(l => l.scene === line.scene).map(l => `${name(l.who)}: “${l.en}”`);
-    const instructions = [`You are voice-acting in a gentle animated comedy for children aged 8 to 11 about love, marriage and friendship.`,
+    const before = LINES.slice(Math.max(0, i - 2), i).filter(l => l.scene === line.scene).map(l => `${name(l.who)}: â€œ${SPEAK === 'zh' ? l.zh : l.en}â€`);
+    const instructions = [STYLE ?? `You are voice-acting in a gentle animated comedy for children aged 8 to 11 about love, marriage and friendship.`,
       `Character: ${job.persona}`, MOODS[line.scene] && `Scene: ${MOODS[line.scene]}`, before.length && `Just before this: ${before.join(' ')}`,
       `Direction: ${ACT[line.id] ?? 'Play it naturally in character, reacting to what was just said.'}`,
-      `Perform it like a real cartoon voice actor, not like reading aloud. Keep it lively; say exactly the given words; pauses at “...” are short beats.`].filter(Boolean).join('\n');
+      `Perform it like a real cartoon voice actor, not like reading aloud. Keep it lively; say exactly the given words; pauses at â€œ...â€ are short beats.`].filter(Boolean).join('\n');
     const body = { model: 'gpt-4o-mini-tts', voice: job.oa, input: job.text, instructions, response_format: 'wav' };
     return { ...job, voice: 'openai:' + job.oa, body, hash: createHash('sha1').update(JSON.stringify(body)).digest('hex').slice(0, 12) };
   }).filter(job => !(old[job.id]?.hash === job.hash && existsSync(path.join(out, job.id + '.wav'))));
@@ -47,6 +52,41 @@ if (tts === 'openai') {
     }
   };
   const queue = [...jobs]; await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) await fetchOne(queue.shift()); }));
+}
+if (tts === 'gemini') {
+  let key = process.env.OPEN_ROUTER_API ?? process.env.OPENROUTER_API_KEY;
+  // a key saved in the Windows user environment after this shell started
+  if (!key && process.platform === 'win32') key = execFileSync('powershell', ['-NoProfile', '-Command', "[Environment]::GetEnvironmentVariable('OPEN_ROUTER_API','User')"]).toString().trim();
+  if (!key) throw new Error('Set OPEN_ROUTER_API to use --tts=gemini');
+  const manifestPath = path.join(out, 'manifest.json'), old = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : {};
+  const name = who => (VOICES[who].persona ?? who).split(':')[0];
+  jobs = jobs.map(job => {
+    const i = LINES.findIndex(l => l.id === job.id), line = LINES[i];
+    if (!job.gm) throw new Error(`No Gemini voice (gm) for ${line.who}`);
+    const before = LINES.slice(Math.max(0, i - 2), i).filter(l => l.scene === line.scene).map(l => `${name(l.who)}: â€œ${SPEAK === 'zh' ? l.zh : l.en}â€`);
+    const instructions = [`Speak ${SPEAK === 'zh' ? 'Mandarin Chinese' : 'English'} as ${job.gmAge ?? 'the character'}, ${GM_STYLE ?? `voice-acting in a lively ${SPEAK === 'zh' ? 'Chinese ' : ''}children's cartoon.`}`,
+      `Character: ${job.persona}`, MOODS[line.scene] && `Scene: ${MOODS[line.scene]}`, before.length && `Just before this: ${before.join(' ')}`,
+      `Direction: ${ACT[line.id] ?? 'Play it naturally in character, reacting to what was just said.'}`].filter(Boolean).join('\n');
+    const body = { model: 'google/gemini-3.8-flash-tts', voice: job.gm, input: job.text, instructions, response_format: 'pcm' };
+    return { ...job, voice: 'gemini:' + job.gm, body, hash: createHash('sha1').update(JSON.stringify(body)).digest('hex').slice(0, 12) };
+  }).filter(job => !(old[job.id]?.hash === job.hash && existsSync(path.join(out, job.id + '.wav'))));
+  console.log(`Gemini: ${jobs.length} line(s) to voice`);
+  let next = 0; // new OpenRouter accounts may ask Gemini TTS 20 times a minute
+  const fetchOne = async job => {
+    for (let attempt = 0; ; attempt++) {
+      const wait = next - Date.now(); next = Math.max(Date.now(), next) + 3200; if (wait > 0) await new Promise(r => setTimeout(r, wait));
+      const res = await fetch('https://openrouter.ai/api/v1/audio/speech', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify(job.body) });
+      if (res.ok) {
+        const pcm = path.join(tmp, job.id + '.pcm'); job.src = path.join(tmp, job.id + '.wav'); writeFileSync(pcm, Buffer.from(await res.arrayBuffer()));
+        execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 's16le', '-ar', '24000', '-ac', '1', '-i', pcm, job.src]); delete job.body;
+        return console.log(`${job.id}: ok`);
+      }
+      const err = `${job.id}: Gemini ${res.status} ${(await res.text()).slice(0, 200)}`;
+      if (attempt === 5 || ![408, 429, 500, 502, 503, 504].includes(res.status)) throw new Error(err);
+      console.log(err, '- retrying'); await new Promise(r => setTimeout(r, 5000 * (attempt + 1)));
+    }
+  };
+  const queue = [...jobs]; await Promise.all(Array.from({ length: 3 }, async () => { while (queue.length) await fetchOne(queue.shift()); }));
 }
 const jobFile = path.join(tmp, 'jobs.json'); writeFileSync(jobFile, JSON.stringify({ out, jobs }));
 
@@ -105,10 +145,10 @@ asyncio.run(main())
 `;
 // The first interpreter that has numpy (and edge_tts for Edge voices); PYTHON picks one. On Windows plain 'python'
 // is often only the Microsoft Store shortcut, while the real install answers to 'python3.10'.
-const need = tts === 'openai' ? 'import numpy' : 'import numpy, edge_tts';
+const need = tts === 'openai' || tts === 'gemini' ? 'import numpy' : 'import numpy, edge_tts';
 const python = [process.env.PYTHON, 'python3.10', 'python3.11', 'python3.12', 'python3', 'python'].filter(Boolean).find(p => {
   try { execFileSync(p, ['-c', need], { stdio: 'ignore', windowsHide: true }); return true; } catch { return false; }
 });
-if (!python) throw new Error(`No Python with numpy${tts === 'openai' ? '' : ' and edge_tts'} found; set PYTHON to one`);
+if (!python) throw new Error(`No Python with numpy${tts === 'openai' || tts === 'gemini' ? '' : ' and edge_tts'} found; set PYTHON to one`);
 try { if (jobs.length) execFileSync(python, ['-c', py, jobFile], { stdio: 'inherit', windowsHide: true }); }
 finally { rmSync(tmp, { recursive: true, force: true }); }

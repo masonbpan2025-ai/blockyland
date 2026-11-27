@@ -60,6 +60,19 @@ And one the other way round: a scene that needs words. The twins' report to the 
    only with `meshWorld(stage, { water: true })`); someone who "falls into the moat" ends up in the water, not beside it.
 11. **When the picture cannot carry the story, the words must.** If a scene jumps (they explain to someone what
    happened), the dialogue says enough for the next scene to make sense, in the characters' voices.
+12. **Show, don't narrate over peak battles.** Ensuring the picture matches the words does *not* mean narrating every
+   second of a battle. Continuous voiceover over a clash forces `E.duck` to muffle steel and music and turns the fight
+   into documentary B-roll (seen in *Broken Blocks* Ep 2's Yan charge). Put setup narration *before* the collision and
+   aftermath narration *after* the rout, giving the peak clash **8-15 s of un-narrated action** (`pause`) told through
+   crisp visual turning points (a broken weapon rolling in rack focus, a shattered shield, eyes widening, a falling
+   banner) and brief shouted commands (`fight-reference`, `villager-pillager`, `Mounts of Mayhem`).
+
+13. **A thing that moves does its job on screen** (episode 2): a ballista swinging its arm on the rampart with no bolt
+   leaving it ("not sure what this swinging thing is doing here; it doesn't throw out any projectiles"): each release
+   fires a bolt that lands among the enemy. A ram has its crew; a ladder has men on it. A rider riding at a wall needs
+   the gate he rides through ("there should be a door here otherwise the guy is heading toward the wall").
+14. **Losers behave like losers**: an army that is beaten gives way where the winners reach it, throws its weapons
+   down and runs with fear on its faces; it never stands still while the enemy walks through it.
 
 ## 2. How to do it
 
@@ -82,7 +95,7 @@ And one the other way round: a scene that needs words. The twins' report to the 
 - **New lines** go in the story file with a voice direction, then are voiced:
   `node scripts/narrate-claude.mjs <film> <id> <id> --tts=gemini` (ffmpeg on the PATH). Only lines whose text changed
   are voiced again.
-- Movement follows `CHARACTER_MOVEMENT.md`; fights follow `FIGHT_SCENES.md`; nothing goes through anything solid.
+- Movement follows `CHARACTER.md`; fights follow `FIGHT_SCENES.md`; nothing goes through anything solid.
 
 ## 3. How to check it
 
@@ -91,9 +104,30 @@ node film/scripts/check-film-story.mjs <page>                 the claims: each m
                                                           subtitle inside the frame (WIDE); every sentence of a line
                                                           told over one scene, 70% or more (SPLIT)
 node film/scripts/check-film-story.mjs <page> --still          also every line told over a still picture (3 s or more)
+node film/scripts/check-film-story.mjs <page> --still --from=0 --to=180   only the lines that start in that stretch
 node film/scripts/check-film-story.mjs <page> --sheets[=ids]   a sheet per line: stills at its start, middle and end with
                                                           its words, in outputs/<theme>/<film>/story-sheets
 ```
+
+It also reports, with no flag:
+- **UNCLAIMED**: a line whose words state an action (strike, cut down, chase, fight, charge, shoot, spur, ride out,
+  smash, drag, storm, rescue, seize...: `ACTION_WORDS` in `src/cinema/cineStory.js`) and that declares no claim. The
+  stillness check counts a stroll as motion, so an action line with no claim is never really checked: episode 2's coup
+  ("strike Xander down ... cut Wylan down") went out told over people walking. Give it a claim that needs the action
+  itself: the two in contact (`near(a, b, 1.6)` while both are on screen), a horse at the gallop, the arrow in the air.
+  A line that only mentions an action (a memory, a threat, a hypothetical) is waived in the film's `UNSTAGED` map with
+  the reason, so the waiver is read in review.
+- **ARROW**: every arrow the film declares (`window.pilot.checkArchery`, `archeryChecker` in `cineStory.js`): on the
+  string until its release, released after its setup line ends, the target on screen in the second before, the archer
+  at anchor (string hand at the face, the arrow within 20 degrees of the target), a bow's speed in flight, the impact
+  within 0.2 s of its cue (`film/guides/ARCHERY.md`).
+- **HORSE**: any horse that is not the game's horse model (`window.pilot.checkHorses`; `film/guides/HORSE_RIDING.md`).
+
+Order is part of the story: the arrow comes after "let me borrow a bow" and before "URK!", never during it. Declare the
+event with its times and let the check hold it to them.
+
+A run with `--still` is recorded (`film/scripts/checkStamps.mjs`), and `scripts/render-film.mjs` refuses to render frames
+that a clean run has not covered on the current sources, with motion, solids, bodies and shots.
 
 The claims and the stillness are measured; neither sees everything (occlusion, the wrong character doing it, a claim
 nobody wrote). So **read the sheets**: for every line, compare the words with the three stills and ask the questions of

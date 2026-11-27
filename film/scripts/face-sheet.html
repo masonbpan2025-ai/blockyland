@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><title>Face sheet</title>
+<style>html, body { margin: 0; background: #14161b; } canvas { display: block; }</style></head>
+<body><canvas id="sheet"></canvas>
+<script type="module">
+// The page of film/scripts/face-sheet.mjs: a figure's head, close, in every emotion of the catalogue and from the
+// angles a film shoots it (front, three-quarter, low, grazing), under a warm key, a cool fill and a rim, without loading
+// a film. Query: module (the file that builds the cast), make (its export, default buildCast: () => figure or
+// { name: figure }), who, emotions, views, cols, cell (pixels), strip ("from>to": 16 frames at 24 fps through one change).
+import * as T from 'three';
+import { EMOTIONS, emotionPose, faceTrack, faceKey } from '/src/cinema/cineFaceAct.js';
+import { watchLayers } from '/src/outfitLayers.js';
+
+const q = new URLSearchParams(location.search), DEG = Math.PI / 180;
+const mod = await import(/* @vite-ignore */ q.get('module'));
+const made = await mod[q.get('make') ?? 'buildCast']();
+const cast = made.isObject3D ? { [made.name || 'figure']: made } : made;
+const who = (q.get('who') ?? Object.keys(cast).join(',')).split(',');
+const emotions = (q.get('emotions') ?? Object.keys(EMOTIONS).join(',')).split(',');
+const views = (q.get('views') ?? 'front').split(',');
+const cell = +(q.get('cell') ?? 300), strip = q.get('strip');
+const VIEWS = { front: [0, 0], three: [32, 4], threeL: [-32, 4], low: [18, -24], high: [18, 26], graze: [74, 0], side: [88, 0], under: [0, -40] };
+
+const items = [];
+for (const name of who) for (const view of views) {
+  if (strip) { const [a, b] = strip.split('>'), tr = faceTrack([{ t: 0, emotion: a }, { t: 1, emotion: b }], { seed: 2, blinks: false, darts: false }); for (let f = -2; f < 14; f++) items.push({ name, view, label: `${f < 0 ? a : b} ${f >= 0 ? '+' : ''}${f}`, pose: tr(1 + f / 24) }); }
+  else for (const e of emotions) items.push({ name, view, label: e, pose: emotionPose(e) });
+}
+const cols = +(q.get('cols') ?? (strip ? 16 : emotions.length)), rows = Math.ceil(items.length / cols);
+
+const canvas = document.createElement('canvas');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(cols * cell, rows * cell, false);
+renderer.outputColorSpace = T.SRGBColorSpace; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.setScissorTest(true);
+const scene = new T.Scene(); scene.background = new T.Color(q.get('bg') ?? '#6f86b4');
+const hemi = new T.HemisphereLight('#a9bcff', '#b88a5c', 1.0), key = new T.DirectionalLight('#ffb46a', 3.2), fill = new T.DirectionalLight('#7f9fff', 1.2), rim = new T.DirectionalLight('#ffd9a0', 1.0); // an edge, not a flood: at 3.2 it burnt the far side of every head to cream in the low view
+key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0012; key.shadow.normalBias = .025;
+Object.assign(key.shadow.camera, { left: -1.2, right: 1.2, top: 1.2, bottom: -1.2, near: .5, far: 20 });
+scene.add(hemi, key, key.target, fill, fill.target, rim, rim.target);
+for (const f of Object.values(cast)) { f.visible = false; scene.add(f); }
+const camera = new T.PerspectiveCamera(22, 1, .1, 50), C = new T.Vector3(), H = new T.Vector3();
+/** A light `az` degrees round the head from the camera (toward `side`) and `el` above the horizon, as cineLook.js places them. */
+const place = (light, az, el, side) => { const b = C.clone().sub(H).setY(0).normalize(), r = new T.Vector3(b.z, 0, -b.x), a = az * DEG, e = el * DEG; light.position.copy(H).add(b.multiplyScalar(Math.cos(a)).add(r.multiplyScalar(side * Math.sin(a))).multiplyScalar(Math.cos(e) * 8)).add(new T.Vector3(0, Math.sin(e) * 8, 0)); light.target.position.copy(H); light.target.updateMatrixWorld(); };
+
+for (const [i, it] of items.entries()) {
+  const fig = cast[it.name]; for (const f of Object.values(cast)) f.visible = f === fig;
+  fig.position.set(0, 0, 0); fig.rotation.set(0, Math.PI, 0); // facing +z, toward the camera at view "front"
+  fig.head.rotation.set(it.pose.headPitch ?? 0, it.pose.headYaw ?? 0, it.pose.headRoll ?? 0, 'YXZ');
+  fig.face.pose(it.pose); fig.updateMatrixWorld(true); watchLayers(fig);
+  const hh = fig.spec.head.size[1] * fig.scale.y; fig.head.getWorldPosition(H); H.y += hh * .5;
+  const [yaw, pitch] = VIEWS[it.view] ?? it.view.split(':').map(Number), d = hh * 3.5 / (2 * Math.tan(camera.fov * DEG / 2)) / 2.3;
+  C.set(H.x + Math.sin(yaw * DEG) * Math.cos(pitch * DEG) * d, H.y + Math.sin(pitch * DEG) * d, H.z + Math.cos(yaw * DEG) * Math.cos(pitch * DEG) * d);
+  camera.position.copy(C); camera.lookAt(H); camera.updateMatrixWorld(true);
+  const { side, az } = faceKey(fig, camera); // the key past the face, on the side it is turned to (FACIAL_ACTING.md "Light the eyes")
+  place(key, az, 24, side); place(fill, 28, 12, -side); place(rim, 166, 22, -side);
+  const x = (i % cols) * cell, y = (rows - 1 - Math.floor(i / cols)) * cell;
+  renderer.setViewport(x, y, cell, cell); renderer.setScissor(x, y, cell, cell); renderer.render(scene, camera);
+}
+// labels, on a copy
+const out = document.getElementById('sheet'); out.width = canvas.width; out.height = canvas.height;
+const ink = out.getContext('2d'); ink.drawImage(canvas, 0, 0);
+ink.font = `600 ${Math.round(cell / 17)}px Georgia`; ink.textBaseline = 'top';
+for (const [i, it] of items.entries()) { const x = (i % cols) * cell, y = Math.floor(i / cols) * cell, text = `${it.label}${views.length > 1 || strip ? '  ·  ' + it.view : ''}`; ink.fillStyle = 'rgba(8,10,14,.6)'; ink.fillRect(x, y, ink.measureText(text).width + 14, cell / 13); ink.fillStyle = '#fff4dc'; ink.fillText(text, x + 7, y + 5); }
+window.sheet = { ready: true, png: () => out.toDataURL('image/png').split(',')[1], items: items.length, size: [out.width, out.height] };
+</script></body></html>

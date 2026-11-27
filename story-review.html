@@ -6,7 +6,8 @@
 <!-- Review page for a film's storyline and key frames, chosen with ?set=: reads the set's Markdown storyline and
      outputs/civ-<set>-keyframes/frames.json (written by scripts/render-civ-keyframes.mjs --set=<set>).
        story-review.html?set=invasion   1500 Players, the new Act III (src/cinema/INVASION_STORY.md)
-       story-review.html?set=weddings   Three Islands, Three Weddings (src/cinema/WEDDINGS_STORY.md) -->
+       story-review.html?set=weddings   Three Islands, Three Weddings (src/cinema/WEDDINGS_STORY.md)
+       story-review.html?set=irondoor   Room 309: The Iron Door (src/cinema/IRON_DOOR_STORY.md; frames by film/scripts/film-keyframes.mjs) -->
 <style>
   :root { --bg: #f6f3ec; --panel: #ffffff; --ink: #1f1d1a; --muted: #6b665d; --line: #e2dccf; --accent: #c2410c; --chip: #fff1e6; }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #15171b; --panel: #1d2026; --ink: #ece8e0; --muted: #a39d92; --line: #30343c; --accent: #fb923c; --chip: #2a2420; } }
@@ -49,6 +50,7 @@
 const SETS = {
   invasion: { title: '1500 Players · new ending: The Invasion · review', story: '/src/cinema/INVASION_STORY.md', isNew: id => /^(1[6-9]|2[0-9])-/.test(id) || id === 'cast-aliens' || id === 'cast-wedding' },
   weddings: { title: 'Three Islands, Three Weddings · review', story: '/src/cinema/WEDDINGS_STORY.md' },
+  irondoor: { title: '309暗室 · 铁门大冒险 Room 309: The Iron Door · review', story: '/src/cinema/IRON_DOOR_STORY.md' },
 };
 const set = SETS[new URLSearchParams(location.search).get('set')] ? new URLSearchParams(location.search).get('set') : 'invasion', SET = SETS[set];
 const DIR = `/outputs/civ-${set}-keyframes/`, bust = '?v=' + Date.now();

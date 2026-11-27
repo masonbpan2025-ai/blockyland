@@ -4,6 +4,15 @@ How Blockyland films get soft shadows, depth of field, motion blur, ambient occl
 GPU or outside 3D software. Films are rendered offline (`scripts/render-film.mjs` waits for every frame), so a frame
 can take a second instead of 16 ms. The renderer spends that time drawing the frame many times and averaging.
 
+This is the renderer's manual. What to ask of it for each shot (the key, fill and rim lights, the sky, haze, exposure,
+bloom, grade and lens as named looks, and the check of every shot's look) is `CINEMATIC_LOOK.md`
+(`src/cinema/cineLook.js`). A look sets the renderer's bloom, saturation, contrast, `lift`/`gain` grade, film grain,
+the sun's softness and the light shafts (its lit air: strength, density, forward scattering, reach, and a start beyond
+the subject) per shot through `stage.cineRenderer`, and gives them back when a shot has no look. It also asks for a smoother lens:
+`settings.lensFill` (how far the lens samples are melted together, 0.5), `settings.lensTaps` (the taps of the
+one-render lens of Theater Mode's Cinema preset, 8) and `settings.farBlur` (extra blur in pixels on what is well
+behind the focus, 0): all three keep their old values unless a look or a film sets them.
+
 ## The renderer (`cineRender.js`, optics in `cineLens.js`)
 
 Each output frame is the average of N ordinary renders of the scene. Each render moves four things a little:
@@ -127,8 +136,19 @@ on the ground. A break must hold for the rest of the film: see *Physical continu
   the Lambert look and only gain the normal map. Leaves and plants stay matt.
 - **Light shafts**: after the last render of a frame, each pixel's view ray is marched through the sun's shadow map:
   air in sunlight scatters light toward the camera (most when looking toward the sun), air in shadow does not. Shafts
-  appear through leaves, a doorway or a cave mouth. `story.cine.shafts = { strength, density, g, maxDistance }`
-  (defaults 1, 0.005 per block, 0.6, 60); the reel uses strength 2.5.
+  appear through leaves, a doorway or a cave mouth. `story.cine.shafts = { strength, density, g, maxDistance, start }`
+  (defaults 1, 0.005 per block, 0.6, 60, 0); the reel uses strength 2.5. `start` leaves the air nearer than that many
+  blocks clear (a look keeps its lit air behind the subject, so a face is never veiled).
+- **Battle lighting, bloom control & combat DOF** (from `fight-reference` and `villager-pillager` clip 1):
+  - **Silhouette separation in dark/night fights:** pair cool moonlit fill with warm amber torch/fire rim lights and
+    layered drifting smoke between foreground fighters and rear walls so dark armor/mobs never merge into black.
+  - **Tame combat bloom:** high-intensity contact lights (`FLASH.intensity` 40) + screen flares hitting bright snow,
+    quartz, or polished armor blow out weapon contact into an unreadable white-yellow orb. Cap ordinary melee contact
+    lights at `<= 12`, render 2-4 frame **3D curved blade smears** (`createBladeSmears` in `cineBattleFx.js`) instead,
+    and reserve brighter flashes (`<= 22`) and `drawFlares` strictly for `weight >= 3` finishers.
+  - **Per-shot battle DOF & rack focus:** set `shot.lens = { fstop: 2.2-2.8, focus: hero }` on close/medium duels and
+    face breathers so foreground fighters pop sharply against the blurred army behind them, and use rack-focus pulls
+    (`focus: { pull: [prop, actor], from, to }`) on fallen/broken weapons.
 
 The reel takes `?gi=off`, `?surfaces=off` and `?cine.shafts=0` to compare.
 

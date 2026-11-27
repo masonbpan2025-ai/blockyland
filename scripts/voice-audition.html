@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice Audition</title>
+<!-- The template of scripts/voice-audition.mjs: it puts the takes where DATA is and writes outputs/<film>-voices/index.html -->
+<style>
+  :root { --bg: #14161a; --panel: #1d2026; --ink: #f2efe8; --muted: #a29c90; --line: #2e323a; --accent: #f3c55a; --pick: #3a3220; --kid: #7fd18b; --man: #ff9a6b; }
+  :root[data-theme="light"] { --bg: #f4f1ea; --panel: #fff; --ink: #1d1c1a; --muted: #6f695e; --line: #ddd6c8; --accent: #a8740a; --pick: #fbf0d4; --kid: #2c8a3d; --man: #b9441b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .bar { max-width: 1320px; margin: 0 auto; padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+  h1 { font-size: 20px; margin: 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .tools { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  button { font: inherit; font-size: 13px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 5px 11px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #1b1608; border-color: var(--accent); font-weight: 600; }
+  button.playing { background: var(--accent); color: #1b1608; }
+  main { max-width: 1320px; margin: 0 auto; padding: 8px 16px 80px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin: 22px 0; padding: 14px 16px; }
+  h2 { margin: 0 0 2px; font-size: 18px; }
+  .persona { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 860px; }
+  th, td { border-top: 1px solid var(--line); padding: 8px 8px; vertical-align: top; text-align: left; }
+  th { font-size: 12px; font-weight: 600; color: var(--muted); }
+  th.cand { min-width: 128px; }
+  th.cand.picked, td.picked { background: var(--pick); }
+  .zh { font-size: 16px; } .en { color: var(--muted); font-size: 13px; } .act { color: var(--muted); font-size: 12px; font-style: italic; }
+  .take { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+  .meta { font: 11px ui-monospace, Consolas, monospace; color: var(--muted); }
+  .meta .kid { color: var(--kid); } .meta .man { color: var(--man); }
+  .err { color: var(--man); font-size: 11px; }
+  .pickrow td { border-top: 2px solid var(--line); }
+  label.pick { display: flex; gap: 6px; align-items: center; font-size: 13px; cursor: pointer; }
+  textarea { width: 100%; min-height: 34px; font: inherit; font-size: 13px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin-top: 10px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <h1>Voice audition</h1>
+  <span class="muted" id="sub"></span>
+  <div class="tools"><button id="stop">■ Stop</button><button id="theme">◐</button><button id="copy" class="primary">Copy my picks</button></div>
+</div></header>
+<main id="main"></main>
+<script>
+const DATA = /*DATA*/null;
+const $ = id => document.getElementById(id);
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} } };
+const theme = store.get('aud:theme'); if (theme) document.documentElement.dataset.theme = theme; else if (matchMedia('(prefers-color-scheme: light)').matches) document.documentElement.dataset.theme = 'light';
+$('theme').onclick = () => { const t = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; document.documentElement.dataset.theme = t; store.set('aud:theme', t); };
+$('sub').textContent = `${DATA.film} · ${DATA.characters.length} characters · made ${DATA.made} · each column is one voice; ▶ plays a take; pick a column per character`;
+
+const audio = new Audio(); let btn = null;
+const stop = () => { audio.pause(); btn?.classList.remove('playing'); btn = null; };
+audio.onended = stop; $('stop').onclick = stop;
+function play(b, file) { if (btn === b) return stop(); stop(); audio.src = file; audio.play(); btn = b; b.classList.add('playing'); }
+const pitchClass = hz => hz == null ? '' : hz >= 230 ? 'kid' : hz < 180 ? 'man' : '';
+
+for (const c of DATA.characters) {
+  const s = document.createElement('section'); $('main').append(s);
+  const h = document.createElement('h2'); h.textContent = c.name; s.append(h);
+  const p = document.createElement('div'); p.className = 'persona'; p.textContent = c.persona; s.append(p);
+  const wrap = document.createElement('div'); wrap.className = 'scroll'; s.append(wrap);
+  const t = document.createElement('table'); wrap.append(t);
+  const head = t.insertRow(); head.insertCell().outerHTML = '<th>Line</th>';
+  c.cands.forEach((k, i) => { const th = document.createElement('th'); th.className = 'cand'; th.dataset.i = i; th.textContent = k.label; head.append(th); });
+  for (const l of c.lines) {
+    const r = t.insertRow(), first = r.insertCell();
+    first.innerHTML = '<div class="zh"></div><div class="en"></div><div class="act"></div>';
+    first.querySelector('.zh').textContent = l.zh; first.querySelector('.en').textContent = l.en; first.querySelector('.act').textContent = l.act || l.tag;
+    l.takes.forEach((tk, i) => {
+      const td = r.insertCell(); td.dataset.i = i; const d = document.createElement('div'); d.className = 'take'; td.append(d);
+      if (tk.error || tk.seconds == null) { const e = document.createElement('span'); e.className = 'err'; e.textContent = tk.error ? 'failed: ' + tk.error : 'missing'; d.append(e); return; }
+      const b = document.createElement('button'); b.textContent = '▶'; b.onclick = () => play(b, tk.file); d.append(b);
+      const m = document.createElement('span'); m.className = 'meta'; m.innerHTML = `${tk.seconds.toFixed(1)} s · <span class="${pitchClass(tk.pitch)}">${tk.pitch ?? '?'} Hz</span>`; d.append(m);
+    });
+  }
+  // the pick
+  const pr = t.insertRow(); pr.className = 'pickrow'; pr.insertCell().innerHTML = '<b>Pick</b>';
+  const key = `aud:${DATA.film}:${c.who}`;
+  const mark = i => { for (const el of t.querySelectorAll('[data-i]')) el.classList.toggle('picked', el.dataset.i === String(i)); };
+  c.cands.forEach((k, i) => {
+    const td = pr.insertCell(); td.dataset.i = i;
+    const lab = document.createElement('label'); lab.className = 'pick';
+    const rb = document.createElement('input'); rb.type = 'radio'; rb.name = 'pick-' + c.who; rb.value = i; rb.checked = store.get(key) === String(i);
+    rb.onchange = () => { store.set(key, String(i)); mark(i); };
+    lab.append(rb, document.createTextNode('this one')); td.append(lab);
+  });
+  if (store.get(key) != null) mark(store.get(key));
+  const note = document.createElement('textarea'); note.placeholder = `Notes on ${c.name}'s voice (e.g. "MiniMax lovely_girl but less shrill", "none of these")`;
+  note.value = store.get(key + ':note') ?? ''; note.oninput = () => store.set(key + ':note', note.value); s.append(note);
+}
+const hint = document.createElement('p'); hint.className = 'hint';
+hint.textContent = 'Pitch is the typical pitch of the take: a child sits around 250–400 Hz (green), a man around 85–180 Hz (orange). It says nothing about acting or accent: listen.';
+$('main').append(hint);
+
+$('copy').onclick = async () => {
+  const lines = DATA.characters.map(c => { const i = store.get(`aud:${DATA.film}:${c.who}`), n = (store.get(`aud:${DATA.film}:${c.who}:note`) ?? '').trim(); const k = i != null ? c.cands[+i] : null;
+    return `- ${c.who}: ${k ? `${k.label}${k.voice ? ` (${k.model}, voice ${k.voice})` : ''}` : 'no pick'}${n ? ' · ' + n : ''}`; });
+  const text = `Voice picks for ${DATA.film}:\n${lines.join('\n')}`;
+  try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copied'; } catch { prompt('Copy your picks:', text); }
+  setTimeout(() => $('copy').textContent = 'Copy my picks', 1600);
+};
+</script>
+</body>
+</html>

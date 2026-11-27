@@ -1,0 +1,455 @@
+// Figures for 309暗室 · 铁门大冒险 (ironFilm.js): characters of any proportions (a 10-year-old, a 2.7 m iron golem with
+// arms to its knees, a bull-headed king, a four-legged beast) on the bendy rig of cineRig.js. Each limb and the torso is
+// one skinned box cut into slices and bound to two bones, so an elbow, a knee or the waist bends as one smooth fold.
+// Every face of every box is painted on its own canvas (front = −z, the way a figure faces).
+//
+// A figure is a THREE.Group the director treats like a film actor: it has `head`, `face.set(expression)`, `props`, and
+// `poseFn`, which claudeActors.pose() hands the pose to. Like pose(), a frame is set from scratch.
+//
+// Pose keys (the director's, with the same signs): x y z yaw turn (hip/body turn added to yaw; > 0 drives right shoulder
+// forward) · phase stride (walk) · lean (bow at the hips, > 0 forward) · spine (curl at the waist) twist (> 0 drives
+// right shoulder forward) · headYaw headPitch headRoll · armL armR [x, z] (x > 0 swings forward and up; z > 0 swings the
+// right arm out, < 0 the left) · elbowL elbowR (> 0 folds the forearm forward) · legL legR (> 0 forward) · kneeL kneeR
+// (> 0 folds the shin back) · crouch (m: drops the hips; when legL/legR are omitted, folds both knees symmetrically with
+// feet planted; when explicit legL/legR are given, lowers the hips into the stride without erasing it) · kneel (0…1) ·
+// sit (on a chair, seat: its height) · sitFloor (0…1) · lie ('back' | 'front') · fly (lean of the body, rad) · squash ·
+// breathe.
+import * as T from 'three';
+import { skinTwoBones, solveTwoBone } from './cineRig.js';
+import * as bodiesMod from './cineBodies.js';
+
+// ------------------------------------------------------------------ painting
+/** A canvas texture, `draw(g)` paints it: g.r(u, v, w, h, colour) in 0…1 units, g.p the 2D context, g.w, g.h pixels. */
+export function canvasTexture(wPx, hPx, draw) {
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(wPx)); c.height = Math.max(1, Math.round(hPx));
+  const p = c.getContext('2d'); p.imageSmoothingEnabled = false; draw(painter(p, c.width, c.height));
+  const t = new T.CanvasTexture(c); t.magFilter = T.NearestFilter; t.minFilter = T.LinearMipmapLinearFilter; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+export function painter(p, w, h) {
+  return {
+    p, w, h,
+    r(u, v, uw, vh, c) { p.fillStyle = c; p.fillRect(Math.round(u * w), Math.round(v * h), Math.max(1, Math.round(uw * w)), Math.max(1, Math.round(vh * h))); },
+    /** Fill with `c` and a fine hash noise of ±amt in brightness: cloth, fur, metal grain. */
+    noise(c, amt = .06, seed = 1, cell = 1) {
+      const [r0, g0, b0] = rgb(c); let s = seed * 9301 + 49297;
+      for (let y = 0; y < h; y += cell) for (let x = 0; x < w; x += cell) { s = (s * 16807) % 2147483647; const k = 1 + ((s / 2147483647) - .5) * 2 * amt; p.fillStyle = `rgb(${clamp255(r0 * k)},${clamp255(g0 * k)},${clamp255(b0 * k)})`; p.fillRect(x, y, cell, cell); }
+    },
+  };
+}
+const clamp255 = v => Math.max(0, Math.min(255, Math.round(v)));
+const clamp01 = v => Math.max(0, Math.min(1, v));
+export const rgb = c => { const n = parseInt(c.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
+export const shade = (c, k) => { const [r, g, b] = rgb(c); return `rgb(${clamp255(r * k)},${clamp255(g * k)},${clamp255(b * k)})`; };
+export const hash = (a, b = 0, c = 0) => { let h = Math.imul(a * 73856093 ^ b * 19349663 ^ c * 83492791, 2654435761); h ^= h >>> 15; return (h >>> 0) / 4294967296; };
+
+const ORDER = ['right', 'left', 'top', 'bottom', 'back', 'front']; // BoxGeometry's groups: +x, −x, +y, −y, +z, −z
+const DIMS = { right: (w, h, d) => [d, h], left: (w, h, d) => [d, h], top: (w, h, d) => [w, d], bottom: (w, h, d) => [w, d], back: (w, h, d) => [w, h], front: (w, h, d) => [w, h] };
+/**
+ * Materials for a w × h × d box. faces: { all, sides, front, back, left, right, top, bottom } each a colour, a painter
+ * g => …, or { paint, glow } (glow: a painter for an emissive map, for gold veins and eyes that shine).
+ * look: { roughness, metalness, density (pixels per metre), emissive (intensity) }.
+ */
+export function boxMaterials([w, h, d], faces, look) {
+  look ??= {};
+  const { roughness = .85, metalness = 0, density = 64, emissive = 1.6 } = look;
+  return ORDER.map(k => {
+    const f = faces[k] ?? (k === 'top' || k === 'bottom' ? faces.all : faces.sides ?? faces.all) ?? '#ff00ff';
+    const [fw, fh] = DIMS[k](w, h, d), m = new T.MeshStandardMaterial({ roughness, metalness });
+    const paint = typeof f === 'object' ? f.paint : f, glow = typeof f === 'object' ? f.glow : null;
+    if (typeof paint === 'function') m.map = canvasTexture(fw * density, fh * density, paint); else m.color.set(paint);
+    if (glow) { m.emissiveMap = canvasTexture(fw * density, fh * density, g => { g.r(0, 0, 1, 1, '#000'); glow(g); }); m.emissive.set(0xffffff); m.emissiveIntensity = emissive; }
+    return m;
+  });
+}
+/** A plain box on `parent`. */
+export function part(parent, size, at, faces, look, rot) {
+  const m = new T.Mesh(new T.BoxGeometry(...size), boxMaterials(size, typeof faces === 'string' ? { all: faces } : faces, look));
+  m.position.set(...at); if (rot) m.rotation.set(...rot); m.castShadow = m.receiveShadow = true; parent.add(m); return m;
+}
+/** A glowing (unlit, HDR) box: eyes, gems, energy. */
+export function glowBox(parent, size, at, color, strength = 2.2) {
+  const c = new T.Color(color).multiplyScalar(strength), m = new T.Mesh(new T.BoxGeometry(...size), new T.MeshBasicMaterial({ color: c }));
+  m.position.set(...at); parent.add(m); return m;
+}
+
+// ------------------------------------------------------------------ the rig
+/**
+ * A two-bone skinned box hanging from its group's origin down to −len, bending at `joint` (fraction of len from the
+ * top). Returns { mesh, upper, lower } (lower: the bone at the joint, where forearms and shins hang).
+ */
+function skinnedLimb(group, [w, len, d], faces, look, joint = .5, slices = 12, up = false) {
+  const geometry = new T.BoxGeometry(w, len, d, 1, slices, 1);
+  geometry.translate(0, up ? len / 2 : -len / 2, 0);
+  const jointY = up ? len * joint : -len * joint;
+  skinTwoBones(geometry, jointY, { childBelow: !up, blend: Math.min(.12, len * .12) });
+  const mesh = new T.SkinnedMesh(geometry, boxMaterials([w, len, d], faces, look));
+  const upper = new T.Bone(), lower = new T.Bone(); lower.position.y = jointY; upper.add(lower);
+  mesh.add(upper); group.add(mesh); group.updateMatrixWorld(true);
+  mesh.bind(new T.Skeleton([upper, lower]));
+  mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
+  return { mesh, upper, lower };
+}
+
+/**
+ * spec: {
+ *   name, scale,
+ *   leg: { size: [w, len, d], gap, faces, look, foot: { size, faces } },
+ *   hips: { size, faces } (a rigid block at the top of the legs: a golem's narrow waist, a skirt),
+ *   torso: { size: [w, h, d], faces, look, waist (fraction of h where it bends), lift (hip → torso bottom), forward },
+ *   arm: { size: [w, len, d], faces, look, joint, hand: { size, faces }, shoulderY (from the torso bottom), inset },
+ *   head: { size, faces, look, neck (gap above the torso), forward },
+ *   face: a face object { plane?, set(e) } built by the caller (it is added to the head),
+ *   extras(fig): props and details (fig.head, fig.chest, fig.torso, fig.armL/R, fig.foreL/R, fig.legL/R, fig.shinL/R, fig.hips)
+ * }
+ */
+export function makeFigure(spec) {
+  const fig = new T.Group(); fig.name = spec.name; fig.spec = spec; fig.props = {};
+  const L = spec.leg, To = spec.torso, A = spec.arm, H = spec.head;
+  const legLen = L.size[1], hipY = legLen + (spec.hipLift ?? 0);
+  const hips = new T.Group(); hips.position.y = hipY; fig.add(hips); fig.hips = hips;
+  if (spec.hips) part(hips, spec.hips.size, [0, spec.hips.at ?? spec.hips.size[1] / 2 - .02, 0], spec.hips.faces, spec.hips.look);
+  // legs
+  const legGap = L.gap ?? To.size[0] / 2 - L.size[0] / 2;
+  for (const [s, k] of [[-1, 'L'], [1, 'R']]) {
+    const g = new T.Group(); g.position.set(s * legGap, 0, 0); hips.add(g);
+    const faces = typeof L.faces === 'function' ? L.faces(s) : L.faces;
+    const { lower } = skinnedLimb(g, L.size, faces, L.look, L.joint ?? .5);
+    if (L.foot) part(lower, L.foot.size, [0, -(legLen * (1 - (L.joint ?? .5))) + L.foot.size[1] / 2 - .001, -(L.foot.size[2] - L.size[2]) / 2 - .004], L.foot.faces, L.look);
+    fig['leg' + k] = g; fig['shin' + k] = lower;
+  }
+  fig.legLen = legLen; fig.legJoint = L.joint ?? .5;
+  // torso: a pelvis bone at its bottom, a chest bone at the waist; the head and arms hang on the chest
+  const torso = new T.Group(); torso.position.set(0, To.lift ?? 0, To.forward ?? 0); hips.add(torso); fig.torso = torso;
+  const tb = skinnedLimb(torso, To.size, To.faces, To.look, To.waist ?? .35, 12, true);
+  fig.pelvis = tb.upper; fig.chest = tb.lower;
+  const chestY = To.size[1] * (To.waist ?? .35), top = To.size[1] - chestY;
+  // arms
+  const shoulderY = (A.shoulderY ?? To.size[1] - A.size[0] / 2) - chestY;
+  for (const [s, k] of [[-1, 'L'], [1, 'R']]) {
+    const g = new T.Group(); g.position.set(s * (To.size[0] / 2 + A.size[0] / 2 - (A.inset ?? 0)), shoulderY, A.forward ?? 0); fig.chest.add(g);
+    const faces = typeof A.faces === 'function' ? A.faces(s) : A.faces;
+    const { lower } = skinnedLimb(g, A.size, faces, A.look, A.joint ?? .5);
+    const below = A.size[1] * (1 - (A.joint ?? .5));
+    if (A.hand) fig['fist' + k] = part(lower, A.hand.size, [0, -below - A.hand.size[1] / 2 + .02, 0], A.hand.faces, A.look); // (kept by name for wristFists: the same box in the same place)
+    const grip = new T.Object3D(); grip.position.set(0, -below - (A.hand ? A.hand.size[1] * .45 : -.05), 0); lower.add(grip);
+    fig['arm' + k] = g; fig['fore' + k] = lower; fig['hand' + k] = grip;
+  }
+  fig.armLen = A.size[1];
+  fig.armJoint = A.joint ?? .5;
+  fig.armGripDist = fig.armLen * (1 - fig.armJoint) + (A.hand ? A.hand.size[1] * .45 : -.05);
+  fig.shoulderY = shoulderY;
+  // head
+  const head = new T.Group(); head.position.set(0, top + (H.neck ?? 0), H.forward ?? 0); fig.chest.add(head); fig.head = head;
+  if (H.size) fig.skull = part(head, H.size, [0, H.size[1] / 2, 0], H.faces, H.look);
+  fig.face = spec.face ?? { set() {} };
+  if (fig.face.plane) head.add(fig.face.plane);
+  fig.baseScale = spec.scale ?? 1; fig.scale.setScalar(fig.baseScale);
+  fig.poseFn = poseFigure;
+  spec.extras?.(fig);
+  fig.traverse(o => { if (o.isMesh && !o.material?.isMeshBasicMaterial) { o.castShadow = o.castShadow !== false; o.receiveShadow = true; } });
+  fig.height = hipY + (To.lift ?? 0) + To.size[1] + (H.neck ?? 0) + (H.size?.[1] ?? 0);
+  return fig;
+}
+
+const _ikT = new T.Vector3(), _ikOut = {}, _ikInv = new T.Matrix4(), _ikPole = new T.Vector3();
+const ELBOW_POLE = new T.Vector3(0, -.35, 1).normalize();
+
+/**
+ * Compute normalized 2D eye-gaze [gazeX, gazeY] in [-1, 1] from fig.head toward a world target (Vector3 or [x,y,z]).
+ */
+export function gazeForTarget(fig, target) {
+  fig.updateMatrixWorld(true);
+  const p = Array.isArray(target) ? _ikT.set(...target) : _ikT.copy(target);
+  const local = fig.head.worldToLocal(p.clone());
+  // head looks toward local -z; +x is right (screen-left from viewer looking back, face flips plane yaw π)
+  const dist = Math.max(.25, -local.z);
+  const gx = Math.max(-1, Math.min(1, -local.x / dist * 1.4));
+  const gy = Math.max(-1, Math.min(1, -(local.y - .25 * (fig.baseScale ?? 1)) / dist * 1.4));
+  return [gx, gy];
+}
+
+/** Pose a figure for one frame, from scratch (keys: see the top of the file). */
+export function poseFigure(fig, q) {
+  const s = fig.baseScale; fig.scale.setScalar(s);
+  for (const k of ['legL', 'legR', 'armL', 'armR', 'head', 'torso']) fig[k].rotation.set(0, 0, 0);
+  for (const k of ['shinL', 'shinR', 'foreL', 'foreR', 'chest', 'pelvis', 'handL', 'handR']) fig[k].rotation.set(0, 0, 0);
+  fig.armL.position.y = fig.shoulderY; fig.armR.position.y = fig.shoulderY;
+  fig.hips.position.y = fig.legLen + (fig.spec.hipLift ?? 0); fig.hips.position.z = 0; fig.hips.rotation.set(0, 0, 0);
+  fig.userData.gait = q; // the pose keys of this frame, for the motion check (claudeDirector.js checkMotion)
+  const stride = q.stride ?? 0, ph = q.phase ?? 0, swing = Math.sin(ph) * stride, walk = Math.min(1, stride / .62);
+  const walking = stride > 0 && q.legL === undefined && q.legR === undefined;
+  // run (0…1, from cineGait.js): the body leans into it, the trailing knee folds up behind, the arms bend and pump
+  const run = walking ? clamp01(q.run ?? 0) : 0;
+  let y = q.y ?? 0;
+  // legs and knees: the thigh swings forward and back; the knee bends while the leg swings through (the foot clears
+  // the ground), much more in a run, where the heel kicks up behind and the leading knee lifts
+  let legL = q.legL ?? swing * (1 + .15 * run) + .12 * run, legR = q.legR ?? -swing * (1 + .15 * run) + .12 * run;
+  const kneeWalk = c => walking ? (.95 * walk * Math.max(0, c) ** 1.5) * (1 - run) + run * (.35 + 1.55 * Math.max(0, c)) : 0;
+  let kneeL = q.kneeL ?? kneeWalk(Math.cos(ph)), kneeR = q.kneeR ?? kneeWalk(-Math.cos(ph));
+  // the body rises twice a cycle, as the legs pass each other: a little in a walk, a bound in a run
+  y += Math.abs(Math.cos(ph)) * (.04 + .1 * run) * stride * s;
+  const L = fig.legLen, up = L * fig.legJoint, lo = L - up;
+  if (q.crouch) { // hips drop; if legs were not posed into a stride, fold both knees symmetrically with feet planted
+    const c = Math.min(q.crouch / s, L * .9);
+    fig.hips.position.y -= c;
+    if (q.legL === undefined && q.legR === undefined) {
+      const a = Math.acos(Math.max(-1, Math.min(1, ((L - c) ** 2 + up * up - lo * lo) / (2 * (L - c) * up))));
+      const knee = Math.PI - Math.acos(Math.max(-1, Math.min(1, (up * up + lo * lo - (L - c) ** 2) / (2 * up * lo))));
+      legL = legR = a; kneeL = kneeR = knee;
+    }
+  }
+  if (q.kneel) { const k = q.kneel; legL = legR = 0; kneeL = kneeR = 1.55 * k; fig.hips.position.y -= lo * k; legL = legR = .05 * k; }
+  if (q.sitFloor) { const k = q.sitFloor; legL = legR = 1.5 * k; kneeL = kneeR = (q.sitKnee ?? .2) * k; fig.hips.position.y -= (L - .06) * k; }
+  if (q.sit) { // on a chair: thighs level, shins hanging, the hips on the seat (q.seat: its height in the world)
+    legL = legR = 1.5; kneeL = kneeR = 1.5; fig.hips.position.y = Math.max(.05, ((q.seat ?? y + lo * s + .05) - y) / s);
+  }
+  fig.legL.rotation.x = legL; fig.legR.rotation.x = legR; fig.shinL.rotation.x = -kneeL; fig.shinR.rotation.x = -kneeR;
+  fig.legL.rotation.z = q.legLz ?? 0; fig.legR.rotation.z = q.legRz ?? 0;
+  // torso: lean at the hips, curl at the waist, twist
+  // walking, the shoulders turn against the hips (the right shoulder comes forward with the left leg), and a run leans
+  // the body forward (about 20 degrees, the reference's sprints 25-35)
+  const counter = walking ? swing * (.18 + .12 * run) : 0;
+  fig.torso.rotation.set(-((q.lean ?? 0) + .36 * run), (q.twist ?? 0) + counter, q.tilt ?? 0, 'YXZ');
+  if (q.spine) fig.chest.rotation.x = -q.spine;
+  const breathe = Math.sin((q.breathe ?? 0) * 1.7) * .015; fig.chest.scale.set(1, 1, 1 + breathe);
+  // arms
+  // arms swing against the legs; running, they pump from the hip up to the chin with the elbows bent near square
+  const armSwing = swing * (.8 + .5 * run);
+  const armL = q.armL ?? [-armSwing + .2 * run, -.06 - breathe - .08 * run], armR = q.armR ?? [armSwing + .2 * run, .06 + breathe + .08 * run];
+  fig.armL.rotation.set(armL[0], armL[2] ?? 0, armL[1], 'XYZ'); fig.armR.rotation.set(armR[0], armR[2] ?? 0, armR[1], 'XYZ');
+  const elbow = s2 => .12 + .35 * walk * Math.max(0, s2) + run * (1.25 + .3 * Math.max(0, s2));
+  fig.foreL.rotation.x = q.elbowL ?? elbow(-Math.sin(ph)); fig.foreR.rotation.x = q.elbowR ?? elbow(Math.sin(ph));
+  // shoulder clavicle shrug (explicit shrugL/shrugR or autoShrug lift when arm raises high)
+  const autoShrugL = q.autoShrug ? Math.max(0, armL[0] - 1.1) * .035 : 0;
+  const autoShrugR = q.autoShrug ? Math.max(0, armR[0] - 1.1) * .035 : 0;
+  fig.armL.position.y += Math.max(-.04, Math.min(.09, (q.shrugL ?? 0) + autoShrugL));
+  fig.armR.position.y += Math.max(-.04, Math.min(.09, (q.shrugR ?? 0) + autoShrugR));
+  // liftL / liftR (m, 0 by default, at most 0.22): the whole shoulder carried up for an arm raised overhead, as a real
+  // shoulder girdle rises when the arm passes the horizontal. A block figure's arm is shorter than its head is tall, so
+  // without it a hand cannot get above the head (film/guides/BODY_ACTING.md "Overhead"). Up to 0.22 the raised arm
+  // still meets the torso's top; use it only with the arm above the shoulder.
+  if (q.liftL) fig.armL.position.y += Math.max(0, Math.min(.22, q.liftL));
+  if (q.liftR) fig.armR.position.y += Math.max(0, Math.min(.22, q.liftR));
+  // wrist pitch/yaw/roll (handL/handR grips)
+  for (const [key, hand] of [['wristL', fig.handL], ['wristR', fig.handR]]) {
+    const w = q[key]; if (w === undefined) continue;
+    if (Array.isArray(w)) hand.rotation.set(w[0] ?? 0, w[1] ?? 0, w[2] ?? 0, 'XYZ');
+    else hand.rotation.set(w, 0, 0);
+  }
+  // running, the head stays up, looking ahead, although the body leans
+  fig.head.rotation.set((q.headPitch ?? 0) + .28 * run, q.headYaw ?? 0, q.headRoll ?? 0, 'YXZ');
+  // the whole body
+  fig.position.set(q.x ?? 0, y, q.z ?? 0);
+  let rx = 0;
+  if (q.fly) rx = -q.fly;
+  if (q.lie === 'back') { rx = Math.PI / 2; fig.position.y = y + (fig.spec.torso.size[2] / 2) * s; }
+  if (q.lie === 'front') { rx = -Math.PI / 2; fig.position.y = y + (fig.spec.torso.size[2] / 2) * s; }
+  fig.rotation.set(rx, (q.yaw ?? 0) + (q.turn ?? 0), q.roll ?? 0, 'YXZ');
+  if (q.squash && q.squash !== 1) { const k = q.squash; fig.scale.set(s / Math.sqrt(k), s * k, s / Math.sqrt(k)); }
+  // optional two-bone arm IK (world Vector3/[x,y,z]/Object3D target solved in chest local frame)
+  if (q.ikL || q.ikR) {
+    fig.updateMatrixWorld(true);
+    _ikInv.copy(fig.chest.matrixWorld).invert();
+    for (const [kKey, arm, fore, poleOpt] of [['ikL', fig.armL, fig.foreL, q.poleL], ['ikR', fig.armR, fig.foreR, q.poleR]]) {
+      const tgt = q[kKey]; if (!tgt) continue;
+      if (tgt.isObject3D) tgt.getWorldPosition(_ikT);
+      else if (Array.isArray(tgt)) _ikT.set(tgt[0], tgt[1], tgt[2]);
+      else _ikT.copy(tgt);
+      _ikT.applyMatrix4(_ikInv);
+      const L1 = fig.armLen * fig.armJoint, L2 = fig.armGripDist;
+      const pole = poleOpt ? _ikPole.set(poleOpt[0], poleOpt[1], poleOpt[2]).normalize() : ELBOW_POLE;
+      solveTwoBone(arm.position, _ikT, L1, L2, pole, true, _ikOut);
+      arm.quaternion.copy(_ikOut.quaternion);
+      fore.rotation.set(_ikOut.flex, 0, 0);
+    }
+  }
+  fig.spec.onPose?.(fig, q);
+  carryHeld(fig, q);
+  keepHeldClear(fig, q);
+  if (fig.userData.fists) turnFists(fig); // (opt-in: wristFists)
+}
+
+/**
+ * Fists that turn with the wrist (opt-in, per figure; body-acting round 06, the user: "the arm is pointing up but the
+ * sword is tilted side ways as if the sword is going to fall out of the hand"). As a figure is built, the hand a viewer
+ * sees is a block fixed on the forearm, and the wrist keys (wristL, wristR) turn only the grip a prop hangs on: every
+ * degree of wrist is a sword swivelling in a fist that stays square on the arm. wristFists(fig) makes each fist block
+ * follow its grip from then on: it turns about its own middle by what the wrist key turns the grip (and by what
+ * carryHeld or keepHeldClear turn the prop in it), so a cocked wrist is seen as a wrist and a sword that is turned is
+ * turned by a hand. { cube: true } (the default) makes the block as long as it is wide: the block as built is a slab
+ * 0.12 m long, which turned through a right angle reads as a paddle; a cube reads as a fist round a handle at any
+ * angle (it reaches 5 cm further than the slab, and the grip stays where it was). { sides: ['R'] } for one hand only.
+ * A figure that never calls this is drawn exactly as before.
+ */
+export function wristFists(fig, { cube = true, sides = ['L', 'R'] } = {}) {
+  const fists = (fig.userData.fists ??= {});
+  for (const k of sides) {
+    const mesh = fig['fist' + k]; if (!mesh || fists[k]) continue;
+    const p = mesh.geometry.parameters;
+    if (cube && p) mesh.scale.y = Math.max(1, Math.min(p.width, p.depth) / p.height);
+    fists[k] = { mesh, rest: mesh.quaternion.clone() };
+  }
+  return fig;
+}
+const _fq2 = new T.Quaternion(), _fq3 = new T.Quaternion();
+function turnFists(fig) {
+  for (const k of ['L', 'R']) {
+    const f = fig.userData.fists[k]; if (!f) continue;
+    const hand = fig['hand' + k]; _fq2.copy(hand.quaternion);
+    // what the fist holds may have been turned in the grip (a staff kept upright, a blade turned clear of the body): the fist goes with it
+    const prop = hand.children.find(c => c.visible !== false && (c.isMesh || c.children.length));
+    if (prop?.userData.restQ) _fq2.multiply(prop.quaternion).multiply(_fq3.copy(prop.userData.restQ).invert());
+    f.mesh.quaternion.copy(_fq2).multiply(f.rest);
+  }
+}
+
+/**
+ * The last guard (film/guides/CHARACTER.md, "Holding things"): whatever posed the hand (a carry, a gesture, a battle
+ * pose with its own wrist), a held prop that would sit inside its holder's head, torso, legs or other arm is turned
+ * about the fist by the smallest roll or pitch that clears it (up to 1.2 rad): a blade drawn back past the head goes
+ * beside it, a crossbow held over a rider's shin lifts. q.keepIn: true leaves a prop where it is (a sheathed sword
+ * meant to touch the hip). Each prop's own rest rotation is kept and the turn is applied on top of it.
+ */
+const _rq = new T.Quaternion(), _bq = new T.Quaternion(), _dq = new T.Quaternion(), _de = new T.Euler();
+const CLEAR_TRIES = [.3, -.3, .6, -.6, .9, -.9, 1.2, -1.2].flatMap(a => [[0, 0, a], [a, 0, 0]]);
+export function keepHeldClear(fig, q = {}) {
+  if (q.keepIn || !fig.spec?.torso || !bodiesMod) return;
+  let vols = null;
+  for (const [k, hand] of [['L', fig.handL], ['R', fig.handR]]) {
+    if (!hand) continue;
+    for (const p of hand.children) {
+      if (p.visible === false || !p.children.length && !p.isMesh) continue;
+      // start from the prop's own rest rotation (a carry already set this frame's)
+      if (!p.userData.restQ) p.userData.restQ = p.quaternion.clone();
+      if (!p.userData.carried) p.quaternion.copy(p.userData.restQ);
+      if (!vols) { fig.updateWorldMatrix(true, true); vols = bodiesMod.holderVolumes(fig); if (!vols) return; }
+      const S = fig.scale.x || 1;
+      let least = bodiesMod.propDepth(vols, p, k, { scale: S, margin: .015 }); if (least <= 0) continue;
+      _rq.copy(p.quaternion); _bq.copy(_rq);
+      for (const [x, y, z] of CLEAR_TRIES) { // the smallest turn that clears it, else the one that leaves it least deep
+        p.quaternion.copy(_rq).multiply(_dq.setFromEuler(_de.set(x, y, z)));
+        const d = bodiesMod.propDepth(vols, p, k, { scale: S, margin: .015 });
+        if (d < least) { least = d; _bq.copy(p.quaternion); }
+        if (d <= 0) break;
+      }
+      p.quaternion.copy(_bq);
+    }
+  }
+}
+
+
+/**
+ * How a hand carries what it holds when the scene does not pose that wrist (film/guides/CHARACTER.md, "Holding
+ * things"). A prop is fixed to the grip along the forearm, so a long one swings with every gesture and stride and goes
+ * through its holder's chest or head (episode 1: George's staff at 5:16). A prop marked userData.hold = 'upright' (a
+ * staff, a spear at rest, a trident, a torch, a lantern pole, a sceptre) is turned about the fist each frame so it
+ * stands near vertical, leaning userData.tilt (radians, default 0.1) forward, whatever the arm does: the fist grips a
+ * standing pole. A crossbow marked hold = 'level' (its bolt along the grip's -Z) points ahead and a little
+ * down (userData.tilt, default 0.35), so pumping arms in a run never swing it into the face. A shield marked
+ * hold = 'shield' (its board along the grip's -Y, its height along Z: minecraftWeapons.js) is carried at the side: the
+ * board upright, facing out, the fist behind it, never a flat tray under the fist that cuts the thigh. A scene that sets wristL/wristR (a thrust, a chop, a parry, a guard), or q.freeL/q.freeR, owns that
+ * hand.
+ */
+const _sideL = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, 1), new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0)));
+const _sideR = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(-1, 0, 0), new T.Vector3(0, 1, 0)));
+const _hq = new T.Quaternion(), _fq = new T.Quaternion(), _tq = new T.Quaternion(), _tiltQ = new T.Quaternion(), _te = new T.Euler();
+export function carryHeld(fig, q = {}) {
+  let ready = false;
+  for (const [k, hand] of [['L', fig.handL], ['R', fig.handR]]) {
+    if (!hand) continue;
+    const owned = q['wrist' + k] !== undefined || q['free' + k];
+    for (const p of hand.children) {
+      const hold = p.userData?.hold; if (hold !== 'upright' && hold !== 'shield' && hold !== 'level') continue;
+      if (!p.userData.restQ) p.userData.restQ = p.quaternion.clone();
+      p.userData.carried = !owned;
+      if (owned) { p.quaternion.copy(p.userData.restQ); continue; }
+      if (!ready) { fig.updateWorldMatrix(true, true); ready = true; }
+      fig.getWorldQuaternion(_fq); hand.getWorldQuaternion(_hq);
+      // in the figure's own frame (so a body lying down carries it with it): a pole upright, tipped forward a little;
+      // a shield at the side, its board facing out
+      _tq.copy(_fq).multiply(_tiltQ.setFromEuler(_te.set(-(p.userData.tilt ?? (hold === 'shield' ? 0 : hold === 'level' ? .35 : .1)), 0, 0)));
+      if (hold === 'shield') _tq.multiply(k === 'L' ? _sideL : _sideR);
+      p.quaternion.copy(_hq.invert().multiply(_tq));
+    }
+  }
+}
+
+// ------------------------------------------------------------------ faces
+/**
+ * A face painted on a plane in front of the head, at `res` pixels, redrawn when the expression changes. `draw(g, e)`
+ * paints it (g from painter(), e the director's expression: smile, happy, browY, browTilt, eyeOpen, gazeX, gazeY,
+ * mouthOpen, teeth, round, blush, tears, pout, asym, wink). The plane is size [w, h] centred at `at` (head-local).
+ */
+export function paintedFace([w, h], at, draw, { res = 96, glow } = {}) {
+  const c = document.createElement('canvas'); c.width = res; c.height = Math.round(res * h / w); const p = c.getContext('2d'); p.imageSmoothingEnabled = false;
+  const texture = new T.CanvasTexture(c); texture.magFilter = T.NearestFilter; texture.minFilter = T.LinearFilter; texture.generateMipmaps = false; texture.colorSpace = T.SRGBColorSpace;
+  const material = new T.MeshStandardMaterial({ map: texture, roughness: .8, transparent: true, alphaTest: .5 });
+  let glowTex = null;
+  if (glow) { const gc = document.createElement('canvas'); gc.width = c.width; gc.height = c.height; glowTex = new T.CanvasTexture(gc); glowTex.magFilter = T.NearestFilter; glowTex.colorSpace = T.SRGBColorSpace; material.emissiveMap = glowTex; material.emissive.set(0xffffff); material.emissiveIntensity = glow; }
+  const plane = new T.Mesh(new T.PlaneGeometry(w, h), material); plane.position.set(...at); plane.rotation.y = Math.PI; plane.receiveShadow = true;
+  let last = '';
+  return {
+    plane,
+    set(e = {}) {
+      const q = { smile: 0, happy: 0, browY: 0, browTilt: 0, eyeOpen: 1, gazeX: 0, gazeY: 0, mouthOpen: 0, teeth: 0, round: 0, blush: 0, tears: 0, pout: 0, asym: 0, wink: 0, ...e };
+      const key = Object.values(q).map(v => Math.round(v * 20)).join(); if (key === last) return; last = key;
+      p.clearRect(0, 0, c.width, c.height); const g = painter(p, c.width, c.height); g.glow = null;
+      if (glowTex) { const gp = glowTex.image.getContext('2d'); gp.fillStyle = '#000'; gp.fillRect(0, 0, c.width, c.height); g.glow = painter(gp, c.width, c.height); }
+      draw(g, q); texture.needsUpdate = true; if (glowTex) glowTex.needsUpdate = true;
+    },
+  };
+}
+
+/**
+ * An anime-style face for the human characters: big eyes with two highlights, brows that tilt, a mouth that opens with
+ * the voice. look: { skin, iris, brow, lashes, kid, lip, moustache, browThick, eyeSize, mouthY, eyeY, nose }.
+ */
+export function animeFace(look) {
+  const { skin, iris = '#3a2414', brow = '#2a1a10', lashes = false, lip = shade(skin, .62), eyeW = .2, eyeH = .24, eyeY = .38, gap = .135, mouthY = .76, browThick = .045 } = look;
+  return (g, e) => {
+    const { r } = g;
+    // eyes
+    for (const side of [-1, 1]) {
+      const cx = .5 + side * gap + side * eyeW / 2 * 0, x = .5 + side * (gap + eyeW / 2) - eyeW / 2;
+      let open = Math.max(0, Math.min(1.35, e.eyeOpen * (side > 0 && e.wink ? 1 - e.wink : 1)));
+      if (e.happy > .55 && open > .15) { // smiling crescents
+        r(x, eyeY + eyeH * .45, eyeW * .18, eyeH * .14, '#1e1410'); r(x + eyeW * .15, eyeY + eyeH * .32, eyeW * .7, eyeH * .14, '#1e1410'); r(x + eyeW * .82, eyeY + eyeH * .45, eyeW * .18, eyeH * .14, '#1e1410');
+        continue;
+      }
+      if (open < .2) { r(x, eyeY + eyeH * .55, eyeW, eyeH * .1, '#1e1410'); continue; }
+      const h = eyeH * Math.min(open, 1.2), top = eyeY + (eyeH - h) * (open < 1 ? 1 : .5);
+      r(x, top, eyeW, h, '#fbf8f2');
+      const iw = eyeW * .64, ih = Math.min(h, eyeH * .86), ix = x + (eyeW - iw) / 2 + e.gazeX * eyeW * .16, iy = Math.min(top + h - ih, top + (h - ih) * .7 + e.gazeY * eyeH * .1);
+      r(ix, iy, iw, ih, iris); r(ix, iy + ih * .55, iw, ih * .45, shade(iris, 1.35)); r(ix + iw * .25, iy + ih * .2, iw * .5, ih * .55, '#120a06');
+      r(ix + iw * .12, iy + ih * .1, iw * .32, ih * .24, '#ffffff'); r(ix + iw * .62, iy + ih * .6, iw * .16, ih * .12, '#ffffff');
+      r(x - .01, top - .025, eyeW + .02, .035, '#1e1410'); // upper lid line
+      if (lashes) { r(side < 0 ? x - .035 : x + eyeW + .005, top - .045, .03, .045, '#1e1410'); r(side < 0 ? x - .05 : x + eyeW + .02, top - .07, .03, .03, '#1e1410'); }
+      if (open < .92) r(x - .005, top - .01, eyeW + .01, Math.max(.015, eyeH * (1 - open) * .6), shade(skin, .85));
+    }
+    // brows: tilt > 0 knits the inner ends down (cross), < 0 lifts them (worried)
+    for (const side of [-1, 1]) {
+      const x0 = .5 + side * gap, x1 = .5 + side * (gap + eyeW + .02), n = 6;
+      for (let i = 0; i < n; i++) {
+        const u = i / (n - 1), x = x0 + (x1 - x0) * u, inner = 1 - u;
+        const yy = eyeY - .085 - e.browY * .03 + e.browTilt * .05 * inner - (side > 0 ? e.asym * .02 : 0);
+        r(Math.min(x, x + (x1 - x0) / n), yy, Math.abs(x1 - x0) / n + .006, browThick, brow);
+      }
+    }
+    if (e.blush > .05) { g.p.globalAlpha = Math.min(1, e.blush) * .5; r(.14, eyeY + eyeH + .04, .14, .05, '#ef7f86'); r(.72, eyeY + eyeH + .04, .14, .05, '#ef7f86'); g.p.globalAlpha = 1; }
+    if (look.nose !== false) r(.485, eyeY + eyeH + .06, .03, .04, shade(skin, .82));
+    if (look.moustache) { const m = look.moustache; r(.27, mouthY - .1, .46, .07, m); r(.24, mouthY - .06, .08, .1, m); r(.68, mouthY - .06, .08, .1, m); }
+    // mouth
+    const open = Math.max(0, Math.min(1, e.mouthOpen)), smile = Math.max(-1, Math.min(1, e.smile)), mw = .2 * (1 - e.round * .4 + Math.max(0, smile) * .3);
+    if (open > .12) {
+      const mh = .04 + open * .1, x = .5 - mw / 2, y = mouthY - mh / 2;
+      r(x, y, mw, mh, '#4a1a16'); if (open > .35 || e.teeth > .5) r(x + .01, y, mw - .02, .025, '#f5f0e6'); if (mh > .08) r(x + mw * .25, y + mh * .6, mw * .5, mh * .35, '#c9545a');
+      if (smile > .3) { r(x - .02, y - .02, .025, .025, lip); r(x + mw - .005, y - .02, .025, .025, lip); }
+    } else {
+      const lift = smile * .03, x = .5 - mw / 2;
+      r(x + .02, mouthY, mw - .04, .022, lip); r(x, mouthY - lift, .025, .022, lip); r(x + mw - .025, mouthY - lift - (e.asym > .5 ? .015 : 0), .025, .022, lip);
+      if (e.pout > .5) r(x + .05, mouthY + .025, mw - .1, .02, shade(skin, .8));
+    }
+    if (e.tears > .05) for (const side of [-1, 1]) r(.5 + side * (gap + eyeW * .5) - .01, eyeY + eyeH, .022, .06 + e.tears * .14, '#9fd6f5');
+  };
+}

@@ -62,7 +62,7 @@ enforces them before `render-film.mjs` renders an arena film.
   lines whose words or direction changed, and costs only those.
 - **Acted clips run longer** (civ-weddings: 10:02 with Edge became 10:38 with OpenAI).
   After a re-voice, run the layout script and the full continuity check again. Back up the old
-  clips first (`outputs/<film>-edge-audio/`).
+  clips first (`outputs/<theme>/<film>-edge-audio/`).
 - **A flat acted question is fixed by its direction.** Say where the lift goes and what
   kind of question it is ("a shy yes-or-no question, like asking 'will you?'; his voice climbs
   at the very end"). Repeat until `endPitchRatio` is above 1.
@@ -118,6 +118,26 @@ enforces them before `render-film.mjs` renders an arena film.
 - **Props never pop.** Carried things are placed with `hold()` and handed over along an
   `arc()`. Teleport a character or prop only on a cut, or in the dark between time-lapse
   days.
+- **Physical continuity: what happens to a thing stays happened.** A prop that breaks, burns,
+  spills, is dropped, thrown or used up must stay that way in every later frame and every
+  later shot, until the story mends it on screen. In the test reel the sword's cut sent wood
+  chips flying off the partner's practice stick while the stick swung out of view, which read
+  as the stick snapping, and a few seconds later the stick was whole again in the two-shot.
+  Rules:
+  - **One event time drives everything about the event.** Define it once (`const BREAK = 5.13`)
+    and derive from it the prop's state (`stickTop.visible = t < BREAK`), the debris
+    (`bake.debris({ events: [{ t: BREAK, … }] })`), the sound and the reactions. Never time
+    the debris and the prop separately.
+  - **Set the prop's state from `t` in the director that runs for every shot**, not inside one
+    shot's code, so a later shot, a dissolve or a scrub back never shows the old state.
+  - **The broken part goes somewhere visible.** The half that came off becomes a debris piece
+    (`shape`, `orient`: it leaves from where the prop was, turned as it was) and lies where
+    it fell for the rest of the scene (a long `life`).
+  - **Effects imply causes.** Chips, sparks or dust imply a hit; if nothing breaks, show what
+    they came from (a nick, the blade striking the block). If the audience could read a
+    break, either make it a break or change the effect.
+  - **Check it.** For every event, look at a frame just before, just after, and in each later
+    shot that shows the prop (`node film/scripts/probe-film.mjs <page> "" <t1,t2,…> <dir>`).
 - **Props must not cover the face that is talking.** A prop placed at an adult's hip sits at a
   child's face. Place carried props relative to the carrier's head or hands, and lift them clear
   (overhead, to one side) for the carrier's own lines.
@@ -340,11 +360,15 @@ Build every soundtrack on the shared kit (`claudeSound.js`), rendered offline at
 
 ```powershell
 node scripts/narrate-claude.mjs <film>                     # voices + manifest (durations, lip-sync, question pitch)
-node scripts/render-film.mjs --movie=<film> --preview      # review frames + storyboard.jpg in outputs/<film>/
+node scripts/render-film.mjs --movie=<film> --preview      # review frames + storyboard.jpg in outputs/<theme>/<film>/
 node scripts/render-film.mjs --movie=<film> --from=0 --to=150  # a clip (<film>-clip.mp4) at full quality, never published
 node scripts/render-film.mjs --movie=<film> --publish      # full render, copied to public/movies/
 node scripts/check-movies.mjs                              # gallery, playback, deep link, mobile
 ```
+
+**Continuity pass.** Before a full render, list every event in the film that changes a thing
+(a break, a pickup, a spill, a costume change, a door left open) and probe a still before it,
+after it, and in each later shot that shows it (see *Physical continuity* in section 3).
 
 **Diagnose before fixing.** For a visual fault, first find what is on screen: hide the world or
 a prop group, toggle shadows, list the blocks at the spot. In *1500 Players* the "tree stump" in
@@ -355,7 +379,7 @@ so the world is not rebuilt for each guess.
 **Long films.** `render-film.mjs` renders in batches of 1,200 frames (`FRAME_BATCH`), each in a
 fresh browser: reopening only the page let WebGL contexts pile up in the browser's GPU process
 until, 3,600 frames in, it could not create another ("Error creating WebGL context"). Each batch
-is encoded to its own segment (`outputs/<film>/segments-<fingerprint>/`), and a finished segment
+is encoded to its own segment (`outputs/<theme>/<film>/segments-<fingerprint>/`), and a finished segment
 is kept, so if a render stops, run the same command again and it resumes at the first missing
 segment; at the end the segments are joined without re-encoding and the soundtrack is added.
 The fingerprint covers the film's modules (`src/cinema/*.js`), `blocks.js`, `mesher.js` and the

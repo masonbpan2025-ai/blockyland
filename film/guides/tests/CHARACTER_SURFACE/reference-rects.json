@@ -1,0 +1,23 @@
+{
+  "_about": "Rectangles on full-size frames of the reference trailer, judged by check-film-surface.mjs --reference with the limits a film's figures are held to (SURFACE_LIMITS). headPx: the face's width in pixels. Each is one surface chosen by eye on a 1920x1080 frame (outputs/skill-tests/character-surface/round-01/REFERENCE.md).",
+  "shot 1, 3.5 s: a knight's face, helmet and a glowing plate": {
+    "src": "../../../../outputs/references/pillager-invasion/THE ULTIMATE PILLAGER INVASION - Trailer [pqWBqUtrXSI].mp4", "t": 3.5, "headPx": 510, "note": "dusk, close",
+    "rects": { "skin": [1100, 250, 500, 185], "steel": [1060, 0, 460, 55], "glow": [1730, 650, 90, 60], "figure": [1100, 250, 500, 185], "ground": [200, 100, 500, 300] }
+  },
+  "shot 11, 25.3 s: a hero's face, helmet and chest, a gem": {
+    "src": "../../../../outputs/references/pillager-invasion/THE ULTIMATE PILLAGER INVASION - Trailer [pqWBqUtrXSI].mp4", "t": 25.3, "headPx": 340, "note": "day, close, Dutch tilt",
+    "rects": { "skin": [830, 430, 300, 120], "steel": [900, 590, 250, 230], "glow": [1295, 845, 80, 80], "figure": [900, 590, 250, 230], "ground": [30, 560, 400, 200] }
+  },
+  "shot 16, 35.0 s: a captain's face and tunic": {
+    "src": "../../../../outputs/references/pillager-invasion/THE ULTIMATE PILLAGER INVASION - Trailer [pqWBqUtrXSI].mp4", "t": 35.0, "headPx": 300, "note": "day, low",
+    "rects": { "skin": [1115, 300, 290, 190], "cloth": [1130, 570, 270, 280], "figure": [1130, 570, 270, 280], "ground": [1500, 300, 300, 300] }
+  },
+  "shot 17, 36.3 s: a heavy's helmet": {
+    "src": "../../../../outputs/references/pillager-invasion/THE ULTIMATE PILLAGER INVASION - Trailer [pqWBqUtrXSI].mp4", "t": 36.3, "headPx": 300, "note": "day, medium",
+    "rects": { "steel": [700, 270, 250, 140], "figure": [700, 270, 250, 140], "ground": [1100, 150, 500, 300] }
+  },
+  "shot 21, 42.3 s: a mage's face and robe": {
+    "src": "../../../../outputs/references/pillager-invasion/THE ULTIMATE PILLAGER INVASION - Trailer [pqWBqUtrXSI].mp4", "t": 42.3, "headPx": 560, "note": "overcast, close",
+    "rects": { "skin": [1280, 150, 330, 250], "cloth": [820, 650, 330, 300], "figure": [1060, 60, 640, 600], "ground": [100, 100, 500, 200] }
+  }
+}

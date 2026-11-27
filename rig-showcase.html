@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blockyland Rig &amp; Motion Showcase</title>
+  <link rel="stylesheet" href="/src/cinema/filmPreview.css">
+  <style>
+    .modes { display: flex; gap: 8px; flex-wrap: wrap; }
+    .modes button {
+      background: #232a36; color: #dbe5f4; border: 1px solid #3c485d;
+      padding: 6px 12px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 13px;
+    }
+    .modes button.active { background: #3b72d8; border-color: #6ea3ff; color: #fff; font-weight: 600; }
+    #hud {
+      margin-left: auto; font-family: ui-monospace, Consolas, monospace;
+      font-size: 12px; color: #b9c6d8; background: rgba(16, 20, 28, .85);
+      padding: 4px 10px; border-radius: 5px; border: 1px solid #313b4c;
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <a href="./movies.html">← Movies</a>
+      <h1>Blockyland Rig &amp; Animation Upgrades <small>Wrist · Clavicle · 2-Bone IK · Gaze · BVH · glTF</small></h1>
+    </div>
+    <div class="modes">
+      <button data-mode="compare">1. Rigid vs Upgraded</button>
+      <button data-mode="bvh">2. BVH Cleave Strip</button>
+      <button data-mode="gltf">3. glTF Ballista + IK</button>
+    </div>
+  </header>
+  <div id="stage"><p>Loading rig showcase…</p></div>
+  <div class="controls">
+    <button id="play">Pause</button>
+    <input id="seek" aria-label="Time" type="range" min="0" max="1.6" step="0.01" value="0.56">
+    <span id="time">0.56s</span>
+    <span id="hud">Ready</span>
+  </div>
+  <footer>
+    <span id="shot">Select a mode or scrub time to inspect wrist articulation, shoulder shrug, eye gaze, BVH retargeting, and glTF IK coupling.</span>
+    <span>src/cinema/rigShowcase.js</span>
+  </footer>
+</main>
+<script type="module" src="/src/cinema/rigShowcase.js"></script>
+</body>
+</html>

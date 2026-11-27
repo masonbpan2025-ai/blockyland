@@ -4,6 +4,7 @@
 import * as T from 'three';
 import { createPlayerModel } from '../playerModel.js';
 import { createFace, mixExpression } from './claudeFace.js';
+import { makeBendy, bendPose } from './cineRig.js';
 
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const ease = v => { v = clamp(v); return v * v * (3 - 2 * v); };
@@ -58,7 +59,8 @@ function paintSkin(o) {
 }
 
 /**
- * spec: { name, scale, skin, hair, shirt, pants, face: {...look}, extras(actor) }
+ * spec: { name, scale, skin, hair, shirt, pants, face: {...look}, extras(actor), bendy }
+ * bendy: elbows, knees and waist that bend, IK and squash (cineRig.js); pose() then takes the extra keys of bendPose.
  */
 export function makeActor(spec) {
   const canvas = paintSkin(spec);
@@ -74,6 +76,7 @@ export function makeActor(spec) {
   actor.base = Object.fromEntries(['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'].map(k => [k, actor[k].position.clone()]));
   actor.props = {};
   spec.extras?.(actor);
+  if (spec.bendy) makeBendy(actor); // after the extras: props hung below an elbow or knee move onto the forearm or shin
   return actor;
 }
 
@@ -84,6 +87,8 @@ const HIP = new T.Vector3(0, .75, 0), tmp = new T.Vector3();
  *      armL:[x,z], armR:[x,z], legL, legR, breathe, rootRoll }
  */
 export function pose(actor, q) {
+  if (actor.poseFn) return actor.poseFn(actor, q); // a figure with its own rig (ironFigure.js)
+  if (actor.bendy) actor.scale.setScalar(actor.bendy.scale); // undo last frame's squash
   const s = actor.scale.x;
   for (const k of ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg']) { actor[k].rotation.set(0, 0, 0); actor[k].position.copy(actor.base[k]); }
   const stride = q.stride ?? 0, ph = q.phase ?? 0;
@@ -118,6 +123,7 @@ export function pose(actor, q) {
   actor.rightArm.rotation.x += armRx; actor.rightArm.rotation.z = armRz;
   actor.head.rotation.x += q.headPitch ?? 0; actor.head.rotation.y += q.headYaw ?? 0; actor.head.rotation.z = q.headRoll ?? 0;
   actor.position.set(q.x, y, q.z); actor.rotation.set(0, q.yaw ?? 0, q.rootRoll ?? 0, 'YXZ');
+  if (actor.bendy) bendPose(actor, q);
 }
 
 /** Head yaw/pitch (relative to the body) for looking at a world point, clamped to a natural range. */

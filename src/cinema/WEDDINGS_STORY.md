@@ -215,7 +215,7 @@ laughing: "Best. Fight. Ever."
 ---
 
 ## Key frames
-`node scripts/render-civ-keyframes.mjs --set=weddings` renders these to `outputs/civ-weddings-keyframes/`:
+`node scripts/render-civ-keyframes.mjs --set=weddings` renders these to `outputs/civ/civ-weddings-keyframes/`:
 
 | # | Frame | Beat |
 |---|---|---|

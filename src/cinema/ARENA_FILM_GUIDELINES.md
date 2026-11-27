@@ -130,7 +130,7 @@ highlight reel, and the user had to ask twice for continuous commentary. The bar
 7. **Render**: `render-film.mjs --movie=<film>` runs the check again first. Run it detached
    (`Start-Process ... -WindowStyle Hidden`, logging to a file) or in the user's own terminal; a background shell
    of the assistant may be stopped partway (see `CINEMA_GUIDELINES.md`). Render one film at a time, never alongside
-   a series of games. If progress stops, look at the newest segment in `outputs/<film>/segments-*/`: a render
+   a series of games. If progress stops, look at the newest segment in `outputs/agent-arena/<film>/segments-*/`: a render
    resumes from the first missing segment. One 1,200-frame segment took two hours while the computer slept, so a
    render that has stalled may only be paused.
 8. **Verify the video**: duration (`ffprobe`), frames from the new scenes (`ffmpeg -ss`), and the audio report.
@@ -141,7 +141,7 @@ highlight reel, and the user had to ask twice for continuous commentary. The bar
   A script that edits `arenaSeriesEdits.js` must limit itself to the one edit it was given (search from that edit's
   `id:`). One re-spacing script changed two scenes of another film this way.
 - **Compare other films with their renders after a shared change.** Rebuild each series film's scene and line
-  timings from `outputs/<film>/review.json` (scene midpoints) and `audio-review.json` (line starts) and compare them
+  timings from `outputs/agent-arena/<film>/review.json` (scene midpoints) and `audio-review.json` (line starts) and compare them
   with the edit. They must match, unless the change was meant for them.
 - **Keep the old and the new.** A re-made film replaces its video only when the user asked for a re-make; a rematch
   is a new film (`<id>-r2`), so the first one stays.

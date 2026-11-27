@@ -85,7 +85,7 @@ changed in the 60 days to 2026-11-01.
 | Rendering and graphics settings | `lightweightShader.js`, `atmosphere.js`, `graphicsSettings.js`, `lighting.js` | group `render` | `e2e/graphicsSettings.pw.js`, `docs/lightweight-shader.md` |
 | Player bot | `playerBot.js`, `playerBotSurvival.js`, `vendor/mineflayer-pathfinder/` | `npm run test:bot` | `e2e/playerBot.pw.js` |
 | Audio | `audio.js` (synthesised with Web Audio: the game loads no sound files; only the films have recorded audio, kept out of git under `public/cinema-*`) | | |
-| Films | `cinema/civFilm.js`, `cinema/wedFilm.js`, `cinema/movies.js`; the rules are in `cinema/CINEMA_GUIDELINES.md`; Agent Arena films (`cinema/arenaDuelFilm.js`, edits in `cinema/arenaSeriesEdits.js`, commentary in `cinema/commentary/`) follow `cinema/ARENA_FILM_GUIDELINES.md`, checked by `scripts/check-arena-film.mjs` before every render; agents filmed in real Minecraft (Horizon): `replication/horizon/HORIZON_FILMING.md` | | `civ-1500.html`, `movies.html` |
+| Films | the index of every film tool and guide: `film/README.md`; `cinema/civFilm.js`, `cinema/wedFilm.js`, `cinema/movies.js`; the rules are in `cinema/CINEMA_GUIDELINES.md`; *The Warring States* series (episode 1, `warring-states-1.html`: `cinema/warFilm.js`, lines `cinema/warStory.js`, cast `cinema/warCast.js`, sets `cinema/warSets.js`, storyline `cinema/WARRING_STATES_STORY.md`), made in the craft of `film/guides/WAR_ANIMATION.md`; *The Age of Broken Blocks*, its Minecraft-style fantasy retelling (episode 1, `broken-blocks-1.html`: `cinema/brokenFilm.js`, lines `cinema/brokenStory.js`, cast `cinema/brokenCast.js`, sets `cinema/brokenSets.js`, storyline `cinema/BROKEN_BLOCKS_STORY.md`); Agent Arena films (`cinema/arenaDuelFilm.js`, edits in `cinema/arenaSeriesEdits.js`, commentary in `cinema/commentary/`) follow `cinema/ARENA_FILM_GUIDELINES.md`, checked by `scripts/check-arena-film.mjs` before every render; agents filmed in real Minecraft (Horizon): `replication/horizon/HORIZON_FILMING.md`; the cinematic renderer (soft shadows, depth of field, motion blur, AO, bloom: `cinema/cineRender.js`, `cinema/cineLens.js`, opted into with `createStage({ cine: true })`, documented in `film/guides/CINEMA_RENDERING.md`), bendy actors (`cinema/cineRig.js`: elbows, knees, IK, squash; `makeActor({ bendy: true })`), baked physics (`cinema/cineBake.js`: cloth that collides with itself, spring bones, debris; ragdolls in `cinema/cineRagdoll.js`), bounce light (`cinema/cineGI.js`), the look of a shot as named looks: key, fill, rim, sky, haze, lit air and lens (`cinema/cineLook.js`, measured by `cinema/cineLookMetrics.js`; `film/guides/CINEMATIC_LOOK.md`), block surface maps (`cinema/cineSurfaces.js`), the edit as data with its studio and free camera (`cinema/cineTracks.js`, `cinema/cineStudio.js`, any film page with `?studio`), interactive real-time Theater Mode (`cinema/cineTheater.js`, any film page with `?theater` or packaged via `film/scripts/build-theater.mjs`, documented in `film/guides/THEATER_MODE.md`), motion capture from video (`mocap.html`, `cinema/cineMocap.js`, `cinema/mocapPage.js`) and its test reel `cinema/reelFilm.js` (edit: `cinema/reelEdit.json`); *Room 309: The Iron Door*, the first film made on it (`cinema/ironFilm.js`, lines `cinema/ironStory.js`, cast on its own bendy figure rig `cinema/ironCast.js` and `cinema/ironFigure.js`, sets `cinema/ironSets.js`, storyline `cinema/IRON_DOOR_STORY.md`; key frames by `film/scripts/film-keyframes.mjs`, the whole film as a comic and animatic with its soundtrack by `film/scripts/film-comic.mjs` (page template `film/scripts/film-comic.html`), every shot checked by `film/scripts/check-film-shots.mjs`; its fight with the Saiyans, blow by blow, in `cinema/ironFight.js` on the fight choreography module `cinema/cineFight.js` (wind-up, strike, hold, hit-stop, blocks, dodges, knockback), sword/weapon battles in `cinema/brokenBattle.js` (bladed stances, head lock, binds, `combatExpression`, `auditBattle`), reusable battle VFX in `cinema/cineBattleFx.js` (3D blade smears, persistent terrain scars, bolt streaks, stuck arrows), kinetic camera helpers in `cinema/claudeDirector.js` (`whipCam`, `orbitCam`, `kickCam`, `arrowCam`), and the power auras `cinema/cineAura.js`; how to make a fight: `film/guides/FIGHT_SCENES.md`; walking and running from a path: `cinema/cineGait.js`, how characters should move: `film/guides/CHARACTER.md`, checked by `film/scripts/check-film-motion.mjs`; the picture showing what the words say: `film/guides/STORY_CONSISTENCY.md` and `cinema/cineStory.js`, checked by `film/scripts/check-film-story.mjs`; nothing through anything solid: `film/scripts/check-film-solids.mjs`; every body in one piece (no head or limb floating off it, crowds too): `film/scripts/check-film-bodies.mjs`; no video-game sounds: `film/scripts/check-film-sound.mjs`; water that moves and splashes that are water: `cinema/cineWater.js`; a map of a set's blocks: `film/scripts/film-set-map.mjs`) | `tests/cineLens.test.js`, `tests/cineFight.test.js`, `tests/brokenBattle.test.js`, `tests/cineTheater.test.js`, `tests/cineGait.test.js`, `tests/cineStory.test.js`, `tests/ironFight.test.js`, `tests/cineRig.test.js`, `tests/cineBake.test.js`, `tests/cineRagdoll.test.js`, `tests/cineMocap.test.js`, `tests/ironFigure.test.js`, `tests/cineGI.test.js`, `tests/cineTracks.test.js` | `civ-1500.html`, `movies.html`, `test-reel.html`, `mocap.html`, `iron-door.html`, `film/scripts/probe-film.mjs` |
 | Textures and asset packs | `textures.js`, `packsModal.js`, `skinManager.js`, `public/assets/`, `public/assets/PROVENANCE.json` | group `resources` | `THIRD_PARTY_NOTICES.md` |
 
 `tests/agentsMap.test.js` fails when a path or a group in this table no longer exists: update the row when you move a
@@ -101,6 +101,116 @@ file.
 - **`node scripts/check-arena-film.mjs --movie=<film>` must say `clean`** before a render. `scripts/render-film.mjs`
   runs it for every film built on `src/cinema/arenaDuelFilm.js` and refuses one that fails.
 - General film rules: `src/cinema/CINEMA_GUIDELINES.md`.
+
+## Fight scenes
+
+- **Before making or changing any fight in a film** (a battle, a duel, super-powered fighters, blasts, auras), read
+  `film/guides/FIGHT_SCENES.md` and follow it (in Claude Code: the `fight-scenes` skill). It holds what makes a
+  fight read as one (rhythm, binds, knockback, relay, cameras, effects, auras) and how to check it.
+- **Nothing goes through anything solid** unless the story breaks it on screen, and then it stays broken until it is
+  repaired on screen. `node film/scripts/check-film-solids.mjs <page> --from=<s> --to=<s>` must say `clean` for the
+  scene and its neighbours before a render.
+
+## Characters in films
+
+- **Before building, dressing, arming or moving any character in a film** (a cast figure, an extra, an army, a walk, a
+  run, a chase, something held in a hand), read `film/guides/CHARACTER.md` and follow it (in Claude Code: the
+  `character` skill). Every character, every soldier of an army included, is a rigged figure whose elbows and knees
+  bend, with a painted face that acts and clothing and armour in detail: an army is a polished cast soldier copied
+  (`createModelArmy` in `src/cinema/cineArmy.js`), never instanced boxes. What a hand holds is gripped right and stays
+  out of the body (`carryHeld` in `src/cinema/ironFigure.js`). The path drives
+  the body: a route from `src/cinema/cineGait.js` gives the facing, the gait and the steps; never move x/z with
+  `lerp` under a standing pose, or set `yaw`/`phase`/`stride` by hand for a moving body.
+- **Before painting, dressing or armouring a film figure** (skin, cloth, hair, armour, a helmet, a hood, trims that
+  glow, an army's look), read `film/guides/CHARACTER_SURFACE.md` and follow it (in Claude Code: the
+  `character-surface` skill): clean flat pixels of one size with no noise, a face's skin in tones a viewer can count,
+  armour as bevelled pieces standing off the body (`src/cinema/cineFigureSurface.js`: `mosaic`, `plate`, `helmet`,
+  `surfaceFigure`, `createSurfacedArmy`). A cast-kit figure a series already has is cleaned with one call,
+  `surfaceFigure(fig, { skin })`. **The skill had its one review (2026-11-26, "not yet") and a fix round**: read
+  "Known limits" at the top of the guide first (steel turns warm under a golden key; armour is boxes in rows, not
+  designed relief; a kit figure stays the kit's shapes). `node film/scripts/check-film-surface.mjs <page>` is run and
+  its findings reported; it is not a gate before a render.
+- **`node film/scripts/check-film-motion.mjs <page> --from=<s> --to=<s>` must say `clean`** (nobody slides, crab-walks,
+  teleports inside a shot or walks into someone) for the scene and its neighbours, and for the whole film before a
+  render.
+- **`node film/scripts/check-film-bodies.mjs <page>` must say `clean`** before a render: every actor and every figure
+  of an instanced crowd in one piece (a head on its body, arms at the shoulders), and nothing held in a hand passing
+  through its holder's body.
+- **`node film/scripts/check-film-outfits.mjs <page>` must say `clean`** before a render: no layer of clothing, armour
+  or a prop flush with the one beneath it, which flickers as the body moves (`src/outfitLayers.js`; CHARACTER.md
+  "Layers that do not flicker").
+
+## Faces in films
+
+- **Before a close-up or medium shot of a character, a line of dialogue, a reaction or a change of feeling**, read
+  `film/guides/FACIAL_ACTING.md` and follow it (in Claude Code: the `facial-acting` skill). **The skill has had its three reviews
+  and the last, 2026-11-26, was still "not yet"**: nothing broken, but faces come out bright and flat under the looks,
+  teeth flash inside a spoken line and light irises wash out. Read "Known limits" at the top of the guide first. It has
+  acted in one two-figure test so far. A face is a clean pixel skin (`faceSkin`) with pieces on it that read at film distance (`installActingFace` in
+  `src/cinema/cineFaceAct.js`: eyes with whites, irises and lids, brows and a mouth; `auditFaceDesign` says whether a
+  face can act), changes inside a shot in 4-8 frames with the head moving in the same frames, and is written from the
+  story: one `faceScript` with an emotion and a listener's reaction for every line, never one expression held through a
+  scene. Each staging of a film is its own director, chosen by the shot's `scene`, never by the clock. A new face is
+  looked at from the film's angles before it is filmed (`film/scripts/face-sheet.mjs`).
+- **`node film/scripts/check-film-faces.mjs <page>` must say `clean`** before a render of a film that has a
+  `faceScript`: no frozen face, blinks at a human rate, the declared emotion and look on every beat, no change of
+  expression where the face is too small to read, made in one frame, on a head that does not move or behind a hand or
+  hair, and brows, lips and whites that stand off the skin on the drawn frame. (A film without one is still read for
+  expressions held through a whole shot, but the check cannot say `clean` for it.) Two holes its last review found: it
+  judges contrast only when the film hands it a pixel sampler, and it is silent about dull eye whites on a cheek
+  brighter than 165 of 255.
+
+## Camera shots in films
+
+- **Before placing or changing shots in a film, or adding shake or hit-stop to a fight**, read
+  `film/guides/CAMERA_SHOTS.md` and follow it (in Claude Code: the `camera-shots` skill): battle shots of 1.5-2.5 s
+  cut on action, a hit-stop of 2-4 frames that catches up, a directional shake and lens punch-in on the blows the shot
+  sees, knockback arcs kept in frame. The tools are `src/cinema/cineCamera.js` (`hitStop`, `impactCam`) and, for the
+  reference trailer's shot grammar, `src/cinema/cineShots.js`: a lens found for a figure's size with its weapon and
+  head inside the picture (`frameFor`), a move on every hold, travelling with a charge, a whip-pan cut that lands on a
+  face (`whipIn`; its shot carries `smear: smearOf(cam)` so Theater Mode draws it smeared), an orbit through a blow.
+  **The skill had its one review (2026-11-26, "not yet") and a fix round**: read "Known limits" at the top of the
+  guide first.
+- **Before filming an archer's shot or anything in slow motion**, read section 17 of `film/guides/CAMERA_SHOTS.md`:
+  one call, `archerShot` in `src/cinema/cineArcherShot.js`, gives the lens going in on the draw, the release again in
+  slow motion (the scene's clock at 1/18 to 1/12 for 53 frames, taken back to the release at the cut), the pull-out to
+  where the arrow is going and the arrival at full speed. Everything in the scene is posed with the scene's time; the
+  camera's moves and the sound stay on film time. Slow motion is `slowMo` / `timeRamp` (`src/cinema/cineShots.js`),
+  never `hitStop`.
+- **`node film/scripts/check-film-camera.mjs <page>` must say `clean`** for every battle before a render.
+- **`node film/scripts/check-film-crowdcam.mjs <page>` must say `clean`** for the whole film before a render: no
+  camera inside an army, a rider or an actor, and no frame blocked by something within 2.2 m.
+
+## Light and colour in films
+
+- **Before lighting or relighting a film scene** (any shot that looks flat, grey-brown, dark or everything-sharp, a
+  face in shadow, a night, a fire, dusk, fog), read `film/guides/CINEMATIC_LOOK.md` and follow it (in Claude Code: the
+  `cinematic-look` skill). A shot names a look and its subject (`look: { name: 'goldenHour', subject: hero }`) and the
+  rig lights it (`createLookRig` in `src/cinema/cineLook.js`): a key, a fill, a rim drawn as a band on the outline, a
+  graded sky, haze and lit air beyond the subject, bloom, a grade and a lens. Every close shot says `side: 'face'`.
+  Never one flat sun, never a black shadow on a face, never a night that is only dark.
+- **The skill has had its three reviews and the last, 2026-11-26, was still "not yet"**: nothing broken, faces at the
+  reference's exposure and a blue night, but the rim reads as a drawn line on dark hair, dark skins are under-exposed
+  and `pinkDusk` is not ready for close shots. Read "Known limits" at the top of the guide first: it says which looks
+  to use today. `node film/scripts/check-film-look.mjs <page>` is run and its findings reported, but it is not a gate
+  before a render: it does not see the rim's line or a black plane, and two of its findings cannot be believed.
+
+## Text and picture in films
+
+- **Before writing or staging any film scene or line**, read `film/guides/STORY_CONSISTENCY.md` and follow it (in
+  Claude Code: the `story-consistency` skill). Every action, object, place, order and outcome a line states is on
+  screen when it is said; characters act the story out instead of standing still; a list is a montage; the gap
+  between two lines is staged when the second depends on it.
+- **`node film/scripts/check-film-story.mjs <page> --still` must say `clean`** before a render (the film's declared claims
+  on screen, no line told over 3 s of still picture), and the line sheets (`--sheets`) are read against the words.
+
+## War and history films
+
+- **Before making or changing a war or history film** (armies, sieges, marches, duels, court scenes; *The Warring
+  States* series), read `film/guides/WAR_ANIMATION.md` and follow it (in Claude Code: the `war-animation` skill):
+  cut often, never leave the camera dead still, faces that act with their brows, slow wind-up and fast strike with a
+  hit-stop, ballistic knockback, arrows on real arcs, debris that stays, comedy from the story. The four film checks
+  above must be clean before a render.
 
 ## Multiplayer & Agent Control Guidelines
 
@@ -144,6 +254,10 @@ YouTube by the user, and the Films page only links them.
   what is staged, the pre-push hook checks every pushed commit, and the deploy checks the built site (no file over
   6 MB, 60 MB in all). Do not skip a hook with `--no-verify`. A real exception needs the user's request, and goes in
   `ALLOWED` in that script with the reason.
+- **Generated output goes in `outputs/<theme>/<name>`** (`iron-door`, `agent-arena`, `agent-expedition`, `civ`, `claude-films`,
+  `cinema-lab`, `building`, `agent-control`, `references`, `test-logs`): a script that writes under `outputs/` takes its
+  folder from `outputDir(name)` in `scripts/outputDirs.mjs`, and a new kind of output gets a theme there, not a
+  folder at the top of `outputs/`.
 - **Commit only your own changes.** Several agents share this working tree. Stage files by name, never `git add -A`
   or `git add .`. When a file you changed also holds someone else's uncommitted edits, stage only your lines (build
   the staged copy from `git show HEAD:<file>` and `git update-index --cacheinfo`), and leave theirs in the tree.

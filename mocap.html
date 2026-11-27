@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motion Capture · Blockyland Films</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #111416; color: #e8e4da; font: 13px/1.45 system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; padding: 12px 16px; border-bottom: 1px solid #2a2f33; }
+  header h1 { font-size: 17px; margin: 0; } header a { color: #c9b98f; } header p { margin: 0; color: #9a9a90; flex: 1 1 360px; }
+  main { padding: 12px 16px 24px; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .view { position: relative; background: #000; border-radius: 6px; overflow: hidden; aspect-ratio: 16 / 9; }
+  .view video, .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  fieldset { border: 1px solid #2f3539; border-radius: 6px; padding: 8px 10px; margin: 0; min-width: 0; }
+  legend { color: #c9b98f; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0; }
+  label { display: inline-flex; gap: 4px; align-items: center; }
+  input, select, button, textarea { font: inherit; color: inherit; background: #23282b; border: 1px solid #3c4347; border-radius: 4px; padding: 3px 7px; }
+  input[type=number] { width: 5.5em; } input[type=range] { flex: 1; min-width: 160px; }
+  button:hover:not(:disabled) { background: #2f363a; } button:disabled { opacity: .5; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 140px; font-family: ui-monospace, monospace; font-size: 12px; }
+  .wide { grid-column: 1 / -1; }
+  .status { color: #9fb39a; } .status.bad { color: #e88a7a; }
+  .hint { color: #9a9a90; margin: 4px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Motion capture <small>video → actor tracks</small></h1>
+  <a href="./test-reel.html?studio">Studio (test reel)</a>
+  <p>Film a person with any camera, then turn the clip into keyframes for a film actor. The video stays on this computer: only the pose detector's code and model are downloaded (from jsDelivr and Google's model store) the first time.</p>
+</header>
+<main>
+  <div class="view"><video playsinline muted></video><canvas class="overlay"></canvas></div>
+  <div class="view"><canvas class="preview"></canvas></div>
+  <fieldset class="wide"><legend>Clip</legend>
+    <div class="row">
+      <input type="file" class="file" accept="video/*">
+      <label>Model <select class="model"><option value="lite">lite (fast)</option><option value="full" selected>full</option><option value="heavy">heavy (best)</option></select></label>
+      <label>Frames per second <input type="number" class="fps" value="24" min="5" max="60"></label>
+      <label>From <input type="number" class="from" value="0" step=".1" min="0"> s</label>
+      <label>to <input type="number" class="to" value="" step=".1" min="0" placeholder="end"> s</label>
+      <button class="capture" disabled>Capture</button>
+      <span class="status">Choose a video. Film the whole body, with the camera still and level, about 3 m away.</span>
+    </div>
+    <div class="row"><input type="range" class="scrub" min="0" max="1" step=".001" value="0" disabled><span class="time">–</span><button class="play" disabled>Play</button></div>
+  </fieldset>
+  <fieldset><legend>Onto the actor</legend>
+    <div class="row"><label>Actor <input class="actor" value="hero" size="8"></label><label>Starts at film time <input type="number" class="at" value="0" step=".05"> s</label><label>Actor scale <input type="number" class="scale" value="1" step=".01"></label></div>
+    <div class="row">
+      <label><input type="checkbox" class="p-body" checked> body (turn, lean, twist)</label><label><input type="checkbox" class="p-arms" checked> arms</label>
+      <label><input type="checkbox" class="p-legs" checked> legs</label><label><input type="checkbox" class="p-head" checked> head</label>
+      <label><input type="checkbox" class="p-travel"> travel (moves, jumps)</label>
+    </div>
+    <div class="row"><label>On the set at x <input type="number" class="px" value="0" step=".1"></label><label>z <input type="number" class="pz" value="0" step=".1"></label>
+      <label>ground y <input type="number" class="pg" value="" step="1" placeholder="none"></label><label>turn <input type="number" class="turn" value="0" step="15"> °</label></div>
+    <div class="row"><label>Camera distance <input type="number" class="dist" value="3" step=".1"> m</label><label>Smoothing <input type="number" class="smooth" value="2" min="0" max="8"> frames</label><label>Tolerance <input type="number" class="tol" value=".02" step=".005"></label></div>
+    <p class="hint">Ground y: the height of the ground under the actor (the test reel's meadow is 3, its ledge 4); with it, bent knees keep the feet on the ground. Turn rotates the whole capture: 0 puts the camera to the south of the actor, so a performer facing the camera faces south.</p>
+  </fieldset>
+  <fieldset><legend>Tracks</legend>
+    <textarea class="out" spellcheck="false" readonly placeholder="The tracks appear here after a capture."></textarea>
+    <div class="row"><button class="copy" disabled>Copy JSON</button><button class="download" disabled>Download JSON</button><button class="send" disabled>Send to the studio</button></div>
+    <p class="hint">“Send to the studio” leaves the tracks for any film page open with ?studio: press “Import the last capture” there. The tracks replace that actor's tracks of the same names.</p>
+  </fieldset>
+</main>
+<script type="module" src="/src/cinema/mocapPage.js"></script>
+</body>
+</html>

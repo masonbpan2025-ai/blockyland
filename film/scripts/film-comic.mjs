@@ -17,7 +17,7 @@ const opt = name => args.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 if (!page_ || !set) throw new Error('usage: node film/scripts/film-comic.mjs <page.html> <set> [--samples=N] [--no-check] [--only=id,...]');
 const samples = opt('samples') ?? '8', only = opt('only')?.split(',') ?? [], check = !args.includes('--no-check');
 // who speaks, by name, for the films that have a cast table
-const VOICE_TABLES = { irondoor: '../../src/cinema/ironStory.js', 'warring-states-1': '../../src/cinema/warStory.js', 'broken-blocks-1': '../../src/cinema/brokenStory.js', 'broken-blocks-gemini4': '../../src/cinema/brokenStoryGemini4.js', 'broken-blocks-2': '../../src/cinema/brokenStoryEp2.js' };
+const VOICE_TABLES = { irondoor: '../../src/cinema/ironStory.js', 'warring-states-1': '../../src/cinema/warStory.js', 'broken-blocks-1': '../../src/cinema/brokenStory.js', 'broken-blocks-gemini4': '../../src/cinema/brokenStoryGemini4.js', 'broken-blocks-2': '../../src/cinema/brokenStoryEp2.js', 'broken-blocks-3': '../../src/cinema/brokenStoryEp3.js' };
 const voices = VOICE_TABLES[set] ? (await import(VOICE_TABLES[set])).VOICES : {};
 const speaker = who => (voices[who]?.persona ?? who).split(':')[0].trim();
 

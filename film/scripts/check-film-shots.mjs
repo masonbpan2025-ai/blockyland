@@ -5,6 +5,7 @@
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import path from 'node:path';
+import { recordCheck } from './checkStamps.mjs';
 
 const page_ = process.argv[2];
 if (!page_) throw new Error('usage: node film/scripts/check-film-shots.mjs <page.html> [--comic]');
@@ -31,5 +32,6 @@ try {
   for (const p of problems) console.log(`${p.shot.padEnd(24)} ${String(p.t).padStart(7)} s  ${p.problem}`);
   console.log(problems.length ? `${problems.length} problem(s)` : 'clean');
   if (errors.length) console.error(errors.join('\n'));
+  await recordCheck(page_, 'shots', { problems: problems.length, comic });
   process.exitCode = problems.length ? 1 : 0;
 } finally { await browser?.close(); await server.close(); }

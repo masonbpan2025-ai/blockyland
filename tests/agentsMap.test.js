@@ -1,4 +1,4 @@
-// The "Where things live" map in AGENTS.md is what agents read first. A row that names a moved or deleted file sends
+﻿// The "Where things live" map in AGENTS.md is what agents read first. A row that names a moved or deleted file sends
 // them to the wrong place, so every path and test group in it must exist.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { AREAS } from '../scripts/test.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const ROOT_DIRS = ['tests/', 'scripts/', 'docs/', 'e2e/', 'public/', 'server/', 'cloudflare/', 'src/', 'packages/', 'replication/', 'agentArena/'];
+const ROOT_DIRS = ['tests/', 'scripts/', 'docs/', 'e2e/', 'public/', 'server/', 'cloudflare/', 'src/', 'packages/', 'replication/', 'agentArena/', 'film/'];
 const PATH_LIKE = /(\/$|\.(js|mjs|html|css|md|json)$)/;
 
 /** The map section: from its heading to the next one. */
