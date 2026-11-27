@@ -5,7 +5,7 @@ import { readSpongeSchematic } from '../src/io/codecs.js';
 import { CHUNK_HEIGHT } from '../src/world.js';
 import { STUDIO_GROUND_Y } from '../src/buildingStudio.js';
 
-const root=new URL('../outputs/BlockyBuilder/',import.meta.url);
+const root=new URL('../outputs/building/BlockyBuilder/',import.meta.url);
 const manifest=JSON.parse(fs.readFileSync(new URL('manifest.json',root)));
 const registry=JSON.parse(fs.readFileSync(new URL('./fixtures/minecraft/blocks-1.21.4.json',import.meta.url)));
 const structures=new Map();for(const item of manifest.items){const {structure}=await readSpongeSchematic(fs.readFileSync(new URL(item.file,root)));structures.set(item.id,structure);}

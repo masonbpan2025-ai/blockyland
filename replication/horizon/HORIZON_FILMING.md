@@ -1,7 +1,7 @@
 # Filming AI Agents Playing Horizon (Minecraft Java 26.3 in Rust)
 ## Complete Step-by-Step Playbook (Designed for Fast/Small Models like Gemini 3.8 Flash)
 
-This guide explains how to run 4 autonomous AI agents (`Aria`, `Basil`, `Corin`, `Delphi`) inside **Horizon** (the Rust rewrite of Minecraft Java Edition 26.3), record their match with **ReplayMod 2.6.28** (`.mcpr` + 3D camera keyframes) and live client telemetry, and render a 1080p esports-style broadcast movie (`outputs/agent-expedition-horizon-gemini/agent-expedition-horizon-gemini.mp4`).
+This guide explains how to run 4 autonomous AI agents (`Aria`, `Basil`, `Corin`, `Delphi`) inside **Horizon** (the Rust rewrite of Minecraft Java Edition 26.3), record their match with **ReplayMod 2.6.28** (`.mcpr` + 3D camera keyframes) and live client telemetry, and render a 1080p esports-style broadcast movie (`outputs/agent-expedition/agent-expedition-horizon-gemini/agent-expedition-horizon-gemini.mp4`).
 
 Every command and script in this playbook has been tested end-to-end on Windows (`hz-dry10-gemini`). Follow the 8 steps in order without skipping any step.
 
@@ -168,14 +168,14 @@ node replication/horizon/refilm-hz-dry10-gemini.mjs
    ```powershell
    node scripts/render-film.mjs --movie=agent-expedition-horizon-gemini --preview
    ```
-   - Inspect `outputs/agent-expedition-horizon-gemini/storyboard.jpg` and `outputs/agent-expedition-horizon-gemini/poster.png` to verify framing, card margins, and HUD milestones.
+   - Inspect `outputs/agent-expedition/agent-expedition-horizon-gemini/storyboard.jpg` and `outputs/agent-expedition/agent-expedition-horizon-gemini/poster.png` to verify framing, card margins, and HUD milestones.
    - Check that `Continuity check: clean` is printed.
 2. Render and publish the full 1080p 30 fps MP4 (~20–30 minutes):
    ```powershell
    node scripts/render-film.mjs --movie=agent-expedition-horizon-gemini --publish --fresh
    ```
    - Outputs:
-     - `outputs/agent-expedition-horizon-gemini/agent-expedition-horizon-gemini.mp4`
+     - `outputs/agent-expedition/agent-expedition-horizon-gemini/agent-expedition-horizon-gemini.mp4`
      - `public/movies/agent-expedition-horizon-gemini.mp4`
-     - `outputs/agent-expedition-horizon-gemini/poster.png`
-     - `outputs/agent-expedition-horizon-gemini/storyboard.jpg`
+     - `outputs/agent-expedition/agent-expedition-horizon-gemini/poster.png`
+     - `outputs/agent-expedition/agent-expedition-horizon-gemini/storyboard.jpg`

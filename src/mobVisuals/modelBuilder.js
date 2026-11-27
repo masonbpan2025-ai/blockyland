@@ -17,6 +17,7 @@
  */
 import * as THREE from 'three';
 import { createEntityBox, createBoxFromFaces, quadRects } from './entityBox.js';
+import { layerOutfit } from '../outfitLayers.js';
 
 /** One texel in world units, given a model scale of `units` texels per block. */
 const texel = (units) => 1 / units;
@@ -147,6 +148,10 @@ export function buildModel(definition, ctx = {}) {
     parts[piece.name] = mesh;
   }
 
+  // a layer flush with the box beneath it (a collar, a saddle, an outer shell drawn at the same size) flickers as the
+  // mob moves: grow it clear (src/outfitLayers.js). Geometry only: the materials are shared and take their textures
+  // later (adoptWhenReady), so they are not cloned for a polygon offset. ctx.layers === false leaves the model as built.
+  if (ctx.layers !== false) layerOutfit(group, { offset: 0 });
   return { group, parts, materials, units };
 }
 

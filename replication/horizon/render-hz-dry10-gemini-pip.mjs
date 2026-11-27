@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Renders:
-// 1. `outputs/agent-expedition-horizon-gemini/horizon-26.3-direct-cut.mp4`: Full-screen 1080p multi-camera edit
+// 1. `outputs/agent-expedition/agent-expedition-horizon-gemini/horizon-26.3-direct-cut.mp4`: Full-screen 1080p multi-camera edit
 //    of the 4 live Horizon 26.3 Vulkan client captures (`Aria.mp4`, `Basil.mp4`, `Corin.mp4`, `Delphi.mp4`) + 2x2 quad views,
 //    synced to each scene's game time `g` in `replicationEditHzDry10Gemini.js` and mixed with `soundtrack.wav`.
-// 2. `outputs/agent-expedition-horizon-gemini/agent-expedition-horizon-gemini-pip.mp4`: The 1080p 3D Replay Studio movie
+// 2. `outputs/agent-expedition/agent-expedition-horizon-gemini/agent-expedition-horizon-gemini-pip.mp4`: The 1080p 3D Replay Studio movie
 //    with a live-synced Horizon 26.3 Vulkan Picture-in-Picture (PiP) viewport in the bottom-right corner.
 
 import { execFileSync } from 'node:child_process';
@@ -13,7 +13,7 @@ import { REPLICATION_EDIT_HZ_DRY10_GEMINI } from '../../src/cinema/replicationEd
 
 const repo = path.resolve(import.meta.dirname, '..', '..');
 const filmDir = path.join(repo, 'replication', 'runs', 'hz-dry10-gemini', 'film');
-const outDir = path.join(repo, 'outputs', 'agent-expedition-horizon-gemini');
+const outDir = path.join(repo, 'outputs', 'agent-expedition', 'agent-expedition-horizon-gemini');
 const tmpDir = path.join(outDir, 'tmp-segments');
 mkdirSync(tmpDir, { recursive: true });
 

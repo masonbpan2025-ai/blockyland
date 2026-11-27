@@ -91,7 +91,10 @@ export default defineConfig({
   server: {
     host: '0.0.0.0',
     port: 3000,
-    open: false
+    open: false,
+    // Generated output is never served: watching it (tens of GB of renders and runs) costs memory, and on Windows the
+    // watcher's handles stop those folders from being moved or deleted.
+    watch: { ignored: ['**/outputs/**', '**/agentArena/runs/**', '**/agentArena/workspace/**', '**/replication/runs/**', '**/recordings/**', '**/test-results/**'] }
   },
   plugins: [
     sharePlugin(),

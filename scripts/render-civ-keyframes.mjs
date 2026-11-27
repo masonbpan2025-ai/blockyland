@@ -1,12 +1,13 @@
-// Render the 1500 Players key frames to outputs/civ-keyframes/ (one PNG each) and a contact sheet.
-//   node scripts/render-civ-keyframes.mjs [--set=weddings] [id ...]   (weddings → outputs/civ-weddings-keyframes/)
+// Render the 1500 Players key frames to outputs/civ/civ-keyframes/ (one PNG each) and a contact sheet.
+//   node scripts/render-civ-keyframes.mjs [--set=weddings] [id ...]   (weddings → outputs/civ/civ-weddings-keyframes/)
 import { chromium } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { outputDir } from './outputDirs.mjs';
 import { createServer } from 'vite';
 
 const set = process.argv.find(a => a.startsWith('--set='))?.slice(6) ?? 'civ', only = process.argv.slice(2).filter(a => !a.startsWith('--'));
-const output = path.resolve(set === 'civ' ? 'outputs/civ-keyframes' : `outputs/civ-${set}-keyframes`); await mkdir(output, { recursive: true });
+const output = outputDir(set === 'civ' ? 'civ-keyframes' : `civ-${set}-keyframes`); await mkdir(output, { recursive: true });
 const server = await createServer({ configFile: false, root: path.resolve('.'), cacheDir: 'node_modules/.vite-civ-keyframes', optimizeDeps: { entries: ['civ-keyframes.html'], include: ['three'], noDiscovery: true }, logLevel: 'warn', server: { host: '127.0.0.1', port: 3013, hmr: false, watch: { ignored: ['**/outputs/**'] } } });
 let browser;
 try {

@@ -7,7 +7,7 @@ const slash = (p) => p.replaceAll('\\', '/');
 
 const repo = path.resolve(import.meta.dirname, '..', '..');
 const runDir = path.join(repo, 'replication', 'runs', 'hz-gemini10');
-const outDir = path.join(repo, 'outputs', 'horizon-gemini10');
+const outDir = path.join(repo, 'outputs', 'agent-expedition', 'horizon-gemini10');
 const ctlExe = 'C:/Users/pope1/AppData/Roaming/horizon-launcher/versions/nightly-2026-11-05-66f3981/horizon-ctl.exe';
 const framesDir = path.join(runDir, 'captured_frames');
 mkdirSync(framesDir, { recursive: true });
@@ -361,7 +361,7 @@ async function main() {
     compSheet
   ]);
 
-  log('EXPEDITION AND FILMING COMPLETE! All outputs saved to outputs/horizon-gemini10');
+  log('EXPEDITION AND FILMING COMPLETE! All outputs saved to outputs/agent-expedition/horizon-gemini10');
 }
 
 main().catch(err => {

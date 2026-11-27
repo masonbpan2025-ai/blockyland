@@ -382,10 +382,10 @@ No run yet.
   clips into walls in shafts; dismiss the tutorial toast; record with `-draw_mouse 0`.
 - Studio: `studio record start/stop` writes `.mcpr` (ReplayMod's format) to `%APPDATA%\horizon\recordings`; Horizon's
   Replay Studio lists them but cannot play them back (this nightly). ReplayMod 2.6.28 exists for Fabric 26.3: untested.
-- Gemini's `outputs/horizon-gemini10`: scripted chat and no model calls (`replication/horizon/run-hz-gemini10-full.mjs`);
+- Gemini's `outputs/agent-expedition/horizon-gemini10`: scripted chat and no model calls (`replication/horizon/run-hz-gemini10-full.mjs`);
   not an agent run.
 - `hz-dry10-gemini` (4 real Gemini 3.8 Flash subagents, 10 min, 2026-11-06):
   - Harness: `replication/horizon/run-hz-dry10-gemini.mjs --seconds=600` (dedicated `horizon-server` on `127.0.0.1:25596`, seed `20261103`, `spawn-protection=0`, `low_memory=true`), 4 `horizon-client` instances (`Aria`, `Basil`, `Corin`, `Delphi`, `--render-distance 3`) controlled via `replication/horizon/hz-play.mjs` (`move-to`, `mine-nearest`, `place`, real UI slot-click `craft` and `smelt` macros, `chat`), plus official Minecraft 26.3 + Fabric + ReplayMod 2.6.28 client (`Camera` in spectator mode, `--xmx=900M`).
   - Outcome (`replication/runs/hz-dry10-gemini/digest.md`): 1201 frames (`10:00`), 589 block changes, 8 deduplicated advancements (`Stone Age` for Basil, Aria, Corin, Delphi; `Getting an Upgrade` for Aria, Basil, Corin; `Acquire Hardware` for Aria), 2 active furnaces, `iron_sword` crafted & equipped by Aria at `6:46`, rapid response to Delphi's water-pocket drowning at `(15, 56, -46)` (`7:55`).
   - ReplayMod archive (`replication/runs/hz-dry10-gemini/film/recording.mcpr`, `5.48 MB` zip / `32.3 MB` `.tmcpr`) updated with 90 3D camera keyframes (`timelines.json`) via `replication/horizon/refilm-hz-dry10-gemini.mjs`.
-  - Broadcast movie (`src/cinema/replicationEditHzDry10Gemini.js`, `replication-film-hz-dry10-gemini.html`): rendered at 1080p (`9657` frames, `5:22`) to `outputs/agent-expedition-horizon-gemini/agent-expedition-horizon-gemini.mp4` and `public/movies/agent-expedition-horizon-gemini.mp4`.
+  - Broadcast movie (`src/cinema/replicationEditHzDry10Gemini.js`, `replication-film-hz-dry10-gemini.html`): rendered at 1080p (`9657` frames, `5:22`) to `outputs/agent-expedition/agent-expedition-horizon-gemini/agent-expedition-horizon-gemini.mp4` and `public/movies/agent-expedition-horizon-gemini.mp4`.

@@ -11,7 +11,7 @@ const slash = p => p.replaceAll('\\', '/');
 const repo = path.resolve(import.meta.dirname, '..', '..');
 const runDir = path.join(repo, 'replication', 'runs', 'hz-gemini4');
 const filmDir = path.join(runDir, 'film');
-const outDir = path.join(repo, 'outputs', 'horizon-gemini4-10min');
+const outDir = path.join(repo, 'outputs', 'agent-expedition', 'horizon-gemini4-10min');
 mkdirSync(outDir, { recursive: true });
 
 const NAMES = ['Aria', 'Basil', 'Corin', 'Delphi'];
@@ -222,7 +222,7 @@ async function main() {
     '# Horizon 26.3 — 4 Gemini Agents 10-Minute Live Gameplay & Film Summary',
     '',
     `- **Run folder**: \`replication/runs/hz-gemini4/film/\``,
-    `- **Published outputs**: \`outputs/horizon-gemini4-10min/\``,
+    `- **Published outputs**: \`outputs/agent-expedition/horizon-gemini4-10min/\``,
     `- **Server**: \`127.0.0.1:25595\` (world \`GeminiFilm\`, seed \`20261103\`, \`spawn-protection = 0\`)`,
     `- **Duration**: ${dur} seconds (${(dur / 60).toFixed(1)} minutes)`,
     '',

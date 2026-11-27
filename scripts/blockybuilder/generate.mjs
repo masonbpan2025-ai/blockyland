@@ -6,7 +6,7 @@ import { writeNbt, readNbt, TagType } from '../../src/io/nbt.js';
 import { furnishedHouse, copyAudit, fittedDoor, ladderShaft } from './interiors.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-export const OUTPUT = path.join(ROOT, 'outputs/BlockyBuilder');
+export const OUTPUT = path.join(ROOT, 'outputs/building/BlockyBuilder'); // scripts/outputDirs.mjs
 const SCHEMS = path.join(OUTPUT, 'schematics');
 const AUTHOR = 'BlockyBuilder';
 const registry = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/minecraft/blocks-1.21.4.json')));

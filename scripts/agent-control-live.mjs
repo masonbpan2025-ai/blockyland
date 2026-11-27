@@ -11,7 +11,7 @@
 // started by clicking, C, Offline Mode off, read the code), runs `claude -p` with only the Blockyland MCP server and a
 // prompt a player would type, types the request into the Agent Terminal once Claude has connected, and waits for the
 // answer. It prints Claude's tool calls and checks that something was built and an answer was shown. Screenshots,
-// the transcript and a result.json go to outputs/agent-control-live/<time>/.
+// the transcript and a result.json go to outputs/agent-control/agent-control-live/<time>/.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -25,7 +25,7 @@ const WEB_PORT = Number(option('web-port', 3028));
 const MCP_PORT = Number(option('mcp-port', 47698));
 const PACKAGE = option('package', null); // e.g. blockyland-mcp@latest, or a tarball from npm pack
 const AI = option('ai', 'claude'); // claude, or gemini (Gemini CLI through npx)
-const outDir = resolve('outputs', 'agent-control-live', new Date().toISOString().replace(/[:.]/g, '-'));
+const outDir = resolve('outputs', 'agent-control', 'agent-control-live', new Date().toISOString().replace(/[:.]/g, '-')); // scripts/outputDirs.mjs
 mkdirSync(outDir, { recursive: true });
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const children = [];

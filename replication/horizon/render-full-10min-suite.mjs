@@ -5,7 +5,7 @@ import path from 'node:path';
 const slash = (p) => p.replaceAll('\\', '/');
 const repo = path.resolve(import.meta.dirname, '..', '..');
 const runDir = path.join(repo, 'replication', 'runs', 'hz-gemini10');
-const outDir = path.join(repo, 'outputs', 'horizon-gemini10', 'full-10min');
+const outDir = path.join(repo, 'outputs', 'agent-expedition', 'horizon-gemini10', 'full-10min');
 const framesDir = path.join(runDir, 'captured_frames');
 const anglesDir = path.join(framesDir, 'angles');
 const broadcastDir = path.join(framesDir, 'broadcast');
@@ -217,7 +217,7 @@ async function main() {
 
   console.log('\n================================================================');
   console.log('ALL FULL 10-MINUTE MOVIES RENDERED SUCCESSFULLY!');
-  console.log('Outputs located in outputs/horizon-gemini10/full-10min/');
+  console.log('Outputs located in outputs/agent-expedition/horizon-gemini10/full-10min/');
   console.log('================================================================');
 }
 
