@@ -12,6 +12,9 @@ import { createDirector, v } from '../claudeDirector.js';
 import { bram as makeBram, maren as makeMaren, citadelGuard } from '../brokenCastGemini4.js';
 import { route, timed } from '../cineGait.js';
 import { watchLayers } from '../../outfitLayers.js';
+// the layers' watch, fast (outfitLayers.js): the matrices were just made, and only pieces near a piece on another bone are compared
+const WATCH = { fresh: true, quick: true };
+import { compactCast, compactPilot } from '../cineCompact.js';
 import { createLookRig, createLookProbe, LOOKS } from '../cineLook.js';
 import { createEpicSound } from '../epicSound.js';
 import { paintedFace } from '../ironFigure.js';
@@ -293,7 +296,7 @@ function directAll(t) {
   D.still(young, P.young[0], P.young[1], P.young[2], t, { ...sway(5, .8), ...ARMS, crouch: .07, twist: .12 + .05 * Math.sin(t * .6), ...(fog ? { look: bram, lookAmt: .6 } : {}) });
   // the faces: eyes, lids, brows, mouth and the head's share of each look, once every body is posed
   if (script) { for (const a of cast) a.updateMatrixWorld(true); script.apply(t, undefined, { headShare: .5 }); }
-  for (const a of cast) { a.updateMatrixWorld(true); watchLayers(a); }
+  for (const a of cast) { a.updateMatrixWorld(true); watchLayers(a, WATCH); }
 }
 
 // The default look's stretch: the captain and the queen, on the meadow or in the room. Fires and lanterns are out; the
@@ -307,7 +310,7 @@ function directSet(t, where, lit = false, lanterns = false) {
   D.still(bram, P.bram[0], P.bram[1], P.bram[2], t, { ...sway(1), ...ARMS, lean: .02 });
   D.still(maren, P.maren[0], P.maren[1], P.maren[2], t, { ...sway(2), armL: [.34, -.08], elbowL: 1.0 + .1 * Math.sin(t * .6), armR: [.3, .08], elbowR: .95 });
   if (script) { for (const a of cast) a.updateMatrixWorld(true); script.apply(t, undefined, { headShare: .5 }); }
-  for (const a of cast) { a.updateMatrixWorld(true); watchLayers(a); }
+  for (const a of cast) { a.updateMatrixWorld(true); watchLayers(a, WATCH); }
 }
 
 // ------------------------------------------------------------------ the "before" light: as the episodes are lit today
@@ -416,11 +419,13 @@ async function soundtrack() {
 }
 
 const SETS = { hill: directAll, setDay: t => directSet(t, 'out'), setOvercast: t => directSet(t, 'out'), setDusk: t => directSet(t, 'out'), setNight: t => directSet(t, 'out'), setTorch: t => directSet(t, 'out', true), setRoom: t => directSet(t, 'room'), setOwn: t => directSet(t, 'out'), nightCase: t => directSet(t, 'out', false, true) };
+// Theater Mode: every figure is drawn in a few calls (cineCompact.js). ?compact=0 draws the figures' own pieces; the checks' pages do too.
+const compacted = compactCast(cast, { rig });
 await D.mount({ shots, directors: SETS, reset: () => { torch.set(0); torch.stake.visible = false; }, light, grade: () => 'none', overlay, soundtrack, wavBase64 });
 
 // ------------------------------------------------------------------ hooks for the checks
 const P = window.pilot;
-P.cast = cast; P.debug = { stage, cast, rig }; P.THREE = T; P.crowd = () => [];
+P.cast = cast; P.debug = { stage, cast, rig }; P.THREE = T; P.crowd = () => []; P.compact = Object.assign(compactPilot(), { cast: compacted }); P.watch = WATCH;
 P.shotList = () => shots.map((s, i) => ({ name: s.name, scene: s.scene, at: s.at, end: shots[i + 1]?.at ?? story.duration, look: typeof s.look === 'string' ? s.look : s.look?.name ?? null, lookCheck: s.lookCheck !== false }));
 P.looks = LOOKS;
 /** check-film-faces.mjs: frozen faces, blinks, the declared emotion and look of every beat, features that stand off the skin. */

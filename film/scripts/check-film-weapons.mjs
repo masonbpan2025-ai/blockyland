@@ -14,7 +14,7 @@ const args = Object.fromEntries(process.argv.slice(3).map(a => a.replace(/^--/, 
 const page_ = process.argv[2];
 if (!page_ || page_.startsWith('--')) throw new Error('usage: node film/scripts/check-film-weapons.mjs <page.html> [--from=s --to=s]');
 const from = args.from !== undefined ? +args.from : 0, to = args.to !== undefined ? +args.to : Infinity;
-const server = await createServer({ configFile: false, root: path.resolve('.'), cacheDir: 'node_modules/.vite-film-keyframes', optimizeDeps: { entries: [page_], include: ['three'], noDiscovery: true }, logLevel: 'error', server: { host: '127.0.0.1', port: 0, hmr: false } });
+const server = await createServer({ configFile: false, root: path.resolve('.'), cacheDir: 'node_modules/.vite-film-keyframes', optimizeDeps: { entries: [page_], include: ['three'], noDiscovery: true }, logLevel: 'error', server: { host: '127.0.0.1', port: 0, hmr: false, watch: { ignored: ['**/outputs/**'] } } });
 let browser, problems = [], armiesKnown = false;
 try {
   await server.listen();

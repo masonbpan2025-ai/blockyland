@@ -10,6 +10,9 @@ import { createStage, meshWorld, addSkyAndHorizon, applyLook, rand } from '../cl
 import { clamp, ease, lerp } from '../claudeActors.js';
 import { createDirector, v } from '../claudeDirector.js';
 import { watchLayers, DEPTH_STEP } from '../../outfitLayers.js';
+// the layers' watch, fast (outfitLayers.js): the matrices were just made, and only pieces near a piece on another bone are compared
+const WATCH = { fresh: true, quick: true };
+import { compactCast, compactPilot } from '../cineCompact.js';
 import { faceScript, auditFaces, eyePoint, faceLook } from '../cineFaceAct.js';
 import { createLookRig } from '../cineLook.js';
 import { createFlickerProbe, orbitViews } from '../cineFlicker.js';
@@ -130,7 +133,7 @@ function faces(t, acting, headShare = .6, cheat = null) {
   // the faces: eyes, lids, brows, mouth and the head's share of each look, after the bodies are posed. The "before"
   // part leaves them to the director's own track (one expression, its blink), as the films did
   if (acting) script.apply(t, undefined, { headShare, cheat });
-  for (const a of cast) if (a.visible) { a.updateMatrixWorld(true); watchLayers(a); }
+  for (const a of cast) if (a.visible) { a.updateMatrixWorld(true); watchLayers(a, WATCH); }
 }
 function ground(t, acting) {
   // she lies back on her elbows: the upper arms straight down from the shoulders, the forearms along the ground. The
@@ -229,6 +232,8 @@ function overlay(ink, t) {
   ink.restore();
 }
 
+// Theater Mode: every figure is drawn in a few calls (cineCompact.js). ?compact=0 draws the figures' own pieces; the checks' pages do too.
+const compacted = compactCast(cast, { rig });
 await D.mount({ shots, directors: STAGING, reset: () => {}, light, grade: () => 'none', overlay });
 
 window.pilot.cast = cast;
@@ -266,7 +271,7 @@ window.pilot.flicker = ({ times = [4.6, 6.2, 8.6, 11.4, 15.9, 17.9, 21.9, 25.9, 
 
 // ------------------------------------------------------------------ what the shared film checks read
 const P = window.pilot;
-P.debug = { stage, cast, rig }; P.THREE = T; P.crowd = () => []; // no instanced crowd here (check-film-crowdcam.mjs)
+P.debug = { stage, cast, rig }; P.THREE = T; P.crowd = () => []; P.compact = Object.assign(compactPilot(), { cast: compacted }); P.watch = WATCH; // no instanced crowd here (check-film-crowdcam.mjs)
 P.shotList = () => shots.map((s, i) => ({ name: s.name, scene: s.scene, at: s.at, end: shots[i + 1]?.at ?? story.duration, look: (typeof s.look === 'function' ? s.look(s.at) : s.look)?.name ?? null }));
 /** check-film-solids.mjs: no actor's body and no lens inside a block of the set. */
 const solidAt = (x, y, z) => !!stage.world.getVoxel(Math.floor(x), Math.floor(y), Math.floor(z));

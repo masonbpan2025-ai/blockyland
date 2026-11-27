@@ -14,6 +14,9 @@ import { createDirector, v } from '../claudeDirector.js';
 import { buildCast, buildSeriesCast } from './characterSurfaceCast.js';
 import { createModelArmy, crowdFigures } from '../cineArmy.js';
 import { watchLayers, DEPTH_STEP } from '../../outfitLayers.js';
+// the layers' watch, fast (outfitLayers.js): the matrices were just made, and only pieces near a piece on another bone are compared
+const WATCH = { fresh: true, quick: true };
+import { compactCast, compactPilot } from '../cineCompact.js';
 import { createFlickerProbe, orbitViews } from '../cineFlicker.js';
 import { createLookRig, createLookProbe, LOOKS } from '../cineLook.js';
 import { createSurfaceProbe, createSurfacedArmy, auditFigure, judgeAudit, KINDS, STEEL } from '../cineFigureSurface.js';
@@ -133,7 +136,7 @@ function directAll(t) {
   const men = SLOTS.map(s => ({ x: s.x, z: s.z, y: GY, yaw: s.yaw + .05 * Math.sin(t * .5 + s.s), tall: s.tall, phase: 0, stride: 0, armR: .18 + .06 * Math.sin(t * .7 + s.s * 1.7), armL: .1 + .05 * Math.sin(t * .6 + s.s), elbowR: .45 + .1 * Math.sin(t * .5 + s.s * 2.1), elbowL: .3, headPitch: .04 * Math.sin(t * .9 + s.s * 1.3) }));
   if (rankNow && !plainNow) armyOn.draw(men); else armyOn.hide();
   if (rankNow && plainNow) armyOff.draw(men); else armyOff.hide();
-  for (const a of cast) if (a.visible) { a.updateMatrixWorld(true); watchLayers(a); }
+  for (const a of cast) if (a.visible) { a.updateMatrixWorld(true); watchLayers(a, WATCH); }
 }
 
 // the light of a shot without a look (?look=off): the stage's plain day
@@ -196,11 +199,13 @@ async function soundtrack() {
   return { buffer, report: { silent: false, sweeps: E.sweeps } };
 }
 
+// Theater Mode: every figure is drawn in a few calls (cineCompact.js). ?compact=0 draws the figures' own pieces; the checks' pages do too.
+const compacted = compactCast(cast, { rig });
 await D.mount({ shots, directors: { meadow: directAll }, reset: () => {}, light, grade: () => 'none', overlay, soundtrack, wavBase64 });
 
 // ------------------------------------------------------------------ hooks for the checks
 const P = window.pilot;
-P.cast = cast; P.debug = { stage, cast, rig }; P.THREE = T; P.crowd = () => crowdFigures();
+P.cast = cast; P.debug = { stage, cast, rig }; P.THREE = T; P.crowd = () => crowdFigures(); P.compact = Object.assign(compactPilot(), { cast: compacted }); P.watch = WATCH;
 P.shotList = () => shots.map((s, i) => ({ name: s.name, scene: s.scene, at: s.at, end: shots[i + 1]?.at ?? story.duration, look: typeof s.look === 'string' ? s.look : s.look?.name ?? null, lookCheck: s.lookCheck !== false, surfaceCheck: s.surfaceCheck !== false }));
 P.looks = LOOKS;
 P.lookProbe = createLookProbe({ stage, rig, cast, render: t => P.renderFrame(t) });

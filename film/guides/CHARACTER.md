@@ -128,6 +128,22 @@ the forearm, armour plates drawn on the torso's own faces: all flicker.
   figure's pieces had changed by counting them (a shield made anew has as many pieces as the old one); settling only on
   the first frames, so a horse's legs that cross later in the gallop tied.
 
+### A figure is made compact after it is dressed
+
+- **Every figure of a cast is compacted, once, last**: `compactCast(cast, { rig })` of `src/cinema/cineCompact.js`,
+  after the figures are built, dressed, surfaced and armed and before the first frame. A cast-kit figure is 100-300
+  draw calls a frame as built (a material on every face of every box) and 12-55 after; thirteen figures in one shot
+  played at 12-13 frames a second before and 26-28 after (`film/guides/THEATER_MODE.md`, "Keeping the frame rate").
+- **Nothing about the figure changes for the film**: the same bones, joints, grips and props (`fig.hips`, `fig.handR`,
+  `fig.props.weapon`), the same meshes with the same names and materials. They stay in the scene and carry the compact
+  mesh as its bones; they are only not drawn themselves. Hide a piece, drop a weapon, turn a fist: the picture follows.
+- **A piece whose picture or shape changes while the film plays** (a banner of baked cloth, a string rewritten every
+  frame, a face repainted) is marked before the call, `mesh.userData.compact = false`; one that is not marked is taken
+  back out on the frame it changes.
+- It acts in Theater Mode (and with `?compact=1`); the checks' pages draw the figures' own pieces.
+  `node film/scripts/check-theater-draws.mjs <page | bundle>` must say `clean`: no shot over 700 draw calls a frame,
+  no figure over 60.
+
 ### Every character, soldiers too
 
 - **An army is a polished soldier duplicated** (`createModelArmy` in `src/cinema/cineArmy.js`, on `modelCrowd` in
@@ -161,6 +177,43 @@ the forearm, armour plates drawn on the torso's own faces: all flicker.
   - A two-handed weapon (a ram, a lever, a great sword): the second hand on it by IK (`ikL`/`ikR` to a grip point on
     the prop: `RIG_ANIMATION.md`).
 - **A lantern or a bucket hangs from the hand**: it points down, not along the arm.
+- **A thing with a working side is held the right way round** (the user, 2026-11-27, on a champion who carried his axe with its edge turned up and back at his own face: "why the axe is hold is the reverse way? ... make sure that no such issue in any case").
+  An axe, a single-edged blade, a hammer, a pick, a sickle: the handle is in the fist and the working side faces the
+  work. Carried, the edge faces forward and down, away from the holder; raised, it faces the way the blow will go;
+  through a blow it leads the head's travel. It never faces the holder's own forearm, chest or face, and nothing is
+  struck with the back of an axe's head. What is right in the right hand is mirrored in the left.
+  - **The rule in the rig's terms.** A forearm of this rig folds about its X and a wrist key's pitch turns the grip
+    about the same X, so a held thing is swung in the prop's own Y-Z plane, the plane an item's picture is laid in.
+    In that plane a real hand has the edge on the side the chop goes to: with the haft across the palm (wrist pitch
+    near -1.5: the head ahead of a hanging arm) it faces away from the elbow, the way the knuckles face, forward and
+    down; with the haft in the forearm's line (wrist pitch -3.14: a point, a thrust) it faces the little-finger side.
+    Both are one side of the prop: **its -Z** (`LEAD_EDGE` in `src/cinema/minecraftWeapons.js`). The +Z side faces
+    back up the holder's own forearm at his face, and that is where `createMinecraftSword` laid every axe's blade
+    until 2026-11-27: the game's axe and hoe pictures have the head on the top-left of the haft, and the picture's
+    top-left is the prop's +Z (a sword's picture is the same on both sides, so nobody saw it). A flat picture in the
+    swing's plane is its own mirror image, so the same -Z leads in the left hand.
+  - **Say which hand holds it.** `createMinecraftSword(fig.handR, 'iron_axe', { length, hand: 'R' })` reads the
+    item's side off its picture (`workingSide`: every axe 1.08 px to +Z, every hoe 1.45 px; swords, pickaxes,
+    shovels, the mace and the trident 0), notes it on the prop (`userData.kind`, `userData.edgeDir`) and turns the
+    prop's geometry about its own length so the edge is on -Z. "Its own length" is the line its handle runs along
+    (`handleLine`), not the grip's axis: a picture's handle is half a pixel off the diagonal the fist closes on, and
+    the first build of this tool, which turned about the grip's axis, carried the champion's haft 4.6 cm sideways
+    and 6.3 cm into his own forearm (the grip check's first pass found it). About its own line the haft stays
+    where the fist has it and only the head changes sides. Without `hand` (or `edge: 'lead'`) the prop is built
+    as it always was, and its `edgeDir` says so truthfully. Pass `hand` for every item, a sword too: it costs
+    nothing, and the day the item is changed to an axe it is right.
+  - **A prop built another way** (boxes, a model): `declareHeld(prop, { kind: 'axe' })` (`src/cinema/cineHeld.js`)
+    notes the side its shape shows, and `faceHeld(prop, { hand })` turns it. The cast kit's own `axe()` has its head
+    on -Z already. **A crowd's template is turned before it is copied** (an army copies its template's hand as it is
+    built): `faceHeld(template.props.axe, { hand: 'R' })`, which leaves the tilt on the prop alone.
+  - **A pose that turns the wrist another way** (the fight-scenes axe kit, `axeKit` in `src/cinema/cineMelee.js`,
+    writes its guards and blows for an edge on +Z and turns the wrist for it) is right too if the edge faces the
+    work in the world: the check below reads the world, not the convention. Do not add `hand` to such a film
+    without rewriting its poses; say where the edge is (`markAxe`) and let the check read it.
+  - **Things with a top** (a torch, a banner, a lantern, a cup): mark the prop `userData.hold = 'upright'` (the carry
+    keeps it standing) or give it `userData.up`. A shield built by `createMinecraftShield` says its top rim is its
+    -Z (`userData.up`); its board is the same either way up, so nothing holds it to that until a film paints a device
+    on it and sets `userData.device = true`. (The side carry of `carryHeld` hangs the board top rim down today.)
 
 ### It stays out of the body
 
@@ -218,6 +271,30 @@ along it. It reports:
 ```
 
 It must say `clean` before a render. Then look at stills of every gesture and swing with something in the hand.
+
+**Which way round**: `node film/scripts/check-film-grips.mjs <page>` (its second pass; `--only=facing` runs it
+alone) reads every held thing on every frame, 30 a second because a blow is 3 frames (`auditHeld` in
+`src/cinema/cineHeld.js`; the page needs nothing new):
+
+```
+ 0:21.67-0:23.10  [edge-backward] gor's weapon (iron_axe), right hand: its working side faces back up the forearm that holds it (28 degrees off it), 44 frames  [V · He comes]
+```
+
+| It says | When |
+| --- | --- |
+| `edge-backward` | carried or held (the head under 3 m/s against the chest) for 3 frames or more, the working side is within 60 degrees of the line from the fist back to the elbow, or within 45 degrees of the line from the weapon's head to the holder's chest or face |
+| `back-first`, `flat-first` | in a blow (the head over 6 m/s against the chest for two frames or more, travelling forward or down, or ending on a blow the film declares in `pilot.impacts()`; a wind-up, which goes back and is followed by a swing the other way, is not one), the edge is over 105 degrees from the head's travel, or 75-105 degrees |
+| `wrong-end` | the fist is past the middle of a sword, an axe, a hoe, a pickaxe, a shovel, a mace, a hammer or a torch, toward its working end |
+| `upside-down` | a torch, banner, cup or candle (or a shield with a device) whose top points more than 10 degrees below the horizon |
+| `unmarked` | an axe, hoe, scythe or sabre (by its item's name or the key the film keeps it under: `props.axe`) with one head and no `userData.edgeDir`. Its side is read from its shape and it is checked all the same |
+| `mismarked` | a declared side the prop's own shape contradicts (the mesh turned inside the prop after it was marked) |
+
+It must say `clean: everything held is the right way round` before a bundle or a render. `--query=held=asbuilt`
+loads the film with the builder's turn switched off: the fault on purpose, which the check must find (the archery
+test: its champion's axe from the first frame he is on screen). What it does not see: the picture. It reads where a
+declared edge faces, so a prop whose declaration and shape are both wrong in the same way, a thing with no kind in
+its name, and how a hold looks through the lens are still for the eye: one still of every held thing, in each hand
+that holds it. A crowd is read only through the templates a page lists (`window.__heldTemplates = [{ name, fig }]`).
 
 ## 3. How a body moves
 

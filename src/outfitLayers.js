@@ -21,9 +21,11 @@ const _m = new THREE.Matrix4(), _inv = new THREE.Matrix4(), _c = new THREE.Vecto
 // actors until it poses them): that does not count
 function visibleFrom(o, root) { for (; o && o !== root; o = o.parent) if (o.visible === false) return false; return true; }
 
-/** The boxes of a model: { mesh, c (centre), ax [3 unit axes], h [3 half sizes] } in the root's space. */
-export function boxesOf(root, { includeHidden = false, only = null } = {}) {
-  root.updateMatrixWorld(true);
+/** The boxes of a model: { mesh, c (centre), ax [3 unit axes], h [3 half sizes] } in the root's space.
+ *  fresh: the caller has just brought the model's matrices up to date (root.updateMatrixWorld(true) after its pose), so
+ *  they are not made again here. */
+export function boxesOf(root, { includeHidden = false, only = null, fresh = false } = {}) {
+  if (!fresh) root.updateMatrixWorld(true);
   _inv.copy(root.matrixWorld).invert();
   const out = [];
   root.traverse(o => {
@@ -252,8 +254,17 @@ export const POSES = [
  *   horse's legs crossing in the gallop, two arms, two legs). A pair found flush is ordered before the frame is drawn,
  *   and stays ordered. Only those few pieces are measured, so it is cheap enough for every figure on screen.
  * Returns the number of pairs settled this frame.
+ * Two opt-ins for a film that watches many figures every frame (film/guides/THEATER_MODE.md, "Keeping the frame rate"):
+ *   fresh: true   the caller has just made the figure's matrices (`a.updateMatrixWorld(true); watchLayers(a, { fresh: true,
+ *                 quick: true })`, as the films' settle() does), and the watch does not make them again: one pass less over
+ *                 the figure's objects each frame
+ *   quick: true   the pieces are first sorted by whether any piece on another bone is within reach of them (the same test,
+ *                 the same arithmetic, that layerConflicts makes for each pair), and only those are compared face by face:
+ *                 the pairs found and settled are the same; the dozens of risk pieces of a dressed figure cost a few
+ *                 hundred cheap tests instead of a few thousand face comparisons
+ * Without them, as before.
  */
-export function watchLayers(root) {
+export function watchLayers(root, { fresh = false, quick = false } = {}) {
   const u = root.userData;
   let n = 0, sig = 0;
   root.traverse(o => { if (o.isMesh) { n++; sig = (sig * 31 + o.id) % 1000000007; } });
@@ -270,10 +281,25 @@ export function watchLayers(root) {
     for (const list of byStep.values()) if (list.length > 1 && new Set(list.map(o => o.parent)).size > 1) for (const o of list) u.layerRisk.add(o);
   }
   if (!u.layerRisk.size) return settled;
-  const boxes = boxesOf(root, { only: u.layerRisk });
-  const found = layerConflicts(root, { boxes, eps: .004 }).filter(k => k.a.parent !== k.b.parent);
+  const boxes = boxesOf(root, { only: u.layerRisk, fresh }), eps = .004;
+  const found = layerConflicts(root, { boxes: quick ? nearBoxes(boxes, eps) : boxes, eps }).filter(k => k.a.parent !== k.b.parent);
   if (found.length) { resolveLayers(root, found, { grow: false }); u.layerRisk = null; settled += found.length; }
   return settled;
+}
+
+/** The boxes that have a box on another bone (another parent) within reach: layerConflicts's own first test for a pair
+ *  (the centres closer than the two half diagonals and eps), with each half diagonal worked out once. Every pair the
+ *  watch keeps (on two bones, flush) is a pair of these, so layerConflicts finds the same pairs among them. */
+function nearBoxes(B, eps) {
+  const r = B.map(b => Math.hypot(...b.h)), keep = new Uint8Array(B.length);
+  for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
+    if (keep[i] && keep[j]) continue;
+    const a = B[i], b = B[j];
+    if ((a.mesh.isSkinnedMesh && b.mesh.isSkinnedMesh) || a.mesh.parent === b.mesh.parent) continue;
+    if (a.c.distanceTo(b.c) > r[i] + r[j] + eps) continue;
+    keep[i] = keep[j] = 1;
+  }
+  return B.filter((_, i) => keep[i]);
 }
 
 /** A readable name for a mesh in a report: its own name, else its parent bones' names. */

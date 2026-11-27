@@ -9,6 +9,7 @@
 // The shot grammar (frameFor, pushIn, truck, travelCam, whipIn, blowOrbit, rackFocus, wipeAcross, sequence,
 // flashMontage, paceOf, SHOT_KINDS, auditCamera and the check's limits) lives in cineShots.js and is exported from here.
 import * as T from 'three';
+import { slowMo } from './cineShots.js';
 export * from './cineShots.js';
 
 export const FPS = 24;
@@ -29,6 +30,37 @@ export function impactTier(i) {
   if (i.punch !== undefined) tier.punch = i.punch;
   if (i.roll !== undefined) tier.roll = i.roll;
   return tier;
+}
+
+/**
+ * (2026-11-27) What a blow does to time and the lens IN A SWORD FIGHT, from the two sword-fight references (herobrine-revenge
+ * 1:55-2:20, herobrine-vs-steve 1:00-1:15): none of their 29 contacts of steel on steel shows a frozen frame at 30 fps
+ * (sparks, a smear and a flash mark them), and the one blow that decides is played in SLOW MOTION, about 15 frames at 1/4
+ * to 1/6 (HS 1:10.067-.567), not frozen. fightTier(i) is impactTier(i) with those two changes:
+ *   - a blow met by a blade, a haft, a board or the air (res: 'parry' | 'block' | 'bind' | 'dodge' | 'miss', or on:
+ *     'blade' | 'board' | 'air') has stop 0, whatever its weight (impactTier: 1 frame on a parry, 3 on a heavy blow);
+ *   - finisher: true has stop 0 and carries slow: { rate: 1/5, frames: 15 } (i.rate, i.slowFrames change them): give the
+ *     impacts to finisherSlowMo for the scene's clock.
+ * Shake, punch-in and roll are impactTier's. Pass it to hitStop and impactCam: hitStop(impacts, { tier: fightTier }).
+ * impactTier itself is unchanged: the older films (a parry's 1 frame, the pillager trailer's 2-4 frames on a landed
+ * blow) play as before; a blow that LANDS on a body in a fight keeps its 2-3 frames here too unless it is the finisher.
+ */
+export function fightTier(i) {
+  const t = impactTier(i), steel = ['parry', 'block', 'bind', 'dodge', 'miss'].includes(i.res) || ['blade', 'board', 'air'].includes(i.on);
+  if (i.finisher) return { ...t, stop: i.stop ?? 0, slow: { rate: i.rate ?? 1 / 5, frames: i.slowFrames ?? 15 } };
+  return steel ? { ...t, stop: i.stop ?? 0 } : t;
+}
+/**
+ * The scene's clock for a fight's finisher: finisherSlowMo(impacts, { fps = 30, after = 1, out = 3 }) -> a timeRamp
+ * (cineShots.slowMo), or null when no impact says finisher: true. From `after` frames after the contact the scene runs at
+ * the finisher's rate (1/5) for its frames (15 FILM frames: 3 of the scene's), and comes back to full speed over `out`
+ * frames. Everything in the scene is posed with warp(t); a cut or a sound for a scene event goes at warp.film(event);
+ * the film is warp.lost(end) longer (0.4 s). Slow motion is never hitStop (CAMERA_SHOTS.md section 17).
+ */
+export function finisherSlowMo(impacts, { fps = 30, after = 1, out = 3 } = {}) {
+  const i = impacts.find(i => i.finisher); if (!i) return null;
+  const { slow } = fightTier(i), from = i.t + after / fps;
+  return slowMo({ from, to: from + slow.frames / fps, rate: slow.rate, rate1: slow.rate, out, fps });
 }
 
 /**
@@ -81,7 +113,7 @@ export function inFrame(c, p, aspect = 16 / 9) {
  */
 export function impactCam(cam, impacts, { tier = impactTier, ref = 7, unseen = .25, span = 1.1 } = {}) {
   const list = [...impacts].sort((a, b) => a.t - b.t);
-  return (t, k) => {
+  return Object.assign((t, k) => {
     const c = cam(t, k);
     let ox = 0, oy = 0, oz = 0, punch = 0, roll = c.roll ?? 0;
     for (const i of list) {
@@ -111,7 +143,7 @@ export function impactCam(cam, impacts, { tier = impactTier, ref = 7, unseen = .
     if (!ox && !oy && !oz && !punch && roll === (c.roll ?? 0)) return c;
     const off = new T.Vector3(ox, oy, oz);
     return { ...c, pos: c.pos.clone().add(off), look: c.look.clone().addScaledVector(off, .45), fov: c.fov * (1 - clamp(punch, 0, .2)), roll };
-  };
+  }, cam?.whip ? { whip: cam.whip } : {}); // (a whip's own window is passed on: cineShots.whipSmear)
 }
 
 /**

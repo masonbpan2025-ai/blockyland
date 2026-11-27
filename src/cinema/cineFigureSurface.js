@@ -613,8 +613,8 @@ function floorCanvas(img, level, into = null) {
   const cv = into ?? document.createElement('canvas'); if (cv.width !== W) cv.width = W; if (cv.height !== H) cv.height = H;
   const ctx = cv.getContext('2d');
   if (ctx.createImageData && ctx.putImageData) {
-    const out = ctx.createImageData(W, H), o = out.data;
-    for (let i = 0; i < d.length; i += 4) { const f = floorColour([d[i], d[i + 1], d[i + 2]], level); o[i] = f[0]; o[i + 1] = f[1]; o[i + 2] = f[2]; o[i + 3] = 255; }
+    const out = ctx.createImageData(W, H), o = out.data, known = new Map(); // (a picture has a few dozen colours: each one's floor is worked out once)
+    for (let i = 0; i < d.length; i += 4) { const k = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; let f = known.get(k); if (!f) known.set(k, f = floorColour([d[i], d[i + 1], d[i + 2]], level)); o[i] = f[0]; o[i + 1] = f[1]; o[i + 2] = f[2]; o[i + 3] = 255; }
     ctx.putImageData(out, 0, 0);
   } else { // a canvas with no putImageData (the unit tests'): runs of one colour as rectangles
     for (let y = 0; y < H; y++) for (let x = 0; x < W;) { const i = (y * W + x) * 4; let e = x + 1; while (e < W && d[(y * W + e) * 4] === d[i] && d[(y * W + e) * 4 + 1] === d[i + 1] && d[(y * W + e) * 4 + 2] === d[i + 2]) e++; ctx.fillStyle = hexOf(floorColour([d[i], d[i + 1], d[i + 2]], level)); ctx.fillRect(x, y, e - x, 1); x = e; }
@@ -658,9 +658,18 @@ function cleanKitFace(fig, { skin = null, pixel = SURFACE_PIXEL, floor = true, p
   const m = [].concat(plane.material)[0], img = m?.map?.image; if (!img?.getContext || typeof document === 'undefined') return false;
   const [hw, hh] = headOf(fig), cols = cellsFor(hw, pixel), rows = cellsFor(hh, pixel), fc = cols * 2, fr = rows * 2, face = fig.face, base = face.set.bind(face);
   let tones = null, isSkin = null, seen = -1, floorTex = null;
-  const clean = () => {
+  // (an expression's cleaned picture and floor are kept, 16 a face: a blink that comes round again puts the pixels back)
+  const kept = new Map(), keyOf = e => { let k = ''; for (const n of Object.keys(e).sort()) { const v = e[n]; k += n + ':' + (typeof v === 'number' ? Math.round(v * 20) : String(v)) + ','; } return k; };
+  const clean = (e = null) => {
     if (m.map.version === seen) return;
-    const ctx = img.getContext('2d', { willReadFrequently: true }), W = img.width, H = img.height, d = ctx.getImageData(0, 0, W, H).data, cells = [];
+    const ctx = img.getContext('2d', { willReadFrequently: true }), W = img.width, H = img.height;
+    const key = e && ctx.putImageData ? keyOf(e) : null, hit = key !== null ? kept.get(key) : null;
+    if (hit) {
+      ctx.putImageData(hit.map, 0, 0);
+      if (hit.floor && floorTex) { floorTex.image.getContext('2d').putImageData(hit.floor, 0, 0); floorTex.needsUpdate = true; }
+      m.map.needsUpdate = true; seen = m.map.version; return;
+    }
+    const d = ctx.getImageData(0, 0, W, H).data, cells = [];
     for (let y = 0; y < fr; y++) for (let x = 0; x < fc; x++) { const u = Math.min(W - 1, Math.floor((x + .5) * W / fc)), v = Math.min(H - 1, Math.floor((y + .5) * H / fr)), k = (v * W + u) * 4; cells.push([d[k], d[k + 1], d[k + 2]]); }
     if (!tones) { const main = skin ? rgbOf(skin) : commonColour(cells); tones = faceTones(hexOf(main), cols, rows, { nose: !fig.props?.nose }); isSkin = sameSurface(main, .16); }
     ctx.imageSmoothingEnabled = false;
@@ -671,8 +680,13 @@ function cleanKitFace(fig, { skin = null, pixel = SURFACE_PIXEL, floor = true, p
       else if (floorTex) floorTex.needsUpdate = true;
     }
     m.map.needsUpdate = true; seen = m.map.version;
+    if (key !== null && tones) {
+      if (kept.size >= 16) kept.delete(kept.keys().next().value);
+      const fctx = floorTex?.image?.getContext?.('2d', { willReadFrequently: true });
+      kept.set(key, { map: ctx.getImageData(0, 0, W, H), floor: fctx?.getImageData ? fctx.getImageData(0, 0, W, H) : null });
+    }
   };
-  face.set = e => { base(e); clean(); };
+  face.set = e => { base(e); clean(e ?? {}); };
   face.surfaceClean = true; plane.userData.surface = { kind: 'skin', name: 'face' };
   base({}); clean();
   return true;

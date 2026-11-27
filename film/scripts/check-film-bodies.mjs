@@ -13,7 +13,7 @@ const page_ = process.argv[2];
 if (!page_) throw new Error('usage: node film/scripts/check-film-bodies.mjs <page.html> [--step=s] [--tol=m] [--comic] [--at=t1,t2,...]');
 const arg = name => { const a = process.argv.find(a => a.startsWith(`--${name}=`)); return a ? Number(a.split('=')[1]) : undefined; };
 const comic = process.argv.includes('--comic');
-const server = await createServer({ configFile: false, root: path.resolve('.'), cacheDir: 'node_modules/.vite-film-keyframes', optimizeDeps: { entries: [page_], include: ['three'], noDiscovery: true }, logLevel: 'warn', server: { host: '127.0.0.1', port: 3016, strictPort: false, hmr: false } });
+const server = await createServer({ configFile: false, root: path.resolve('.'), cacheDir: 'node_modules/.vite-film-keyframes', optimizeDeps: { entries: [page_], include: ['three'], noDiscovery: true }, logLevel: 'warn', server: { host: '127.0.0.1', port: 3016, strictPort: false, hmr: false, watch: { ignored: ['**/outputs/**'] } } });
 let browser;
 try {
   await server.listen();

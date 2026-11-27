@@ -277,21 +277,25 @@ export function whipIn(cam, { at, frames = 11, fps = 30, pan = 50, up = 0, pull 
   if (from) {
     const start = typeof from === 'function' ? from : () => frameFor(from, { size: 2.5, height: 'chest', side: 'frontLeft', tilt: 8, fov: 30 });
     const t0 = at + hold / fps;
-    return (t, k) => {
+    return Object.assign((t, k) => {
       const b = cam(t, k); if (t >= t0 + dur) return b;
       const a = start(t, k), u = clamp((t - t0) / dur), s = u * u * (3 - 2 * u);
       return { ...(s < .5 ? a : b), pos: a.pos.clone().lerp(b.pos, s), look: a.look.clone().lerp(b.look, s), fov: lerp(a.fov, b.fov, s), roll: lerp(a.roll ?? 0, b.roll ?? 0, s) };
-    };
+    }, { whip: { from: t0, to: t0 + dur } }); // (.whip: the frames that are the whip's own: whipSmear)
   }
-  return (t, k) => {
+  return Object.assign((t, k) => {
     const c = cam(t, k), u = (t - at) / dur; if (u >= 1) return c;
     const e = (1 - clamp(u)) ** 3, off = c.look.clone().sub(c.pos);
     const pos = pull ? c.pos.clone().addScaledVector(off, pull * e) : c.pos.clone();
     off.applyAxisAngle(V3(0, 1, 0), pan * D2R * e);
     if (up) off.applyAxisAngle(new T.Vector3().crossVectors(off, V3(0, 1, 0)).normalize(), up * D2R * e);
     return { ...c, pos, look: pos.clone().add(off), roll: (c.roll ?? 0) + roll * D2R * e };
-  };
+  }, { whip: { from: at, to: at + dur } });
 }
+/** (2026-11-27) A whip between two fights is short: 5-8 frames (herobrine-revenge 2:05.800-.967: 5; 2:10.000-.233, riding an axe's swing: 8), against the trailer's 11. */
+export const FIGHT_WHIP = 6;
+/** whipIn at a fight's length: fightWhip(cam, { at, from, ... }) is whipIn(cam, { frames: 6, ... }). */
+export const fightWhip = (cam, o = {}) => whipIn(cam, { frames: FIGHT_WHIP, ...o });
 
 /**
  * One shot through a blow, as the reference films it (shot 19, 38.5-40.5 s): the lens goes round the fighter while she
@@ -444,14 +448,49 @@ export function slowMo({ from, to, rate = 1 / 18, rate1 = 1 / 12, back = 0, ease
  * with the renderer's own count on every other frame (cineTheater.js reads shot.smear; a film with none is drawn as before).
  * A number instead of a camera: any function t => samples (a release: the arrow's first 3 frames).
  */
-export function smearOf(cam, { samples = 5, flow = 1, fps = 30, aspect = 16 / 9 } = {}) {
+export function smearOf(cam, { samples = 5, flow = 1, fps = 30, aspect = 16 / 9, from = -Infinity, to = Infinity } = {}) {
   return t => {
+    if (t < from || t > to) return 0; // (2026-11-27: a window; whipSmear gives a whip's own)
     const a = cam(t - .5 / fps, 0), b = cam(t + .5 / fps, 0); if (!a?.pos || !b?.pos) return 0;
     const far = a.pos.clone().addScaledVector(camAxes(a).fwd, 8), p = toScreen(a, far, aspect), q = toScreen(b, far, aspect);
     if (!(q.z > .05)) return samples;
     const grow = Math.abs(Math.log((p.z * Math.tan(a.fov * D2R / 2)) / (q.z * Math.tan(b.fov * D2R / 2))));
     return (Math.hypot((q.x - p.x) * aspect, q.y - p.y) / 2 + grow / 2) * fps >= flow ? samples : 0;
   };
+}
+
+/**
+ * (2026-11-27) THE SMEAR OF A WHIP, ON THE WHIP'S OWN FRAMES ONLY. A shot's `smear` is asked on every frame of the shot,
+ * and a bare smearOf(cam) answers for every frame on which the lens moves the picture fast: a kick on a contact, a lens
+ * that goes with a struck man, a snap zoom. In Theater Mode that drew a blow's contact frame as five ghosts (sword-fight
+ * round 02). whipSmear(cam, { from, to, pad = 1 (frames), ...smearOf's options }) -> t => samples, 0 outside the window:
+ * [from, to] in film seconds, or, left out, the window the camera itself carries (whipIn and fightWhip mark theirs as
+ * cam.whip; a wrapper that keeps it, such as cineCamera.impactCam, passes it on). It throws when there is no window to
+ * use: say one. smearOf(cam) itself is unchanged (films that carry it bare are drawn as before); it now also takes
+ * from / to. Use whipSmear for every shot with a blow in it.
+ */
+export function whipSmear(cam, { from = null, to = null, pad = 1, fps = 30, ...o } = {}) {
+  const a = from ?? cam?.whip?.from, b = to ?? cam?.whip?.to;
+  if (!Number.isFinite(a) || !Number.isFinite(b)) throw new Error('cineCamera.whipSmear: no window: give { from, to } or a camera made by whipIn');
+  return smearOf(cam, { fps, ...o, from: a - pad / fps, to: b + pad / fps });
+}
+/**
+ * (2026-11-27) BOTH SHARP: a lens for two. A look's own lens (cineLook.js) is focused on one subject and opens until
+ * the background is soft: in a two-shot seen three-quarter one face is a metre nearer than the other, and one of them
+ * (or, focused between, both) goes soft (sword-fight round 01: "the sword between them is sharp and both men are
+ * soft"). twoSharp(cam, a, b, { soft = .7, min = 2, max = 22 }) -> the camera with its own lens ({ fstop, focus }, which
+ * a look leaves alone): focused where the two are equally out of focus (1/d = the mean of 1/depth), and stopped down
+ * until neither is blurred by more than `soft` pixels of radius at 1080 lines. a, b: figures (their heads), points, or
+ * t => Vector3. A face 1.5 m from the lens beside one 3.5 m away asks for f/6.6; two faces at 4 and 5 m for f/2.
+ */
+export function twoSharp(cam, a, b, { soft = .7, min = 2, max = 22, up = .3 } = {}) {
+  const at = (o, t) => (typeof o === 'function' ? o(t) : o?.isVector3 ? o : Array.isArray(o) ? V3(o[0], o[1], o[2]) : o?.head ? (o.updateMatrixWorld?.(true), o.head.localToWorld(V3(0, up, 0))) : o?.getWorldPosition ? o.getWorldPosition(new T.Vector3()) : null);
+  return Object.assign((t, k) => {
+    const c = cam(t, k), A = at(a, t), B = at(b, t); if (!A || !B) return c;
+    const fwd = c.look.clone().sub(c.pos).normalize(), z1 = Math.max(.3, A.clone().sub(c.pos).dot(fwd)), z2 = Math.max(.3, B.clone().sub(c.pos).dot(fwd));
+    const d = 2 / (1 / z1 + 1 / z2), tan = Math.tan(c.fov * D2R / 2), fstop = clamp((12 / tan) * (540 / tan) * Math.abs(1 / z1 - 1 / z2) / (4000 * soft), min, max);
+    return { ...c, lens: { fstop: +fstop.toFixed(2), focus: c.pos.clone().addScaledVector(fwd, d) } };
+  }, cam?.whip ? { whip: cam.whip } : {});
 }
 
 // ------------------------------------------------------------------------------------------------- the cut list
@@ -480,6 +519,16 @@ export function flashMontage(start, flashes, { frames = 9, fps = 30 } = {}) {
  * 4 s, nothing under 0.4 s but a run of three or more flashes.
  */
 export const TRAILER_PACE = { median: [.8, 1.4], hold: 2.4, holds: .25, max: 4, min: .4, flash: [.25, .35], run: 3 };
+/**
+ * (2026-11-27) THE PACE OF A SWORD FIGHT SEEN CLOSE (one pair, blow by blow), from the two sword-fight references:
+ * herobrine-revenge 1:55-2:20, about 32 shots in 25 s, and herobrine-vs-steve 1:00-1:15, about 22 in 15 s. Inside the
+ * fighting a shot is 8-25 frames (0.3-0.8 s) and holds ONE action; 8 frames is the least (shots of 8-11 frames are
+ * common there and do not read as glitches, because each is one action); one wide of 1.5-2.5 s places everyone; a
+ * hold over 1.5 s is for the entrance, the slow motion on the blow that decides and the man on the ground. It is two
+ * to five times faster than the battle row of the guide's section 3 (1.5-2.5 s, measured on the pillager trailer): that
+ * row is for a battle seen whole, this one for a pair seen close. paceOf(shots, { pace: FIGHT_PACE }).
+ */
+export const FIGHT_PACE = { median: [.3, .8], hold: 1.5, holds: .25, max: 2.5, min: 8 / 30 - 1e-3, flash: [.25, .35], run: 3 };
 /** paceOf([{ at, end?, name }], { end }) -> { lengths, median, mean, holds (share), longest, problems: [{ kind: 'pace', t, what }] } */
 export function paceOf(shots, { end = shots.end, pace = TRAILER_PACE } = {}) {
   const L = shots.map((s, i) => ({ name: s.name, at: s.at, len: +((s.end ?? shots[i + 1]?.at ?? end) - s.at).toFixed(3) }));

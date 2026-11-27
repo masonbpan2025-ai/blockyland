@@ -35,6 +35,25 @@
 // 14 cm of the weapon's own line: a hand on a haft, a palm under a blade held level overhead) is a grip too, and the
 // weapon inside that hand is not a fault (before: only a second fist within 0.3 m of the first, on the hilt).
 //   node film/scripts/check-film-grips.mjs broken-blocks-2.html [--from=s] [--to=s] [--step=0.1] [--grip=0.16] [--handle=0.16] [--own=0.3] [--upperDeep=0.03] [--arm=fore] [--boxes]
+//
+// THE RIGHT WAY ROUND (added 2026-11-27, after the user paused the archery test on a champion whose axe was carried
+// with its edge turned up and back at his own face: "why the axe is hold is the reverse way? ... make sure that no
+// such issue in any case"; film/README.md general guideline 6). A second pass reads every frame (not every 0.1 s: a
+// blow is 3 frames) and, for every held thing, asks which way round it is (src/cinema/cineHeld.js auditHeld; the rule
+// is at the top of the held-things section of src/cinema/minecraftWeapons.js):
+//   edge-backward   carried or held, its working side faces back up the holder's own forearm, or at his chest or face
+//   back-first      in a blow, the back of the head leads;   flat-first: the flat does
+//   wrong-end       the fist is on the working half of the thing
+//   upside-down     a thing with a top carried top down
+//   unmarked        an axe, a hoe, a scythe or a sabre (by its item's name or the key the film keeps it under) that
+//                   declares no working side (prop.userData.edgeDir): it is then read from its shape and still checked
+//   mismarked       it declares a side its own shape contradicts
+// It needs nothing from the film's page beyond what the first pass needs; pilot.impacts() (the film's declared blows)
+// is used when it is there. A crowd is read by its templates when the page lists them: window.__heldTemplates =
+// [{ name, fig }] (an army copies its template's hand as it is built, so the template says how every copy holds it).
+// The exit code is 1 when either pass finds something.
+//   --only=facing | --only=through   one pass alone        --query=held=asbuilt   the film with every held thing as
+//   its picture laid it (minecraftWeapons.js faceHeld switched off: the fault on purpose; the check must find it)
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import path from 'node:path';
@@ -42,6 +61,7 @@ import path from 'node:path';
 const page_ = process.argv[2];
 if (!page_) throw new Error('usage: node film/scripts/check-film-grips.mjs <page.html> [--from=s] [--to=s] [--step=s] [--grip=m]');
 const arg = (name, d) => { const a = process.argv.find(a => a.startsWith(`--${name}=`)); return a ? Number(a.split('=')[1]) : d; };
+const word = name => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? null, only = word('only'), query = word('query');
 const server = await createServer({ configFile: false, root: path.resolve('.'), cacheDir: 'node_modules/.vite-film-keyframes', optimizeDeps: { entries: [page_], include: ['three'], noDiscovery: true }, logLevel: 'warn', server: { host: '127.0.0.1', port: 3017, hmr: false, watch: { ignored: ['**/outputs/**'] } } });
 let browser;
 try {
@@ -49,9 +69,9 @@ try {
   browser = await chromium.launch({ channel: 'msedge', headless: true });
   const page = await browser.newPage({ viewport: { width: 1360, height: 960 } });
   const errors = []; page.on('pageerror', e => errors.push(e.message));
-  await page.goto(`${server.resolvedUrls.local[0]}${page_}?export&cine=off&samples=1`, { waitUntil: 'commit', timeout: 300000 });
+  await page.goto(`${server.resolvedUrls.local[0]}${page_}?export&cine=off&samples=1${query ? '&' + query : ''}`, { waitUntil: 'commit', timeout: 300000 });
   await page.waitForFunction(() => window.pilot?.renderFrame && window.pilot?.cast, null, { timeout: 600000 }).catch(e => { console.error(errors.join('\n')); throw e; });
-  const found = await page.evaluate(async ({ from, to, step, grip, handle, own, boxes, foreOnly, upperDeep }) => {
+  const found = only === 'facing' ? [] : await page.evaluate(async ({ from, to, step, grip, handle, own, boxes, foreOnly, upperDeep }) => {
     const P = window.pilot, cast = P.cast, V = P.camera.position.constructor, M4 = P.camera.matrixWorld.constructor;
     const dur = P.story.duration, t0 = from ?? 0, t1 = to ?? dur;
     const times = new Set();
@@ -161,7 +181,24 @@ try {
   }, { from: arg('from'), to: arg('to'), step: arg('step', .1), grip: arg('grip', .16), handle: arg('handle', .16), own: arg('own', .3), boxes: process.argv.includes('--boxes'), foreOnly: process.argv.includes('--arm=fore'), upperDeep: arg('upperDeep', .03) });
   const clock = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
   for (const f of found) console.log(`${clock(f.from).padStart(7)}-${clock(f.to).padEnd(7)} ${f.who}'s ${f.prop} (${f.hand} hand) passes into the ${f.parts.join(', the ')}: ${(f.deep * 100).toFixed(1)} cm deep at its deepest, ${Math.abs(f.along * 100).toFixed(0)} cm ${f.along < 0 ? 'below' : 'above'} the fist, ${f.n} sample(s)  [${f.shots.join(' / ')}]`);
-  console.log(found.length ? `${found.length} held object(s) through their holder` : 'clean: everything held is held clear of the body');
+  if (only !== 'facing') console.log(found.length ? `${found.length} held object(s) through their holder` : 'clean: everything held is held clear of the body');
+  // ---- the right way round: every frame, every held thing (src/cinema/cineHeld.js)
+  const facing = only === 'through' ? null : await page.evaluate(async ({ from, to }) => {
+    const P = window.pilot, H = await import('/src/cinema/cineHeld.js'), seen = {};
+    const shots = (P.shotList ? P.shotList() : P.shots()).map(s => ({ at: s.at, name: s.name }));
+    const templates = [...(window.__heldTemplates ?? []), ...(P.heldTemplates?.() ?? [])];
+    const found = await H.auditHeld({ render: t => P.renderFrame(t), cast: (Array.isArray(P.cast) ? P.cast : Object.values(P.cast ?? {})).filter(a => a?.isObject3D), duration: P.story.duration, fps: P.fps ?? P.story.fps ?? 30, from: from ?? 0, to: to ?? P.story.duration,
+      shots, impacts: (P.impacts?.() ?? []).map(i => ({ t: i.t, by: i.by })), templates, seen, pause: () => new Promise(r => setTimeout(r, 0)) });
+    return { lines: found.map(f => ({ kind: f.kind, what: `${f.who}/${f.prop}/${f.hand}`, line: H.heldLine(f) })), seen, templates: templates.length };
+  }, { from: arg('from'), to: arg('to') });
+  if (facing) {
+    const things = Object.entries(facing.seen);
+    console.log(`held things read on every frame: ${things.length ? things.map(([k, v]) => `${k} (${v.kind ?? 'no kind'}${v.edged ? ', one working side' : ''}, ${v.frames} frames)`).join('; ') : 'none'}`);
+    console.log(facing.templates ? `crowd templates read: ${facing.templates}` : '(the page lists no crowd templates in window.__heldTemplates: only the actors were read)');
+    for (const f of facing.lines) console.log(f.line);
+    const kinds = {}; for (const f of facing.lines) kinds[f.kind] = (kinds[f.kind] ?? 0) + 1;
+    console.log(facing.lines.length ? `${new Set(facing.lines.map(f => f.what)).size} held thing(s) the wrong way round, ${facing.lines.length} finding(s) (${Object.entries(kinds).map(([k, n]) => `${n} ${k}`).join(', ')})` : 'clean: everything held is the right way round');
+  }
   if (errors.length) console.error(errors.join('\n'));
-  process.exitCode = found.length ? 1 : 0;
+  process.exitCode = found.length || facing?.lines.length ? 1 : 0;
 } finally { await browser?.close(); await server.close(); }

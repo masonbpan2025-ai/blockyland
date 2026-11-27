@@ -8,7 +8,7 @@ import { createServer } from 'vite';
 const [page_, ...nums] = process.argv.slice(2);
 const [x0, z0, x1, z1] = nums.slice(0, 4).map(Number), scene = nums[4];
 if (!page_ || [x0, z0, x1, z1].some(Number.isNaN)) { console.error('usage: node film/scripts/ground-map.mjs <page> <x0> <z0> <x1> <z1> [scene]'); process.exit(2); }
-const server = await createServer({ configFile: false, root: process.cwd(), cacheDir: 'node_modules/.vite-cinema-probe', optimizeDeps: { entries: [page_], include: ['three'], noDiscovery: true }, logLevel: 'warn', server: { port: 0, hmr: false } });
+const server = await createServer({ configFile: false, root: process.cwd(), cacheDir: 'node_modules/.vite-cinema-probe', optimizeDeps: { entries: [page_], include: ['three'], noDiscovery: true }, logLevel: 'warn', server: { port: 0, hmr: false, watch: { ignored: ['**/outputs/**'] } } });
 await server.listen();
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 try {

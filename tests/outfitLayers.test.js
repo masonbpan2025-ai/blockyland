@@ -214,3 +214,54 @@ test('a depth step pulls by the face slope too, so flush faces hold at grazing a
   assert.ok(u8 < u7, 'and by more units');
   assert.ok(f8 > -4, `but not by a large factor (${f8}): large factors pull pieces through what is in front`);
 });
+
+test('a figure whose matrices the film has just made is watched on them, not made again ({ fresh: true })', () => {
+  // the two legs of the stride test above: crossing, they are flush and must be ordered before the frame is drawn
+  const build = () => {
+    const root = new THREE.Group(), front = new THREE.Group(), hind = new THREE.Group(); root.add(front, hind);
+    front.position.set(0, 1, -.6); hind.position.set(0, 1, .6);
+    const coat = c => new THREE.MeshStandardMaterial({ color: c });
+    const legF = new THREE.Mesh(new THREE.BoxGeometry(.2, .9, .2), coat('#6b4a2b')), legH = new THREE.Mesh(new THREE.BoxGeometry(.2, .9, .2), coat('#5a3c22'));
+    legF.position.y = -.45; legH.position.y = -.45; front.add(legF); hind.add(legH);
+    return { root, front, hind, legF, legH };
+  };
+  const cross = s => { s.front.position.z = -.05; s.hind.position.z = .05; s.front.rotation.x = .3; s.hind.rotation.x = .3; };
+  // the film's settle: the pose, then the figure's matrices, then the watch told they are fresh: the same as the plain watch
+  const a = build(), b = build();
+  assert.equal(watchLayers(a.root), 0); a.root.updateMatrixWorld(true); assert.equal(watchLayers(b.root, { fresh: true }), 0, 'standing: apart');
+  cross(a); cross(b); b.root.updateMatrixWorld(true);
+  const plain = watchLayers(a.root), fresh = watchLayers(b.root, { fresh: true });
+  assert.ok(plain > 0 && fresh === plain, `the crossing legs settled: ${plain} plain, ${fresh} fresh`);
+  assert.equal(layerConflicts(b.root).length, 0, 'ordered before the frame is drawn');
+  assert.equal(a.legF.userData.depthStep - a.legH.userData.depthStep, b.legF.userData.depthStep - b.legH.userData.depthStep, 'the same order');
+  // fresh means the watch reads the matrices as the caller left them: a pose not yet made into matrices is not seen
+  const c = build(); c.root.updateMatrixWorld(true); watchLayers(c.root, { fresh: true }); cross(c);
+  assert.equal(watchLayers(c.root, { fresh: true }), 0, 'the crossing pose, its matrices not made: not seen (the caller makes them first)');
+  assert.ok(watchLayers(c.root) > 0, 'and the plain watch makes them and sees it');
+});
+
+test('the quick watch settles the same pairs, the same way, as the plain one, pose after pose ({ fresh, quick })', () => {
+  // two figures built alike, dressed with plates on the chest, the arms, the forearms, the hands and the legs (pieces on
+  // different bones at the same depth: the risk pieces the watch tests every frame), then posed alike through poses that
+  // swing the arms across the body; one watched plainly, the other as the films do it fast
+  const dressed = () => {
+    const f = figure();
+    for (const [bone, n] of [['chest', 6], ['armL', 3], ['armR', 3], ['foreL', 3], ['foreR', 3], ['handL', 1], ['handR', 1], ['shinL', 2], ['shinR', 2], ['head', 2]]) {
+      for (let i = 0; i < n; i++) part(f[bone], [.16, .1, .04], [((i % 3) - 1) * .07, -.1 - Math.floor(i / 3) * .12, .13], i % 2 ? '#8a8e94' : '#6a4826');
+    }
+    return f;
+  };
+  const A = dressed(), B = dressed();
+  let rnd = 7; const r = () => ((rnd = (rnd * 16807) % 2147483647) / 2147483647);
+  let settledA = 0, settledB = 0;
+  for (let k = 0; k < 80; k++) {
+    const q = { y: 0, phase: r() * 6, stride: r() * .5, armL: [r() * 2.6 - .4, r() * 1.6 - .8], armR: [r() * 2.6 - .4, r() * 1.6 - .8], elbowL: r() * 2, elbowR: r() * 2, twist: r() * .8 - .4, headYaw: r() - .5 };
+    poseFigure(A, q); poseFigure(B, q);
+    A.updateMatrixWorld(true); settledA += watchLayers(A);
+    B.updateMatrixWorld(true); settledB += watchLayers(B, { fresh: true, quick: true });
+    const steps = f => { const s = []; f.traverse(o => { if (o.isMesh) s.push(o.userData.depthStep ?? null); }); return s.join(','); };
+    assert.equal(steps(B), steps(A), `pose ${k}: the same depth steps`);
+  }
+  assert.ok(settledA > 0, `the poses bring pieces on two bones flush (the case under test): ${settledA} pairs settled`);
+  assert.equal(settledB, settledA, 'the same number of pairs settled');
+});

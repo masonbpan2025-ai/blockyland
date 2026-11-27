@@ -11,7 +11,7 @@ import path from 'node:path';
 const [page_, listFile, outDir] = process.argv.slice(2);
 if (!page_ || !listFile || !outDir) { console.error('usage: node film/scripts/scout-camera.mjs <page.html> <candidates.json> <outDir>'); process.exit(2); }
 const list = JSON.parse(readFileSync(listFile, 'utf8')); mkdirSync(outDir, { recursive: true });
-const server = await createServer({ configFile: false, root: process.cwd(), cacheDir: 'node_modules/.vite-cinema-probe', optimizeDeps: { entries: [page_], include: ['three'], noDiscovery: true }, logLevel: 'warn', server: { port: 0, hmr: false } });
+const server = await createServer({ configFile: false, root: process.cwd(), cacheDir: 'node_modules/.vite-cinema-probe', optimizeDeps: { entries: [page_], include: ['three'], noDiscovery: true }, logLevel: 'warn', server: { port: 0, hmr: false, watch: { ignored: ['**/outputs/**'] } } });
 await server.listen();
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 try {

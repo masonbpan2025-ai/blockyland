@@ -143,6 +143,50 @@ covers F5 and Vite's reload on `npm run dev`). A bundle older than this needs it
 
 ---
 
+## A film as clips: the standard way to make and review a film
+
+The user's rule (2026-11-27): a film is made and reviewed as Theater Mode clips of half a minute to a minute, in
+story order, because a clip loads in a fraction of the whole film's time, plays smoothly, and is rebuilt in seconds
+after a change. The whole film is the clips one after another; a render can go clip by clip and be stitched (below).
+
+```powershell
+# plan the cuts once (one page load, in the heavy slot), then build every clip (no browser)
+node film/scripts/heavy.mjs node film/scripts/build-theater-clips.mjs broken-blocks-gemini4.html `
+  --out="outputs/broken-blocks/episode 1 - Ashes of the Oath/theater_mode_clips" `
+  --audio="outputs/broken-blocks/episode 1 - Ashes of the Oath/broken-blocks-gemini4/soundtrack.wav" --plan-only
+node film/scripts/build-theater-clips.mjs broken-blocks-gemini4.html --out="<same>" --audio="<same>"
+# after a change to one part: rebuild only its clip from the saved plan (seconds)
+node film/scripts/build-theater-clips.mjs broken-blocks-gemini4.html --out="<same>" --audio="<same>" --only=7
+# the film's timing changed (a line re-voiced, a shot moved): plan again
+node film/scripts/build-theater-clips.mjs broken-blocks-gemini4.html --out="<same>" --audio="<same>" --replan
+```
+
+- **The cuts** (`clips.json`, and `README.md` beside the clips): on a shot boundary, never inside a spoken line, each
+  clip 30-60 s (`--min`, `--max`, `--target`), and among those the cuts that put the fewest scenes in each clip: a
+  scene is a place, its cast and its armies, so a clip of one or two scenes builds little. The cold open, which flashes
+  later moments, may be a clip of its own. The clips go in `theater1`, `theater2`, ... in story order.
+- **A clip has no "Full Film" button** and carries only its stretch of the soundtrack. The bar's controls keep their
+  places for the whole clip (the shot's name has a fixed slot and ends in "…" when it is long).
+- **The film must build only what its window shows.** `build-theater.mjs` writes the window into the bundle
+  (`window.__THEATER_CONFIG__.from` / `to`); a film that reads it skips the rest. *The Age of Broken Blocks* episode 1
+  (`src/cinema/brokenFilmGemini4.js`, `CLIP`) is the model:
+  - the window is played through once before the director mounts, without drawing (6 poses a second, mapped through
+    the cold open), and every figure it never shows leaves the scene;
+  - only the figures it shows get their acting faces and surfaces (surfacing every figure was 31 s of a load);
+  - the armies of scenes outside the window are not built (`NO_ARMY`), and the physics is baked only round the window;
+  - the world's chunks farther than 80 blocks from every camera of the window are dropped;
+  - each figure's boxes are drawn with one material a kind of surface (`mergeBoxFaces`: the faces' pixel pictures in
+    one small atlas; a Praetorian was about 320 draw calls a frame), and small pieces cast no shadow.
+  On the battle at the gate (8:55-9:30), measured headless with the figures, chunks, armies and physics cut, the load
+  went from 67 s to 50 s; the frames then still had 3,300-5,900 draw calls (half of them the sun's shadow pass, a
+  Praetorian about 320), which is what the box merge and the merged hills are for. Their effect has not been measured
+  yet; the user found the clip "much faster" with them.
+  Another film gets the same by reading the window the same way; until it does, its clips load like the whole film.
+- **Rendering clip by clip.** `scripts/render-film.mjs` renders a window with `--from`/`--to` and encodes in 10 s
+  segments that a later render keeps (`--redo`, `scripts/filmSegments.mjs`), so a film can be rendered a clip at a
+  time and stitched with ffmpeg's concat. The film's clip mode reads the Theater config only, so an export of a window
+  still builds the whole film today: give the export page the same window (`?from=&to=`) before rendering that way.
+
 ## Real-time architecture & quality presets
 
 Theater Mode stays smooth at interactive frame rates without giving up the cinematic look by changing three things
@@ -180,8 +224,12 @@ Rules for every film and bundle:
 - **Skip what only the offline render needs** when `IS_THEATER` (`query.has('theater') || window.__THEATER_CONFIG__`):
   surface normal maps (`meshWorld(..., { surfaces: false })`), fewer point lights (episode 2: 4 instead of 10), a coarser
   physics bake.
+- **Compact the cast** (`compactCast(cast, { rig })` of `src/cinema/cineCompact.js`, after the figures are dressed): a
+  figure is 12-55 draws instead of 100-300. "Keeping the frame rate" below has the call, the budget and the check.
 - **No soundtrack unless asked** (above), and never block the picture on audio.
 - **Check every bundle** with `check-theater.mjs`: `clean` (no missing files), seconds to ready, frame cost.
+- **Check every bundle's draws** with `check-theater-draws.mjs`: `clean` (no shot over 700 draw calls a frame, no figure
+  over 60).
 
 What still separates the theater from the game, to fix next (in `src/cinema/claudeStage.js`, shared by every film):
 - **The whole world is built before the first frame.** `meshWorld` meshes every chunk of every set (episode 2: 225
@@ -235,6 +283,130 @@ What a refined frame has that a playing one has not: motion blur, ambient occlus
 look's sun (`key.soft`), anti-aliasing from sixteen sub-pixel positions. So a paused frame is a little darker in
 creases than the frame that was playing. It keeps the fitted shadow map and the grain cap, so it is not the export's
 picture pixel for pixel: its shadows are finer than the export's.
+
+### Keeping the frame rate: compact figures and the draw budget
+
+**A figure as it is built costs 100-300 draw calls a frame, and every one of them refreshes a material.** A cast-kit
+figure is boxes with a material on each face, so a rank of thirteen was 3,400 draw calls and 2,571 materials a frame:
+81-88 ms a frame, played at 12-13 frames a second, on the Iris Xe laptop the films are reviewed on, 48-57 ms
+of it in the picture pass alone (three.js refreshes and uploads a material's whole set of uniforms for each draw:
+about 18 microseconds a draw; the shadow pass, whose draws share one depth material, was 4 microseconds a draw).
+Measured 2026-11-27 (`outputs/skill-tests/theater-speed/round-01/DELIVERY.md`).
+
+**One call makes a figure compact** (`src/cinema/cineCompact.js`):
+
+```js
+import { compactCast, compactPilot } from './cineCompact.js';   // from a skill test: '../cineCompact.js'
+// after every figure is built, dressed, surfaced and armed (surfaceFigure, armour, hair, weapons, floorMaterials),
+// before the first frame, before cineGI.applyGI, and with the look rig if the film has one:
+const compacted = compactCast(cast, { rig });
+await D.mount({ ... });
+window.pilot.compact = Object.assign(compactPilot(), { cast: compacted });   // the switch the tools use
+```
+
+- **What it does.** Every plain opaque piece of the figure (its skinned limbs, its body's boxes, armour, hair, a
+  helmet, a shield, a sword) is drawn by one skinned mesh whose bones are the pieces themselves, from one picture atlas
+  a figure with a material for each kind of surface; the shadow is cast by a second mesh over the same vertices in one
+  draw. A figure goes from 100-300 draws in the picture to 12-55, from 100-290 into the shadow map to 1-3, and from
+  100-300 materials to 7-30 (an acting face is 13-20 of them: it is left as it is). Measured on the six skill tests
+  that use it (archery, the look, body-acting, camera-shots, character-surface, facial-acting).
+- **The picture is the same.** Each piece is drawn exactly where its own object is (a pose, a fist turned by
+  `wristFists`, a squash), with its own pixels (nearest when enlarged; mip levels made cell by cell, so nothing bleeds; a picture its own
+  mesh drew nearest when small, as the game's horse coats, is read nearest from the same atlas),
+  the look rig's edge and ramp, the depth steps of `outfitLayers.js`, the same shadow casters, and the normals its own
+  mesh had (`COMPACT_NORMALS`: three.js turns a skinned vertex's normal by the skin matrix itself, which is a degree or
+  so off wherever a piece is scaled unevenly against the figure, and every figure posed by `poseFigure` breathes by
+  scaling its chest bone; without it a glint or a lit edge came and went a frame apart from the own pieces). Drawn both
+  ways in one page load (every frame compared is in `outputs/skill-tests/theater-speed/round-01/DELIVERY.md`, sections
+  4 and 12), 0.1-3% of the pixels differ by one level or more and at most 0.13% by nine or more, on the outlines of
+  pieces and where a border between two tones steps from one row of pixels to the next (the same border a pixel along).
+- **What is left as it was**: an acting face's pieces, flat planes (a painted face, a decal), anything see-through,
+  unlit (`glowTrim`), coloured by its vertices (the archery module's bows, quivers and arrows) or with a shader of its
+  own, and any mesh with `userData.compact = false`. So **a cheap stand-in made of vertex colours is a step back**
+  under compact: the horse test's cheap riders were 945 draws a frame in its troop shots where full figures are 850, no
+  slower, with their own pixels; that film draws full figures in Theater Mode since 2026-11-27.
+- **What the film does afterwards is followed**: a piece hidden or shown; a prop that leaves the figure (a weapon
+  dropped, a shield handed over: its own mesh is drawn while it is away); a depth step that the layers' watch changes;
+  a piece whose picture or shape the film changes while it plays (a bow string rewritten every frame, a face
+  repainted): that piece goes back to its own mesh for good, the frame it changes, and the page's console says so
+  (`[compact] wei: "bow string" changes while the film plays`). A piece that changes on purpose every frame is better
+  marked `userData.compact = false` before the call.
+- **A piece hidden for good** (a shield that breaks): by default its runs are still drawn, with no area, and cost their
+  draws. `compactCast(cast, { rig, skipHidden: true })` lays the runs out again on the frame a piece is hidden, shown,
+  leaves the figure or is given back, so a hidden piece costs nothing (the picture is the same; the index buffer is made
+  once with room for every piece). Off by default.
+- **It is opt-in, and on in Theater Mode only.** A film that does not call it draws as before. A film that calls it is
+  compact when the page is a Theater page (`?theater`, or a bundle) or has `?compact=1`; `?compact=0` draws the
+  figures' own pieces. The checks load plain pages, so they measure the figures as built. The figure's own meshes stay
+  in the scene on a layer no camera draws, with their materials and boxes: everything that measures a figure (a check,
+  the rig's skin tone, a raycast) reads what it always read. `window.pilot.compact.set(false)` and `.set(true)` switch
+  at run time: the same frame both ways in one page load.
+
+**The budget** (`DRAW_BUDGET` in `cineCompact.js`): **700 draw calls a frame, all passes; 60 draws a figure.**
+A Cinema frame with nothing in it is 23-25 ms on that laptop, which leaves 9 ms for everything else at 30 frames a
+second: 700 draws are about 5 ms of it when most share a material. A shot over the budget is a shot to change: compact its
+figures, pose only who the shot shows, or draw a crowd as instances (`createModelArmy`).
+
+```powershell
+# a page (dev server, ?theater) or a bundle folder: every shot's draws, uniform uploads, figures and their draws
+node film/scripts/heavy.mjs node film/scripts/check-theater-draws.mjs skilltest-archery.html
+node film/scripts/heavy.mjs node film/scripts/check-theater-draws.mjs film/guides/tests/ARCHERY/skilltest-archery-theater
+```
+
+It must say `clean` before a bundle goes to review. It counts at the WebGL calls themselves, so it holds for any film;
+the milliseconds it prints are that machine at that moment, the draws are the film.
+
+**How to measure a frame rate so it can be believed.** One run differs from the next by up to a factor of two on a
+shared machine, so never compare two runs: compare two ways of drawing in ONE page load, turn about.
+
+- `gl.finish()` does not wait for the GPU in Edge: a frame "timed" with it reads 6-18 ms where the GPU needs 24. Read
+  one pixel back from a small framebuffer of your own after the frame (`sync()` in
+  `film/scripts/theater-both-ways.mjs`).
+- `node film/scripts/heavy.mjs node film/scripts/theater-both-ways.mjs <page | bundle> <outDir> --all --shotsTop=2
+  --cropsEvery=3 --stills=2 --framesDir=<dir> --play=2`: every shot timed both ways turn about (medians, each turn's
+  median, free memory), the two slowest split by pass, every third shot's frame drawn both ways with the count of
+  pixels that differ and enlarged crops (look at them), two paused frames the same way, a screenshot of every shot,
+  and every shot PLAYED by the Theater itself both ways turn about: frames drawn a second, the number a viewer gets.
+- `node film/scripts/heavy.mjs node film/scripts/theater-passes.mjs <page | bundle> <out.txt> --shots=<names>`: what
+  the shadow map, the lit air, the lens's blurs, bloom and the figures each cost inside a playing frame.
+- **Before a compact bundle goes to review, check it in motion**: `node film/scripts/heavy.mjs node
+  film/scripts/theater-motion.mjs <page | bundle> <outDir>` draws every frame as the Theater plays it, a run with the
+  figures' own pieces and the same run compact, and writes out any frame far from its shot's usual difference (a piece
+  missing or popping for a frame, a prop that vanishes as it leaves a hand). Look at every picture it writes; run the
+  stretch again with `--control` (own pieces both times): a spike that is there too is the film's own frame-to-frame
+  state (a cut, a face that remembers), not compact's. Stills alone do not see motion: on 2026-11-27 the four bundles
+  checked this way had no piece missing or popping in 3,400 frames, one glint and one lit edge that differed for a
+  moment, and two cuts that differ in any second drawing.
+- `node film/scripts/heavy.mjs node film/scripts/theater-switch.mjs <page | bundle> <out.md> --a=<js> --b=<js>`: any
+  run-time switch both ways in one page load (posing ms, frame ms, every shot played, the middle frames pixel by pixel).
+
+**What still costs, with compact figures** (the same laptop):
+
+- **The preset itself: 23-25 ms with nothing in the shot.** One pass left out of a playing frame at a time
+  (`theater-passes.mjs` on the archery bundle): the sun's shadow map is 6-9 ms of every frame (6.0 with nobody in the
+  shot: the ground and the trees drawn a second time), the lens's blurs 1-4, bloom 1-3, the lit air about 1. No shot
+  plays above about 42 frames a second in Cinema on that laptop, and a shot has 9-10 ms for everything else at 30.
+- **Posing.** A figure is about 110 objects whose matrices are made again every frame, a layers' watch, its moves and
+  its face. Measured without a profiler (from a frame's start to the stage's first render call, in one page load): 4-5 ms
+  for the archery test's thirteen figures, 2-3 ms for the look test's five; a sampling CPU profile reads three times
+  that. With compact figures a crowded frame is the GPU's and the renderer's, not the posing's. **Pose only the
+  figures a shot shows** (a figure that is not visible costs nothing to draw and should not be posed either).
+  **Watch the layers the fast way**: a film whose settle() makes each figure's matrices and then watches its layers
+  passes two opt-ins, `a.updateMatrixWorld(true); watchLayers(a, { fresh: true, quick: true })` (`src/outfitLayers.js`):
+  `fresh` because the matrices were just made (the watch made them a second time), `quick` because only the pieces with
+  a piece on another bone within reach need comparing face by face (a dressed figure has dozens of pieces that share a
+  depth step with a piece on another bone, and the plain watch compared all of them in pairs every frame). The same
+  pairs are found and settled (`tests/outfitLayers.test.js`, 80 poses). The gain is a few tenths of a millisecond a
+  frame in the skill tests (the archery rank's posing 4.6 -> 4.3 ms; figures with many more such pieces gain more:
+  3.5 -> 1.5 ms for thirteen of 59 in node). The archery, look, character-surface and facial-acting skill
+  tests have it (`const WATCH = { fresh: true, quick: true }`; `window.pilot.watch` lets a tool switch it).
+- **A smear** (`smearOf`, `shot.smear`) draws the scene 4-8 times in each of its frames: those frames cost that many
+  frames. The check shows such a frame as `4x199` and judges one render's draws.
+- **An acting face** is 13-20 draws with materials of their own; it is left as it is. In a close shot of five figures
+  with acting faces (the look test's line-up) they are 72 of 330 draws, and the uniforms each draw uploads are the
+  largest CPU cost left: compacting the acting face is the next gain for close shots (not done).
+- **More than about twenty-five compact figures in one shot** are over the budget (25-30 draws each, and about
+  0.35 ms of posing each, all of it posed every frame): the mass of an army is an instanced crowd (`createModelArmy`), compact figures are its cast and its front rank.
 
 ---
 

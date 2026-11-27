@@ -16,7 +16,7 @@ const [module_, out] = process.argv.slice(2);
 if (!module_ || !out || module_.startsWith('--')) throw new Error('usage: node film/scripts/face-sheet.mjs <module.js> <out.png> [--who= --emotions= --views= --cols= --cell= --strip=]');
 const args = Object.fromEntries(process.argv.slice(4).map(a => a.replace(/^--/, '')).map(a => { const i = a.indexOf('='); return i < 0 ? [a, 'true'] : [a.slice(0, i), a.slice(i + 1)]; }));
 const query = new URLSearchParams({ module: '/' + module_.replace(/\\/g, '/').replace(/^\.?\//, ''), ...args });
-const server = await createServer({ configFile: false, root: path.resolve('.'), cacheDir: 'node_modules/.vite-face-sheet', optimizeDeps: { include: ['three'], noDiscovery: true }, logLevel: 'error', server: { host: '127.0.0.1', port: 0, hmr: false } });
+const server = await createServer({ configFile: false, root: path.resolve('.'), cacheDir: 'node_modules/.vite-face-sheet', optimizeDeps: { include: ['three'], noDiscovery: true }, logLevel: 'error', server: { host: '127.0.0.1', port: 0, hmr: false, watch: { ignored: ['**/outputs/**'] } } });
 let browser;
 try {
   await server.listen();

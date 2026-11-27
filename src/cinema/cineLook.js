@@ -510,6 +510,9 @@ uniform float lookGainDef;
 uniform int lookCount;
 attribute vec3 lookBox;
 attribute vec3 lookHalf;
+#ifdef LOOK_PIECES
+attribute float lookPiece;
+#endif
 varying float vLookRamp;
 varying float vLookDepth;
 varying float vLookGain;
@@ -524,6 +527,10 @@ const SHADE_VERT_MAIN = `
 	{
 	vec3 lookWp = (modelMatrix * vec4(transformed, 1.0)).xyz;
 	vec2 lookP = lookWp.xz, lookOff = lookP - modelMatrix[3].xz;
+	#if defined( LOOK_PIECES ) && defined( USE_SKINNING )
+	// a compact figure (cineCompact.js) is one mesh whose bones are its pieces: a vertex's own piece is bone lookPiece
+	lookOff = lookP - (modelMatrix * bindMatrixInverse * getBoneMatrix(lookPiece) * bindMatrix)[3].xz;
+	#endif
 	float lookBest = 1.44;
 	vLookTop = 0.0;
 	vLookGain = lookGainDef;

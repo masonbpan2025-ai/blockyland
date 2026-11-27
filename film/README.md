@@ -1,13 +1,279 @@
 # Films: where everything is
 
-One place to start for making a Blockyland film. The film code itself lives in `src/cinema/` (the pages import it, so
-it stays where Vite serves it); the tools that check and probe films, and the guides that say how to make them, live
-here in `film/`.
+One place to start for making a Blockyland film. The film code lives in `src/cinema/` (the pages import it, so it stays
+where Vite serves it); the guides that say how to make films, the skills' tests, and the tools that check and probe
+films live here in `film/`.
+
+- **Making a movie clip by clip**: the standard way to make every movie. Read it first.
+- **Skills**: what each one does, how to use it, and which of them a movie may use.
+- **General guidelines**: the rules for every film, whatever skills it uses.
+- **Tools** and **Films**: the scripts in `film/scripts/` and the films made so far.
+
+## Making a movie clip by clip
+
+**A movie is made as clips, and each clip sets up only its own scene** (the user, 2026-11-27: "Using clip should be
+the new standard for making movie. Just like making movies in real life, when filming a scene, we should only setup the
+background, people, tools, etc related to the scene, instead of setting up the entire world that has everything in
+it. This way each clip can be much faster and use less resources.").
+
+- **A clip** is 30-60 s of the movie, in story order, cut on a shot boundary and never inside a spoken line. The movie
+  is its clips one after another. `film/scripts/build-theater-clips.mjs` plans the cuts and builds each clip as a
+  Theater Mode bundle (`guides/THEATER_MODE.md`, "A film as clips").
+- **A clip is a film set, not the whole world.** A crew filming a scene builds that set, calls that scene's actors and
+  brings that scene's props. A clip does the same: it builds the ground and buildings its cameras see, the people who
+  appear in its shots (with their faces, clothes and armour), what they hold, ride and use, the armies it shows and
+  the physics around them. Nothing from the rest of the story is built, posed, lit or kept in memory.
+- **Why:** a clip that builds only its scene loads in a fraction of the whole movie's time, uses a fraction of its
+  memory, plays smoothly, and is rebuilt in seconds after a change. Several agents share one machine, so this also
+  keeps their jobs running.
+- **How a film does it:** it reads its window, `window.__THEATER_CONFIG__.from` / `to` (written into each bundle by
+  `build-theater.mjs`; `?theater&from=&to=` on the page), and makes only what the shots inside the window show.
+  Write every new scene that way from the start: its set, cast, props, horses and armies come from that scene's own
+  builder, called only when a clip shows the scene, never made up front for the whole story.
+- **Where things stand:** *The Age of Broken Blocks* episode 1 (`src/cinema/brokenFilmGemini4.js`, `CLIP`) is the
+  first film to read its window, and it gets only part of the way. It skips the armies of scenes outside the window,
+  bakes physics only round the window, and gives faces and surfaces only to the figures the window shows. But it still
+  makes every figure and then removes the ones the window never shows, and it still generates the whole world before
+  dropping the chunks more than 80 blocks from every camera. The next step is to make each scene's set and cast only
+  when a clip shows it.
+- **Working clip by clip:** make, check and review each change in the clip it belongs to. Rebuild only that clip in
+  place (`--only=<n>`) and say which clip to reload. Plan again with `--replan` when the movie's timing changes (a
+  line re-voiced, a shot moved). A render can also go clip by clip and be stitched (`guides/THEATER_MODE.md`).
+
+## Skills
+
+A skill is the craft of one kind of scene (archers, horses, a sword fight, light, faces), learned from reference
+videos and from the user's reviews. Each skill has three parts:
+
+| Part | Where | What it is |
+| --- | --- | --- |
+| the skill | `.claude/skills/<name>/SKILL.md` | a checklist that Claude Code loads; it points to the guide |
+| the guide | `film/guides/<NAME>.md` | the full rules, the code's calls, the mistakes made once, and "Known limits" at the top |
+| the test | `film/guides/tests/<NAME>/` | a short film that shows the skill working, as a Theater Mode bundle (`watch-theater.cmd`), built from `skilltest-<name>.html` and its code in `src/cinema/skillTests/` |
+
+### Only a skill with a test is used in a movie
+
+**A movie may use a skill only if the skill has a test in `film/guides/tests/<NAME>/`** (the user, 2026-11-27). The
+test is the short film the user reviews the skill in.
+
+- A skill in **"Skills you can use in a movie"** below: load it, read its known limits, and follow its guide.
+- A skill in **"Skills you cannot use in a movie"**: do not load it for a film and do not follow its guide. The general
+  guidelines further down still hold for every film (routes, held things, the words on screen), and so do the checks
+  `AGENTS.md` requires before a render.
+- A skill becomes usable when its test is in `film/guides/tests/<NAME>/`, and stops being usable when its test is
+  removed (the user removed the tests of `character` and `army-rush-battle` on 2026-11-27). Move its row between the
+  two tables in the same change.
+
+### Skills you can use in a movie
+
+The user's review of 2026-11-27 ("sword fight, fight basic, cinematic look, character-surface, facial-acting are
+good"; later the same day: "only army-rush-battle and magic-vfx are not done") closed every skill in this table. The tests are in `film/guides/tests/`: double-click `watch-theater.cmd` in the bundle to watch one.
+
+| Skill | Use it for | State (2026-11-27) | Its test |
+| --- | --- | --- | --- |
+| `archery` | an archer, a bow, a volley, a single arrow, a target brought down by arrows | **closed by the user** ("ARCHERY looks fine") | `ARCHERY/skilltest-archery-theater` |
+| `horse-riding` | a horse, a rider, mounted archers, cavalry, a charge, getting on and off, a fall from the saddle | **closed by the user** ("HORSE_RIDING is good"); round 03 adds a quick wartime mount and dismount | `HORSE_RIDING/skilltest-horse-riding-theater` |
+| `cinematic-look` | the light and colour of every shot: `natural` by default, a named look only on a very good match | **closed by the user** ("CINEMATIC_LOOK is good") | `CINEMATIC_LOOK/skilltest-cinematic-look-theater` |
+| `facial-acting` | close and medium shots, dialogue, reactions, looks, a change of feeling; designing a face | **closed by the user** ("facial-acting ... good") | `FACIAL_ACTING/skilltest-facial-acting-theater` |
+| `character-surface` | skin, cloth, hair, armour, helmets, hoods, glowing trims; an army's look | **closed by the user** ("character-surface ... good") | `CHARACTER_SURFACE/skilltest-character-surface-theater` |
+| `camera-shots` | placing and cutting shots, the lens, shake, hit-stop, slow motion, the archer's shot | **closed by the user** (its fight basics: "fight basic ... good") | `CAMERA_SHOTS/skilltest-camera-shots-theater` |
+| `body-acting` | poses and timing: a stance, a raise, an order, a reach, a swing, a dodge, a fall, a landing, a rank, a run | **closed by the user** (its fight basics: "fight basic ... good") | `BODY_ACTING/skilltest-body-acting-theater` |
+| `sword-fight` | two figures fighting with swords or shields | **closed by the user** ("sword fight ... good", its sixth build) | `SWORD_FIGHT/skilltest-sword-fight-theater` |
+| `fight-scenes` | super-powered fighters, blasts and auras (the older part of its guide) only | **stopped by the user** (2026-11-27); its test is not a model | `FIGHT_SCENES/skilltest-fight-scenes-theater` |
+
+Every usable skill is described below: what to read first, what to build with, what checks it, and where its test is.
+
+#### `archery` (`film/guides/ARCHERY.md`)
+
+- **Read first**: "Known limits". The first: a shot with a dozen full figures plays at 11-15 frames a second in
+  Theater Mode (a cast-kit figure is about 190 draws), so play every shot for its frame rate.
+- **Build with** `src/cinema/cineArchery.js`. An archer is made, not posed: `createArcher` puts the bow in a fist that
+  turns with it, the string through the drawing fingers and the arrow on the string until the frame it leaves. A shot
+  is beats timed backwards from its cue (`archer.shots`), so no arrow leaves before the line that sets it up. Every
+  shot's `stick` names the solid the arrow ends in (`box`, or `bodyBox(fig, part)`), and the struck body answers on the
+  hit frame (`stagger`). A rank seen before its order: `rankOrder(n, { order, since })`. A heavy target that takes many
+  arrows and goes down: `woundedAdvance`, `fallForward`. The slow-motion archer's shot is `archerShot` (`camera-shots`).
+- **Check**: `node film/scripts/check-film-archery.mjs <page>` must say `clean` before a render. It reads joints, props
+  and arrow points, not the picture, so every frame of every draw, release and arrival is looked at.
+- **Test**: `skilltest-archery.html` (`archeryFilm.js`, `archeryMoves.js`, `archeryStory.js`) and
+  `film/guides/tests/ARCHERY/study.mjs`. The piglin bundle and video in the same folder are an older test, superseded.
+
+#### `horse-riding` (`film/guides/HORSE_RIDING.md`)
+
+- **Read first**: "Known limits": on a big horse the rider sits on it, not round it; a blow from the saddle is a held
+  blade, not yet a swing; ten riders play at 18-24 frames a second.
+- **Build with** `src/cinema/cineRide.js`, on the game's own horse (`src/horseModel.js`). `createRideHorse` makes a
+  horse with no white stripe on its head, at any size from 0.8 to 1.95 of the game's (1.68 by default; each army may
+  have its own). Its gait comes from its route's speed: a walk, a trot, a canter or a gallop with a real horse's
+  footfalls, never the two legs of a pair together (a hop). A rider sits the saddle with his fists on the reins, gets
+  on and off from the near side (`getOn`, `getOff`), and comes off as a body that falls and lies still while the horse
+  runs on (`unseat`).
+- **Check**: `node film/scripts/check-film-horses.mjs <page>` must say `clean` before a render. It reads hooves, seats,
+  reins and falls, not the picture, so the horses are looked at in stills too.
+- **Test**: `skilltest-horse-riding.html` (`horseRidingFilm.js`, `horseRidingMoves.js`, `horseRidingStory.js`) and
+  `film/guides/tests/HORSE_RIDING/study.mjs`. `skilltest-horse-archery-theater` in the same folder is an older test,
+  superseded.
+
+#### `cinematic-look` (`film/guides/CINEMATIC_LOOK.md`)
+
+- **Read first**: "Known limits", which says which looks to use today: the rim reads as a drawn line on dark hair, dark
+  skins are under-exposed, and `pinkDusk` is not ready for close shots.
+- **Build with** `src/cinema/cineLook.js`. **The default look is `natural`**: `createLookRig(stage, { default:
+  'natural' })` keeps the light the film's own `light()` sets (sun, sky, haze, lamps) and adds only the lens, a weak
+  fill, soft shadows and bloom on what gives light. It draws no band on a figure's outline unless a shot asks for one
+  (`edge: true`, with a source behind the figure). A scene with no light of its own declares it: `look: { name:
+  'natural', subject, time: 'day' | 'overcast' | 'dusk' | 'night' | 'interior', sources: [...] }`. A named look
+  (`goldenHour`, `pinkDusk`, `duskSmoke`, `backlitFire`, `blueNight`, `overcastBattle`, `neutral`) is used only when
+  the scene really has that light, and then the shot declares the source behind its figures. Every close shot says
+  `side: 'face'`.
+- **Check**: `node film/scripts/check-film-look.mjs <page>` (and `--theater` for a bundle's picture) is run and its
+  findings reported; it is not a gate before a render. `measure-look.mjs` measures any picture against the same limits.
+  A paused Theater frame is judged once its badge says `still · 16 renders`.
+- **Test**: `skilltest-cinematic-look.html` (`cinematicLookFilm.js`, `cinematicLookStory.js`);
+  `reference-rects.json` holds the reference's measured areas.
+
+#### `facial-acting` (`film/guides/FACIAL_ACTING.md`)
+
+- **Read first**: "Known limits": faces come out bright and flat under the looks, teeth flash inside a spoken line, and
+  light irises wash out.
+- **Build with** `src/cinema/cineFaceAct.js`: a clean pixel skin (`faceSkin`) with pieces on it that read at film
+  distance (`installActingFace`: eyes with whites, irises and lids, brows, a mouth); `auditFaceDesign` says whether a
+  face can act. Faces are written from the story in one `faceScript`, with an emotion and a listener's reaction for
+  every line, and change inside a shot in 4-8 frames with the head moving in the same frames. Each staging of a film is
+  its own director, chosen by the shot's `scene`, never by the clock. Look at a new face from the film's angles before
+  filming it: `film/scripts/face-sheet.mjs`.
+- **Check**: `node film/scripts/check-film-faces.mjs <page>` must say `clean` before a render of a film with a
+  `faceScript`.
+- **Test**: `skilltest-facial-acting.html` (`facialActingFilm.js`, `facialActingCast.js`, `facialActingStory.js`).
+
+#### `character-surface` (`film/guides/CHARACTER_SURFACE.md`)
+
+- **Read first**: "Known limits": steel turns warm under a golden key; armour is boxes in rows, not designed relief; a
+  cast-kit figure keeps the kit's shapes.
+- **Build with** `src/cinema/cineFigureSurface.js`: clean flat pixels of one size, 8 across a head (`mosaic`); armour,
+  helmets and cuffs as bevelled pieces standing off the body (`plate`, `helmet`); one call cleans a cast-kit figure a
+  series already has (`surfaceFigure(fig, { skin })`); an army in the same finish (`createSurfacedArmy`).
+- **Check**: `node film/scripts/check-film-surface.mjs <page>` is run and its findings reported; it is not a gate.
+- **Test**: `skilltest-character-surface.html` (`characterSurfaceFilm.js`, `characterSurfaceCast.js`,
+  `characterSurfaceStory.js`); `reference-rects.json` holds the reference's measured areas.
+
+#### `camera-shots` (`film/guides/CAMERA_SHOTS.md`)
+
+- **Read first**: "Known limits"; section 17 before an archer's shot or anything in slow motion; the note of
+  2026-11-27 before a close sword fight.
+- **Build with** `src/cinema/cineShots.js` and `src/cinema/cineCamera.js`. A lens found for a figure's size with its
+  weapon and head inside the picture (`frameFor`); a move on every hold; a whip-pan cut that lands on a face
+  (`whipIn`, its shot carrying `smear: smearOf(cam)`). In a battle: shots of 1.5-2.5 s cut on action, a hit-stop of
+  2-4 frames that catches up, a directional shake and a punch-in on the blows the shot sees (`hitStop`, `impactCam`).
+  Slow motion is `slowMo` / `timeRamp`, never `hitStop`; the archer's shot is one call, `archerShot`
+  (`src/cinema/cineArcherShot.js`). A close sword fight is cut differently: 0.3-0.8 s a shot (`FIGHT_PACE`), no
+  hit-stop on a blow met by a blade, a board or the air (`fightTier`), the deciding blow in slow motion
+  (`finisherSlowMo`), exchanges with both figures sharp (`twoSharp`), a 6-frame whip between fights (`fightWhip`, with
+  `smear: whipSmear(cam)`).
+- **Check**: `node film/scripts/check-film-camera.mjs <page>` must say `clean` for every battle, and
+  `check-film-crowdcam.mjs <page>` for the whole film, before a render.
+- **Test**: `skilltest-camera-shots.html` (`cameraShotsFilm.js`, `cameraShotsFight.js`, `cameraShotsStory.js`).
+  `siege-before.mp4` and `siege-after-theater` in the same folder are a siege before and after the skill.
+
+#### `body-acting` (`film/guides/BODY_ACTING.md`)
+
+- **Read first**: "Known limits" (three sections; rounds 06 and 07 have not been read by a critic). The user's notes:
+  arms are folded or straight, never one bent angle; what a fist holds belongs to the forearm; anything that swings
+  meets with the middle of what is swung, edge-first, and goes on through.
+- **Build with** `src/cinema/cineActing.js`. Every action is `act()`: an anticipation of about 9 frames, a strike of
+  3-5, a hold that goes on living and a settle. Poses from `POSES`; an arm from the shoulder with `reach()`, `pointArm`,
+  `thrustArm` or `carryArm`, never an elbow angle typed by hand. A swing is `swing(fig, { plane })` (the trunk turns,
+  the step lands on the contact frame); a run of blows is `chain` with `tempo: 'exchange'`; a struck body waits for the
+  blow (`answer: true`); `dodge()`, `kick()`; a blade puts a body down where it stands (`collapse()`), and only a hero
+  fights on (`wounded()`). Landings, line-ups and runs: `landing`, `leap`, `lineup`, `runStyle`, `groupRun`; capes:
+  `follow`; a sword under its guard: `gripAtGuard`, `wristFists`.
+- **Check**: `node film/scripts/check-film-acting.mjs <page>` is run and its findings reported (`bent-reach`,
+  `locked-elbow`, `loose-blade`, `off-plane` and others); `clean` does not mean the action is in the picture.
+  `node film/scripts/acting-strip.mjs film/guides/tests/BODY_ACTING/study.mjs` draws every frame without a browser.
+- **Test**: `skilltest-body-acting.html` (`bodyActingFilm.js`, `bodyActingBasics.js`, `bodyActingMoves.js`,
+  `bodyActingStory.js`) and `film/guides/tests/BODY_ACTING/study.mjs`.
+
+#### `sword-fight` (`film/guides/SWORD_FIGHT.md`)
+
+- **Read first**: the user's review of 2026-11-27 and "Known limits after round 03" at the top of the guide, and
+  `AGENTS.md`, "Fight scenes". The rules: a sword fight is swings, not thrusts (at most one blade blow in seven a
+  thrust, never at a board); a cut meets with the middle of its blade, edge-first, and goes on through; a blade in a
+  regular soldier's body puts him down where he stands and he does not fight again; only a heavy blow on a board, a
+  kick, a bash or a shove throws a man; only a figure the story has set up as a hero (`hero: true`) fights on wounded.
+- **Build with** `src/cinema/cineSwordFight.js`. Each fighter gets a kit (`swordKit`) with cuts by direction
+  (`kit.cuts.overhead`, `diagonal`, `level`, `backhand`, `low`, `rising`). Nobody types a mark: `standCut(attacker,
+  cut, target, { on: 'body' | 'board' | 'blade', parry })` stands the pair for each blow (`standFor` for a thrust or a
+  bash), and `whatBlowDoes` says what the blow does (`goDown`, `throwDown`). Dodges come from `cineActing.dodge`. The
+  kit's older blows (`kit.deprecated`) and `src/cinema/cineMelee.js` are the picture the user rejected.
+- **Check**: after every change to a blow, a pose or a lens, run `auditBlows({ swords: true })` (the film's
+  `window.pilot.checkBlows()`) and `node film/guides/tests/SWORD_FIGHT/study.mjs` (no browser) and report their
+  findings. They measure boxes and a blade's line, not the picture, so every frame of every blow is looked at.
+- **Test**: `skilltest-sword-fight.html` (`swordFightFilm.js`, `swordFightMoves.js`, `swordFightStory.js`) and
+  `film/guides/tests/SWORD_FIGHT/study.mjs`. The references it is held to:
+  `outputs/references/herobrine-revenge/frames30/` (1:55-2:20, a group fight) and
+  `outputs/references/herobrine-vs-steve/frames30/` (1:00-1:15, a duel).
+
+#### `fight-scenes` (`film/guides/FIGHT_SCENES.md`)
+
+- **Stopped by the user, 2026-11-27**: "fight-scenes currently is almost the same as sword-fight. There is no point to
+  work on that". Its test (`skilltest-fight-scenes.html`) is not a model. For anything with blades and shields, use
+  `sword-fight`.
+- What is still used: the guide's older part (super-powered fighters, blasts and auras), and
+  `src/cinema/cineMelee.js` (many pairs on one ground), kept for the army skills, whose defaults for a struck man must
+  be changed first.
+
+### Skills you cannot use in a movie
+
+Their skill files and guides stay, for when their tests are built. Until then a film does not load them or follow
+their guides.
+
+| Skill | Guide | Why not | What still holds for every film |
+| --- | --- | --- | --- |
+| `character` | `CHARACTER.md` | its test was removed by the user (2026-11-27) | general guidelines 2 (routes) and 6 (held things the right way round); `check-film-motion`, `check-film-bodies`, `check-film-outfits` and `check-film-grips --only=facing` must say `clean` before a render |
+| `army-rush-battle` | `ARMY_RUSH_BATTLE.md` | not done: being built (started 2026-11-27, 17:51, after the user cleared the sword fight); its old test was removed by the user, and a new one goes in `tests/ARMY_RUSH_BATTLE/` | its study of the reference: `outputs/skill-tests/army-rush-battle/round-01/REFERENCE.md` |
+| `story-consistency` | `STORY_CONSISTENCY.md` | no test; on hold | general guideline 3; `check-film-story --still` must say `clean` before a render |
+| `war-animation` | `WAR_ANIMATION.md` | no test; on hold | |
+| `sound-effects` | `SOUND_EFFECTS.md` | no test; on hold | `check-film-sound`: no video-game sounds |
+| `drumming` | `DRUMMING.md` | no test; on hold | |
+| `magic-vfx` | `MAGIC_VFX.md`, being written | not done: being built (started 2026-11-27, 17:51); its test goes in `tests/MAGIC_VFX/` | its study of the reference: `outputs/skill-tests/magic-vfx/round-01/REFERENCE.md`; fireballs and blasts: `src/cinema/cineFireball.js` (general guideline 1) |
+
+### How to use a skill
+
+1. **Check that it is in "Skills you can use in a movie".**
+2. **Load it.** In Claude Code, type its name as a command (`/archery`, `/horse-riding`), or ask for that kind of
+   scene and Claude Code loads the skill whose description matches. Outside Claude Code, read its skill file and guide.
+3. **Read "Known limits" at the top of the guide.** They say what the skill still gets wrong.
+4. **Watch its test.** Double-click `watch-theater.cmd` in the test's bundle and pause on frames. The test's code in
+   `src/cinema/skillTests/` is the worked example to copy from.
+5. **Build with the module's calls**, never with poses, marks or angles typed by hand.
+6. **Run the skill's check and the general checks** (general guideline 5), each page-loading job through
+   `node film/scripts/heavy.mjs` (one at a time on the machine), and look at the frames yourself: the checks read
+   numbers, not the picture.
+7. **Make and review the film as Theater clips** of 30-60 s in story order, each building only its own scene
+   ("Making a movie clip by clip" above), rebuilt in place after every change.
+
+### Making or improving a skill
+
+`guides/SKILL_BUILDER_CRITIC.md` is the process: a builder writes the guide, the tools and the test in
+`guides/tests/<NAME>/`; one AI critic round at most; then the user watches the test and their notes decide.
+`guides/SKILL_ROADMAP.md` lists every skill's state, its reference shots and the order of the work. A test is rebuilt
+in place, never in a new folder. When a skill gains or loses its test, update the two tables above.
+
+### Guides with no skill
+
+| Guide | What it covers |
+| --- | --- |
+| `RIG_ANIMATION.md` | how to use the figure rig (`ironFigure.js`, `cineRig.js`): wrist joints, clavicle shrug, 2-bone arm IK, eye-target gaze, BVH motion retargeting (`cineBvh.js`), and animated glTF 2.0 prop coupling (`cineGltfProp.js`) |
+| `SCENE_CONSISTENCY.md` | the picture shows the scene's own place: one world many places (a scene's own ground with `remesh`), the season and the land (no green or water in winter), nothing blocking the view; `check-film-scenery.mjs` |
+| `CINEMA_RENDERING.md` | the cinematic renderer: soft shadows, depth of field, motion blur, AO, bloom, shafts |
+| `THEATER_MODE.md` | real-time interactive WebGL Theater Mode (`?theater`), standalone bundling (`build-theater.mjs`), a film as clips (`build-theater-clips.mjs`), quality presets, audio sync, and Pause-to-Orbit 3D Director Cam |
+| `PARTIAL_RERENDER.md` | how `--redo` re-renders only the part of a film that changed |
 
 ## General guidelines for making a film
 
-These hold for every Blockyland film. The detailed rules for each kind of scene are in the skills below. The general
-rules are in `src/cinema/CINEMA_GUIDELINES.md`, and Agent Arena films follow `src/cinema/ARENA_FILM_GUIDELINES.md`.
+These hold for every Blockyland film, whatever skills it uses. The detailed rules for each kind of scene are in the
+skills above. The general rules are in `src/cinema/CINEMA_GUIDELINES.md`, and Agent Arena films follow
+`src/cinema/ARENA_FILM_GUIDELINES.md`.
 
 ### 1. Use the game's own assets and logic before building anything
 
@@ -15,11 +281,11 @@ The films are set in the game, and the game already solves most of what a film n
 scratch looks wrong next to the real thing, and it has none of the game's checks. Before building a model, a movement
 or an effect, look for it in the game (`AGENTS.md`, "Where things live").
 
-What each film need is already solved by:
+What each film needs is already solved by:
 
 | A film needs | The game already has | Not this |
 | --- | --- | --- |
-| a horse, a wolf, a skeleton, any animal or monster | the mob models in `src/mobs.js`; the horse in `src/horseModel.js` (`createHorseModel`, 7 coats, saddle, armour), posed by `horsePose`/`horsePath` in `src/cinema/claudeActors.js`. Browse them on `mob-debug.html` | a quadruped from boxes and stick legs. Episode 2's `beast({ kind: 'horse' })` hopped like a frog |
+| a horse, a wolf, a skeleton, any animal or monster | the mob models in `src/mobs.js`; the horse in `src/horseModel.js` (`createHorseModel`, 7 coats, saddle, armour), ridden in films with `src/cinema/cineRide.js` (`horse-riding`). Browse them on `mob-debug.html` | a quadruped from boxes and stick legs. Episode 2's `beast({ kind: 'horse' })` hopped like a frog |
 | people | the player model and skins (`src/skinManager.js`), or the film rigs built on them (`src/cinema/ironFigure.js`, `cineRig.js`) | new body proportions for each film |
 | blocks, buildings, terrain | the block registry and its textures (`src/blocks.js`, `src/textures.js`), structures (`src/worldgen/`), schematics (`src/buildingLibrary.js`) | coloured boxes standing in for blocks |
 | items and weapons: swords, bows, crossbows, tools | the item models and textures (`src/itemVisuals.js`), the bow's draw (`src/bow.js`) | a hand-drawn prop that doesn't match the item the words name |
@@ -30,7 +296,7 @@ What each film need is already solved by:
 | knockback, falls, landing | `knockbackVector` and the ground movement in `src/mobMotion.js` | a body that floats or sinks into the floor |
 | water, lava, weather, particles | `src/waterSimulation.js`, `src/lavaSimulation.js`, `src/weather.js`, `src/combatParticles.js` (and `src/cinema/cineWater.js` for film water) | flat blue planes or debris chips |
 | fireballs, explosions, magic fire | `src/cinema/cineFireball.js` (`createFireMagic`: a white-hot core in a flame glow with a trail cooling into smoke and its own moving light; a blast with a flash, a billowing fireball into a dark smoke column, sparks, clods that land and stay, a dust ring and a burst of light; lightning strikes the same, blue-white) | a coloured ball and a growing sphere ("the fireball blasting effect is really fake") |
-| bows that shoot | `src/cinema/cineBow.js` (a drawn string, arms solved to the target on foot or in the saddle, the hands from raise to release) | a bow held like a stick, an arrow thrown |
+| bows that shoot | `src/cinema/cineArchery.js` (`archery`: an archer built to draw, shots timed from their cue, arrows in what they hit); the older `src/cinema/cineBow.js` (a drawn string, arms solved to the target on foot or in the saddle) | a bow held like a stick, an arrow thrown |
 
 When the game's version doesn't fit a shot, extend it there, or wrap it in `src/cinema/`, rather than writing a second
 version. A film may *add* to the game (a face that acts, a bendy elbow, a camera), but a thing the game already has
@@ -43,7 +309,7 @@ One exception is sound. The game's sounds are synthesised (`src/audio.js`), and 
 
 - Plan every route through the set with the pathfinder, and let the route drive the body (`cineGait.js`): facing, gait,
   steps.
-- Map the blocks around a scene (`film-set-map.mjs`) and keep bodies clear of solid props.
+- Map the blocks around a scene (`film-set-map.mjs`, `ground-map.mjs`) and keep bodies clear of solid props.
 - Something that passes through a solid object must break it on screen, and it stays broken.
 
 ### 3. The picture shows what the words say
@@ -57,7 +323,8 @@ One exception is sound. The game's sounds are synthesised (`src/audio.js`), and 
 
 - For an action we haven't animated before, find a reference video first (`outputs/references/`) and study it frame
   by frame: timing, poses, speeds.
-- Write what you learn into a guide, and turn it into a skill.
+- Write what you learn into a guide, turn it into a skill, and give the skill a test (`guides/tests/<NAME>/`): only
+  then may a movie use it.
 
 ### 5. Every check, over the whole film, before every render
 
@@ -67,44 +334,41 @@ One exception is sound. The game's sounds are synthesised (`src/audio.js`), and 
   shots and story `--still` have run clean on the current sources over everything it would draw.
 - When the user finds a problem a check missed, fix the scene and also add the missing test.
 
-### 6. Output and git
+### 6. What a hand holds is held the right way round
+
+Everything a character holds has a right way round, and a viewer sees at once when it is wrong (the user, 2026-11-27,
+on a champion who carried his axe with its edge turned up and back at his own face: "why the axe is hold is the reverse
+way? ... make sure that no such issue in any case"). For every held thing, in every shot, crowds included:
+
+- **The right end is in the hand.** A weapon or a tool is held by its handle; the head, blade or point is the far end.
+- **The working side faces the work.** An axe's edge, a single-edged blade, a hammer's face, a pick's point: carried,
+  it faces forward and down, away from the holder; in a blow it leads the swing. It never faces back at the holder's
+  own arm, body or face, and a blow is never struck with the back of the head or the flat.
+- **The same for either hand.** A thing built for the right hand is mirrored for the left, not carried over as it is.
+- **Things with a top stay upright**: a torch's flame, a banner, a cup, a lantern, a shield's device.
+- **The item's picture does not decide it.** The weapon builder (`src/cinema/minecraftWeapons.js`) once mounted every
+  item as if it were a sword, so an axe's edge fell wherever its picture had it (the game's axe pictures have the
+  blade on the top-left of the haft, which the builder lays on the side that faces back up the forearm). Now a held
+  thing says what it is and where its one working side is (`userData.kind`, `userData.edgeDir`: the builder reads
+  them off the item's name and picture), and the film says which hand holds it:
+  `createMinecraftSword(hand, 'iron_axe', { hand: 'R' })` turns it about its own length so the edge leads
+  (`faceHeld(prop, { hand })` does the same for a prop built another way and for a crowd's template, before it is
+  copied; `declareHeld` in `src/cinema/cineHeld.js` marks a prop built from boxes).
+- **The check reads every held thing on every frame**: `node film/scripts/check-film-grips.mjs <page>` names a
+  working side that faces back at its holder in a carry (`edge-backward`), a blow struck with the back of the head or
+  the flat (`back-first`, `flat-first`), a fist on the working end (`wrong-end`), a top carried down (`upside-down`),
+  an axe, hoe, scythe or sabre that declares no working side (`unmarked`: it is then read from its shape, so a film
+  cannot slip past by declaring nothing) and a declaration the prop's own shape contradicts (`mismarked`). It must
+  say `clean: everything held is the right way round` before a bundle or a render. It reads where an edge faces, not
+  the picture: one still of every held thing, in each hand that holds it, is still looked at. A crowd is read only
+  when the page lists its templates (`window.__heldTemplates = [{ name, fig }]`).
+
+The detail is in `film/guides/CHARACTER.md`, "Holding things".
+
+### 7. Output and git
 
 - Renders, stills, references and logs go under `outputs/`, which is never committed.
-- Run long checks and renders detached, one heavy process at a time.
-
-## Skills
-
-Each skill is in `.claude/skills/<name>/SKILL.md`, where Claude Code loads it. Each is a checklist that points to its
-full guide in `film/guides/`. Load the skill before working on that kind of scene: each one holds what an earlier film
-got wrong and how the user wanted it fixed.
-
-| Skill | Guide | Use it when | Why |
-| --- | --- | --- | --- |
-| `story-consistency` | `STORY_CONSISTENCY.md` | writing or staging any scene or line; before every render | So the picture shows what the narration and dialogue say: actions acted out, lists as montages, nobody standing still under an action line, events in the order the words give |
-| `character` | `CHARACTER.md` | any character is built, dressed, armed, holds something, walks, runs, turns, chases or moves through a crowd; any army | Every character (soldiers too) a rigged figure with a face that acts and detailed clothing and armour; things held in the hand gripped right and never through the body; and people move like people: feet keep pace with the ground, they face where they go, runs lean, and nobody slides, crab-walks, teleports or walks into someone |
-| `facial-acting` | `FACIAL_ACTING.md` | any close-up or medium shot of a character, a line of dialogue, a reaction, a look, a change of feeling; designing a character's face, hair or headgear | So faces read at film distance and act: a clean pixel skin (`faceSkin`) with eyes, lids, brows and a mouth as pieces on it (`cineFaceAct.js`), near-black features (`auditFaceDesign`), a change in 4-8 frames with the head in the same frames (a scowl sets brows, lids and head together; a start goes mouth, brows, blink, wide eyes), blinks and darts, faces written from the story with listeners reacting and a cue for the body, one director per staging, the key light past the face on the side it is turned to (`faceLook`); `face-sheet.mjs`, `check-film-faces.mjs` |
-| `fight-scenes` | `FIGHT_SCENES.md` | any fight: a duel, a brawl, a battle, super-powered fighters, blasts, auras | So a fight reads as one: rhythm, wind-up and strike, hit-stop, knockback, binds, cameras at the right distance, and nothing through anything solid |
-| `war-animation` | `WAR_ANIMATION.md` | war or history films: armies, sieges, marches, court scenes, *The Warring States*, *Broken Blocks* | So the film cuts, moves and hits like a good blocky war animation: frequent cuts, a camera that's never dead still, faces that act, arrows on real arcs, debris that stays, comedy from the story |
-| `archery` | `ARCHERY.md` | any bow, crossbow, volley or single arrow | So a shot reads as shooting, not throwing: draw to the chin, aim, release, follow-through. The arrow leaves at the release at a real speed and lands on its cue, after the setup line, with the target on screen |
-| `horse-riding` | `HORSE_RIDING.md` | any horse, camel or other mount, ridden or not | So horses are the game's horse and gallop with their legs in sequence, not a hop, and riders sit the saddle and lean with the gait |
-| `sound-effects` | `SOUND_EFFECTS.md` | adding or tuning combat foley, steel clashes, arrow whooshes, explosion bass, or camera shake | So fights hit hard (bright steel, Doppler arrows, damped sub concussion, shake coupling) without triggering video-game synth sweeps (`E.sweeps === 0`) |
-| `cinematic-look` | `CINEMATIC_LOOK.md` | lighting or relighting any scene; a shot that looks flat, grey-brown, dark or everything-sharp; a face in shadow; any night, fire, dusk or fog scene | So every shot has a colour idea: a warm key against a cool fill, an edge light on every figure that follows the camera, a graded sky, haze and lit air with distance, night that is blue and lit, bloom on what glows and a lens that keeps the subject sharp, as named looks (`src/cinema/cineLook.js`; `?look=off` or the L key shows any shot without its look), each shot measured against the reference's numbers |
-| `camera-shots` | `CAMERA_SHOTS.md` | placing or changing shots; any battle that feels slow, stiff or weightless; adding shake or hit-stop | So the camera and the edit carry the fight: battle shots of 1.5-2.5 s cut on action, a 2-4 frame hit-stop that catches up, a directional shake and punch-in on the blows the shot sees, knockback arcs kept in frame |
-
-**Making or improving a skill**: `guides/SKILL_BUILDER_CRITIC.md` (a builder writes the guide, the tools and the tests
-in `guides/tests/<NAME>/`; a critic holds the tests against a reference video frame by frame; they go round until the
-critic is satisfied). `guides/SKILL_ROADMAP.md` lists the skills the films still need, their state and their reference
-shots.
-
-Guides with no skill:
-
-| Guide | What it covers |
-| --- | --- |
-| `RIG_ANIMATION.md` | how to use the figure rig (`ironFigure.js`, `cineRig.js`): wrist joints, clavicle shrug, 2-bone arm IK, eye-target gaze, BVH motion retargeting (`cineBvh.js`), and animated glTF 2.0 prop coupling (`cineGltfProp.js`) |
-| `SCENE_CONSISTENCY.md` | the picture shows the scene's own place: one world many places (a scene's own ground with `remesh`), the season and the land (no green or water in winter), nothing blocking the view; `check-film-scenery.mjs` |
-| `CINEMA_RENDERING.md` | the cinematic renderer: soft shadows, depth of field, motion blur, AO, bloom, shafts |
-| `THEATER_MODE.md` | real-time interactive WebGL Theater Mode (`?theater`), standalone bundling (`build-theater.mjs`), quality presets, audio sync, and Pause-to-Orbit 3D Director Cam |
-| `PARTIAL_RERENDER.md` | how `--redo` re-renders only the part of a film that changed |
+- Run long checks and renders detached, one heavy process at a time (`film/scripts/heavy.mjs`).
 
 ## Tools (`film/scripts/`)
 
@@ -117,37 +381,45 @@ Guides with no skill:
 | `check-film-story.mjs <page> --still [--from= --to=]` | the lines' claims are on screen (a claim tied to its words for most of the time they are said); no line over a still picture; every subtitle fits the frame; each sentence told over one scene; every action line carries a claim; every arrow in story order at a bow's speed; every horse the game's |
 | `checkStamps.mjs` | the checks' record (`outputs/<theme>/<film>/checks.json`) and the gate `render-film.mjs` puts a render through |
 | `check-film-shots.mjs <page>` | lens not blocked or in a wall, speakers in the picture and not hidden, nobody floating |
-| `check-film-camera.mjs <page> [--from= --to=]` | the camera work of the fights (needs `pilot.impacts()`): battle shots 1.5-2.5 s, a shake and punch-in on every blow seen, hit-stops of 2-4 frames, thrown bodies kept in frame |
+| `check-film-camera.mjs <page> [--from= --to=]` | the camera work of the fights (needs `pilot.impacts()`): battle shots 1.5-2.5 s, a shake and punch-in on every blow seen, hit-stops of 2-4 frames, thrown bodies kept in frame (`camera-shots`) |
 | `check-film-crowdcam.mjs <page> [--from= --to= --step=]` | no camera inside a crowd figure or an actor; no frame more than 30% covered within 2.2 m of the lens (depth render) |
 | `check-film-scenery.mjs <page> [--from= --to= --scene=]` | the scene's own blocks seen from every lens: no lens inside a block, no frame filled by a wall within 3 m, no leaves across the view, nothing the scene's season forbids (`guides/SCENE_CONSISTENCY.md`) |
-| `check-film-weapons.mjs <page> [--from= --to=]` | no spear, lance or other polearm in any hand or army on screen: only horse, bow and sword/axe (`guides/WAR_ANIMATION.md`) |
-| `check-film-faces.mjs <page> [--from= --to= --stats --query=]` | every acting face in a close or medium shot: not frozen, blinking at a human rate, showing the emotion and looking at the target its beat or line declares, big enough to read, no change made in one frame (POP), on a head that does not move (STILL) or behind a hand, a prop or hair (OCCLUDED), and brows, lips and whites that stand off the skin on the drawn frame (CONTRAST) (`guides/FACIAL_ACTING.md`; `window.pilot.faceReport`). A film with painted faces and no `faceScript` is read for expressions held through a whole shot (HELD), and gets no `clean` |
+| `check-film-weapons.mjs <page> [--from= --to=]` | no spear, lance or other polearm in any hand or army on screen: only horse, bow and sword/axe |
+| `check-film-faces.mjs <page> [--from= --to= --stats --query=]` | every acting face in a close or medium shot: not frozen, blinking at a human rate, showing the emotion and looking at the target its beat or line declares, big enough to read, no change made in one frame (POP), on a head that does not move (STILL) or behind a hand, a prop or hair (OCCLUDED), and brows, lips and whites that stand off the skin on the drawn frame (CONTRAST) (`facial-acting`; `window.pilot.faceReport`). A film with painted faces and no `faceScript` is read for expressions held through a whole shot (HELD), and gets no `clean` |
 | `check-film-outfits.mjs <page> [--from= --to= --all]` | no clothing layer flush with the one beneath it on any actor, as posed in each shot (flicker; `src/outfitLayers.js`, `guides/CHARACTER.md`) |
-| `check-film-swords.mjs <page> [--from= --to= --scene=]` | every declared sword or axe blow: the weapon in the hand, the striker facing his man and within reach, the arm swinging through, the chest turning or the feet stepping; and no army in the melee standing still waving its arms (`guides/SWORD_FIGHT.md`) |
-| `check-film-horses.mjs <page> [--from= --to= --scene=]` | every horse of the cast on screen on the ground (not floating or sunk), its legs moving when it moves, its rider in the saddle (`guides/HORSE_RIDING.md`) |
+| `check-film-surface.mjs <page>` | the surfaces of the figures held to the reference's numbers, shot by shot: noisy or speckled skin, cloth and hair, surfaces too flat to read (`character-surface`); reported, not a gate |
+| `check-film-swords.mjs <page> [--from= --to= --scene=]` | every declared sword or axe blow: the weapon in the hand, the striker facing his man and within reach, the arm swinging through, the chest turning or the feet stepping; and no army in the melee standing still waving its arms |
+| `check-film-horses.mjs <page> [--from= --to= --scene=]` | hooves, seats, reins and falls of every horse and rider (`horse-riding`) |
+| `check-film-archery.mjs <page>` | every declared arrow shot: on the string until the release, the target seen before it, drawn to the anchor and aimed, a bow's speed, on its cue, and in what it hits (`archery`; `window.pilot.checkArchery`) |
 | `check-film-pace.mjs <page> [--from= --to=]` | everyone walking slower than 0.7 m/s for 1.5 s or more, legs swinging: a creep that reads as slow motion (`guides/CHARACTER.md` §5); uses `pilot.poseAt` where the film has it |
-| `check-film-acting.mjs <page> [--from= --to= --report --before]` | no named actor standing upright and symmetric for 2 s or a statue for 8 frames, nobody of a group in step, no boot or knee under the ground, every declared action with an anticipation, a strike of at most 5 frames, a pose that is held, goes on living (no 8 dead frames), stands 31 frames at most and is shown to the lens (0.7 of the weapon's length), every declared landing squashed and its fall spread across the view (`guides/BODY_ACTING.md`; the film exposes `pilot.checkActing`; a film that does not is checked for stiff stands among `pilot.cast`). `--before`: the stretches a film shows without the skill, where it must find faults |
+| `check-film-acting.mjs <page> [--from= --to= --report --before]` | no named actor standing upright and symmetric for 2 s or a statue for 8 frames, nobody of a group in step, no boot or knee under the ground, every declared action with an anticipation, a strike of at most 5 frames, a pose that is held, goes on living (no 8 dead frames), stands 31 frames at most and is shown to the lens (0.7 of the weapon's length), every declared landing squashed and its fall spread across the view (`body-acting`; the film exposes `pilot.checkActing`; a film that does not is checked for stiff stands among `pilot.cast`). `--before`: the stretches a film shows without the skill, where it must find faults |
 | `check-film-occlusion.mjs <page> [--from= --to= --near= --max=]` | the start, middle and end of each shot: how much of the frame is covered within 1.4 m of the lens (`pilot.nearCover`, `src/cinema/cineOcclusion.js`); the quick companion of `check-film-crowdcam.mjs` |
-| `check-film-framing.mjs <page> [--from= --to= --top=]` | every spoken line at three moments: the speaker's head cut by the top of the frame (a crown or hat included) or his back to the lens for the whole line, and any big head cut in the middle of a shot (`pilot.framing`, `src/cinema/cineFraming.js`) | episode 2's crowns and witch's hat cut off and speakers filmed from behind, found by the critics three rounds running |
+| `check-film-framing.mjs <page> [--from= --to= --top=]` | every spoken line at three moments: the speaker's head cut by the top of the frame (a crown or hat included) or his back to the lens for the whole line, and any big head cut in the middle of a shot (`pilot.framing`, `src/cinema/cineFraming.js`); found by the critics three rounds running in episode 2 |
 | `check-film-flicker.mjs <page> [--times= --size= --depth=]` | clothing and armour pieces whose pixels change hands in an id pass (z-fighting), from the film camera and close views at grazing angles (`pilot.flicker`, `src/cinema/cineFlicker.js`) |
-| `check-film-look.mjs <page> [--from= --to= --stills= --json= --query=look=off]` | the look of every shot, drawn with the cinematic renderer and measured (`pilot.lookProbe`, `src/cinema/cineLook.js`): too dark or washed out, crushed blacks, one colour temperature only, too few hues, a face in shadow, a subject that merges with its background, no rim light, a subject burnt white, no depth of field in a close shot (`guides/CINEMATIC_LOOK.md`); `--query=look=off` draws the film without its looks, which must not come out clean |
+| `check-film-look.mjs <page> [--from= --to= --stills= --json= --query=look=off --theater]` | the look of every shot, drawn with the cinematic renderer and measured (`pilot.lookProbe`, `src/cinema/cineLook.js`): too dark or washed out, crushed blacks, one colour temperature only, too few hues, a face in shadow, a subject that merges with its background, a rim with no source behind it, a subject burnt white, no depth of field in a close shot (`cinematic-look`); `--theater` measures the picture a Theater bundle plays; `--query=look=off` draws the film without its looks, which must not come out clean |
 | `measure-look.mjs <image or video> [--t= --crop= --rect=name:x,y,w,h --rects=file.json --judge]` | the same measurements on any picture: a reference frame, a rendered still, a frame of a finished film; `--judge` holds it to the look check's limits |
-| `scout-camera.mjs <page> <candidates.json> <outDir>` | candidate cameras (`{ t, pos, look, fov, rel }`) measured for what blocks the lens, with a still of each: place cameras from what they see (`pilot.viewFrom`) |
-| `review-video.mjs <page> <outDir> [--seg= --fps= --only= --audio=]` | the film as the viewer sees it, in segments of mp4 with stills every 0.5 s, for a critic who watches video (`outputs/broken-blocks/CRITIC.md`) |
-| `critic-round.mjs <episodeDir> <round> [--changes=]` | a critic round with Gemini in the Antigravity CLI: four part critics on the review video, then a lead critic who writes `reviews/review-NN.md` |
-| `check-film-archery.mjs <page>` | every declared arrow shot: on the string until the release, the target seen before it, drawn to the anchor and aimed, a bow's speed, on its cue (`guides/ARCHERY.md`; `window.pilot.checkArchery`) |
 | `check-film-heights.mjs <page> [--from= --to=]` | no person, horse or mob rises or drops more than 0.3 m in one frame (a block or plant under the feet), unless thrown, flying or mounting |
-| `check-film-grips.mjs <page> [--from= --to= --step=0.1 --grip=0.16 --handle=0.16 --boxes]` | every held object (sword, spear, staff, shield, cup) clear of its holder's body: no blade turned back through the forearm or chest. It tests the prop's own vertices (a plain box every 10 cm over its faces) against limbs where they are bent, joints included, every 0.1 s; the handle below the fist is allowed 0.16 m (`--handle`), and a second fist on the same hilt is a grip (`--boxes`: the older test of bounding-box corners against unbent boxes) |
+| `check-film-grips.mjs <page> [--from= --to= --step=0.1 --grip=0.16 --handle=0.16 --boxes]` | every held object (sword, spear, staff, shield, cup) clear of its holder's body: no blade turned back through the forearm or chest. It tests the prop's own vertices (a plain box every 10 cm over its faces) against limbs where they are bent, joints included, every 0.1 s; the handle below the fist is allowed 0.16 m (`--handle`), and a second fist on the same hilt is a grip (`--boxes`: the older test of bounding-box corners against unbent boxes). **And every held thing the right way round** (general guideline 6; `src/cinema/cineHeld.js`), on every frame: `edge-backward` (carried, an axe's edge faces back up its holder's forearm, or at his chest or face), `back-first` / `flat-first` (a blow led by the back of the head or the flat), `wrong-end`, `upside-down`, `unmarked` (an axe, hoe, scythe or sabre that declares no working side: read from its shape instead), `mismarked`. `--only=facing` or `--only=through` runs one pass; `--query=held=asbuilt` loads the film with the builder's turn switched off (the fault on purpose: the check must find it) |
 | `heavy.mjs <command...>` | runs one job that loads a film page (a check, a probe, a Theater build) in a machine-wide slot (one job at a time), waiting for the slot and 3 GB of free memory, so several agents can share the machine |
 | `probe-film.mjs <page> [query] [t1,t2..] [dir]` | stills at given times, and how long each takes |
+| `scout-camera.mjs <page> <candidates.json> <outDir>` | candidate cameras (`{ t, pos, look, fov, rel }`) measured for what blocks the lens, with a still of each: place cameras from what they see (`pilot.viewFrom`) |
 | `acting-strip.mjs <study.mjs> [names] [--out=]` | every frame of a body performance as a sheet, **without a browser**: box figures on the real rig holding the game's item sprites, drawn by a software rasteriser through the study's cameras (`guides/BODY_ACTING.md` §5; example study `guides/tests/BODY_ACTING/study.mjs`, which also checks held things and weapons under the ground at every frame) |
 | `face-sheet.mjs <cast module.js> <out.png> [--who= --views= --emotions= --strip=]` | a figure's head, close, in every emotion and from the angles a film shoots it (front, three-quarter, low, grazing), or 16 frames through one change of expression; loads the cast only, in seconds (`guides/FACIAL_ACTING.md` section 2; page `face-sheet.html`) |
+| `film-pose-study.mjs` | pose studies of two fighters (side/top views) plus automated telemetry (head-lock angle, leg spread, overlap, sightline occluders) |
 | `eval-film.mjs <page> <file.js> [query]` | run a script in the page (pilot ready) and print what it returns; images it returns are saved |
 | `film-keyframes.mjs`, `film-comic.mjs` | key frames; the whole film as a comic and animatic |
 | `film-set-map.mjs <page> --x= --z=` | a map of a set's blocks, to stage round them |
-| `film-pose-study.mjs` | pose studies of two fighters (side/top views) plus automated telemetry (head-lock angle, leg spread, overlap, sightline occluders) |
+| `ground-map.mjs <page> <x0> <z0> <x1> <z1> [scene]` | the ground height over a rectangle as a text map (one character a block), to place a walk where people can stand |
+| `review-video.mjs <page> <outDir> [--seg= --fps= --only= --audio=]` | the film as the viewer sees it, in segments of mp4 with stills every 0.5 s, for a critic who watches video (`outputs/broken-blocks/CRITIC.md`) |
+| `critic-round.mjs <episodeDir> <round> [--changes=]` | a critic round with Gemini in the Antigravity CLI: four part critics on the review video, then a lead critic who writes `reviews/review-NN.md` |
 | `build-theater.mjs <page> --out=<dir>` | packages any film (or `--from/--to` clip) into a self-contained real-time Interactive Theater Mode web movie in seconds (`watch-theater.cmd`, streaming `soundtrack.mp3`, HTML subtitles, chapter scrub bar, pause-to-orbit 3D cam) |
+| `build-theater-clips.mjs <page> --out=<dir> [--audio=<wav>]` | a film as Theater Mode clips of 30-60 s in story order, cut on shot boundaries and never inside a spoken line, each building only what it shows: the standard way to review a film (`guides/THEATER_MODE.md`, "A film as clips") |
 | `check-theater.mjs <bundleDir>` | a built Theater Mode bundle as a viewer meets it: every file that fails to load (a missing texture pack turns blocks into flat colours), seconds to the first playable frame, frame cost |
+| `check-theater-draws.mjs <page \| bundleDir>` | what every shot costs to draw in Theater Mode, counted at the WebGL calls: draw calls, uniform uploads and program switches a frame, the figures in the shot and the most draws one of them takes; names every shot over the budget (700 draws a frame, 60 a figure: `DRAW_BUDGET` in `src/cinema/cineCompact.js`); `clean` before a bundle goes to review |
+| `theater-both-ways.mjs <page \| bundleDir> <outDir>` | a film page or a bundle drawn both ways in ONE page load, its figures' own pieces and compact (`cineCompact.js`), turn about: ms a frame with the GPU waited for, draw calls, the slowest shots by pass, frames compared pixel by pixel with enlarged crops, paused frames, a screenshot of every shot, and every shot played by the Theater both ways (frames drawn a second) |
+| `theater-passes.mjs <page \| bundleDir> <out.txt> --shots=…` | what the shadow map, the lit air, the lens's blurs, bloom and the figures each cost inside a playing Cinema frame: the same frames with one pass left out, turn about |
+| `theater-motion.mjs <page \| bundleDir> <outDir> [--from= --to= --control]` | compact figures checked in motion: every frame drawn as the Theater plays it, a run with the figures' own pieces and the same run compact, compared frame by frame; a frame far from its shot's usual difference (a piece missing or popping for a frame) is written out as a picture; `--control` draws the own pieces twice, to tell a film's own frame-to-frame state from compact's |
+| `theater-switch.mjs <page \| bundleDir> <out.md> --a=<js> --b=<js>` | any run-time switch measured both ways in ONE page load: posing ms, frame ms, every shot played, and the middle frame of each shot both ways pixel by pixel (the fast layers watch: `window.pilot.watch`) |
 | `export-soundtrack.mjs <page> <out.wav>` | the film's soundtrack rendered once, only when the user asks for sound in Theater Mode (then `build-theater.mjs --audio`) |
 | `export-soundtrack-fast.mjs <page> <out.wav> [--seg=30] [--pages=2]` | the same mix in 30 s segments, each with only its own cues connected: minutes instead of hours for a long film (`SOUND_EFFECTS.md`, "Mixing a long soundtrack fast") |
 | `split-voice.mjs <audioDir> <id> <newId>=<text> ...` | cut a voiced line into one clip per sentence at its pauses, with manifest entries (`--dry` first) |
@@ -160,9 +432,13 @@ film page through Vite and headless Edge; run long checks and renders detached (
 
 | Film | Page | Code |
 | --- | --- | --- |
+| *The Age of Broken Blocks*, episode 1: *Ashes of the Oath* | `broken-blocks-gemini4.html` (an earlier version: `broken-blocks-1.html`, `src/cinema/brokenFilm.js`) | `src/cinema/brokenFilmGemini4.js`, `brokenCastGemini4.js`; story `src/cinema/BROKEN_BLOCKS_STORY.md`; its Theater clips in `outputs/broken-blocks/episode 1 - Ashes of the Oath/theater_mode_clips/` |
+| *The Age of Broken Blocks*, episode 2: *The First Hegemon* | `broken-blocks-2.html` | `src/cinema/brokenFilmEp2.js`, `brokenCastEp2.js` |
+| *The Age of Broken Blocks*, episode 3: *Cracks in the Gold* | `broken-blocks-3.html` | `src/cinema/brokenFilmEp3.js`, `brokenCastEp3.js` |
 | *The Warring States, episode 1: The Beacon Fires* (烽火戏诸侯) | `warring-states-1.html` | `src/cinema/warFilm.js`, `warStory.js`, `warCast.js`, `warSets.js`; story `src/cinema/WARRING_STATES_STORY.md` |
 | *Room 309: The Iron Door* | `iron-door.html` | `src/cinema/ironFilm.js`, `ironStory.js`, `ironCast.js`, `ironSets.js`, `ironFight.js` |
 | the test reel of the cinematic renderer | `test-reel.html` | `src/cinema/reelFilm.js` |
 
-Output goes to `outputs/<theme>/<film>` (`scripts/outputDirs.mjs`); nothing under `outputs/` is committed.
-References studied for craft (never copied) are in `outputs/references/`.
+The episodes of *The Age of Broken Blocks* stay as they are until the skills are finished; a skill is adopted in an
+episode only after asking the user. Output goes to `outputs/<theme>/<film>` (`scripts/outputDirs.mjs`); nothing under
+`outputs/` is committed. References studied for craft (never copied) are in `outputs/references/`.

@@ -41,7 +41,7 @@ and is added to the guide in the user's words.
 **Effort and model.** Builders and critics are started at the effort the user set for this work: `xhigh`
 (2026-11-25). **A critic is started on Opus 5.5 at `xhigh`** (the user, 2026-11-26, about 21:30: "use Opus 5.5 xhigh
 for critic. This is for future critic work. Already started critic can stay as it is"); a builder runs on the lead's
-own model. An agent's effort and model are fixed when it starts. When the user changes it, agents already running are stopped at a safe point
+own model. An agent's effort and model are fixed when it starts. **Since 2026-11-27, 14:45, every agent (builders, critics, takeovers) runs on Opus 5.5 at `xhigh`** (the user: "switch all work to use Opus 5.5 xHigh", after the Fable 5.2 usage limit stopped two builders mid-task; it resets 2026-11-30, 2pm New York time). Before that, Since 2026-11-27, 13:10 (the user: "switch all the tasks not related to sword fight (and its related body actiong and camera shot changes) to use Opus 5.5 xhigh. Also keep good records on the progress so that if usage limit for Fable ran out, Opus can take over the work and continue work on sword fight"): only the sword-fight work and the body-acting and camera acts that show its basics stay on the lead's model; every other builder is started on Opus 5.5 at `xhigh`; a running agent on the wrong model writes a "HANDED OVER" section at the top of its delivery and is replaced; every running agent keeps an "If I stop now" section there; the lead keeps "TAKE-OVER RECORD" at the top of `SKILL_ROADMAP.md` current. When the user changes it, agents already running are stopped at a safe point
 and replaced by new ones that take over from the files, so a round's state must always be recoverable from disk: the
 guide, the tools, the tests, and the round's evidence folder with its delivery note.
 
@@ -64,6 +64,14 @@ node film/scripts/heavy.mjs node film/scripts/build-theater.mjs skilltest-<name>
   existing work).
 - A test of one skill uses the other skills at their best (section 7). A blow filmed by a dead camera in flat light
   cannot be compared with the reference, and proves nothing about the blow.
+- **Every held thing the right way round** (`film/README.md`, general guideline 6): every item put in a hand says
+  which hand (`createMinecraftSword(hand, item, { hand: 'R' })`: the builder turns an axe's edge to lead), and
+  `node film/scripts/check-film-grips.mjs skilltest-<name>.html --only=facing` must say `clean: everything held is
+  the right way round` (it reads every held thing on every frame: `edge-backward`, `back-first`, `flat-first`,
+  `wrong-end`, `upside-down`, `unmarked`, `mismarked`). The check reads where an edge faces, not the picture, so
+  before a bundle is handed over the builder still looks at one still of every figure that holds something, in each
+  hand it is held in, and says so in the delivery. An axe carried edge-backward went through a builder, a critic and
+  a fix round unseen (the user found it on 2026-11-27).
 - Where it helps, a **before and after**: the same moment without the skill, then with it. **A "before" stretch must
   say so on the picture**: its label carries `kind: 'before'` and the act that answers it `kind: 'after'`, which
   Theater Mode draws as a red "BEFORE THE FIX: a fault shown on purpose" badge and a green "AFTER THE FIX" one, and no
@@ -137,8 +145,9 @@ In `outputs/skill-tests/<name>/round-NN/DELIVERY.md`:
 5. What it knows is still short of the reference, and why.
 
 Before handing over, on the skill-test page: `check-film-motion`, `check-film-bodies`, `check-film-solids`,
-`check-film-crowdcam`, `check-film-outfits` and any check of the skill's own must say `clean` (each through
-`film/scripts/heavy.mjs`), and the Theater bundle passes `check-theater.mjs`.
+`check-film-crowdcam`, `check-film-outfits`, the facing pass of `check-film-grips` (`--only=facing`: every held thing
+the right way round) and any check of the skill's own must say `clean` (each through `film/scripts/heavy.mjs`), and
+the Theater bundle passes `check-theater.mjs`.
 
 ## 6. A round: what the critic does
 
@@ -172,6 +181,14 @@ camera) and **scenes** (a melee, a charge, magic, archery, riding), and scene sk
   bodies, a moving camera. When a foundation improves, the scene tests are rebuilt and looked at again.
 - When a builder needs something from another skill that is missing or weak, it says so in its delivery and the lead
   passes it on; it does not write a private copy.
+- **What a scene skill learns that is basic goes into the foundation, not the scene skill** (the user, 2026-11-27, on
+  the sword-fight rework: "if you find something from your learning in sword fight that is more basic/fundamental
+  that should be added to the BODY_ACTING and CAMERA_SHOTS, you should change them accordingly too"). True of any
+  body doing any action (how a swing is made with the whole body, a dodge, a kick, going down where one stands, a
+  struck body that waits for the blow): `BODY_ACTING.md` and `cineActing.js`. True of filming any fast action
+  between figures (where the lens stands for a contact, both figures sharp, how it follows and cuts): `CAMERA_SHOTS.md`
+  and `cineShots.js`. The scene skill keeps only what is its own (blades, shields, a fight's rules) and calls the
+  foundation. A study of a reference sorts its findings this way, and a rework changes the foundations first.
 - The last test of a group of skills is a **combined scene**: a short sequence that needs all of them, paired with a
   run of reference shots. It is reviewed like any skill.
 
@@ -217,5 +234,10 @@ the test beside the reference in front of the user without a note it could have 
   `cineRig.js`, `cineRender.js`, `cineCamera.js`): prefer a new module for the skill. When a shared file must change,
   make the change small and additive with defaults that leave existing films as they are, re-read the place just
   before editing (someone else may have changed it), and run that file's tests (`node scripts/test.mjs --files <file>`).
+- **A shared file is never left unparsable**, not for a minute: other builders' pages and studies import it, and a
+  page load that fails costs them their turn in the queue. Make a change of several steps in a scratch copy under
+  the round's folder, run `node --check` and the file's tests on the copy, write it over the shared file in one step,
+  and run `node --check <file>` on the shared file at once. (`cineActing.js` did not parse for five minutes on
+  2026-11-27 while four agents were working: an option was added under a name the function already used.)
 - Never the full test suite. Nothing is committed, pushed or deployed by a builder or a critic. Output goes under
   `outputs/skill-tests/<name>/`. The Theater bundles under `film/guides/tests/` are for watching and are not committed.

@@ -6,7 +6,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 const [page_, query = 'export', times = '1.2,5.1,7.6,9.6,13.4', outDir] = process.argv.slice(2);
 if (outDir) mkdirSync(outDir, { recursive: true });
-const server = await createServer({ configFile: false, root: process.cwd(), cacheDir: 'node_modules/.vite-cinema-probe', optimizeDeps: { entries: [page_], include: ['three'], noDiscovery: true }, logLevel: 'warn', server: { host: '127.0.0.1', port: 3017, hmr: false } });
+const server = await createServer({ configFile: false, root: process.cwd(), cacheDir: 'node_modules/.vite-cinema-probe', optimizeDeps: { entries: [page_], include: ['three'], noDiscovery: true }, logLevel: 'warn', server: { host: '127.0.0.1', port: 3017, hmr: false, watch: { ignored: ['**/outputs/**'] } } });
 await server.listen();
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 try {

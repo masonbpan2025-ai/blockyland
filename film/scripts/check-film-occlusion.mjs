@@ -9,7 +9,7 @@ const [page_, ...rest] = process.argv.slice(2);
 if (!page_) { console.error('usage: node film/scripts/check-film-occlusion.mjs <page.html> [--from=s] [--to=s] [--near=1.4] [--max=.2]'); process.exit(2); }
 const arg = (k, d) => rest.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const from = +arg('from', 0), to = arg('to') === undefined ? null : +arg('to'), near = +arg('near', 1.4), max = +arg('max', .2);
-const server = await createServer({ configFile: false, root: process.cwd(), cacheDir: 'node_modules/.vite-cinema-probe', optimizeDeps: { entries: [page_], include: ['three'], noDiscovery: true }, logLevel: 'warn', server: { port: 0, hmr: false } });
+const server = await createServer({ configFile: false, root: process.cwd(), cacheDir: 'node_modules/.vite-cinema-probe', optimizeDeps: { entries: [page_], include: ['three'], noDiscovery: true }, logLevel: 'warn', server: { port: 0, hmr: false, watch: { ignored: ['**/outputs/**'] } } });
 await server.listen();
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 let found = [];

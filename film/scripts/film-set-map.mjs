@@ -11,7 +11,7 @@ import path from 'node:path';
 const page_ = process.argv[2];
 const range = name => { const a = process.argv.find(a => a.startsWith(`--${name}=`)); if (!a) throw new Error(`usage: node film/scripts/film-set-map.mjs <page.html> --x=a..b --z=a..b`); return a.split('=')[1].split('..').map(Number); };
 const [x0, x1] = range('x'), [z0, z1] = range('z'), clearance = process.argv.includes('--clearance');
-const server = await createServer({ configFile: false, root: path.resolve('.'), cacheDir: 'node_modules/.vite-film-keyframes', optimizeDeps: { entries: [page_], include: ['three'], noDiscovery: true }, logLevel: 'warn', server: { host: '127.0.0.1', port: 3016, hmr: false } });
+const server = await createServer({ configFile: false, root: path.resolve('.'), cacheDir: 'node_modules/.vite-film-keyframes', optimizeDeps: { entries: [page_], include: ['three'], noDiscovery: true }, logLevel: 'warn', server: { host: '127.0.0.1', port: 3016, hmr: false, watch: { ignored: ['**/outputs/**'] } } });
 let browser;
 try {
   await server.listen();

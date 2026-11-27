@@ -354,6 +354,7 @@ export function keepHeldClear(fig, q = {}) {
 const _sideL = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, 1), new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0)));
 const _sideR = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(-1, 0, 0), new T.Vector3(0, 1, 0)));
 const _hq = new T.Quaternion(), _fq = new T.Quaternion(), _tq = new T.Quaternion(), _tiltQ = new T.Quaternion(), _te = new T.Euler();
+const _halfY = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI);
 export function carryHeld(fig, q = {}) {
   let ready = false;
   for (const [k, hand] of [['L', fig.handL], ['R', fig.handR]]) {
@@ -370,6 +371,9 @@ export function carryHeld(fig, q = {}) {
       // a shield at the side, its board facing out
       _tq.copy(_fq).multiply(_tiltQ.setFromEuler(_te.set(-(p.userData.tilt ?? (hold === 'shield' ? 0 : hold === 'level' ? .35 : .1)), 0, 0)));
       if (hold === 'shield') _tq.multiply(k === 'L' ? _sideL : _sideR);
+      // (the side carry hangs the board with its top rim, the grip's -Z, DOWN: nobody sees it on a plain board, which is the same either way up. A board
+      //  with a device on it says so, userData.device, and is carried the right way up: half a turn about its own face. film/README.md guideline 6)
+      if (hold === 'shield' && p.userData.device) _tq.multiply(_halfY);
       p.quaternion.copy(_hq.invert().multiply(_tq));
     }
   }

@@ -195,7 +195,7 @@ export function modelCrowd(scene, template, n, { segments = {}, props = [], face
   const segW = {};
   const crowd = {
     parts, faces, size: n,
-    /** list: [{ root: Matrix4 (the figure's world matrix), seg: { name: [rx, ry, rz] }, face: name, drop: Matrix4 | null, hideProps }] */
+    /** list: [{ root: Matrix4 (the figure's world matrix), seg: { name: [rx, ry, rz] }, face: name, drop: Matrix4 | null, hideProps, world: { name: Matrix4 } (opt-in: that segment's world matrix, whole) }] */
     draw(list) {
       let i = 0;
       for (const f of list) {
@@ -203,6 +203,7 @@ export function modelCrowd(scene, template, n, { segments = {}, props = [], face
         for (const k of order) {
           const r = f.seg?.[k];
           segW[k] = segW[k] ?? new T.Matrix4();
+          if (f.world?.[k]) { segW[k].copy(f.world[k]); continue; } // (opt-in: a segment's world matrix given whole, by a baked performance: cineMelee.js createBackdrop)
           segW[k].multiplyMatrices(segParent[k] ? segW[segParent[k]] : f.root, segRel[k]);
           if (r) { _q.setFromEuler(_e.set(r[0] ?? 0, r[1] ?? 0, r[2] ?? 0)); _r.makeRotationFromQuaternion(_q); segW[k].multiply(_r); }
         }

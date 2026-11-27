@@ -30,6 +30,7 @@ import { DUEL_STORY, DUEL_REVIEW_TIMES, arenaTimeline } from '../src/cinema/aren
 import { DS_LOW_VS_MAX_EDIT, DS_UNSEEN_EDIT, FFA5_DROPS_EDIT, FIVE_BOTS_EDIT, BEDWARS_FIVE_R2_EDIT, FIVE_BOTS_R2_EDIT } from '../src/cinema/arenaSeriesEdits.js';
 import { REPLICATION_STORY, REPLICATION_REVIEW_TIMES } from '../src/cinema/replicationEdit.js';
 import { REEL_STORY, REEL_REVIEW_TIMES } from '../src/cinema/reelStory.js';
+import { ARCHERY_PIGLIN_STORY, ARCHERY_PIGLIN_REVIEW_TIMES } from '../src/cinema/skillTests/archeryPiglinStory.js';
 import { IRON_STORY, IRON_REVIEW_TIMES } from '../src/cinema/ironStory.js';
 import { WAR_STORY, WAR_REVIEW_TIMES } from '../src/cinema/warStory.js';
 import { BROKEN_STORY, BROKEN_REVIEW_TIMES } from '../src/cinema/brokenStory.js';
@@ -51,6 +52,7 @@ function seriesFilm(edit, page) {
 const FILMS = {
   'test-reel': { story: REEL_STORY, page: 'test-reel.html', review: REEL_REVIEW_TIMES, out: 'outputs/test-reel' },
   // skill tests (film/guides/tests/<SKILL>): short films that exercise one skill; the finished mp4 is copied there
+  'skilltest-archery-piglin': { story: ARCHERY_PIGLIN_STORY, page: 'skilltest-archery-piglin.html', review: ARCHERY_PIGLIN_REVIEW_TIMES, out: 'outputs/skilltest-archery-piglin' },
   'iron-door': { story: IRON_STORY, page: 'iron-door.html', review: IRON_REVIEW_TIMES, out: 'outputs/iron-door' },
   'warring-states-1': { story: WAR_STORY, page: 'warring-states-1.html', review: WAR_REVIEW_TIMES, out: 'outputs/warring-states-1' },
   'broken-blocks-gemini4': { story: BROKEN_STORY_G4, page: 'broken-blocks-gemini4.html', review: [60, 240, 445, 506, 520, 531], out: 'outputs/broken-blocks/broken-blocks-gemini4' },

@@ -13,7 +13,7 @@ const [page_, ...rest] = process.argv.slice(2);
 if (!page_) { console.error('usage: node film/scripts/check-film-framing.mjs <page.html> [--from=s] [--to=s] [--top=.89]'); process.exit(2); }
 const arg = (k, d) => rest.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const from = +arg('from', 0), to = arg('to') === undefined ? Infinity : +arg('to'), topEdge = +arg('top', .89); // the letterbox bar: 38 px of 720
-const server = await createServer({ configFile: false, root: process.cwd(), cacheDir: 'node_modules/.vite-cinema-probe', optimizeDeps: { entries: [page_], include: ['three'], noDiscovery: true }, logLevel: 'warn', server: { port: 0, hmr: false } });
+const server = await createServer({ configFile: false, root: process.cwd(), cacheDir: 'node_modules/.vite-cinema-probe', optimizeDeps: { entries: [page_], include: ['three'], noDiscovery: true }, logLevel: 'warn', server: { port: 0, hmr: false, watch: { ignored: ['**/outputs/**'] } } });
 await server.listen();
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 let found = [];

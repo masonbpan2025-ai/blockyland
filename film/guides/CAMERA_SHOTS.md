@@ -25,6 +25,28 @@ the sound that lands with each blow is `SOUND_EFFECTS.md`, lens optics are `CINE
 rules (guards, 180° line, nothing in the lens) are `src/cinema/CINEMA_GUIDELINES.md` §5. Where they give numbers for
 the same thing, this guide's numbers are the ones the check measures.
 
+## The user's instruction of 2026-11-27: what a sword fight teaches the camera
+
+The user rejected how swords were used in a melee test, named two reference fights (`outputs/references/herobrine-revenge`
+1:55-2:20, HR, a group fight; `outputs/references/herobrine-vs-steve` 1:00-1:15, HS, a duel), and added: **"if you
+find something from your learning in sword fight that is more basic/fundamental that should be added to the
+BODY_ACTING and CAMERA_SHOTS, you should change them accordingly too"**. A critic read both at 30 fps
+(`outputs/skill-tests/sword-fight/round-03/critic/REFERENCE-STUDY.md`, sections 1.9, 2.7 and 6.3). What is true of
+filming any fast action between two figures is here; one builder, no critic.
+
+**Which numbers come from where.** This guide's numbers were measured on *The Ultimate Pillager Invasion* trailer (PI).
+The two fights differ from it in four places, and both stand, each for its own case:
+
+| | PI (this guide until now) | HR / HS | Which applies |
+| --- | --- | --- | --- |
+| Shot length in a fight | "Battle: 1.5-2.5 s average"; "shorter than 0.4 s reads as a glitch" (section 3) | **0.3-0.8 s** (8-25 frames) inside the fighting, about 32 shots in 25 s and 22 in 15 s; 8-11 frames is common and does not read as a glitch, because each shot holds ONE action; one wide of 64 frames first | the battle row for a battle seen whole; `FIGHT_PACE` for **a sword fight seen close** (one pair, blow by blow): 2 to 5 times faster |
+| Hit-stop | a parry 1 frame, a landed blow 2-3, a heavy one 3-4 (section 4) | **none** on any of 29 contacts of steel on steel (a single held frame could hide in the smears: the critic saw none); the blow that decides is in **slow motion, about 15 frames at 1/4 to 1/6** (HS 1:10.067-.567) | `impactTier` as it was for the older films; `fightTier` for a sword fight: no stop on steel, a board or a dodge; `finisher: true` asks for slow motion |
+| Slow motion | 53 frames at 1/18 to 1/12, never back to speed in the shot (the archer's, section 17) | 15 frames at 1/4 to 1/6, then on at full speed | section 17's for an arrow; `finisherSlowMo` for a blow |
+| A whip between two subjects | 11 frames (section 13) | **5 frames** (HR 2:05.800-.967) to 8 (2:10.000-.233, riding an axe's swing) | `whipIn`'s 11 for the trailer's cut; `fightWhip` (6) between two fights |
+
+And what they agree on: no shot is still; low angles; a face close-up on a bind or a held anticipation; Dutch tilts of
+15-20 degrees on a knockdown and a leap; speed is drawn as a solid smear of the moving thing for 3-7 frames.
+
 ## Known limits (2026-11-26: read before using the skill)
 
 The skill had one review against the reference (round 01: not yet, 6 majors) and one fix round, which no critic
@@ -47,8 +69,11 @@ by what a viewer sees first; the fix round's own account is `outputs/skill-tests
     and reads dark, the string hand is hidden, and the target stands waiting until it is struck.
 - **Slow motion** (`slowMo`, `timeRamp`): everything in the scene is posed with the scene's time. Baked cloth and
   debris do not slow, a blink inside it lasts 15 times as long (keep blinks out), and sound is by cue times only.
-- **A whip-pan in Theater Mode** needs `smear: smearOf(cam)` on its shot and shows as 5 ghosts on its fastest frames,
-  not a blur. The test's whip rests on the face for 4-5 frames and crosses in 4; the reference's smears from its
+- **A whip-pan in Theater Mode** needs a smear on its shot and shows as 5 ghosts on its fastest frames, not a blur.
+  **Give the shot `smear: whipSmear(cam)`, not a bare `smearOf(cam)`** (2026-11-27): a bare one answers on EVERY
+  fast frame of the shot, and a kick of the lens on a blow, or a lens that goes with a struck man, was drawn as five
+  ghosts on the contact frame itself (sword-fight round 02). `whipSmear` keeps to the whip's own frames (section 13).
+  `smearOf` itself is unchanged, so films that carry it bare are drawn as before. The test's whip rests on the face for 4-5 frames and crosses in 4; the reference's smears from its
   second frame.
 - **One shot through a blow** (`blowOrbit` with `side`): after the strike the view is from over the attacker's head and
   is only as good as the ground and light under it (in the test, a dark head over dark ground with the defender half
@@ -58,6 +83,16 @@ by what a viewer sees first; the fix round's own account is `outputs/skill-tests
   the frame's height, not the reference's 105%.
 - **The flash montage** in the test: the second flash opens on gauntlets over a face (clear from its third frame), and
   the sizes run wide, medium, close, medium-close where the reference runs wide, close, medium, close.
+- **Round 2026-11-27's additions** (`FIGHT_PACE`, `fightTier`, `finisherSlowMo`, `fightWhip`, `whipSmear`,
+  `twoSharp`) have been used in one film, the sword-fight test, and read by nobody but their builder.
+  **Where this skill's own test shows them (round 03, 2026-11-27; no critic has read it):** the fight act, 28.6-42.3 s of
+  `skilltest-camera-shots` (`src/cinema/skillTests/cameraShotsFight.js`; `tests/skillTestBasics.test.js`), each beside the
+  older way under a BEFORE badge: a three-quarter two-shot with the look's own lens, then under `twoSharp` (28.6-30.8 s); a
+  `fightWhip` smeared by `whipSmear` (30.8-32.1 s); one exchange at the battle pace with a 2-frame stop on every contact,
+  then at `FIGHT_PACE` with `fightTier` and one `finisherSlowMo` (32.1-38.6 s); a blade laid across a board from the side,
+  over the sword shoulder, and from the side it points to (38.6-42.3 s). Not built: a
+  `twoShot` helper (the test writes its two-shots by hand), a whip that rides a weapon's swing, and a check that a
+  fight's exchanges are in two-shots with both faces within 60 degrees of the lens.
 - **Not tools yet**: a run at the lens (`travelCam` with numbers found by trial for this film), a crowd shot, an
   aerial, a night. Round 01's ten minor findings on the test's other shots (CS-07 to CS-16 in
   `outputs/skill-tests/camera-shots/round-01/critic/REVIEW.md`) were not touched.
@@ -137,11 +172,37 @@ held through an exchange, crossed only on a whip-pan or a cut to a neutral shot 
 | Establishing a place | 3-4.5 s, slowly moving |
 | **Battle (any window with blows in it)** | **1.5-2.5 s average, none over 2.5 s** |
 | A burst round the heaviest blow | 0.4-1.2 s, three or four shots |
+| **A sword fight seen close** (one pair, blow by blow; 2026-11-27, HR and HS) | **0.3-0.8 s a shot, ONE action a shot, 8 frames the least; one wide of 1.5-2.5 s to place everyone; a hold over 1.5 s only for an entrance, the slow motion on the blow that decides and the man on the ground** (`FIGHT_PACE`) |
 | A breather inside a battle (a face, the wide of the whole field) | up to 3.5 s, declared as a hold, at most one per 10 s |
 | **A trailer, a montage, a cold open, any scene cut like the reference** (section 13) | **median 1.2 s** (0.8-1.4); action 0.5-1.2 s; holds of 2.4-3.8 s at most a quarter of the shots; nothing over 4 s; a flash montage of 9-frame shots |
 
 - **Shorter than 0.4 s** reads as a glitch, not a cut, except the white flash cuts of a cold open and a flash montage:
-  three or more shots of exactly 9 frames at 30 fps in a row, one action each (section 13).
+  three or more shots of exactly 9 frames at 30 fps in a row, one action each (section 13). **And except in a sword
+  fight seen close**, where a shot of 8-11 frames that holds one whole action (a parry, a dodge, a cut and its
+  contact) is the pace: `paceOf(shots, { pace: FIGHT_PACE })` asks for a median of 0.3-0.8 s and refuses a shot under
+  8 frames. Run it on the shots that have fighting in them, not on the faces before and the man on the ground after.
+- **Where the lens stands in a fight** (2026-11-27). The exchanges are in a **two-shot at knee height, in profile or
+  three-quarter, both fighters whole and both faces within 60 degrees of the lens** (HR 2:06.267-2:09.900: a run of
+  ten blows in two-shots). The shot **past the attacker's shoulder at the struck man's face is for the blow that
+  decides** (HS 1:09.333, HR 2:03.200), not for every blow: over a shoulder the attacker is a back. A **close face** is
+  for a bind or a held anticipation (HR 2:05.400, 2:11.133). Both figures of a two-shot must be sharp: `twoSharp`
+  (section 15).
+  **A blade laid ACROSS a board or a body lies across the line between the two, and at a metre apart almost no lens
+  sees it** (the sword test, 2026-11-27: of three such blows none was plain in its first two builds, and 14 lenses
+  were then drawn on the film page for the two on a board). A side two-shot sees that blade end-on, and the nearer man's own sword
+  and leg are in front of it; past the attacker's SWORD shoulder his back and arm are in front of it; from above his
+  head is over it, unless the blade is low (a sweep on a lowered board IS seen from a high lens over the board). The
+  one lens that sees it stands **on the side the blade points to, behind the attacker and 30-50 degrees off the line**,
+  which for a left-hander, or for a right-hander who passes on the lens's side, is the far side of the fight: it jumps
+  the line and has the other background. So: **a blow that must be SEEN is a LONG cut**, whose blade is broadside to a
+  side two-shot on the paused frame (the sword test's last cut was restaged as one), and a blade laid across is for a
+  blow whose bearer and board carry the picture. Say in the delivery which blows cannot be seen rather than call them
+  shown.
+  **Draw a lens on the film's own figures before it is built, and look at EVERY frame of its shot** (the sword test's
+  `window.pilot.tryLens` and its round's `tools/lens-probe.mjs`: one page load, a still for every lens and time of a
+  plan). Twice in that test a lens that was right on the contact frame cut off a head elsewhere in its shot (the
+  winner's for 1.3 s, the attacker's and his raised sword through the wind-up), and lenses tried only on the study's
+  box figures filmed a huddle.
 - A battle that is only wides is a documentary; one that is only close-ups loses where everyone is. Alternate: a wide
   of the field (2-2.5 s), two or three medium or close shots of one duel (1.5-2 s each), back to a wide.
 - **Cut on action**: on the contact frame of a blow or one or two frames before it, at the top of a swing, mid-stride,
@@ -164,6 +225,17 @@ Three layers land on the same frame. The bodies stop; the camera does not.
 | heavy: launch, shatter, finisher (weight 3+) | **3-4 frames** (`stop` 3/24 s) | 0.22 | 0.03 rad | 5-8% |
 | the hero's blows given or taken | as above | ×1.25 | as above | +1% |
 | ram on a gate, explosion, a giant's stamp (`felt`) | none or 3 frames | 0.22-0.45 | 0.03 | 5-8% |
+
+**In a sword fight** (2026-11-27) the table changes in two rows, and `fightTier` is the table with them changed. Pass it
+to both calls: `hitStop(impacts, { tier: fightTier })`, `impactCam(cam, impacts, { tier: fightTier })`.
+
+| Blow | `impactTier` (the table above) | `fightTier` |
+| --- | --- | --- |
+| met by a blade, a haft, a board or the air (`res: 'parry' | 'block' | 'bind' | 'dodge' | 'miss'`, or `on: 'blade' | 'board' | 'air'`), whatever its weight | 1 frame on a parry, 3 on a heavy blow | **no stop**: the references show sparks, a smear and a flash on a contact of steel, never a frozen frame. Shake and punch-in stay |
+| the blow that decides (`finisher: true`) | 3-4 frames | **no stop; slow motion**: `{ slow: { rate: 1/5, frames: 15 } }`. `finisherSlowMo(impacts)` is the scene's clock for it (a `timeRamp`: from the frame after the contact, 15 film frames at a fifth, back to speed over 3; the film is 0.45 s longer). Pose the scene with `warp(t)`, put a cut or a sound for a scene event at `warp.film(event)` |
+| a blow that lands on a body and is not the finisher | 2-3 frames | as `impactTier` (in the two fights no blade in a body is frozen either; the sword-fight test gives its bash and its kick `stop: 0`) |
+
+`impactTier` itself is unchanged: the older films' parries keep their frame.
 
 These are `impactTier` in `cineCamera.js`; give an impact `stop`, `shake` or `punch` to override one.
 
@@ -575,6 +647,20 @@ height a second; a hold on faces pushes in 8-9% a second; a line-up is passed at
   matter: no blink and no change of expression in the frames round a cut (`FACIAL_ACTING.md`; give the face script the
   cut list).
 
+### A whip between two fights, and the smear of a whip (2026-11-27)
+
+- **`fightWhip(cam, { at, from, pan })`** is `whipIn` at 6 frames (`FIGHT_WHIP`): the two fights go from one pair to
+  the next in 5 frames after a held parry (HR 2:05.800-.967) and in 8 riding an axe's swing (2:10.000-.233), against the
+  trailer's 11. (A whip that rides a weapon, panning the way it travels at its speed, is not built.)
+- **`whipSmear(cam, { from, to, pad = 1 })`** is the shot's `smear` for a whip: `smearOf` held to the whip's own
+  frames. `whipIn` and `fightWhip` mark those frames on the camera they return (`cam.whip`), `impactCam` and
+  `twoSharp` pass the mark on, and `whipSmear(cam)` reads it; a camera wrapped by anything else (`pushIn`, a function of
+  your own) loses it, and `whipSmear` then throws until it is told the window: `whipSmear(cam, { from: at, to: at + 7 /
+  30 })`. **The safe behaviour could not be made `smearOf`'s default**: `smearOf(cam)` is carried bare by the camera
+  test film, and limiting it to a window would change that film's picture (its travelling shot is smeared on purpose).
+  So the rule is: `smearOf` for a shot whose every fast frame should be smeared; `whipSmear` for a shot that also has
+  a blow, a kick of the lens or a struck man in it.
+
 ## 14. Travelling, a run at the lens, one shot through a blow
 
 - **Beside a charge**: `travelCam(route, { side, dist: 7.6, height: .5, ground, ahead: -1.5, gain: .5 })`. The lens is
@@ -806,3 +892,38 @@ archer's end of the line loses him from the frame half-way (go to the target's e
 to a white bar under a look's bloom (0.22); `solveBow`'s bow hand at 0.68 m folds a long arm 94°; a string drawn to the
 middle of the string hand, which sits by the chin, ends 6 cm inside the head (`check-film-bodies`): it is drawn to the
 fingers, 9 cm ahead along the arrow, and the arrow's tail is there too.
+
+## 18. Both sharp: a lens for two (2026-11-27)
+
+A look's own lens (`cineLook.js`) is focused on ONE subject and opens until the background is soft, by the shot's size.
+In a two-shot seen three-quarter one face is a metre nearer than the other: focused on one, the other is soft; focused
+half-way, "the sword between them is sharp and both men are soft" (sword-fight round 01). A look has no setting for
+two subjects, and a shot that carries a lens of its own is left alone by it, so:
+
+```js
+import { twoSharp } from './cineCamera.js';
+cam: twoSharp(myTwoShot, balin, raider)          // figures (their heads), points, or t => Vector3
+```
+
+`twoSharp(cam, a, b, { soft = .7, min = 2, max = 22 })` focuses where the two are equally out of focus (1 / distance =
+the mean of 1 / their depths: 2.1 m for faces at 1.5 and 3.5 m, not the half-way 2.5) and stops down until neither is
+blurred by more than `soft` pixels of radius at 1080 lines, by the renderer's own lens (a 24 mm sensor height, an
+aperture of focal / fstop: `cineLens.js`). That pair asks for f/6.6 (round 01 found f/3.6 soft and f/7 sharp by eye);
+two faces at 4 and 5 m for f/2. The background is as soft as that f-stop leaves it: a profile two-shot, where both are
+at one depth, keeps the softest background. Use it for every exchange of a fight and for any dialogue two-shot.
+
+## 19. A sword fight seen close: the calls (2026-11-27)
+
+| Call | What it is |
+| --- | --- |
+| `FIGHT_PACE`, `paceOf(shots, { pace: FIGHT_PACE })` | median 0.3-0.8 s, 8 frames the least, a quarter of the shots at most held 1.5 s or more, nothing over 2.5 s |
+| `fightTier(i)` | `impactTier` with no stop on steel, a board or a dodge, and slow motion for `finisher: true` |
+| `finisherSlowMo(impacts, { fps, after = 1, out = 3 })` | the scene's clock for the finisher (a `timeRamp`), or `null` |
+| `fightWhip(cam, o)`, `FIGHT_WHIP` | `whipIn` at 6 frames |
+| `whipSmear(cam, { from, to, pad })`, `smearOf(cam, { from, to })` | a whip's smear on the whip's own frames |
+| `twoSharp(cam, a, b, { soft })` | both figures of a two-shot sharp |
+
+The sword-fight test (`src/cinema/skillTests/swordFightMoves.js`) uses all but the whip: 17 shots with fighting in
+them at a median of 0.60 s; no hit-stop anywhere (0 stops); 15 frames of slow motion on the one blade that reaches a
+body, in a two-shot with both whole; the over-the-shoulder shot three times (a bind's face, the cut across the board,
+the cut that decides), two-shots for the rest.

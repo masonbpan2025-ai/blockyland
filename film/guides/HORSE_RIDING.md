@@ -353,6 +353,11 @@ const off = R.getOff(horse, rider, path, { at, groundAt });            // from `
   saddle, wide enough to hold his head while he still sits a big horse (the picture's top 0.8 m over it) and while he
   hangs from its saddle (his hands at its top). Look at the frames on the page's own figures: the box figures' strips let
   a head out of the picture twice.
+- **Coats near the lens** (the lead, 2026-11-27, on the third build: "the black-coated horses are flat black shapes with no eye,
+  no joint and no saddle to be read"). On its shaded side a black, dark-brown or brown horse close to the lens is a cut-out,
+  and a rider's hands on its saddle are lost against it. A film gives the horses it films close on their shaded side a coat
+  that holds detail in shade (the game's chestnut, creamy, gray or white) and keeps black for horses in the sun or far off;
+  the coats go in the film's one table beside the sizes (the test: `HORSES.coats`). Never a light the scene does not have.
 - **The audit reads it** (`auditRide`, the rider's `userData.onoff`): `hand-in-air` (a fist 12 cm from what it holds),
   `foot-off-stirrup` (10 cm while it bears his weight), `through-horse` (hips, chest, knees, feet 4 cm in the barrel),
   `hips-jump` (25 cm in one frame). A rider walking up (`userData.afoot`) is not read as riding.

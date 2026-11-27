@@ -274,6 +274,27 @@ armour that is plainly blue by day. The paint is set where `neutral` matches the
 wins on the planes that face it. This is the look's to solve (a paler key on
 metal): no shader was written here.
 
+### After it: the figure is made compact (Theater Mode)
+
+A surfaced figure is 100-300 draw calls a frame, one for each face of each box, each with a material of its own: a
+rank of thirteen played at 12 frames a second in the Theater. **After `surfaceFigure` (and after the figure is armed,
+and `floorMaterials` if the film calls it itself), the film compacts its cast, once**:
+
+```js
+import { compactCast, compactPilot } from './cineCompact.js';
+const compacted = compactCast(cast, { rig });          // before the first frame; before cineGI.applyGI
+```
+
+The figure's body, limbs, armour, hair and what it holds are then one skinned mesh with one atlas of the same pixels
+and one material for each kind of surface (`KINDS`: a figure has six to ten), 12-55 draws. The order matters:
+**surface first, compact last.** The atlas is made from the materials as they are at the call, so paint, floors
+(`surfaceFigure`'s, `floorMaterials`), softened metals and cut edges must all be there already; a face repainted or a
+material changed afterwards takes that piece back out of the compact mesh (it is drawn by its own mesh again, and the
+console says which). `skyOn` and the layers' depth steps are carried. The checks of this guide
+(`check-film-surface.mjs`, `auditFigure`) read the figure's own pieces, which stay in the scene, and their pages are
+not Theater pages: they measure what they always measured. `film/guides/THEATER_MODE.md`, "Keeping the frame rate",
+has what it does, the budget and how to measure.
+
 ## 5. Trims that glow
 
 `glowTrim(parent, size, at, colour = GLOW, { strength: 1.3 })`: an unlit box brighter than white, which the renderer's
