@@ -2,7 +2,7 @@
 
 Practical guide for composing crisp, theatrical combat foley and sound effects in `src/cinema/epicSound.js` and film soundtracks so battles feel intense and grounded—never thin, static, or like a video game.
 
-Read alongside [`WAR_ANIMATION.md`](WAR_ANIMATION.md), [`FIGHT_SCENES.md`](FIGHT_SCENES.md), and `outputs/broken-blocks/GUIDELINE.md` §8.
+Read alongside [`FIGHT_SCENES.md`](FIGHT_SCENES.md), and `outputs/broken-blocks/GUIDELINE.md` §8.
 
 ---
 

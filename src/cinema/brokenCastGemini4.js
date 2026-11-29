@@ -4,6 +4,8 @@
 // by outputs/broken-blocks/common/cast_designs/.
 import * as T from 'three';
 import { makeFigure, part, glowBox, paintedFace, hash } from './ironFigure.js';
+import { boxMaterials } from './ironFigure.js';
+import { mosaic } from './cineFigureSurface.js'; // (build-critic round 02: Florin's nightshirt, CHARACTER_SURFACE.md)
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const shade = (c, k) => {
@@ -121,7 +123,9 @@ const compose = (...fns) => g => {
  * two separate thinner brows instead of the unibrow, no villager brow ridge, and closed lips when not speaking.
  * Piglins, raiders and others with their own faceFn or nose: false are unchanged. Default off: episode 1 is unchanged.
  */
-export const FACE_STYLE = { human: false };
+// shortNose: the short nose bridge alone, the rest of the face as designed (episode 1: the user, 2026-11-28, "citadel
+// guard shouldn't have this big nose", then "All humans: short nose only"). Default off.
+export const FACE_STYLE = { human: false, shortNose: false };
 export function villagerFace(look) {
   const { skin, iris = '#2e8a3a', brow = '#2a1c14', sclera = '#ebe6de' } = look;
   return (g, e) => {
@@ -264,6 +268,9 @@ function piglinFace(look) {
 
 // ------------------------------------------------------------------ shared figure builder
 function person(o) {
+  // hair like Steve's (CHARACTER_DESIGN.md, "Hair"): a head given hair has it on its top, back and sides (the head's faces
+  // below) and a fringe across the top of the face, unless the figure paints its own
+  if (o.hair && !o.face?.hair) o = { ...o, face: { ...o.face, hair: [o.hair, 2] } };
   const skin = o.skin ?? SKIN.villager;
   const robe = o.robe;
   const [hw, hh, hd] = o.head ?? [.5, .625, .5];
@@ -341,9 +348,10 @@ function person(o) {
       if (o.nose !== false) {
         let [nw, nh, nd] = o.nose ?? [.125, .27, .125];
         // human faces: a short nose bridge between the eyes and the mouth, not the villager's long box
-        if (FACE_STYLE.human) [nw, nh, nd] = [Math.min(nw, .1), Math.min(nh, .1), Math.min(nd, .05)];
+        const shortNose = FACE_STYLE.human || FACE_STYLE.shortNose;
+        if (shortNose) [nw, nh, nd] = [Math.min(nw, .1), Math.min(nh, .1), Math.min(nd, .05)];
         const nc = o.noseC ?? shade(skin, .94);
-        f.props.nose = part(f.head, [nw, nh, nd], [0, FACE_STYLE.human ? hh * .36 : hh * .55 - nh / 2, -hd / 2 - nd / 2], {
+        f.props.nose = part(f.head, [nw, nh, nd], [0, shortNose ? hh * .36 : hh * .55 - nh / 2, -hd / 2 - nd / 2], {
           all: pixels(nc, 2, 4, .1, 10),
           front: compose(pixels(nc, 2, 4, .1, 11), o.wart && (g => g.r(.5, .55, .5, .2, '#4e8a34'))),
           bottom: shade(nc, .6),
@@ -373,9 +381,30 @@ function person(o) {
 }
 
 // ------------------------------------------------------------------ costume pieces
+// ------------------------------------------------------------------ what the shoulders wear, under the head
+// (film/README.md, general guideline 8; the user, 2026-11-27: "You should never have a scarf like this because when
+// people turn the head the scarf looks like something stuck in the neck and penetrate throught the head"). A block
+// figure has no neck: its head is a box on a pivot 1 cm above the shoulder line, and its corners sweep a circle as it
+// turns. Nothing fixed to the chest rises past the shoulder line into that space: a collar, a fur, an ermine or a cowl
+// is a mantle whose top is 4 cm under the line (a nod of the faces' range takes the chin 4 cm down at the mantle's
+// front), a cape hangs from 3.5 cm under it, and what stands up beside the head (a quiver's arrows) stands outside the
+// circle. cineBodies.js neckClashes() sweeps a head through its turns and nods and names anything it passes through.
+/** The height of the shoulders' top on a figure's chest (the chest bone is at the waist). */
+const shoulderLine = f => { const To = f.spec.torso; return To.size[1] * (1 - (To.waist ?? .35)); };
+/** A collar, a fur, an ermine or a cowl: a mantle on the shoulders, its top 4 cm under the shoulder line, a little
+ *  wider than the torso and standing 6 cm proud of its front and back. Returns where it is, for what sits on it. */
+function mantle(f, paint, { w, h = .14, d } = {}) {
+  const [tw, , td] = f.spec.torso.size, top = shoulderLine(f) - .04, W = w ?? tw + .06, D = d ?? td + .12;
+  part(f.chest, [W, h, D], [0, top - h / 2, 0], paint);
+  return { top, bottom: top - h, front: -D / 2, w: W };
+}
+
 function cape(f, c, { w = .58, len = 1.15, ragged = true, trim = null, mark = null } = {}) {
   const g = new T.Group();
-  g.position.set(0, .7, .19);
+  // hung from 3.5 cm under the shoulder line (it was 17.5 cm above it, inside the back of the head); the hem stays where
+  // it was, so the cape is shorter by what its top came down
+  const top = shoulderLine(f) - .035; len -= .7 - top;
+  g.position.set(0, top, .19);
   f.chest.add(g);
   part(g, [w, len, .05], [0, -len / 2, 0], {
     all: worn(c, 11),
@@ -392,11 +421,11 @@ function cape(f, c, { w = .58, len = 1.15, ragged = true, trim = null, mark = nu
 }
 
 function cowl(f, c, { drips = 4, w = .62, trim = null } = {}) {
-  part(f.chest, [w, .2, .42], [0, .66, 0], { all: worn(c, 13, .14), top: worn(c, 14, .14) });
+  const m = mantle(f, { all: worn(c, 13, .14), top: worn(c, 14, .14) }, { w: Math.min(w, f.spec.torso.size[0] + .1), h: .18 });
   for (let i = 0; i < drips; i++) {
     const l = .1 + hash(i, 6) * .18;
-    const x = -w / 2 + .08 + i * (w - .16) / Math.max(1, drips - 1);
-    part(f.chest, [.1, l, .06], [x, .56 - l / 2, -.19], { all: trim && i % 2 ? trim : shade(c, .9 + hash(i, 7) * .2) });
+    const x = -m.w / 2 + .08 + i * (m.w - .16) / Math.max(1, drips - 1);
+    part(f.chest, [.1, l, .06], [x, m.bottom + .02 - l / 2, m.front + .02], { all: trim && i % 2 ? trim : shade(c, .9 + hash(i, 7) * .2) });
   }
 }
 
@@ -430,8 +459,10 @@ const bracers = (f, c, trim = null) => {
 function hood(H, c, edge, hh = .625) {
   const t = worn(c, 3, .12);
   part(H, [.58, .12, .58], [0, hh + .03, .02], { all: t });
-  for (const x of [-1, 1]) part(H, [.06, hh + .05, .58], [x * .29, hh / 2 + .02, .02], { all: t });
-  part(H, [.58, hh + .05, .06], [0, hh / 2 + .02, .29], { all: t });
+  // the sides and the back end at the head's bottom: a hood that hangs below it is cut by the shoulders' mantle and
+  // cape as the head turns (film/README.md, general guideline 8)
+  for (const x of [-1, 1]) part(H, [.06, hh + .03, .58], [x * .29, (hh + .03) / 2, .02], { all: t });
+  part(H, [.58, hh + .03, .06], [0, (hh + .03) / 2, .29], { all: t });
   part(H, [.515, .08, .06], [0, hh - .02, -.27], { all: t }); // wider than the head: at 0.5 its ends lay flush with the head's sides (check-film-outfits.mjs; BODY_ACTING.md limit 12)
   if (edge) {
     const e = edge.fur ? fur(edge.c) : edge.c;
@@ -440,12 +471,23 @@ function hood(H, c, edge, hh = .625) {
   }
 }
 
+/**
+ * How the kit's helmets sit on a face (set before a film builds its cast; FACE_STYLE's pattern). open: false is the
+ * helmet as built (the bowl's rim and the gold brow band at the eyes from a low lens, the cheek guards 3 cm behind the
+ * face's plane, in front of the near eye from 50 degrees round). open: true (FACIAL_ACTING.md, "Designing a face that
+ * can act": a brim stops 1.5 px from the top of the face, the brows on bare skin; SWORD_FIGHT.md section 6: a helmet's
+ * sides cut back so the wearer is not a blank box from the side): the bowl shortened to end above the brows, the band
+ * on it, the cheek guards behind the eyes. Episode 1 of The Age of Broken Blocks wears it (build-critic round 01, 13-11).
+ */
+export const HELMET_STYLE = { open: false };
 function galeaHelmet(H, crest = '#a81e1e', metal = '#a4a8ae', hh = .625) {
-  part(H, [.56, .23, .56], [0, hh - .04, 0], { all: plates(metal, [0, 1], 2), top: pixels(metal, 6, 6, .12, 2) }, { metalness: .7, roughness: .35 });
+  const open = HELMET_STYLE.open;
+  part(H, open ? [.56, .17, .56] : [.56, .23, .56], [0, open ? hh - .005 : hh - .04, 0], { all: plates(metal, [0, 1], 2), top: pixels(metal, 6, 6, .12, 2) }, { metalness: .7, roughness: .35 });
   for (const x of [-1, 1]) {
-    part(H, [.05, .36, .2], [x * .28, hh * .5, -.12], { all: pixels(metal, 2, 4, .14, 3) }, { metalness: .7, roughness: .35 });
+    if (open) part(H, [.05, .3, .2], [x * .28, hh * .48, .02], { all: pixels(metal, 2, 4, .14, 3) }, { metalness: .7, roughness: .35 });
+    else part(H, [.05, .36, .2], [x * .28, hh * .5, -.12], { all: pixels(metal, 2, 4, .14, 3) }, { metalness: .7, roughness: .35 });
   }
-  part(H, [.62, .055, .11], [0, hh * .83, -.29], '#d4aa38', { metalness: .8, roughness: .3 });
+  part(H, [.62, .055, .11], [0, open ? hh * .9 : hh * .83, -.29], '#d4aa38', { metalness: .8, roughness: .3 });
   part(H, [.58, .14, .12], [0, hh * .5, .3], shade(metal, .75), { metalness: .7 }, [-.35, 0, 0]);
   if (crest) {
     part(H, [.07, .08, .38], [0, hh + .1, 0], '#d4aa38', { metalness: .8 });
@@ -691,11 +733,14 @@ export function torch(hand) {
 }
 
 function nightcap(H, hh = .625) {
+  // (build-critic round 02, N-20) Florin's nightcap painted as his nightshirt is (CHARACTER_SURFACE.md mosaic): a blue
+  // band round the head, the striped linen of the cap over it and in its floppy tip, a pale tassel; the shapes as before
   const g = new T.Group();
   H.add(g);
-  part(g, [.54, .14, .54], [0, hh + .04, 0], '#e8dfcc');
-  part(g, [.16, .32, .16], [.12, hh + .2, .14], '#e8dfcc', null, [.5, 0, -.6]);
-  part(g, [.1, .1, .1], [.26, hh + .34, .27], '#f4ecd8');
+  const striped = (cols, rows, seed) => mosaic('#e9e1cf', cols, rows, { kind: 'cloth', seed, over: p => { for (let x = 1; x < cols; x += 3) p.r(x / cols, 0, 1 / cols, 1, '#6f86b4'); } });
+  part(g, [.54, .14, .54], [0, hh + .04, 0], { sides: mosaic('#4f6798', 9, 2, { kind: 'cloth', seed: 11 }), top: striped(9, 9, 12), bottom: '#4f6798' });
+  part(g, [.16, .32, .16], [.12, hh + .2, .14], { sides: striped(3, 5, 13), top: '#e9e1cf', bottom: '#e9e1cf' }, null, [.5, 0, -.6]);
+  part(g, [.1, .1, .1], [.26, hh + .34, .27], { all: mosaic('#f4ecd8', 2, 2, { kind: 'cloth', seed: 14 }) });
   return g;
 }
 
@@ -728,8 +773,12 @@ export function shield(arm, c = '#8a1a1a', emblem = '#e0b838', [w, h] = [.62, .9
 }
 
 const quiver = (f, feather = '#e8e0d0') => {
-  part(f.chest, [.16, .5, .14], [.14, .3, .22], { all: pixels('#4a2c18', 2, 6, .15, 3) }, null, [0, 0, -.35]);
-  for (let i = 0; i < 3; i++) part(f.chest, [.03, .14, .03], [.22 + i * .03, .58, .22], feather, null, [0, 0, -.35]);
+  // slung across the back, tilted 0.35 rad to the right shoulder blade: its mouth 8.5 cm under the shoulder line at
+  // x 0.45, outside the circle the head's corners sweep (0.354 m bare, 0.45 m in a hood), and the fletchings standing
+  // above the mouth along the quiver's line, further out still
+  const top = shoulderLine(f) - .085, ax = Math.sin(.35), ay = Math.cos(.35);
+  part(f.chest, [.16, .5, .14], [.45 - .25 * ax, top - .25 * ay, .22], { all: pixels('#4a2c18', 2, 6, .15, 3) }, null, [0, 0, -.35]);
+  for (let i = 0; i < 3; i++) part(f.chest, [.03, .14, .03], [.405 + i * .035 + .07 * ax, top + .07 * ay, .22], feather, null, [0, 0, -.35]);
 };
 
 // ==================================================================
@@ -771,9 +820,9 @@ export function emperor() {
       f.props.crown = crown(f.head, .625, { tall: 1.35, gem: 0x2ee86a });
       // Roman laurel gold-leaf side accents
       for (const s of [-1, 1]) part(f.head, [.05, .14, .42], [s * .27, .66, 0], '#e0b838', { metalness: .85 });
-      part(f.chest, [.64, .16, .42], [0, .66, 0], { all: ermine, top: ermine });
-      part(f.chest, [.14, .14, .06], [-.2, .54, -.19], '#e0b838', { metalness: .85 });
-      glowBox(f.chest, [.07, .07, .02], [-.2, .54, -.22], 0x2ee86a, 1.3);
+      const em = mantle(f, { all: ermine, top: ermine }, { h: .16 });
+      part(f.chest, [.14, .14, .06], [-.2, em.top - .09, em.front + .02], '#e0b838', { metalness: .85 });
+      glowBox(f.chest, [.07, .07, .02], [-.2, em.top - .09, em.front - .01], 0x2ee86a, 1.3);
       cape(f, '#7a1228', { len: 1.35, ragged: false, trim: '#e0b838' });
       f.props.sceptre = sceptre(f.handR, 0x2ee86a);
       f.props.sceptre.rotation.x = -Math.PI / 2;
@@ -801,7 +850,7 @@ export function consort() {
     nose: [.1, .2, .1],
     face: { iris: '#8a4ad0', brow: '#181216', split: true, thin: true, lashes: true, lip: '#9e2a3a', hair: ['#181216', 2] },
     extras: f => {
-      part(f.head, [.54, .7, .1], [0, .28, .26], '#181216');
+      part(f.head, [.54, .63, .1], [0, .315, .26], '#181216');
       for (const x of [-1, 1]) part(f.head, [.06, .52, .52], [x * .28, .34, .02], { all: pixels('#181216', 2, 6, .15, 3) });
       f.props.hair = part(f.chest, [.44, .7, .05], [0, .1, .18], '#181216');
       const d = new T.Group();
@@ -819,6 +868,7 @@ export function vesper() {
   const ind = '#1e2038';
   return person({
     name: 'vesper',
+    hair: '#2a1c14', // hair like Steve's (CHARACTER_DESIGN.md, "Hair")
     skin: SKIN.pale,
     robe: ind,
     front: compose(worn(ind, 2, .08), robeEdge('#9aa2b8', '#101220'), belt('#121420', '#9aa2b8', .64)),
@@ -889,13 +939,16 @@ export function pell() {
   const lea = '#6a4a2c';
   return person({
     name: 'pell',
+    // an old man's grey (CHARACTER_DESIGN.md, "Hair"): cool, so it stands off his warm old skin; the warm cream it
+    // was (#d6d2ca) read as a bald head (build-critic round 01, cast-04)
+    hair: '#d8dbde',
     skin: SKIN.old,
     robe: '#564230',
     front: compose(worn('#564230', 2), plates(lea, [.05, .52], 3), strap('#3a2416'), belt()),
     skirt: ['#4a3826', .5],
     legs: '#4a3826',
     sleeve: '#564230',
-    face: { iris: '#4a6a8a', brow: '#e8e2d8', beard: '#e8e2d8', wrinkles: true, scar: true },
+    face: { iris: '#4a6a8a', brow: '#dfe2e5', beard: '#e4e6e8', wrinkles: true, scar: true },
     extras: f => {
       cape(f, '#48382a', { len: 1 });
       bracers(f, lea);
@@ -912,6 +965,7 @@ export function pell() {
 export function herald() {
   return person({
     name: 'herald',
+    hair: '#5a3a22', // hair like Steve's (CHARACTER_DESIGN.md, "Hair")
     skin: SKIN.villager,
     robe: '#8a1a1a',
     front: compose(worn('#8a1a1a', 2), robeEdge('#d8b040', '#e8dcc0'), belt()),
@@ -1041,6 +1095,7 @@ export function mordrek() {
   const ashp = '#5a5658';
   return person({
     name: 'mordrek',
+    hair: '#8a8486', // hair like Steve's (CHARACTER_DESIGN.md, "Hair")
     skin: SKIN.old,
     robe: '#2e2a2c',
     front: compose(worn('#2e2a2c', 2), plates(ashp, [.02, .62], 5), g => g.r(.4, .12, .2, .2, '#7a1a14'), belt('#1a1618', '#7a1a14', .62)),
@@ -1061,7 +1116,7 @@ export function mordrek() {
       glowBox(g, [.06, .06, .02], [0, .1, -.28], 0xff5a2a, 1.2);
       pauldron(f, -1, ashp, { spikes: 3 });
       pauldron(f, 1, ashp, { spikes: 3 });
-      part(f.chest, [.64, .18, .44], [0, .66, 0], { all: fur('#2a2420') });
+      mantle(f, { all: fur('#2a2420') }, { h: .16 });
       cape(f, '#141214');
       f.props.staff = staff(f.handR, 0xff6a2a, '#3a3438');
     },
@@ -1072,6 +1127,7 @@ export function courtier(i = 0) {
   const C = [['#8a6a4a', '#e8dcc0'], ['#5a2a6a', '#d8b040'], ['#6a5a2a', '#3a5a22'], ['#e0d8c8', '#2a4a8a'], ['#6a4a34', '#3a2a1a'], ['#7a7464', '#6a2a1a']][i % 6];
   return person({
     name: `courtier${i}`,
+    hair: ['#3a2418', '#6a4a2a', '#1a1410', '#8a6a40', '#4a2c18', '#2a2a2e'][i % 6], // hair like Steve's (CHARACTER_DESIGN.md, "Hair")
     skin: [SKIN.villager, SKIN.light, SKIN.dark][i % 3],
     robe: C[0],
     front: compose(worn(C[0], 2), robeEdge(C[1]), belt()),
@@ -1191,7 +1247,7 @@ export function vira() {
     glowFace: .4,
     extras: f => {
       // Broad purple shoulder mantle
-      part(f.chest, [.72, .32, .44], [0, .6, 0], { all: worn('#4c206c', 13, .12), top: worn('#4c206c', 14) });
+      mantle(f, { all: worn('#4c206c', 13, .12), top: worn('#4c206c', 14) }, { w: .68, h: .26 });
       // Stepped crooked witch hat
       const h = new T.Group();
       h.position.y = .625;
@@ -1291,6 +1347,7 @@ export function florin({ name = 'florin', hat = '#1a8e9c' } = {}) {
   const gold = '#eab830';
   const fig = person({
     name,
+    hair: '#6a4a2a', // hair like Steve's (CHARACTER_DESIGN.md, "Hair")
     skin: SKIN.light,
     robe: blue,
     front: compose(worn(blue, 2, .08), robeEdge(gold, '#ece6da'), g => {
@@ -1313,24 +1370,41 @@ export function florin({ name = 'florin', hat = '#1a8e9c' } = {}) {
       }
       // Heavy gold chain of office
       for (let i = 0; i < 9; i++) {
-        part(f.chest, [.06, .06, .04], [-.24 + i * .06, .62 - Math.sin(i / 8 * Math.PI) * .2, -.17], '#ecc24c', { metalness: .9, roughness: .2 });
+        part(f.chest, [.06, .06, .04], [-.24 + i * .06, shoulderLine(f) - .06 - Math.sin(i / 8 * Math.PI) * .2, -.17], '#ecc24c', { metalness: .9, roughness: .2 });
       }
       f.props.sceptre = sceptre(f.handR, 0x2ee86a);
       f.props.sceptre.rotation.x = -Math.PI / 2;
     },
   });
+  // (build-critic round 02, the user's N-20, 2026-11-28: "lord Florin look like this in cast.html, but why he looks like
+  // wearing nothing in this scene": the nightclothes were every body part's texture taken off and one flat cream) a
+  // nightshirt painted by CHARACTER_SURFACE.md (cineFigureSurface.js mosaic: clean pixels 1/16 m, a pale linen's own
+  // tones): linen with blue stripes, a collar band, a placket with horn buttons and cuffs; its long tail over the legs
+  // with a hemmed edge; striped trousers down to his boots; his hands, his gold and his boots left as they are; and a
+  // striped nightcap with a band and a tassel (nightcap). The story's: Vesper, "sprinting here in their nightshirts".
   const robes = [];
-  const pj = '#e2d9c4';
+  const LINEN = '#e9e1cf', STRIPE = '#6f86b4', BAND = '#4f6798', HORN = '#9c8458', BOOT = '#3a2618';
   const underHead = o => { for (; o; o = o.parent) if (o === fig.head) return true; return false; };
-  fig.traverse(o => { if (o.isMesh && Array.isArray(o.material) && !underHead(o)) robes.push([o, o.material]); });
-  const night = robes.map(([o, mats]) => mats.map(m => {
-    const n = m.clone();
-    const keep = o.geometry.parameters?.height < .13;
-    n.map = keep ? m.map : null;
-    n.color.set(keep ? m.color : pj);
-    n.metalness = 0;
+  const PROPS = new Set(Object.values(fig.props).filter(p => p?.isObject3D)), underProp = o => { for (; o; o = o.parent) if (PROPS.has(o)) return true; return false; };
+  fig.traverse(o => { if (o.isMesh && Array.isArray(o.material) && !underHead(o) && !underProp(o)) robes.push([o, o.material]); });
+  const px = m => Math.max(1, Math.round(m * 16));
+  const cloth = (cols, rows, seed, over) => mosaic(LINEN, cols, rows, { kind: 'cloth', seed, over: g => { for (let x = 1; x < cols; x += 3) g.r(x / cols, 0, 1 / cols, 1, STRIPE); over?.(g); } });
+  const night = robes.map(([o, mats]) => {
+    const p = o.geometry.parameters ?? {}, w = p.width ?? 0, h = p.height ?? 0, d = p.depth ?? 0;
+    if (h < .13 || mats.length !== 6) return mats;                                             // hands, feet, the gold bands and chain: his own
+    const cols = px(w), rows = px(h), sideCols = px(d);
+    let faces;
+    if (Math.abs(h - .75) < .02 && Math.abs(w - .23) < .02) faces = { sides: cloth(4, rows, 4, g => g.r(0, 1 - 2 / rows, 1, 2 / rows, BAND)), top: LINEN };      // a sleeve and its cuff
+    else if (Math.abs(h - .75) < .02 && Math.abs(w - .24) < .02) faces = { sides: cloth(4, rows, 5, g => { g.r(0, .78, 1, .22, BOOT); g.r(0, .78, 1, 1 / rows, '#53371f'); }), top: LINEN }; // trousers, the boots below
+    else if (Math.abs(h - .75) < .02) {                                                       // the shirt: a collar band, a placket with buttons
+      const collar = g => g.r(0, 0, 1, 1 / rows, BAND), mid = Math.floor(cols / 2);
+      faces = { front: cloth(cols, rows, 1, g => { collar(g); g.r(mid / cols, 1 / rows, 1 / cols, 1 - 1 / rows, '#f4eee0'); for (const r of [2, 4, 6, 8, 10]) g.r(mid / cols, r / rows, 1 / cols, 1 / rows, HORN); }),
+        back: cloth(cols, rows, 2, collar), sides: cloth(sideCols, rows, 3, collar), top: LINEN, bottom: LINEN };
+    } else faces = { sides: cloth(Math.max(cols, sideCols), rows, 6, g => g.r(0, 1 - 1 / rows, 1, 1 / rows, BAND)), top: LINEN, bottom: LINEN };            // the shirt's long tail, hemmed
+    const n = boxMaterials([w, h, d], faces, LOOK);
+    if (!faces.bottom) n[3] = mats[3];                                                        // (a sleeve's end is the hand's, a leg's the boot's)
     return n;
-  }));
+  });
   fig.wear = kind => {
     robes.forEach(([o, mats], i) => { o.material = kind === 'pyjamas' ? night[i] : mats; });
     fig.props.nightcap.visible = kind === 'pyjamas';
@@ -1347,6 +1421,7 @@ export function qiScholar(i = 0) {
   const inner = i % 2 ? '#ece6da' : '#246894';
   return person({
     name: `qiScholar${i}`,
+    hair: ['#1a1410', '#4a3020'][i % 2], // hair like Steve's (CHARACTER_DESIGN.md, "Hair")
     skin: SKIN.light,
     robe: cyan,
     front: compose(worn(cyan, 2 + i, .06), robeEdge(gold, inner), g => g.r(0, .62, 1, .07, gold)),
@@ -1374,6 +1449,7 @@ export function qiMariner(i = 0) {
   };
   return person({
     name: `mariner${i}`,
+    hair: ['#5a3a22', '#2a1c14', '#8a6a40', '#3a2418'][i % 4], // hair like Steve's (CHARACTER_DESIGN.md, "Hair")
     skin: [SKIN.light, SKIN.villager, SKIN.dark][i % 3],
     robe: blue,
     front: compose(worn(blue, 2, .08), studs, belt('#5a3a1e', gold, .66)),
@@ -1419,7 +1495,7 @@ export function aaron() {
     face: { iris: '#38a848', brow: '#141010', scar: true },
     extras: f => {
       hood(f.head, '#1a1e2a', { c: '#8a8e9a' });
-      part(f.chest, [.66, .16, .44], [0, .66, 0], { all: fur('#eae8e2') });
+      mantle(f, { all: fur('#eae8e2') }, { h: .16 });
       cape(f, '#1a1e2a', { len: 1.22, trim: '#8a8e9a' });
       quiver(f, '#c8e8ff');
       bracers(f, '#3a2418', '#e0ded8');
@@ -1433,6 +1509,7 @@ export function yanScout(i = 0) {
   const c = ['#4a2e1e', '#1e2230'][i % 2];
   return person({
     name: `yanScout${i}`,
+    hair: ['#d8c088', '#c8b8a0', '#a8865a', '#e0d0a8'][i % 4], // hair like Steve's (CHARACTER_DESIGN.md, "Hair")
     skin: [SKIN.dark, SKIN.villager][i % 2],
     robe: c,
     front: compose(vigilCloak(c, '#6a6e78'), i % 2 ? plates('#4a4e56', [.06, .52], 3) : null, belt()),
@@ -1444,7 +1521,7 @@ export function yanScout(i = 0) {
     face: { iris: '#2e8a3a', brow: '#141010' },
     extras: f => {
       if (i % 2 === 0) hood(f.head, '#3a2418', { c: '#e8e6e0', fur: true });
-      part(f.chest, [.64, .15, .44], [0, .66, 0], { all: fur('#dedcd6') });
+      mantle(f, { all: fur('#dedcd6') }, { h: .15 });
       bracers(f, '#2a1e18');
       if (i % 2 === 0) f.props.spear = spear(f.handR);
       else f.props.crossbow = redstoneCrossbow(f.handR, false);
@@ -1458,6 +1535,7 @@ export function yanScout(i = 0) {
 export function george() {
   return person({
     name: 'george',
+    hair: '#e4e0d8', // hair like Steve's (CHARACTER_DESIGN.md, "Hair")
     skin: SKIN.old,
     robe: '#4a2a5a',
     front: compose(checker('#eac240', '#c8941a', [0, .62], 8), g => g.r(0, 0, 1, .06, '#a87818'), belt('#5a3a1e', '#b4b8be', .62)),
@@ -1572,6 +1650,7 @@ export function jinWarden(i = 0) {
   const iron = '#8c9096';
   return person({
     name: `jinWarden${i}`,
+    hair: ['#2a1c14', '#5a3a22', '#1a1410'][i % 3], // hair like Steve's (CHARACTER_DESIGN.md, "Hair")
     skin: [SKIN.villager, SKIN.dark][i % 2],
     robe: '#6a281e',
     front: compose(worn('#6a281e', 2), g => g.r(.1, .05, .8, .55, '#5a3a24'), strap('#3a2414', -1), belt()),
@@ -1593,6 +1672,7 @@ export function jinZhaoRider() {
   const slate = '#5c6068';
   return person({
     name: 'jinZhaoRider',
+    hair: '#3a2618', // hair like Steve's (CHARACTER_DESIGN.md, "Hair")
     skin: SKIN.villager,
     robe: '#3e383c',
     front: compose(worn('#3e383c', 2), plates(slate, [.05, .54], 3), g => g.r(.4, .05, .2, .5, '#8a2020'), belt('#2a1a10', '#b4b8be', .64)),
@@ -1602,7 +1682,7 @@ export function jinZhaoRider() {
     sleeve: '#3e383c',
     face: { iris: '#38a848', brow: '#2a1a10', scar: true },
     extras: f => {
-      part(f.chest, [.64, .16, .44], [0, .66, 0], { all: fur('#9a9690') });
+      mantle(f, { all: fur('#9a9690') }, { h: .16 });
       cape(f, '#7a1c1c', { len: 1.1 });
       quiver(f);
       f.props.spear = spear(f.handR, 2.4);
@@ -1615,6 +1695,7 @@ export function jinHanSmith() {
   const cop = '#b87240';
   return person({
     name: 'jinHanSmith',
+    hair: '#2a1a10', // hair like Steve's (CHARACTER_DESIGN.md, "Hair")
     skin: SKIN.light,
     robe: '#5c2c20',
     front: compose(worn('#5c2c20', 2), g => g.r(.18, .08, .64, .92, apron), belt('#2a1a10', cop, .64)),
@@ -1765,7 +1846,7 @@ export function endWalker(i = 0, o = {}) {
     glowFace: true,
     jaw: { all: '#0a080c', front: g => { g.r(0, 0, 1, 1, '#0a080c'); g.r(.1, .2, .8, .3, '#3a1050'); } },
     extras: f => {
-      part(f.chest, [.5, .12, .36], [0, .62, 0], { all: pixels('#1a0e24', 6, 2, .25, i) });
+      mantle(f, { all: pixels('#1a0e24', 6, 2, .25, i) }, { w: .5, h: .12, d: .36 });
       const aura = new T.Group();
       f.add(aura);
       f.props.aura = aura;

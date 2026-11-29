@@ -957,12 +957,57 @@ export function chest(scene, gem = 0xffd060) {
   return g;
 }
 
+/** A box whose faces show the game's own block pictures (public/assets/blocks/<name>.png), tiled a picture a block (1 m). */
+const BLOCK_PICS = {};
+function blockBox(parent, size, at, faces) {
+  const order = ['right', 'left', 'top', 'bottom', 'back', 'front'], dims = { right: [size[2], size[1]], left: [size[2], size[1]], top: [size[0], size[2]], bottom: [size[0], size[2]], back: [size[0], size[1]], front: [size[0], size[1]] };
+  const mats = order.map(k => {
+    const name = faces[k] ?? (k === 'top' || k === 'bottom' ? faces.ends : faces.sides) ?? faces.all, m = new T.MeshStandardMaterial({ roughness: .9, metalness: 0 });
+    if (typeof document === 'undefined') { m.color.set(faces.colour?.[name] ?? '#8a6a4a'); return m; }
+    let base; try { base = BLOCK_PICS[name] ??= (() => { const t = new T.TextureLoader().load(`${import.meta.env?.BASE_URL ?? '/'}assets/blocks/${name}.png`); t.magFilter = T.NearestFilter; t.minFilter = T.NearestFilter; t.generateMipmaps = false; t.colorSpace = T.SRGBColorSpace; return t; })(); } catch { m.color.set(faces.colour?.[name] ?? '#8a6a4a'); return m; }
+    const tex = base.clone(); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(Math.max(.25, dims[k][0]), Math.max(.25, dims[k][1])); m.map = tex; return m;
+  });
+  const me = new T.Mesh(new T.BoxGeometry(...size), mats); me.position.set(...at); me.castShadow = me.receiveShadow = true; parent.add(me); return me;
+}
+/**
+ * Florin's bed (build-critic round 02, the user's N-25, 2026-11-28: "Florin's head is stuck in the bed board. His bed is
+ * too small for a lord anyway. You need to make it much bigger to avoid this problem"). A lord's bed, 3.3 m long and 2.2
+ * wide, of the game's blocks: a dark oak frame, headboard, footboard and two log posts at the head, a white wool mattress
+ * and bolster, a blue wool quilt (Qi's colour) turned down in yellow. The game's own bed is a block and a half long and
+ * one wide, for a player 1.8 m tall: the cast's lords are 2.13. Its head is at -z; the mattress's top is 0.55 m up. A
+ * lord of 2.13 m lies on it with his feet 1.08 m toward the foot from its middle (head 0.45 m clear of the board).
+ * userData.quilt: the quilt on a holder (position.y 0.5 lays it on the mattress, as the old bed's did).
+ */
 export function bed(scene) {
   const g = new T.Group(); scene.add(g);
-  part(g, [1.3, .45, 2.3], [0, .22, 0], { all: '#5a3a1e', top: '#e8e0d0' });
-  const quilt = part(g, [1.25, .14, 1.6], [0, .5, .3], { all: '#2a4a9a', top: g2 => { g2.noise('#2a4a9a', .05, 2, 2); for (let i = 0; i < 4; i++) g2.r(.1 + i * .22, .1, .1, .8, '#e8c040'); } });
-  part(g, [.7, .16, .4], [0, .52, -.85], '#f2ead8'); part(g, [1.3, 1, .12], [0, .5, -1.15], '#5a3a1e');
-  g.userData.quilt = quilt;
+  const L = 3.3, W = 2.2, OAK = 'dark_oak_planks', WOOL = 'white_wool', colour = { dark_oak_planks: '#4a3018', white_wool: '#e9ecec', blue_wool: '#35399d', yellow_wool: '#f8c527', dark_oak_log: '#3c2e1a' };
+  blockBox(g, [W, .4, L], [0, .2, 0], { sides: OAK, ends: OAK, colour });                                   // the frame
+  blockBox(g, [W - .12, .15, L - .3], [0, .475, 0], { all: WOOL, colour });                                  // the mattress, its top 0.55 up
+  const boards = [blockBox(g, [W, 1.5, .15], [0, .75, -L / 2 + .075], { all: OAK, colour }),            // the headboard
+    blockBox(g, [W, .8, .15], [0, .4, L / 2 - .075], { all: OAK, colour })];                                // the footboard
+  for (const s of [-1, 1]) boards.push(blockBox(g, [.2, 2.0, .2], [s * (W / 2 - .1), 1.0, -L / 2 + .1], { sides: 'dark_oak_log', ends: 'dark_oak_log', colour })); // the posts
+  blockBox(g, [W - .3, .18, .6], [0, .64, -L / 2 + .65], { all: WOOL, colour });                          // the bolster his head lies on
+  const quilt = new T.Group(); quilt.position.set(0, .5, .55); g.add(quilt);
+  // the quilt over him, not through him (round 01's critic: 'a board for a quilt'): a middle over his body 0.92 m up, and a
+  // side falling from it to each edge of the mattress
+  blockBox(quilt, [.72, .05, 1.9], [0, .42, 0], { all: 'blue_wool', colour });
+  for (const s of [-1, 1]) { const sd = blockBox(quilt, [.77, .05, 1.9], [s * .695, .25, 0], { all: 'blue_wool', colour }); sd.rotation.z = -s * .46; }
+  blockBox(quilt, [.74, .06, .32], [0, .45, -.95 + .16], { all: 'yellow_wool', colour });                 // its turned-down top
+  g.userData.quilt = quilt; g.userData.size = [W, L]; g.userData.boards = boards; // (what a head lying on it must stay out of: the film's solids check)
+  return g;
+}
+
+/**
+ * A night table of dark oak with the game's candle on it (build-critic round 02, clip 12's 'Goodnight': the shot's own
+ * light, a candle burning low behind the lord's head, which the look declares; it measured 0.10 against the 0.16 a night
+ * must reach). at: the table's foot. userData.flame: fire(), lit with update(t, k).
+ */
+export function nightStand(scene, at) {
+  const g = new T.Group(); g.position.set(...at); scene.add(g);
+  const colour = { dark_oak_planks: '#4a3018', candle: '#e8dcc0' };
+  blockBox(g, [.6, .7, .6], [0, .35, 0], { all: 'dark_oak_planks', colour });
+  blockBox(g, [.09, .22, .09], [0, .81, 0], { all: 'white_wool', colour: { white_wool: '#ece4cc' } }); // a white candle
+  g.userData.flame = fire(scene, [at[0], at[1] + .92, at[2]], { size: .16, light: 9 });
   return g;
 }
 

@@ -140,7 +140,7 @@ const boarded = [...footmen, ...southRiders.filter((_, i) => i !== 1)];
 const tipOf = (prop, len) => { const o = new T.Object3D(); o.position.y = len; prop.add(o); return o; };
 async function arm(f, item, length, o = {}) { f.props.weapon = await createMinecraftSword(f.handR, item, { length, depth: .06, hand: 'R', ...o });   // (hand: an axe's edge turned to the work, film/README.md guideline 6)
  f.props.tip = tipOf(f.props.weapon, length); A.gripAtGuard?.(f.props.weapon); IF.wristFists?.(f); return f; }
-await Promise.all([arm(yul, 'iron_sword', 1.0), ...footmen.map((f, i) => arm(f, ['iron_sword', 'stone_sword', 'iron_sword', 'stone_sword', 'iron_axe', 'iron_sword'][i], 1.0)), ...southRiders.filter((_, i) => i !== 1).map(f => arm(f, 'iron_sword', 1.0))]);
+await Promise.all([arm(yul, 'iron_sword', 1.0), ...[6].map(i => arm(troopers[i], 'iron_sword', 1.0)), ...footmen.map((f, i) => arm(f, ['iron_sword', 'stone_sword', 'iron_sword', 'stone_sword', 'iron_axe', 'iron_sword'][i], 1.0)), ...southRiders.filter((_, i) => i !== 1).map(f => arm(f, 'iron_sword', 1.0))]);
 for (const f of boarded) { f.props.shield = createMinecraftShield(f.handL, { width: .62, height: .94, gripGap: .125 }); f.props.shield.userData.face = .185; }
 const people = [yul, ren, ...troopers, ...southRiders, ...footmen];
 
@@ -206,6 +206,7 @@ const script = faceScript({
     { t: HT.closing6, who: 'yul', emotion: 'fury', snap: true }, { t: TM.TC6 - .25, who: 'yul', emotion: 'shout', blink: false },
     { t: HT.groups7, who: 'yul', emotion: 'fury', snap: true }, { t: TM.TC7[0] - .25, who: 'yul', emotion: 'shout', blink: false }, { t: HT.groups7, who: 'ren', emotion: 'resolve', snap: true }, { t: TM.TC7[3] - .5, who: 'ren', emotion: 'fury', blink: false },
     { t: HT.line5, who: 'yul', emotion: 'fury', snap: true }, { t: TM.TC8 - .25, who: 'yul', emotion: 'shout', blink: false }, { t: HT.held5, who: 'yul', emotion: 'resolve', snap: true }, { t: HT.held5 + 1.2, who: 'yul', emotion: 'shout', blink: false },
+    { t: HT.hurryOff2, who: 'yul', emotion: 'fury', snap: true }, { t: MV.hurry.off[1].land - .15, who: 'yul', emotion: 'shout', blink: false },
   ],
 });
 function faces(t) { for (const a of [yul, ren]) if (a.visible) a.updateMatrixWorld(true); script.apply(t, undefined, { headShare: 0 }); }
@@ -222,7 +223,7 @@ function reset(t) { for (const h of allHorses) h.visible = false; dust.update(t)
 // pilot.sheet.set(i) puts the three mounts of the film's first beat (one rider of one height on each size of horse) in a row before a set lens,
 // whatever the film's time; set(null) gives the film back. Rows nose to tail for the side views, abreast for the front and the back; and each head close.
 const SHEET = (() => {
-  const trio = [MV.mounts.south[3], MV.mounts.troop[0], MV.mounts.troop[4]].sort((a, b) => a.horse.size - b.horse.size), X0 = 40, Z0 = 12;   // (an empty part of the field)
+  const trio = [MV.mounts.south[3], MV.mounts.troop[0], MV.mounts.yul].sort((a, b) => a.horse.size - b.horse.size), X0 = 40, Z0 = 12;   // (an empty part of the field)
   const L = Math.max(...trio.map(m => m.horse.measure.length)), H = Math.max(...trio.map(m => R.mountMeasure(m.horse, m.rider).head)), gap = L * 1.2, wide = 1.5 * R.passLane(trio[2].horse, trio[2].horse, { riderA: trio[2].rider, riderB: trio[2].rider });
   const place = (i, lay) => (lay === 'row' ? [X0 + (i - 1) * gap, Z0] : [X0, Z0 + (i - 1) * wide]);
   const mk = (i, lay, kind) => { const [x, z] = place(i, lay), h = trio[i].horse; if (kind === 'stand') return R.ridePath([[0, x, z, { stop: true }], [4, x, z]], { groundAt, horse: h, yaw0: R.headingOf(1, 0) }); const vv = R.gaitSpeed('gallop', h.size); return R.ridePath([[0, x - 2 * vv, z], [4, x + 2 * vv, z]], { groundAt, horse: h }); };
@@ -278,6 +279,11 @@ async function soundtrack() {
     if (i.res === 'block') { E.arrowHit(i.t, 'wood', { gain: .6 }); E.warDrum(i.t, { gain: .4, pitch: .7 }); }
     else if (i.res === 'hit') { E.arrowHit(i.t, 'armor', { gain: .5 }); E.warDrum(i.t, { gain: .36, pitch: .7 }); E.grunt(i.t + .06, { gain: .16, pitch: .7, vowel: 'o', len: .3 }); }
   }
+  // in a hurry (round 03): an order shouted in the southern lines, the runners' feet, each spring and each seat; the riders who come in, their landing feet and their run
+  beats(P.QP[0], HT.hurry, HT.sizes, .16, .2); beats(P.QP[1], HT.hurry, HT.sizes, .12, -.2); beats(P.OP[0], HT.hurryOff, HT.end, .2, .2); beats(P.OP[1], HT.hurryOff, HT.end, .16, -.2);
+  E.grunt(HT.hurry + .12, { gain: .2, pitch: .85, vowel: 'a', len: .5, p: -.4 });
+  for (const fn of MV.hurry.on) { for (const t of fn.footfalls) E.steps(t, t + .001, { rate: 1000, gain: .09 }); E.steps(fn.plant, fn.plant + .001, { rate: 1000, gain: .16 }); E.grunt(fn.take, { gain: .1, pitch: 1.05, vowel: 'o', len: .18 }); E.mail(fn.seated - .05, { gain: .14, len: .3 }); }
+  for (const fn of MV.hurry.off) { E.mail(fn.release, { gain: .12, len: .25 }); E.steps(fn.land, fn.land + .001, { rate: 1000, gain: .3 }); E.mail(fn.land + .02, { gain: .16, len: .3 }); for (const t of fn.footfalls.filter(t => t > fn.land + .05 && t < HT.end)) E.steps(t, t + .001, { rate: 1000, gain: .1 }); }
   E.grunt(HT.start + .45, { gain: .14, pitch: 1.0, vowel: 'a', len: .3 }); E.grunt(HT.rear + .5, { gain: .14, pitch: 1.0, vowel: 'a', len: .4 }); E.grunt(HT.held5 + 1.2, { gain: .16, pitch: 1.05, vowel: 'a', len: .45 });
   const buffer = await ctx.startRendering();
   return { buffer, report: { silent: false, sweeps: E.sweeps } };

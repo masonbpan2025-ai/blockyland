@@ -29,11 +29,15 @@ import { sequence } from '../cineShots.js';
  * 1.12 under these same riders). The user, 2026-11-27: "the horse should be about 50% bigger", then "make the horses
  * have a few different sizes in the horse riding test". Nothing else in the film names a size: speeds, seats, lanes,
  * spacing, blows, falls and lenses follow these (src/cinema/cineRide.js).
- *   north   the northern troop: 1.68, the user's "about 50% bigger" (1.5 times the old horse)
- *   big     the captain's horse and one of the troop's (the one who bowls a man over): 1.9 (1.7 times)
- *   south   every southern horse: 1.4 (1.25 times), visibly smaller
+ *   north   every northern trooper's horse: 1.42 (1.27 times). The user, 2026-11-27 (about 19:05, through the lead), on the
+ *           quick mount's limit: "you can make the northern horses a bit smaller". 1.42 is the largest every northern
+ *           soldier (0.97-1.03 tall) can vault onto with a margin (cineRide.quickPlan: 1.45 refuses the 0.97s); the calm
+ *           mount climbs it too. (Rounds 01-02: 1.12, then 1.68, the user's "about 50% bigger".)
+ *   big     the captain's horse only: 1.65 (1.47 times), a commander's tall horse; nobody vaults onto it (his dismounts,
+ *           calm and quick, are off it)
+ *   south   every southern horse: 1.22 (1.09 times), visibly smaller
  */
-export const HORSES = { north: 1.68, big: 1.9, south: 1.4, bigTroop: [4],
+export const HORSES = { north: 1.42, big: 1.65, south: 1.22, bigTroop: [],
   // coats (the game's): a horse close to the lens on its shaded side has a coat that holds detail in shade (brown is too dark there,
   // black and darkbrown are a cut-out): the captain's chestnut (the brown of the first three builds went near-black in the dismount), troop 0 gray (beside
   // the cream horse in the mount and the standing beat), troop 4 chestnut (the big one of the standing beat). Black stays only where
@@ -45,6 +49,9 @@ export const FPS = 30;
 export const CUT = sequence(0, [
   { frames: 52, id: 'on', scene: 'sizes', act: 'on', name: 'Getting on: he walks up to his horse' },
   { frames: 112, id: 'onSeat', scene: 'sizes', act: 'on', name: 'Getting on: the foot in the stirrup, the spring, the leg over the croup, the saddle' },
+  // in a hurry (the user, 2026-11-27, about 17:45: "a fast hop on and off the horse ... the way soldiers do it at war time")
+  { frames: 111, id: 'hurry', scene: 'hurryOn', act: 'quickOn', name: 'Getting on, quick: he runs to his horse, hands on the saddle, the spring, the leg over, away' },
+  { frames: 99, id: 'hurry2', scene: 'hurryOn', act: 'quickOn', name: 'Getting on, quick: a northern soldier, beside his horse already walking off (the hands and the spring)' },
   { frames: 54, id: 'sizes', scene: 'sizes', act: '0', name: '0 · Three horses, three sizes' },
   { frames: 96, id: 'pace', scene: 'sizes', act: '0', name: '0 · One pace: the big horse canters, the small one gallops' },
   { frames: 72, id: 'walk', scene: 'gaits', act: 'I', name: 'I · The walk, and into the trot' },
@@ -89,16 +96,22 @@ export const CUT = sequence(0, [
   { frames: 100, id: 'held5', scene: 'foot', act: 'VIII', name: 'VIII · Pulled up' },
   { frames: 48, id: 'off', scene: 'foot', act: 'off', name: 'Getting off: the leg back over the croup' },
   { frames: 60, id: 'offClose', scene: 'foot', act: 'off', name: 'Getting off: down, and he stands by his horse' },
+  { frames: 126, id: 'hurryOff', scene: 'hurryOff', act: 'quickOff', name: 'Getting off, quick: off before his horse has stopped, and away with his sword out' },
+  { frames: 96, id: 'hurryOff2', scene: 'hurryOff', act: 'quickOff', name: 'Getting off, quick: the captain from his tall horse, down its side on one hand, the drop and the landing' },
 ], { fps: FPS });
 /** Each shot's start by its id, and the film's end. */
 export const T = { ...Object.fromEntries(CUT.map(s => [s.id, s.at])), end: CUT.end };
 export const actAt = act => CUT.find(s => s.act === act).at;
 export const actEnd = act => { const i = CUT.findLastIndex(s => s.act === act); return CUT[i + 1]?.at ?? CUT.end; };
 
+/** What a chapter says before its text: the calm way on and off against the quick one. */
+const ACT_NAME = { on: 'calm', off: 'calm', quickOn: 'quick', quickOff: 'quick' };
 const LABEL = {
-  on: 'Getting on (a horse of 1.4): he walks up, takes the saddle front and back, puts his foot in the stirrup, springs, his arms lift him, the leg over the croup, down into the saddle, the reins gathered · not in the reference: a real mount, 2-3 s from the stirrup to the saddle',
-  off: 'Getting off (the captain\'s horse of 1.9): the leg back over the croup, down its side on straight arms, a drop of 0.7 m he lands with his knees giving, and he stands by his horse with the reins',
-  0: 'Three horses, three sizes under riders of one height (1.25, 1.5 and 1.7 times the old horse): at one speed the big horse canters and the small one gallops, in the same frames a stride',
+  on: 'Getting on (a southern horse of 1.22): he walks up, takes the saddle front and back, puts his foot in the stirrup, springs, his arms lift him, the leg over the croup, down into the saddle, the reins gathered · not in the reference: a real mount, 2-3 s from the stirrup to the saddle',
+  off: 'Getting off (the captain\'s tall horse of 1.65): the leg back over the croup, down its side on straight arms, he lands with his knees giving, and he stands by his horse with the reins',
+  quickOn: 'Getting on in a hurry, as a soldier does at war (a southern horse of 1.22, then a northern one of 1.42, already walking): he runs in beside it, hands on the saddle, both feet down, a crouch of 3 frames, the spring (his arms carry about half his weight up), the right leg swung up behind and over the croup, and away: about 1.2-1.4 s from his hands on the saddle to the seat (calm: 2.3-2.6 s) · no stirrup',
+  quickOff: 'Getting off in a hurry, as a soldier does at war (a northern horse of 1.42, then the captain\'s tall 1.65): a hand on the pommel, the leg over the croup while the horse is still moving, (from the tall horse: down its side on that hand), a drop in gravity\'s time, the knees giving, and he runs on with his sword out; the horse stops by itself',
+  0: 'Three horses, three sizes under riders of one height (1.09, 1.27 and 1.47 times the old horse: the south\'s, the north\'s and the captain\'s): at one speed the big horse canters and the small one gallops, in the same frames a stride',
   I: 'One horse, four gaits: walk 31 frames a stride (four beats), trot 20 (diagonal pairs), canter 15 (three beats), gallop 12 (hinds, fores, 3-4 frames in the air) · ref HA 77.60-78.57 s',
   II: 'A rider: the start, the gallop at the lens, a turn leaning in 30 degrees, a stop on sliding hinds, a rear held 16 frames · ref HA 16.9-18.2, 24.0-25.3 s',
   III: 'Hunted: he looks back, ducks down beside the neck in 6 frames, and the arrow goes by where his back was · ref HA 7.5-14.6 s',
@@ -122,6 +135,6 @@ export const HORSE_RIDING_STORY = {
   audioDir: null,
   lens: { fstop: 4 },
   lines: [],
-  labels: Object.entries(LABEL).map(([act, text]) => ({ from: actAt(act) + .05, to: actEnd(act) - .05, text: `${act} · ${text}` })),
+  labels: Object.entries(LABEL).map(([act, text]) => ({ from: actAt(act) + .05, to: actEnd(act) - .05, text: `${ACT_NAME[act] ?? act} · ${text}` })),
   moral: { zh: '', en: '' },
 };

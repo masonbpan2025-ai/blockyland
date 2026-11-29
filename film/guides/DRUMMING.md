@@ -11,7 +11,7 @@ The tools are `src/cinema/cineDrum.js` (`drumStroke`, `drumPose`, `makeDrumStick
 ## 1. The stick in the fist
 
 - **A stick is gripped**, a quarter of the way up from its butt, in the fist (`makeDrumStick(hand)`), like every prop
-  (`CHARACTER.md`, "The grip"). Never a stick placed near the hand, never one floating above the drum.
+  (`film/README.md`, general guideline 6). Never a stick placed near the hand, never one floating above the drum.
 - **It points ahead and down onto the head at the strike.** On the `ironFigure` rig the grip's +Y points back up the
   forearm when the arm is raised forward, so the stick is pitched 2.66 rad on the grip (measured in the test). An army
   copies its template's hand as built, with no wrist to pose, so the pitch lives on the stick, for the cast and the

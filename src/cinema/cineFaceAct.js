@@ -172,6 +172,15 @@ export function createActingFace(look = {}, { size = [.5, .5], surface = 0 } = {
 	gl_FragColor.rgb = min( gl_FragColor.rgb, vec3( ${WHITE_CAP.toFixed(2)} ) );`); };
     m.customProgramCacheKey = () => 'faceWhiteCap' + WHITE_CAP; m.userData.whiteCap = WHITE_CAP; return m;
   };
+  // A bearing: how this face carries itself, under every expression (look.bearing: { lidU, browY, browTilt, smile, ... },
+  // added to each pose). A lord who rules (the user, 2026-11-27: the lords of the five realms "looks too cute. They
+  // should look authorative like lords") rests with heavier lids and lower brows drawn in, and keeps a little of it
+  // when surprised; a lid's share is of what the eye still shows, so a blink still shuts it.
+  const bear = q => {
+    if (!L.bearing) return q;
+    for (const [k, v] of Object.entries(L.bearing)) if (typeof q[k] === 'number') q[k] += k === 'lidU' ? v * (1 - clamp(q.lidU, 0, 1)) : v;
+    return q;
+  };
   const flat = new T.PlaneGeometry(1, 1).rotateY(Math.PI), ridge = new T.BoxGeometry(1, 1, 1); // a figure faces -z
   /** A flat piece `front` metres in front of the surface; solid: a box from the surface out to there (the brow). */
   function piece(name, material, front, step, solid = false) {
@@ -242,7 +251,7 @@ export function createActingFace(look = {}, { size = [.5, .5], surface = 0 } = {
   const OVER = .06; // a lid reaches this far past the eye's own edge (px), so the white never shows round it
 
   function pose(p = {}) {
-    const q = cur = { ...FACE_REST, ...p };
+    const q = cur = bear({ ...FACE_REST, ...p });
     const lidL = clamp(q.lidL, 0, 1), lidU = clamp(q.lidU, 0, 1 - lidL);
     for (const e of eyes) {
       const cx = e.s * L.eyeDX, top = eyeLine + L.eyeH / 2, bottom = eyeLine - L.eyeH / 2;
@@ -1186,7 +1195,7 @@ export function auditFaces({ script, renderFrame, camera, duration, fps = 24, fr
   findings.sort((a, b) => a.t - b.t); notes.sort((a, b) => a.t - b.t);
   return { findings, stats, notes };
 }
-const layoutKey = fig => { const L = fig.face.acting.layout; return { eyeW: L.eyeW, eyeH: L.eyeH, eyeDX: L.eyeDX, browW: L.browW, browThick: L.browThick, irisW: L.irisW, irisH: L.irisH }; };
+const layoutKey = fig => { const L = fig.face.acting.layout; return { eyeW: L.eyeW, eyeH: L.eyeH, eyeDX: L.eyeDX, browW: L.browW, browThick: L.browThick, irisW: L.irisW, irisH: L.irisH, ...(L.bearing ? { bearing: L.bearing } : {}) }; };
 
 /**
  * What can be said of faces that have no script: the painted faces of the older films (claudeFace.js, the cast kit's

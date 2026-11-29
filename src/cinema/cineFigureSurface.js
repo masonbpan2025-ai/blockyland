@@ -792,11 +792,16 @@ export function createSurfacedArmy(scene, createModelArmy, opts, { floor = true 
   }
   const army = k === 1 ? armies[0] : {
     kind: armies[0].kind, size: opts.n, shown: [], armies,
-    draw(list) { army.shown = list.slice(0, opts.n); armies.forEach((a, j) => a.draw(army.shown.filter((_, i) => i % k === j))); },
+    // (opt-in: an entry with `template` (an index) or `key` (a man's id) keeps one template for as long as it is drawn, whatever else comes into or
+    //  leaves the list; by its place in the list alone a copy changed template when a man before it came or went: the user, 2026-11-28, magic-vfx
+    //  at 0:45, "this person suddenly changed outfit")
+    draw(list) { army.shown = list.slice(0, opts.n); armies.forEach((a, j) => a.draw(army.shown.filter((f, i) => templateOf(f, i, k) === j))); },
     hide() { army.shown = []; for (const a of armies) a.hide(); },
   };
   return { army, meshes, armies, templates };
 }
+/** Which of an army's k templates draws an entry: its `template`, else a hash of its `key`, else its place in the list (as before). */
+export function templateOf(f, i, k) { if (Number.isInteger(f?.template)) return ((f.template % k) + k) % k; if (f?.key !== undefined && f.key !== null) { let h = 2166136261; for (const c of String(f.key)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) % k; } return i % k; }
 
 // ------------------------------------------------------------------ the audit (geometry and paint, no picture)
 const _b = new T.Box3(), _pb = new T.Box3(), _m = new T.Matrix4();

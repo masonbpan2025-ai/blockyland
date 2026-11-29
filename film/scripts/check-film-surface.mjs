@@ -37,6 +37,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { texelStats, toneStats, highlightStats, glowStats, judgeSurface, standOff, offShare } from '../../src/cinema/cineFigureSurfaceMetrics.js';
+import { clipQuery } from './clipQuery.mjs'; // --clip: set up only the stretch this check sweeps (film/BUILDER_CRITIC.md, speed-up 1)
 
 const argv = process.argv.slice(2);
 const args = Object.fromEntries(argv.filter(a => a.startsWith('--')).map(a => a.replace(/^--/, '')).map(a => { const i = a.indexOf('='); return i < 0 ? [a, true] : [a.slice(0, i), a.slice(i + 1)]; }));
@@ -90,7 +91,7 @@ try {
   browser = await chromium.launch({ channel: 'msedge', headless: true });
   const page = await browser.newPage({ viewport: { width: 1360, height: 960 } });
   const errors = []; page.on('pageerror', e => errors.push(e.message));
-  await page.goto(`${server.resolvedUrls.local[0]}${page_}?export&samples=${samples}${args.query ? '&' + args.query : ''}`, { waitUntil: 'commit', timeout: 300000 });
+  await page.goto(`${server.resolvedUrls.local[0]}${page_}?${clipQuery()}export&samples=${samples}${args.query ? '&' + args.query : ''}`, { waitUntil: 'commit', timeout: 300000 });
   await page.waitForFunction(() => window.pilot?.ready && window.pilot?.renderFrame, null, { timeout: 600000 }).catch(e => { console.error(errors.join('\n')); throw e; });
   if (!(await page.evaluate(() => !!window.pilot.surfaceProbe))) throw new Error(`${page_} has no window.pilot.surfaceProbe(t): add createSurfaceProbe from src/cinema/cineFigureSurface.js`);
   const shots = await page.evaluate(() => (window.pilot.shotList ? window.pilot.shotList() : window.pilot.shots()));

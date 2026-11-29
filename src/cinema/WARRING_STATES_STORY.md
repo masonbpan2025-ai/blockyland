@@ -1,7 +1,7 @@
 # 战国风云 · The Warring States
 
 A series of blocky animated films about the states of ancient China, epic and historical, with the comedy coming from
-the story's own people. Made in the craft of blocky war animation (`film/guides/WAR_ANIMATION.md`); the first
+the story's own people. Made in the craft of blocky war animation; the first
 episode's code is `warFilm.js`, `warStory.js` (lines), `warCast.js`, `warSets.js`, page `warring-states-1.html`.
 
 ## Episode 1 · 烽火戏诸侯 · The Beacon Fires (about 8 minutes)

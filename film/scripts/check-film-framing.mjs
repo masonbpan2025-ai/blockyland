@@ -9,6 +9,7 @@
 // The film exposes window.pilot.framing(t) (episode 2 does). A line spoken from off screen is not a fault here.
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
+import { clipQuery } from './clipQuery.mjs'; // --clip: set up only the stretch this check sweeps (film/BUILDER_CRITIC.md, speed-up 1)
 const [page_, ...rest] = process.argv.slice(2);
 if (!page_) { console.error('usage: node film/scripts/check-film-framing.mjs <page.html> [--from=s] [--to=s] [--top=.89]'); process.exit(2); }
 const arg = (k, d) => rest.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
@@ -20,7 +21,7 @@ let found = [];
 try {
   const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
   page.on('pageerror', e => console.log('PAGEERROR', e.message));
-  await page.goto(`${server.resolvedUrls.local[0]}${page_}?export&cine=off`, { waitUntil: 'commit', timeout: 300000 });
+  await page.goto(`${server.resolvedUrls.local[0]}${page_}?${clipQuery()}export&cine=off`, { waitUntil: 'commit', timeout: 300000 });
   await page.waitForFunction(() => window.pilot?.ready && window.pilot?.renderFrame, null, { timeout: 900000 });
   if (!(await page.evaluate(() => typeof window.pilot.framing === 'function'))) { console.log('this film does not expose pilot.framing (src/cinema/cineFraming.js)'); process.exit(2); }
   found = await page.evaluate(({ from, to, topEdge }) => {

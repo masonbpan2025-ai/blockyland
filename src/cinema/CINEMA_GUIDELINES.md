@@ -356,8 +356,7 @@ Build every soundtrack on the shared kit (`claudeSound.js`), rendered offline at
 
 **Before any render or bundle, every held thing is looked at for which way round it is** (the right end in the hand; an
 axe's edge, a blade's edge, a hammer's face toward the work and leading the swing; mirrored for the left hand; torches,
-banners and shields upright): the user, 2026-11-27, on a champion who carried his axe with its edge turned up and back at his own face: "why the axe is hold is the reverse way? ... make sure that no such issue in any case". The rule is `film/README.md`, general guideline 6, and
-`film/guides/CHARACTER.md`, "Holding things". Every item put in a hand says which hand
+banners and shields upright): the user, 2026-11-27, on a champion who carried his axe with its edge turned up and back at his own face: "why the axe is hold is the reverse way? ... make sure that no such issue in any case". The rule is `film/README.md`, general guideline 6. Every item put in a hand says which hand
 (`createMinecraftSword(hand, item, { hand: 'R' })`: the builder turns an axe's edge to lead), and
 `node film/scripts/check-film-grips.mjs <page> --only=facing` must say `clean: everything held is the right way
 round` first: it reads every held thing on every frame, but where an edge faces, not the picture, so the look still

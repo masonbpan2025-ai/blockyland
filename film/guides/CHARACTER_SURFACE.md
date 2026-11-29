@@ -5,12 +5,12 @@ material each is, how armour, helmets, hoods, crowns and cuffs stand off the bod
 trims that glow, the floor under the darkest tones, and how a costume's colours are chosen against the set. For a cast
 figure, for a figure of the cast kit that a series already has, and for every soldier of an army.
 
-Building, gripping and moving a figure stay in `CHARACTER.md` (its "Clothing and armour with detail" and "Layers that do
-not flicker" are the starting point of this guide and still hold); the light is `CINEMATIC_LOOK.md`; faces are
+Gripping and moving a figure are `film/README.md` (general guidelines 2 and 6); layers that do not flicker are
+`src/outfitLayers.js` (`check-film-outfits.mjs`); the light is `CINEMATIC_LOOK.md`; faces are
 `FACIAL_ACTING.md`. The tools are `src/cinema/cineFigureSurface.js` (paint, pieces, materials, the audit, the probe) and
 `src/cinema/cineFigureSurfaceMetrics.js` (the picture's measures); the check is `film/scripts/check-film-surface.mjs`.
 
-Where `CHARACTER.md` "Clothing and armour with detail" and this guide differ, this guide is the newer: its rule that
+Where the older `CHARACTER.md` (removed 2026-11-27) said otherwise, this guide is the newer: its rule that
 nothing is one flat colour, that layers are parts of their own and that men of one side vary a little all stand, but
 the paint it names for cloth (`pixels`, `worn`) is a block texture: on a figure use `mosaic` (section 2).
 
@@ -417,7 +417,7 @@ Look at the frame as well: stills with the cinematic renderer on
   texture is the audit of the paint itself.
 - **The face's own pieces are not clothing**: meshes named `face:...` and painted planes are left to the face skill by
   the paint and the audit; the floor is given to the skin plane only.
-- From `CHARACTER.md` and the foundation skills, still true: a layer never lies flush with the one beneath it; a hood's
+- From the foundation skills, still true: a layer never lies flush with the one beneath it; a hood's
   brow strip is wider than the head (0.515, not 0.5); hair has thickness (2.5 cm) and its sides stand 1 mm in front of
   the face's skin plane.
 

@@ -1,8 +1,8 @@
 # Body acting
 
 How a figure in a Blockyland film stands, strikes, lands, waits and runs so that it reads as a living body with weight,
-and how to check it. The rig's controls (joints, wrists, IK) are `RIG_ANIMATION.md`; building a figure, holding things
-and walking along a path are `CHARACTER.md`; the blows of a fight are `FIGHT_SCENES.md` and `SWORD_FIGHT.md`. This guide
+and how to check it. The rig's controls (joints, wrists, IK) are `RIG_ANIMATION.md`; holding things is `film/README.md`
+(general guideline 6) and walking along a path is `cineGait.js` (general guideline 2); the blows of a fight are `FIGHT_SCENES.md` and `SWORD_FIGHT.md`. This guide
 is the layer between them: **poses, timing, weight and overlap**, in `src/cinema/cineActing.js`.
 
 The standard is *The Ultimate Pillager Invasion* trailer (`outputs/references/pillager-invasion/`, `NOTES.md`), read
@@ -756,7 +756,7 @@ D.act(fig, w, t, A.runStyle(w, { carry: 'weapon', who }));      // carry: 'pump'
 D.act(brakk, w, t, A.runStyle(w, { carry: 'shoulder', heavy: 1 }));   // a heavy: the mace on the shoulder, the chest rolling
 ```
 
-The path still drives the body (`CHARACTER.md`); `runStyle` adds the lean for the speed (`runLean`: 20° at 3.5 m/s to
+The path still drives the body (`cineGait.js`); `runStyle` adds the lean for the speed (`runLean`: 20° at 3.5 m/s to
 29° at 7 m/s), the roll from foot to foot, the carried weapon, and the runner's own phase and cadence. `carry` may be
 arm keys of your own (`aimArm` for the figure).
 

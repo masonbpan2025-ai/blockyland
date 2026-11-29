@@ -8,6 +8,7 @@ import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import path from 'node:path';
 import { recordCheck } from './checkStamps.mjs';
+import { clipQuery } from './clipQuery.mjs'; // --clip: set up only the stretch this check sweeps (film/BUILDER_CRITIC.md, speed-up 1)
 
 const page_ = process.argv[2];
 if (!page_) throw new Error('usage: node film/scripts/check-film-bodies.mjs <page.html> [--step=s] [--tol=m] [--comic] [--at=t1,t2,...]');
@@ -20,7 +21,7 @@ try {
   browser = await chromium.launch({ channel: 'msedge', headless: true });
   const page = await browser.newPage({ viewport: { width: 1360, height: 960 } });
   const errors = []; page.on('pageerror', e => errors.push(e.message));
-  await page.goto(`${server.resolvedUrls.local[0]}${page_}?export&cine=off&samples=1`, { waitUntil: 'commit', timeout: 300000 });
+  await page.goto(`${server.resolvedUrls.local[0]}${page_}?${clipQuery()}export&cine=off&samples=1`, { waitUntil: 'commit', timeout: 300000 });
   await page.waitForFunction(() => window.pilot?.checkBodies, null, { timeout: 600000 }).catch(e => { console.error(errors.join('\n')); throw e; });
   const found = await page.evaluate(o => {
     let times = o.at;

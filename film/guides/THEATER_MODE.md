@@ -165,11 +165,14 @@ node film/scripts/build-theater-clips.mjs broken-blocks-gemini4.html --out="<sam
   clip 30-60 s (`--min`, `--max`, `--target`), and among those the cuts that put the fewest scenes in each clip: a
   scene is a place, its cast and its armies, so a clip of one or two scenes builds little. The cold open, which flashes
   later moments, may be a clip of its own. The clips go in `theater1`, `theater2`, ... in story order.
+- **Each clip's folder has `story_brief.md`**: what the clip tells (the narrator's words), who speaks, its lines with
+  their times and its shots with their scenes, from the film's own story and shot list. It is written with the clip;
+  `--briefs` writes only the briefs.
 - **A clip has no "Full Film" button** and carries only its stretch of the soundtrack. The bar's controls keep their
   places for the whole clip (the shot's name has a fixed slot and ends in "…" when it is long).
 - **The film must build only what its window shows.** `build-theater.mjs` writes the window into the bundle
   (`window.__THEATER_CONFIG__.from` / `to`); a film that reads it skips the rest. *The Age of Broken Blocks* episode 1
-  (`src/cinema/brokenFilmGemini4.js`, `CLIP`) is the model:
+  (`src/cinema/broken-blocks/episode-1/brokenFilmGemini4.js`, `CLIP`) is the model:
   - the window is played through once before the director mounts, without drawing (6 poses a second, mapped through
     the cold open), and every figure it never shows leaves the scene;
   - only the figures it shows get their acting faces and surfaces (surfacing every figure was 31 s of a load);

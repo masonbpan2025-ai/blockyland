@@ -66,6 +66,7 @@
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import path from 'node:path';
+import { clipQuery } from './clipQuery.mjs'; // --clip: set up only the stretch this check sweeps (film/BUILDER_CRITIC.md, speed-up 1)
 
 const page_ = process.argv[2];
 if (!page_) throw new Error('usage: node film/scripts/check-film-acting.mjs <page.html> [--from=s] [--to=s] [--stiff=s] [--together=s] [--wind=frames] [--strike=frames] [--knee=deg] [--hips=share] [--still=frames] [--dead=frames] [--hold=frames] [--seenMin=share] [--sink=m] [--reachBend=deg] [--reachAlong=deg] [--thrustLine=deg] [--thrustGrow=share] [--lockBent=deg] [--lockSpan=deg] [--lockTravel=arms] [--lockFrames=frames] [--frozenSpan=deg] [--frozenBent=frames] [--frozenAny=frames] [--frozenRun=frames] [--snap=deg] [--snapFist=arms] [--overshoot=deg] [--thrownGrow=share] [--report] [--before]');
@@ -78,7 +79,7 @@ try {
   browser = await chromium.launch({ channel: 'msedge', headless: true });
   const page = await browser.newPage({ viewport: { width: 1360, height: 960 } });
   const errors = []; page.on('pageerror', e => errors.push(e.message));
-  await page.goto(`${server.resolvedUrls.local[0]}${page_}?export&cine=off&samples=1`, { waitUntil: 'commit', timeout: 300000 });
+  await page.goto(`${server.resolvedUrls.local[0]}${page_}?${clipQuery()}export&cine=off&samples=1`, { waitUntil: 'commit', timeout: 300000 });
   await page.waitForFunction(() => window.pilot?.ready, null, { timeout: 600000 }).catch(e => { console.error(errors.join('\n')); throw e; });
   const opts = Object.fromEntries(['from', 'to', 'stiff', 'together', 'wind', 'strike', 'knee', 'hips', 'kneeBlow', 'hipsBlow', 'still', 'dead', 'hold', 'heroHold', 'seenMin', 'sizeMin', 'cover', 'sink', 'reachBend', 'reachAlong', 'thrustLine', 'thrustGrow', 'lockBent', 'lockSpan', 'lockTravel', 'lockFrames', 'frozenSpan', 'frozenBent', 'frozenAny', 'frozenRun', 'snap', 'snapFist', 'overshoot', 'thrownGrow'].map(k => [k, arg(k)]).filter(([, v]) => v !== undefined));
   const declared = await page.evaluate(() => !!window.pilot.checkActing);

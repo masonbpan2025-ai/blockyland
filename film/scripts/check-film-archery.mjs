@@ -30,6 +30,7 @@ import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { clipQuery } from './clipQuery.mjs'; // --clip: set up only the stretch this check sweeps (film/BUILDER_CRITIC.md, speed-up 1)
 
 const page_ = process.argv[2];
 if (!page_ || page_.startsWith('--')) throw new Error('usage: node film/scripts/check-film-archery.mjs <page.html> [--query=fault=early] [--json=out.json]');
@@ -42,7 +43,7 @@ try {
   browser = await chromium.launch({ channel: 'msedge', headless: true });
   const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
   const errors = []; page.on('pageerror', e => errors.push(e.message));
-  await page.goto(`${server.resolvedUrls.local[0]}${page_}?samples=1&export&cine=off${extra ? '&' + extra : ''}`, { waitUntil: 'commit', timeout: 300000 });
+  await page.goto(`${server.resolvedUrls.local[0]}${page_}?${clipQuery()}samples=1&export&cine=off${extra ? '&' + extra : ''}`, { waitUntil: 'commit', timeout: 300000 });
   await page.waitForFunction(() => window.pilot?.ready && window.pilot?.renderFrame, null, { timeout: 600000 }).catch(e => { console.error(errors.join('\n')); throw e; });
   res = await page.evaluate(async () => (window.pilot.checkArchery ? await window.pilot.checkArchery() : null));
   // the archer armies' bows (window.__armyTemplates): with the arm hanging the limbs lie level (across the forearm), so

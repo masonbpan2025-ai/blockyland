@@ -15,6 +15,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { outputDir } from '../../scripts/outputDirs.mjs';
 import { recordCheck } from './checkStamps.mjs';
+import { clipQuery } from './clipQuery.mjs'; // --clip: set up only the stretch this check sweeps (film/BUILDER_CRITIC.md, speed-up 1)
 
 const page_ = process.argv[2];
 if (!page_) throw new Error('usage: node film/scripts/check-film-story.mjs <page.html> [--still[=s]] [--from=s] [--to=s] [--sheets[=ids]] [--out=dir]');
@@ -28,7 +29,7 @@ try {
   browser = await chromium.launch({ channel: 'msedge', headless: true });
   const page = await browser.newPage({ viewport: { width: 1360, height: 960 } });
   const errors = []; page.on('pageerror', e => errors.push(e.message));
-  await page.goto(`${server.resolvedUrls.local[0]}${page_}?export&cine=off&samples=1`, { waitUntil: 'commit', timeout: 300000 });
+  await page.goto(`${server.resolvedUrls.local[0]}${page_}?${clipQuery()}export&cine=off&samples=1`, { waitUntil: 'commit', timeout: 300000 });
   await page.waitForFunction(() => window.pilot?.checkStory, null, { timeout: 600000 }).catch(e => { console.error(errors.join('\n')); throw e; });
   const only = await page.evaluate(([a, b]) => window.pilot.story.lines.filter(l => l.start >= a && l.start < b).map(l => l.id), [from, Number.isFinite(to) ? to : 1e9]);
   const inRange = id => only.includes(id);

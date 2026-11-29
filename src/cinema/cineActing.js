@@ -412,6 +412,38 @@ function installAnkles(fig) {
   if (!fig?.spec || fig.userData.ankleHook) return; fig.userData.ankleHook = true;
   const prev = fig.spec.onPose; fig.spec.onPose = (f, q) => { prev?.(f, q); levelBoots(f, q?.ankles ?? null); };
 }
+/**
+ * A head upright in the WORLD, whatever the body under it does (BODY_ACTING.md "The head", the user's note of
+ * 2026-11-28 on a film's commander: "why is the commander's head tilted in a weird way?"). A head's nod and roll are
+ * built up from many layers that each look small: the trunk's lean, spine and twist, the pose's headPitch and headRoll,
+ * a beat's overshoot, an idle's lookDown, a face script's nod for its emotion (grief -0.2, resolve -0.18) and its turn
+ * to a look target, and a director's own look. Stacked, a mourner's head was 40 degrees down and, seen from three
+ * quarters, read in the picture as a head rolled 30 degrees. uprightHead is the ONE place they are held: called last in
+ * a frame, after every pose, face and look, it keeps the head's heading in the world (where it looks: the way a rider
+ * goes, the one a speaker speaks to), and holds its nod within `down`..`up` and its roll within `roll` (radians, in the
+ * world, not on the neck: 12 degrees down, 15 up, 4 of roll by default, so that a nod seen from three quarters reads as
+ * a nod, under 9 degrees of tilt in the picture; FACIAL_ACTING.md: "keep it under 20 degrees or the brows hide the eyes"). A head whose trunk is far over (`trunk`: a bow, a fall, a body lying or in the air) is left
+ * alone, as is a head far off upright. Returns { pitch, roll, moved } (the head's world pitch and roll before, and the
+ * angle it was turned, radians), or null when it was left alone.
+ */
+const _uq = new T.Quaternion(), _uP = new T.Quaternion(), _ue = new T.Euler(0, 0, 0, 'YXZ'), _uv = new T.Vector3();
+export function uprightHead(fig, { down = .21, up = .26, roll = .07, trunk = .75 } = {}) {
+  const h = fig?.head, par = h?.parent; if (!h || !par) return null;
+  par.updateWorldMatrix(true, false);
+  par.getWorldQuaternion(_uP);
+  if (_uv.set(0, 1, 0).applyQuaternion(_uP).y < Math.cos(trunk)) return null; // (the trunk far over: a bow, a fall, lying)
+  _uq.copy(_uP).multiply(h.quaternion);
+  if (_uv.set(0, 1, 0).applyQuaternion(_uq).y < .3) return null; // (the head far over)
+  _ue.setFromQuaternion(_uq, 'YXZ'); // y: the heading, x: the nod (+ looks up), z: the roll about the line of sight
+  const pitch = _ue.x, r0 = _ue.z, p1 = Math.max(-down, Math.min(up, pitch)), r1 = Math.max(-roll, Math.min(roll, r0));
+  if (Math.abs(p1 - pitch) < 1e-4 && Math.abs(r1 - r0) < 1e-4) return { pitch, roll: r0, moved: 0 };
+  _ue.x = p1; _ue.z = r1;
+  const before = _uq.clone();
+  _uq.setFromEuler(_ue);
+  h.quaternion.copy(_uP.invert()).multiply(_uq);
+  h.updateMatrixWorld(true);
+  return { pitch, roll: r0, moved: before.angleTo(_uq) };
+}
 /** A stance pose rewritten in leg angles (for mixing with an airborne pose): the stance keys become rig keys. */
 function legsOf(fig, pose) {
   const { footL, footR, hips, ...rest } = pose, sol = solveStance(fig, pose), { s } = dims(fig);
@@ -1446,6 +1478,46 @@ export function createDust(scene, { color = 0xc9b58c, max = 160, life = .7, size
         }
       }
       for (let i = used; i < pool.length; i++) pool[i].visible = false;
+    },
+  };
+}
+
+/**
+ * createDust's puffs drawn as ONE instanced mesh (round 04 of army-rush-battle: a pool of single meshes is one draw call a
+ * puff, and the horse kit's dustEvents for a troop at the gallop are about 10 puffs a second a horse; the horse test's ten-
+ * rider shots went over the 700-draw budget with them). The same bursts and the same motion as createDust; a puff fades
+ * by shrinking (one material: no opacity a puff), and its colour is the burst's own (e.color) or the pool's, varied a
+ * little a piece. createDustInstanced(scene, { color, max, life, size, opacity }) -> { group, mesh, burst(e, n), update(t) }.
+ */
+export function createDustInstanced(scene, { color = 0xc9b58c, max = 600, life = .7, size = 2.4, opacity = .62 } = {}) {
+  const geometry = new T.BoxGeometry(1, 1, 1), bursts = [], base = new T.Color(color), c = new T.Color(), m4 = new T.Matrix4(), q = new T.Quaternion(), e3 = new T.Euler(), p3 = new T.Vector3(), s3 = new T.Vector3();
+  const mesh = new T.InstancedMesh(geometry, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity, depthWrite: false }), max);
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); mesh.frustumCulled = false; mesh.count = 0; mesh.name = 'dust (instanced)';
+  for (let i = 0; i < max; i++) mesh.setColorAt(i, base);
+  const group = new T.Group(); group.name = 'dust'; group.add(mesh); scene.add(group);
+  return {
+    group, mesh,
+    burst(e, n = e.kind === 'skid' ? 9 : 22) { bursts.push({ ...e, n, seed: bursts.length + 1, col: e.color !== undefined ? new T.Color(e.color) : null }); },
+    update(t) {
+      let used = 0;
+      for (const b of bursts) {
+        const age = t - b.t; if (age < -.06 || age > life + .06) continue;
+        for (let i = 0; i < b.n && used < max; i++) {
+          const a = age - rnd(b.seed, i) * .05; if (a < 0 || a > life) continue;
+          const u = a / life, sp = (1.2 + 2.2 * rnd(b.seed, 100 + i)) * b.strength; let ang = rnd(b.seed, 50 + i) * 6.283;
+          if (b.away && Math.cos(ang) * b.away[0] + Math.sin(ang) * b.away[1] > 0) ang += Math.PI;
+          const out = (1 - Math.exp(-a * 5)) / 5 * sp, along = (1 - Math.exp(-a * 4)) / 4 * 2.2 * b.strength * rnd(b.seed, 150 + i);
+          const back = b.back ?? 0, lim = b.low ? b.low * (1 + smooth((a - .2) / .3)) : Infinity;
+          // (it grows as createDust's does, then shrinks over the last half of its life in place of fading)
+          const sc = Math.min((.07 + .13 * rnd(b.seed, 250 + i)) * (1 + 1.8 * u) * Math.sqrt(b.strength) * size * (b.size ?? 1), lim * .6) * (1 - smooth((u - .45) / .55));
+          const y = Math.min(.06 + (.25 + .5 * rnd(b.seed, 200 + i)) * b.strength * u * (1.6 - u), lim - sc * .7);
+          p3.set(b.at[0] + Math.cos(ang) * out + b.dir[0] * (along - back), b.at[1] + Math.max(sc * .3, y), b.at[2] + Math.sin(ang) * out + b.dir[1] * (along - back));
+          q.setFromEuler(e3.set(rnd(b.seed, 300 + i) * 3 + a, rnd(b.seed, 350 + i) * 3, a * 2)); s3.setScalar(Math.max(1e-4, sc));
+          mesh.setMatrixAt(used, m4.compose(p3, q, s3));
+          const k = .88 + .24 * rnd(b.seed, 400 + i); mesh.setColorAt(used, c.copy(b.col ?? base).multiplyScalar(k)); used++;
+        }
+      }
+      mesh.count = used; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     },
   };
 }

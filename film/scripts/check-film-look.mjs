@@ -48,6 +48,7 @@ import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { clipQuery } from './clipQuery.mjs'; // --clip: set up only the stretch this check sweeps (film/BUILDER_CRITIC.md, speed-up 1)
 
 const args = Object.fromEntries(process.argv.slice(3).map(a => a.replace(/^--/, '')).map(a => { const i = a.indexOf('='); return i < 0 ? [a, true] : [a.slice(0, i), a.slice(i + 1)]; }));
 const page_ = process.argv[2];
@@ -61,7 +62,7 @@ try {
   browser = await chromium.launch({ channel: 'msedge', headless: true });
   const page = await browser.newPage({ viewport: { width: 1360, height: 960 } });
   const errors = []; page.on('pageerror', e => errors.push(e.message));
-  await page.goto(`${server.resolvedUrls.local[0]}${page_}?${theater ? `theater&quality=${theater}&refine=off` : `export&samples=${samples}`}${args.query ? '&' + args.query : ''}`, { waitUntil: 'commit', timeout: 300000 });
+  await page.goto(`${server.resolvedUrls.local[0]}${page_}?${clipQuery()}${theater ? `theater&quality=${theater}&refine=off` : `export&samples=${samples}`}${args.query ? '&' + args.query : ''}`, { waitUntil: 'commit', timeout: 300000 });
   await page.waitForFunction(() => window.pilot?.ready && window.pilot?.renderFrame, null, { timeout: 600000 }).catch(e => { console.error(errors.join('\n')); throw e; });
   if (!(await page.evaluate(() => !!window.pilot.lookProbe))) throw new Error(`${page_} has no window.pilot.lookProbe(t): add createLookProbe from src/cinema/cineLook.js`);
   const shots = await page.evaluate(() => (window.pilot.shotList ? window.pilot.shotList() : window.pilot.shots()));

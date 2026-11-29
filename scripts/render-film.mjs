@@ -34,7 +34,7 @@ import { ARCHERY_PIGLIN_STORY, ARCHERY_PIGLIN_REVIEW_TIMES } from '../src/cinema
 import { IRON_STORY, IRON_REVIEW_TIMES } from '../src/cinema/ironStory.js';
 import { WAR_STORY, WAR_REVIEW_TIMES } from '../src/cinema/warStory.js';
 import { BROKEN_STORY, BROKEN_REVIEW_TIMES } from '../src/cinema/brokenStory.js';
-import { BROKEN_STORY_G4 } from '../src/cinema/brokenStoryGemini4.js';
+import { BROKEN_STORY_G4 } from '../src/cinema/broken-blocks/episode-1/brokenStoryGemini4.js';
 import { BROKEN_STORY_EP2 } from '../src/cinema/brokenStoryEp2.js';
 import { REPLICATION_DRY8_STORY, REPLICATION_DRY8_REVIEW_TIMES } from '../src/cinema/replicationEditDry8.js';
 import { REPLICATION_DRY10_HAIKU_STORY, REPLICATION_DRY10_HAIKU_REVIEW_TIMES } from '../src/cinema/replicationEditDry10Haiku.js';

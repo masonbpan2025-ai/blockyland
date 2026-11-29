@@ -36,7 +36,7 @@ const ease = k => { k = clamp(k); return k * k * (3 - 2 * k); }, smooth = (a, b,
 const WEST = PI / 2, frameAt = t => Math.round(t * FPS) / FPS;
 const shift = (keys, t0, dx = 0, dz = 0) => keys.map(([t, x, z, o]) => (o ? [t0 + t, x + dx, z + dz, o] : [t0 + t, x + dx, z + dz]));
 /** Where each act happens on the set (x, z): its start, its meeting place, the pole the captain turns round, the line of boards. */
-export const FIELD = { lineup: [-52, -3], gaits: [-66, 0], pole: [-6, 14], hunted: [-42, -14.5], archer: [-45, -14], troop: [-46, 44], joust: [1, 30], clash: [0, 17], line: [4, -54], camp: [-70, 18] };
+export const FIELD = { lineup: [-52, -3], gaits: [-66, 0], pole: [-6, 14], hunted: [-42, -14.5], archer: [-45, -14], troop: [-46, 44], joust: [1, 30], clash: [0, 17], line: [4, -54], camp: [-70, 18], hurry: [40, -30], hurryOff: [40, 54] };
 
 export function createMoves({ yul, ren, troopers, south, horses }, { GY = 3, pose, root, fault = null }) {
   const groundAt = () => GY, events = [], impacts = [], audit = { mounts: [], troops: [], fallen: [] };
@@ -105,7 +105,7 @@ export function createMoves({ yul, ren, troopers, south, horses }, { GY = 3, pos
   // Abreast, the smallest nearest the lens (its near side open); its rider walks up and gets on (cineRide.getOn); then
   // they go off together at one speed: the speed at which the smallest gallops and the others still canter (the same
   // frames a stride; the bigger ones' strides are longer).
-  const LINE0 = [M.south[3], M.troop[0], M.troop[4]].sort((a, b) => a.horse.size - b.horse.size);
+  const LINE0 = [M.south[3], M.troop[0], M.yul].sort((a, b) => a.horse.size - b.horse.size);   // (the south's, the north's and the captain's: three sizes)
   const [small0, big0] = [LINE0[0], LINE0[2]], T0 = HT.sizes;
   const V0 = (() => { let [lo, hi] = R.gaitBand('gallop', small0.horse.size); for (const m of LINE0.slice(1)) { const c = R.gaitBand('canter', m.horse.size); lo = Math.max(lo, c[0]); hi = Math.min(hi, c[1]); } return hi > lo ? (lo + hi) / 2 : R.sharedSpeed(LINE0.map(m => m.horse), 'gallop'); })();   // (every horse but the smallest in a pure canter)
   const Z0 = [FIELD.lineup[1]]; for (let i = 1; i < 3; i++) Z0.push(Z0[i - 1] + 1.6 * lane(LINE0[i - 1], LINE0[i]));
@@ -124,6 +124,32 @@ export function createMoves({ yul, ren, troopers, south, horses }, { GY = 3, pos
   LINE0.forEach((m, i) => audit.mounts.push({ name: `0: ${m.rider.name}`, horse: m.horse, rider: m.rider, from: HT.on, to: HT.walk - F, hands: 'reins' }));
   sizes.getOn = { horse: small0.horse.size, plan: Object.fromEntries(Object.entries(ON0.plan).map(([k, x]) => [k, +x.toFixed(2)])), walk: [HT.on, +(AT0).toFixed(2)], foot: +ON0.foot.toFixed(2), seated: +ON0.seated.toFixed(2) };
   sizes.lineup = LINE0.map((m, i) => ({ rider: m.rider.name, horse: m.horse.size, gait: P0[i].gaitAt(V0).name, speed: +V0.toFixed(2), stride: +(V0 * P0[i].strideTime(V0)).toFixed(2), frames: +(P0[i].strideTime(V0) * FPS).toFixed(1) }));
+
+  // ================================================================== In a hurry: getting on (round 03)
+  // The user, 2026-11-27 (about 17:45): "Have a fast hop on and off the horse version to represent the way soldiers do it
+  // at war time." An order is shouted in the southern lines: the first rider runs to his standing horse and vaults on
+  // (cineRide.getOn { quick: true }: no stirrup, his hands on the saddle, a spring, the leg over the croup) and the horse
+  // is away at once and gathers into a gallop; then a northern soldier runs beside his horse as it walks off and vaults on beside
+  // it (the user: "you can make the northern horses a bit smaller": the north's 1.42 is the largest every northern soldier can
+  // vault onto; the south's are 1.22; a vault reaches a saddle no higher than about 1.47's, cineRide.quickPlan). Both face
+  // west, so their near (left) side is the south side, toward the day's sun, and the lens stands there.
+  const [QX, QZ] = FIELD.hurry, QM = [M.south[2], M.troop[2]], QW = R.headingOf(-1, 0), QF = R.QUICK_FRAMES.on;
+  const seatedAt = (m, at) => at + (QF.plant + QF.crouch + QF.push + QF.over + QF.seat) / FPS + R.quickPlan(m.horse, m.rider).climb;
+  const QAT = [HT.hurry + 1.05, HT.hurry2 + 1.0], QS = QM.map((m, i) => seatedAt(m, QAT[i])), QZ2 = QZ - 5.5, QV2 = .9 * R.gaitSpeed('walk', QM[1].horse.size);
+  // (away at once: a gathered start into the gallop, every horse's own pace; the second horse walks west until he is on it)
+  const away = (t0, x0, z, pc) => [[t0 + .6, x0 - 2.4 * pc, z], [t0 + 1.1, x0 - 8 * pc, z], [t0 + 1.8, x0 - 18 * pc, z], [t0 + 4, x0 - 49 * pc, z]];
+  const QP = [
+    path([[HT.hurry - 1, QX, QZ, { stop: true }], [QS[0] - .03, QX, QZ], ...away(QS[0], QX, QZ, pace(QM[0]) / 1.25)], QM[0].horse, { yaw0: QW, phase: .2 }),
+    (() => { const xs = QX + 4 - QV2 * (QS[1] - QAT[1]); return path([[HT.hurry - 1, xs + QV2 * (QS[1] - HT.hurry + 1), QZ2], [QS[1], xs, QZ2], ...away(QS[1], xs, QZ2, pace(QM[1]) / 1.25)], QM[1].horse, { yaw0: QW, phase: .6 }); })(),
+  ];
+  const QON = QM.map((m, i) => R.getOn(m.horse, m.rider, QP[i], { at: QAT[i], quick: true, groundAt, ...(i === 0 ? { from: HT.hurry - .05, back: 3.6 } : { from: HT.hurry2 - .02 }) }));
+  QP.forEach(p => dust(p, HT.hurry, HT.sizes, .9));
+  function hurryOn(t) { now = t; for (const f of [yul, ren, ...troopers, ...S]) armed(f, false); for (const m of QM) if (m.rider.props.shield) m.rider.props.shield.visible = false;   // (boards and swords slung, as the calm rider's are)
+    QM.forEach((m, i) => { const q = QON[i](t); if (q) { poser(m.rider)(q); QON[i].finish(q); return; }
+      if (t >= QON[i].seated) { m.ride(QP[i].at(t), { path: QP[i] }); return; }
+      m.horse.pose(QON[i].horse(QP[i].at(t), t)); m.rider.visible = false; }); }      // (before he runs in: not in the picture)
+  QM.forEach((m, i) => audit.mounts.push({ name: `quick on: ${m.rider.name}`, horse: m.horse, rider: m.rider, from: HT.hurry, to: HT.sizes - F, hands: 'reins' }));
+  sizes.quickOn = QM.map((m, i) => ({ rider: m.rider.name, horse: m.horse.size, from: +QON[i].from.toFixed(2), hands: +QON[i].at.toFixed(2), take: +QON[i].take.toFixed(2), top: +QON[i].top.toFixed(2), seated: +QON[i].seated.toFixed(2), handsToSeat: +(QON[i].seated - QON[i].at).toFixed(2), armsCarry: +QON[i].plan.share.toFixed(2), rise: +QON[i].plan.rise.toFixed(2), moving: QON[i].moving, gallopBy: +(() => { for (let t = QON[i].seated; t < QON[i].seated + 4; t += F) if (QP[i].gaitAt(QP[i].sample(t).v).name === 'gallop') return t - QON[i].at; return NaN; })().toFixed(2) }));
 
   // ================================================================== Act I: one horse, four gaits on one line
   // the keys are round 01's, laid out in this horse's strides: each change of speed takes 0.6-0.7 s, so the gait changes inside a shot
@@ -276,11 +302,11 @@ export function createMoves({ yul, ren, troopers, south, horses }, { GY = 3, pos
   const P8 = {
     yul: path(shift([[-.6, LX - V8 * 3.1, 0], [2.467, LX - .2, 0], [3.6, LX + 13 * pY, 0], [4.7, LX + 22.7 * pY, -1 * pY], [5.45, LX + 25.4 * pY, -1.6 * pY, { stop: true }], [HT.end - T8 + 1, LX + 25.4 * pY, -1.6 * pY]], T8, 0, LANE.yul), horses.yul, { skids: [[T8 + 4.75, T8 + 5.45]], rears: [{ at: T8 + 5.55, up: 9, hold: 40, down: 7 }], phase: .3 }),
     ren: run(T8 - .6, LX - V8 * 3.0 - 5, LANE.ren, V8, 7.2, horses.ren, { phase: top - (35 * F + .6) / R.strideTime(V8, horses.ren.size) + 40 }),
-    a: run(T8 - .6, LX - V8 * 3.9 - 1, LANE.a, V8, 7.2, TROOP8[0].m.horse, { phase: .62 }),
-    b: run(T8 - .6, LX - V8 * 2.9, LANE.b, V8, 7.2, TROOP8[1].m.horse, { phase: .93 }),
+    a: run(T8 - .6, LX - V8 * 3.9 - 1, LANE.a, V8, HT.hurryOff - T8 + 1.6, TROOP8[0].m.horse, { phase: .62 }),   // (to the end of the scene: they gallop on behind the captain's calm dismount; a run that ended inside it stopped them dead)
+    b: run(T8 - .6, LX - V8 * 2.9, LANE.b, V8, HT.hurryOff - T8 + 1.6, TROOP8[1].m.horse, { phase: .93 }),
   };
   TROOP8[0].p = P8.a; TROOP8[1].p = P8.b;
-  for (const p of Object.values(P8)) dust(p, T8, HT.end, .9);
+  for (const p of Object.values(P8)) dust(p, T8, HT.hurryOff, .9);   // (to the end of its own scene: the quick dismount follows it)
   const FOOT = footmen.map((f, i) => ({ fig: f, x: LX + .25 * ((i * 3) % 2), z: LZ[i], P: A.posesFor(f) }));
   const STRUCK = 3, ARROWED = 1, BOWLED = 0;
   // the cut: down from the captain's saddle onto the man beside his lane. From a saddle this high a man's head is below the
@@ -384,9 +410,30 @@ export function createMoves({ yul, ren, troopers, south, horses }, { GY = 3, pos
     if (id === 'line5') seq8.at(s, ren8Body(s)); else seq8.arrowsAt(s);                 // (he is in the first shot; his arrow is in the others)
   }
   sizes.getOff = { horse: horses.yul.size, drop: +OFF8.drop.toFixed(2), at: +OFF8.at.toFixed(2), land: +OFF8.land.toFixed(2), stand: +OFF8.stand.toFixed(2) };
-  audit.mounts.push({ name: 'VIII: Yul', horse: horses.yul, rider: yul, from: T8, to: HT.end - F, hands: 'left', shown: t => idAt(t) !== 'arrow5', clock: warp8 },
-    { name: 'VIII: Ren', horse: horses.ren, rider: ren, from: T8, to: HT.end - F, hands: 'none', aims: [[REL8 - 20 * F, REL8]], busy: () => ({ L: true, R: true }), shown: t => idAt(t) === 'line5' },
-    ...TROOP8.map(r => ({ name: `VIII: ${r.m.rider.name}`, horse: r.m.horse, rider: r.m.rider, from: T8, to: HT.end - F, hands: 'reins', shown: t => idAt(t) !== 'arrow5', clock: warp8 })));
+
+  // ================================================================== In a hurry: getting off (round 03)
+  // Two northern riders come in at a gallop with their swords out and pull up hard; each is off before his horse has
+  // stopped (cineRide.getOff { quick: true, armed: true }: the left hand on the pommel, the leg over the croup, down the
+  // horse's side on that hand, a drop in gravity's time, the knees giving) and runs on with his sword out; the horses
+  // stop by themselves. The first rides the north's 1.42; the second is the captain on his tall 1.65 (the horse of his calm
+  // dismount just before: he slides down its side on one hand before he lets go). West again, the lens on the south side.
+  const [OX, OZ] = FIELD.hurryOff, OM = [M.troop[6], M.yul], OA = HT.hurryOff, OB = HT.hurryOff2;
+  const OP = [
+    path([[OA - .8, 71, OZ], [OA + .4, 52, OZ], [OA + 1.0, 44.5, OZ], [OA + 1.6, 39.5, OZ], [OA + 2.2, 36.5, OZ], [OA + 2.9, 35.2, OZ], [OA + 3.6, 35, OZ, { stop: true }], [HT.end + 1, 35, OZ]], OM[0].horse, { yaw0: QW, phase: .3, skids: [[OA + 1.1, OA + 3.0]] }),
+    path([[OA + .9, 72, OZ - 8], [OB - .6, 18, OZ - 8], [OB, 9, OZ - 8], [OB + .6, 3, OZ - 8], [OB + 1.2, -.5, OZ - 8], [OB + 1.9, -2, OZ - 8], [OB + 2.6, -2.4, OZ - 8, { stop: true }], [HT.end + 1, -2.4, OZ - 8]], OM[1].horse, { yaw0: QW, phase: .7, skids: [[OB - .1, OB + 1.9]] }),
+  ];
+  // he lets go as soon as the horse has slowed enough for him to land running hard, not flat out (5.4 m/s; cineRide.QUICK.run allows 6.5): the first such frame of the pull-up
+  const OFFQ = OM.map((m, i) => { for (let at = [OA + .8, OB - .5][i]; ; at += F) { try { const f = R.getOff(m.horse, m.rider, OP[i], { at: frameAt(at), quick: true, armed: true, groundAt, run: { speed: 4.6 } }); if (f.speed <= 5.4) return f; } catch (e) { if (!/would land at/.test(e.message) || at > HT.end) throw e; } } });
+  OP.forEach((p, i) => dust(p, i ? OA + .9 : OA, HT.end, 1.1));
+  const carryKeys = (m, st, p) => { const q = m.keys(st, { hands: 'left', path: p }); q.ikR = R.armedCarry(m.rider, q._seat.hipsW, st.yaw).toArray(); return q; };
+  function hurryOff(t) { now = t; for (const f of [yul, ren, ...troopers, ...S]) armed(f, false); for (const m of OM) armed(m.rider, true);
+    OM.forEach((m, i) => { const q = OFFQ[i](t); if (q) { poser(m.rider)(q); OFFQ[i].finish(q); return; }
+      const st = OP[i].at(t); m.horse.pose(st); m.put(carryKeys(m, st, OP[i])); }); }
+  OM.forEach((m, i) => audit.mounts.push({ name: `quick off: ${m.rider.name}`, horse: m.horse, rider: m.rider, from: OA, to: HT.end - F, hands: 'left' }));
+  sizes.quickOff = OM.map((m, i) => ({ rider: m.rider.name, horse: m.horse.size, at: +OFFQ[i].at.toFixed(2), letGo: +OFFQ[i].release.toFixed(2), slide: +OFFQ[i].slide.toFixed(2), drop: +OFFQ[i].dropAt.toFixed(2), land: +OFFQ[i].land.toFixed(2), firstToGround: +(OFFQ[i].land - OFFQ[i].at).toFixed(2), horseAtLetGo: +OP[i].sample(OFFQ[i].dropAt).v.toFixed(2), landsAt: +OFFQ[i].speed.toFixed(2), fallSpeed: +OFFQ[i].landSpeed.toFixed(2), horseStops: +(() => { for (let t = OFFQ[i].land; t < HT.end + 1; t += F) if (OP[i].sample(t).v < .1) return t; return NaN; })().toFixed(2) }));
+  audit.mounts.push({ name: 'VIII: Yul', horse: horses.yul, rider: yul, from: T8, to: HT.hurryOff - F, hands: 'left', shown: t => idAt(t) !== 'arrow5', clock: warp8 },
+    { name: 'VIII: Ren', horse: horses.ren, rider: ren, from: T8, to: HT.hurryOff - F, hands: 'none', aims: [[REL8 - 20 * F, REL8]], busy: () => ({ L: true, R: true }), shown: t => idAt(t) === 'line5' },
+    ...TROOP8.map(r => ({ name: `VIII: ${r.m.rider.name}`, horse: r.m.horse, rider: r.m.rider, from: T8, to: HT.hurryOff - F, hands: 'reins', shown: t => idAt(t) !== 'arrow5', clock: warp8 })));
 
   /**
    * Where a blow from one saddle lands on a rider who comes the other way. They ride at each other on two lines, each with the
@@ -427,9 +474,9 @@ export function createMoves({ yul, ren, troopers, south, horses }, { GY = 3, pos
     return res;
   }
 
-  const direct = Object.fromEntries(Object.entries({ sizes: sizes0, gaits, rider, dodge, archer, troop, joust, clash, foot }).map(([k, f]) => [k, t => { resetDrops(); f(t); }]));
-  const hide = { sizes: [seq3, seq4, seq7, seq8], gaits: [seq3, seq4, seq7, seq8], rider: [seq3, seq4, seq7, seq8], dodge: [seq4, seq7, seq8], archer: [seq3, seq7, seq8], troop: [seq3, seq4, seq7, seq8], joust: [seq3, seq4, seq7, seq8], clash: [seq3, seq4, seq8], foot: [seq3, seq4, seq7] };
-  for (const [sc, fn] of Object.entries(direct)) direct[sc] = t => { for (const f of [...S, ...footmen]) if (f.props.shield) f.props.shield.visible = true; RIDER0.userData.afoot = false; fn(t); for (const q of hide[sc]) q.hideArrows(); };
+  const direct = Object.fromEntries(Object.entries({ sizes: sizes0, hurryOn, gaits, rider, dodge, archer, troop, joust, clash, foot, hurryOff }).map(([k, f]) => [k, t => { resetDrops(); f(t); }]));
+  const hide = { sizes: [seq3, seq4, seq7, seq8], hurryOn: [seq3, seq4, seq7, seq8], hurryOff: [seq3, seq4, seq7, seq8], gaits: [seq3, seq4, seq7, seq8], rider: [seq3, seq4, seq7, seq8], dodge: [seq4, seq7, seq8], archer: [seq3, seq7, seq8], troop: [seq3, seq4, seq7, seq8], joust: [seq3, seq4, seq7, seq8], clash: [seq3, seq4, seq8], foot: [seq3, seq4, seq7] };
+  for (const [sc, fn] of Object.entries(direct)) direct[sc] = t => { for (const f of [...S, ...footmen]) if (f.props.shield) f.props.shield.visible = true; for (const f of troopers) armed(f, false); RIDER0.userData.afoot = false; fn(t); for (const q of hide[sc]) q.hideArrows(); };
 
   // ================================================================== the cameras
   // Each is placed from the measures of the mount it frames (ms(m): ears, saddle, the rider's chest, shoulders, eyes and head;
@@ -509,9 +556,16 @@ export function createMoves({ yul, ren, troopers, south, horses }, { GY = 3, pos
     // getting off: a three-quarter medium from the near side (the leg over, the slide down), then closer on where he lands and stands
     off: t => { const k = u(t, 'off'), Y8 = ms(M.yul); return cam(W8.seat.clone().addScaledVector(W8.near, 7.4 - .3 * k).addScaledVector(W8.fwd, 2.7).setY(GY + .56 * Y8.head).toArray(), W8.seat.clone().addScaledVector(W8.near, .5).setY(GY + .56 * Y8.head).toArray(), 42); },   // (his head 4.4 m up on the 1.9: the picture's top at 5.2)
     offClose: t => { const k = u(t, 'offClose'), Y8 = ms(M.yul), c = W8.seat.clone().addScaledVector(W8.near, Y8.barrelHalf + .3); return cam(c.clone().addScaledVector(W8.near, 4.3 - .2 * k).addScaledVector(W8.fwd, 1.8).setY(GY + .55 * Y8.back + .2).toArray(), c.clone().addScaledVector(W8.fwd, .1).setY(GY + .55 * Y8.back + .4).toArray(), 46); },   // (hanging from the saddle his hands are at its top, Y8.back: the picture holds them and his feet)
+    // in a hurry, getting on: the whole of it from the near side, wide enough for the run in and the leg over, panning as he goes; then nearer the second
+    // man's hands and spring, travelling with his horse as it walks (both: the standing man's feet to the seated man's head)
+    hurry: t => { const Hq = ms(QM[0]), x = QP[0].sample(t).x, k = smooth(QON[0].seated - .2, QON[0].seated + 1.6, t), lx = lerp(QX - .2, Math.max(x + 1.2, QX - 24), k), up = .5 * Hq.head; return cam([QX + 2.2, GY + up + .25, QZ + 8.2], [lx, GY + up + .1, QZ - 1.2 * k], fovFor(Hq.head * 1.35, 8.2)); },
+    hurry2: t => { const Hq = ms(QM[1]), xs = QP[1].sample(Math.min(t, QON[1].seated + .1)).x, x = QP[1].sample(t).x, k = smooth(QON[1].seated + .1, QON[1].seated + 1.2, t), up = .48 * Hq.head; return cam([xs + 1.3, GY + up + .05, QZ2 + 6.8], [lerp(xs - .2, x + .5, k), GY + up, QZ2 + .4], fovFor(Hq.head * 1.3, 6.8)); },
+    // in a hurry, getting off: the first rider from his gallop in to his run, the lens turning with him; then nearer the second, from his hand on the pommel to the landing
+    hurryOff: (() => { const Hq = ms(OM[0]), L0 = OFFQ[0], xl = (OP[0].sample(L0.release).x + L0.spot[0]) / 2; return t => { const xh = OP[0].sample(t).x, r = L0.track(Math.max(t, L0.land)), k = smooth(L0.at - .2, L0.release + .3, t), k2 = smooth(L0.dropAt, L0.land + .8, t), up = .5 * Hq.head; return cam([lerp(xh + 2.6, xl + 1.6, k), GY + up + .2, OZ + 9.4], [lerp(lerp(xh - .3, xl - .3, k), r.x + .4, k2), GY + up, lerp(OZ + .6, r.z, k2)], fovFor(Hq.head * 1.45, 9.4)); }; })(),   // (travelling with the horse as it comes in, settling where he will land, then turning with him as he runs)
+    hurryOff2: (() => { const Hq = ms(OM[1]), L1 = OFFQ[1], xl = L1.spot[0]; return t => { const xh = OP[1].sample(Math.min(t, L1.dropAt)).x, r = L1.track(Math.max(t, L1.land)), k = smooth(L1.at, L1.dropAt, t), k2 = smooth(L1.land, L1.land + 1.1, t), lx = lerp(lerp(xh, xl, k), r.x + .3, k2), up = .5 * Hq.head; return cam([lerp(xh, xl, k) + 1.2 - .6 * k2, GY + up + .1, OZ - 8 + 7.2], [lx - .2, GY + up + .1, lerp(OZ - 8 + .7, r.z, k2)], fovFor(Hq.head * 1.3, 7.2)); }; })(),
     held5: t => { const e = P8.yul.sample(HT.end); return cam([e.x + (1.68 - .1 * u(t, 'held5')) * hY, GY + .23 * hY, e.z + 1.35 * hY], [lerp(y8(t).x, e.x, .7), GY + .68 * hY, e.z], 40); },
   };
-  const SUBJECT = { on: [RIDER0], onSeat: [RIDER0], off: [yul], offClose: [yul], sizes: [troopers[0]], pace: [troopers[0]], walk: [yul], trot: [yul], canter: [yul], gallop: [yul], hooves: [yul], start: [yul], charge: [yul], turn: [yul], stop: [yul], rear: [yul], hunted: [S[1], yul], glance: [yul], drawn: [S[1]], duck: [yul], stuck: [yul],
+  const SUBJECT = { on: [RIDER0], onSeat: [RIDER0], off: [yul], offClose: [yul], hurry: [QM[0].rider], hurry2: [QM[1].rider], hurryOff: [OM[0].rider], hurryOff2: [OM[1].rider], sizes: [troopers[0]], pace: [troopers[0]], walk: [yul], trot: [yul], canter: [yul], gallop: [yul], hooves: [yul], start: [yul], charge: [yul], turn: [yul], stop: [yul], rear: [yul], hunted: [S[1], yul], glance: [yul], drawn: [S[1]], duck: [yul], stuck: [yul],
     draw3: [ren], loose3: [ren], hit3: [ren], rear3: [ren], struck4: [S[1]], down4: [S[1]], ahead4: [yul, ren], under4: [yul], above4: [yul], wheel4: [yul, ren], closing6: [yul, S[0]], face6: [S[0]], pass6: [S[0], yul], fall6: [S[0]], on6: [S[0]],
     groups7: [south7[0].m.rider], fronts7: [yul], first7: [south7[0].m.rider, yul], clash7: [troopers[1], S[5]], after7: [troopers[1]], line5: [footmen[STRUCK], footmen[ARROWED]], arrow5: [footmen[ARROWED]], cut5: [footmen[STRUCK], yul], bowl8: [footmen[BOWLED]], held5: [yul] };
   const shots = CUT.map(s => ({ at: s.at, scene: s.scene, name: s.name, id: s.id, cam: cams[s.id], subject: SUBJECT[s.id] }));
@@ -521,7 +575,7 @@ export function createMoves({ yul, ren, troopers, south, horses }, { GY = 3, pos
     lanes: { joust: { lane: blow6.lane, least: blow6.least }, clashBoard: { lane: blow7a.lane, least: blow7a.least }, clashBody: { lane: blow7c.lane, least: blow7c.least }, clash: Z7.map((z, i) => [R7[i][0].rider.name, R7[i][0].horse.size, +z.toFixed(2)]), foot: Object.fromEntries(Object.entries(LANE).map(([k, z]) => [k, +z.toFixed(2)])), footmen: FOOT.map(f => +f.z.toFixed(2)) },
     contactHeights: { joust: +(blow6.point.y - GY).toFixed(2), clashBoard: +(blow7a.point.y - GY).toFixed(2), clashBody: +(blow7c.point.y - GY).toFixed(2), foot: cutHeight8 === null ? null : +cutHeight8.toFixed(2) }, falls: fallHeights });
 
-  return { direct, shots, cams, cuts: CUT.map(s => s.at), events, impacts, audit, sizes, mounts: M, paths: { P0, P1, P2, PY3, PS3, P4r, P4s, P5, PY6, PS6, north7, south7, P8 }, seqs: [seq3, seq4, seq7, seq8], archers: { ren: KR, hunter: KS1 }, butts, warps: { warp6, warp8 }, falls: { fall4, fall6, fall7a, fall7c, fall7d },
+  return { direct, shots, cams, cuts: CUT.map(s => s.at), events, impacts, audit, sizes, mounts: M, paths: { P0, P1, P2, PY3, PS3, P4r, P4s, P5, PY6, PS6, north7, south7, P8, QP, OP }, hurry: { on: QON, off: OFFQ, onRiders: QM.map(m => m.rider), offRiders: OM.map(m => m.rider) }, seqs: [seq3, seq4, seq7, seq8], archers: { ren: KR, hunter: KS1 }, butts, warps: { warp6, warp8 }, falls: { fall4, fall6, fall7a, fall7c, fall7d },
     times: { T0, T2, SKID2, REAR2, T3, REL3, T4, RELT, AIM4, TH4, T5, T6, TC6, T7, TC7: [blow7a.tc, TD7, blow7c.tc, TH7], T8, TC8, TB8, REL8,
       contacts: { 'VI: the captain on the champion\'s board': blow6.depth, 'VII: the captain on a board': blow7a.depth, 'VII: a southern blade in a northern rider': blow7c.depth, 'VIII: the captain\'s blade in the man on foot': contact8 },
       release: Object.fromEntries([...seq3.list, ...seq4.list, ...seq7.list, ...seq8.list].map(sh => [sh.name, [+sh.release.toFixed(3), +sh.flight.hit.toFixed(3)]])) },

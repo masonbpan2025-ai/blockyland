@@ -946,3 +946,29 @@ describe('the whites of the eyes never glow', () => {
   });
 });
 
+
+describe('a bearing: how a face carries itself under every expression (the lords, 2026-11-27)', () => {
+  // the user: the lords of the five realms "looks too cute. They should look authorative like lords"
+  const LORD = { bearing: { lidU: .16, browY: -.22, browTilt: 8, smile: -.12 } };
+  it('rests with heavier lids and lower brows than the same face without it', () => {
+    const plain = createActingFace({}, { size: [.5, .625] }), lord = createActingFace(LORD, { size: [.5, .625] });
+    plain.pose(emotionPose('calm')); lord.pose(emotionPose('calm'));
+    const a = plain.metrics(), b = lord.metrics();
+    // calm's upper lid covers 0.32 of the eye; the bearing adds 0.16 of the 0.68 still showing: 0.43, about a sixth less open
+    assert.ok(b.eyeOpen < a.eyeOpen * .9 && b.eyeOpen > a.eyeOpen * .7, `${b.eyeOpen} against ${a.eyeOpen}`);
+    assert.ok(b.browHeight < a.browHeight - .15, `${b.browHeight} against ${a.browHeight}`);
+  });
+  it('still opens wide when surprised and still shuts in a blink', () => {
+    const lord = createActingFace(LORD, { size: [.5, .625] });
+    lord.pose(emotionPose('calm')); const rest = lord.metrics().eyeOpen;
+    lord.pose(emotionPose('surprise')); assert.ok(lord.metrics().eyeOpen > rest * 1.3);
+    lord.pose({ ...emotionPose('calm'), lidU: 1 }); assert.ok(lord.metrics().eyeOpen < .05);
+  });
+  it('is read by the check as the emotion it plays, against faces that carry the same bearing', () => {
+    const lord = createActingFace(LORD, { size: [.5, .5] });
+    for (const e of ['calm', 'resolve', 'fury', 'surprise', 'grief']) {
+      lord.pose(emotionPose(e));
+      assert.equal(nearestEmotion(lord.metrics(), { layout: LORD }).name, e);
+    }
+  });
+});

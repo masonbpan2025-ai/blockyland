@@ -504,3 +504,153 @@ describe('getting on and off', () => {
     assert.ok(kinds(await run((q, t) => { if (Math.abs(t - (on.foot + 4 * F)) < F / 2) q.y += .6; })).includes('hips-jump'));
   });
 });
+
+// In a hurry (the user, 2026-11-27, about 17:45: "Have a fast hop on and off the horse version to represent the way
+// soldiers do it at war time"). Worked here for the cast's rider (legs 0.75 m). Standing on nearly straight legs his
+// hips are 0.055 + 0.97 x 0.75 = 0.7825 m up; to swing a leg over they must be 5 cm over the saddle's top. A fit
+// soldier's spring from a run lifts his hips 0.55 m (a standing jump of 0.45-0.5 m and a little from the run): he leaves
+// the ground at sqrt(2 x 9.8 x 0.55) = 3.283 m/s. His arms can carry at most 60% of his weight up the saddle, so his rise
+// slows by at least 40% of gravity: the highest it reaches is 0.55 / 0.4 = 1.375 m. A rise r then takes 2r / 3.283 s
+// (it slows evenly from 3.283 m/s to nothing). Getting off, his soles fall free at most 1.5 m.
+describe('getting on and off in a hurry', () => {
+  const STAND = .055 + .97 * .75, U0 = Math.sqrt(2 * 9.8 * .55);
+  const standing = horse => R.ridePath([[0, 0, 0, { stop: true }], [3.35, 0, 0], [4.6, 6, 0], [6, 20, 0]], { horse, yaw0: R.headingOf(1, 0) });
+  const walking = horse => { const v = R.gaitSpeed('walk', horse.size) * .9; return R.ridePath([[0, 0, 0], [8, v * 8, 0]], { horse, yaw0: R.headingOf(1, 0) }); };
+  const pullingUp = horse => R.ridePath([[0, -30, 0], [1.2, -10, 0], [2.4, 0, 0], [3.4, 4, 0], [5, 6, 0, { stop: true }], [8, 6, 0]], { horse, yaw0: R.headingOf(1, 0) });
+  const inside = (s, o) => { const barrel = s.horse.solids()[0], l = barrel.part.worldToLocal(W(o)), b3 = new T.Box3(V(...barrel.min), V(...barrel.max)); return b3.containsPoint(l) ? Math.min(l.x - b3.min.x, b3.max.x - l.x, l.y - b3.min.y, b3.max.y - l.y) * s.horse.scale.x : 0; };
+  const play = (s, fn, from, to, each) => { for (let t = from; t <= to + 1e-6; t += F) { const q = fn(t); if (!q) continue; poseFigure(s.rider, { phase: 0, stride: 0, ...q }); fn.finish(q); s.horse.updateMatrixWorld(true); s.rider.updateMatrixWorld(true); each(t, q); } };
+  it('vaults onto a horse of 1.4 with his arms carrying about 55% of him, and onto one of 1.45 that the calm mount cannot climb; not onto one of 1.68 without a step of about 0.4 m', () => {
+    const a = R.createRideHorse({ size: 1.4 }), p = R.quickPlan(a, figure('r')), rise = a.measure.back + .05 - STAND;
+    assert.ok(Math.abs(p.rise - rise) < .005 && rise > 1.1 && rise < 1.375, `his hips rise ${p.rise.toFixed(2)} m (worked: ${rise.toFixed(2)})`);
+    const share = 1 - U0 * U0 / (2 * rise) / 9.8; assert.ok(Math.abs(p.share - share) < .01 && share > .4 && share < .6, `his arms carry ${(p.share * 100).toFixed(0)}% (worked: ${(share * 100).toFixed(0)}%)`);
+    assert.ok(Math.abs(p.climb - 2 * rise / U0) < .01, `${p.climb.toFixed(2)} s from the ground to the top (worked: ${(2 * rise / U0).toFixed(2)})`);
+    const b = R.createRideHorse({ size: 1.45 }); assert.throws(() => R.mountPlan(b, figure('r')), /needs a step/); assert.doesNotThrow(() => R.quickPlan(b, figure('r')));
+    const c = R.createRideHorse({ size: 1.68 }), need = c.measure.back + .05 - STAND - .55 / .4;
+    assert.ok(need > .35 && need < .5, `worked: a step of ${need.toFixed(2)} m`);
+    assert.throws(() => R.quickPlan(c, figure('r')), new RegExp(`needs a step of ${need.toFixed(2)} m`));
+    assert.doesNotThrow(() => R.quickPlan(c, figure('r'), { step: need + .01 }));
+  });
+  for (const [size, how] of [[1.12, 'standing'], [1.4, 'standing'], [1.4, 'walking']]) it(`vaults onto a horse of ${size} ${how}: hands on the saddle, feet still while they bear him, gravity's rise, nothing through the horse, seated in about half the calm mount's time`, () => {
+    const horse = R.createRideHorse({ size }), rider = figure('r'), path = how === 'walking' ? walking(horse) : standing(horse), s = { horse, rider };
+    const on = R.getOn(horse, rider, path, { at: 2, quick: true }), rise = horse.measure.back + .05 - STAND, want = 19 / 30 + 2 * rise / U0;   // (frames: 1 to plant, 3 crouch, 3 push, 9 over, 3 seat)
+    assert.ok(Math.abs((on.seated - on.at) - want) < .05, `${(on.seated - on.at).toFixed(2)} s from his hands on the saddle to seated (worked: ${want.toFixed(2)})`);
+    if (how === 'standing') { const h2 = R.createRideHorse({ size }), calm = R.getOn(h2, figure('c'), standing(h2), { at: 2 }); assert.ok(on.seated - on.at < .6 * (calm.seated - calm.arrive), `quick ${(on.seated - on.at).toFixed(2)} s against calm ${(calm.seated - calm.arrive).toFixed(2)} s`); }
+    let prev = null, worstHand = 0, worstIn = 0, worstJump = 0, worstFoot = 0; const air = [];
+    play(s, on, on.from, on.seated - F, (t, q) => {
+      for (const k of ['L', 'R']) { const h = q._onoff.holds[k]; if (h) worstHand = Math.max(worstHand, rider['hand' + k].localToWorld(V(0, -.054, 0)).distanceTo(h)); }
+      q._onoff.feet.forEach((f, i) => { if (f.planted) worstFoot = Math.max(worstFoot, rider[i ? 'shinR' : 'shinL'].localToWorld(V(0, -.375, 0)).distanceTo(f.p)); });
+      for (const o of [rider.hips, rider.chest, rider.shinL, rider.shinR]) worstIn = Math.max(worstIn, inside(s, o));
+      const H = W(rider.hips); if (prev) worstJump = Math.max(worstJump, H.distanceTo(prev)); prev = H;
+      if (q._onoff.air) air.push(H.y);
+    });
+    assert.ok(worstHand < .12, `a hand ${(worstHand * 100).toFixed(0)} cm from what it holds`);
+    assert.ok(worstFoot < .05, `a foot that bears him ${(worstFoot * 100).toFixed(0)} cm from its spot`);
+    assert.ok(worstIn < .04, `${(worstIn * 100).toFixed(0)} cm of him inside the horse`);
+    assert.ok(worstJump < .25, `his hips move ${(worstJump * 100).toFixed(0)} cm in a frame`);
+    // through the air his hips slow as gravity less his arms make them: the same rate every frame, U0^2 / 2r
+    const decel = U0 * U0 / (2 * rise); assert.ok(air.length > 10, `${air.length} frames in the air`);
+    for (let i = 2; i < air.length; i++) { const a = (air[i] - 2 * air[i - 1] + air[i - 2]) * 900; assert.ok(Math.abs(a + decel) < .2 * decel, `frame ${i} of the rise: ${a.toFixed(1)} m/s2 (worked: ${(-decel).toFixed(1)})`); }
+    const st = path.at(on.seated), q = R.seatRider(horse, rider, st, { hands: 'reins' }); assert.ok(q._seat.hipsW.distanceTo(prev) < .06, `${(q._seat.hipsW.distanceTo(prev) * 100).toFixed(0)} cm from the seat at the last frame`);
+  });
+  it('will not spring beside a trotting horse: his feet would be down while it carries him a metre', () => {
+    const horse = R.createRideHorse({ size: 1.4 }), v = R.gaitSpeed('trot', 1.4), path = R.ridePath([[0, 0, 0], [8, v * 8, 0]], { horse, yaw0: R.headingOf(1, 0) });
+    assert.ok(v * 6 / 30 > .6, `worked: ${(v * .2).toFixed(2)} m in the 6 frames his feet are down`);
+    assert.throws(() => R.getOn(horse, figure('r'), path, { at: 2, quick: true }), /as he springs/);
+  });
+  for (const size of [1.4, 1.68, 1.9]) it(`gets off a horse of ${size} that is pulling up: over the croup, ${size > 1.6 ? 'down its side on his near hand, then ' : ''}a drop in gravity's time, his knees giving, and away running`, () => {
+    const horse = R.createRideHorse({ size }), rider = figure('r'), path = pullingUp(horse), s = { horse, rider }, off = R.getOff(horse, rider, path, { at: 2.6, quick: true });
+    const top = horse.measure.back + .05, slide = Math.max(0, top - (STAND + 1.5));
+    assert.ok(Math.abs(off.slide - slide) < .01, `he slides ${off.slide.toFixed(2)} m on his hand (worked: ${slide.toFixed(2)})`);
+    // (he lets go where the horse carries the saddle then: pulling up, its quarters are lower than when it stands; read off the posed horse)
+    if (size === 1.4) { horse.pose(off.horse(path.at(off.release), off.release)); const fall = horse.seatWorld().y + .05 - (.055 + .95 * .75), v = Math.sqrt(.45 * .45 + 2 * 9.8 * fall); assert.ok(Math.abs(off.landSpeed - v) < .05, `he lands at ${off.landSpeed.toFixed(2)} m/s (worked: ${v.toFixed(2)}, from his push up of 0.45 m/s and a fall of ${fall.toFixed(2)} m)`); }
+    assert.ok(off.land - off.at < 1.4, `${(off.land - off.at).toFixed(2)} s from the first move to his feet on the ground`);
+    let worstIn = 0, worstFoot = 0, landY = null, lowest = Infinity, H0 = null, H1 = null;
+    play(s, off, off.at, off.land + 1.2, (t, q) => {
+      for (const o of [rider.hips, rider.chest, rider.shinL, rider.shinR]) worstIn = Math.max(worstIn, inside(s, o));
+      q._onoff.feet.forEach((f, i) => { if (f.planted) worstFoot = Math.max(worstFoot, rider[i ? 'shinR' : 'shinL'].localToWorld(V(0, -.375, 0)).distanceTo(f.p)); });
+      const H = W(rider.hips); if (t >= off.land && landY === null) landY = H.y; if (landY !== null && t < off.land + 6 * F) lowest = Math.min(lowest, H.y);
+      if (Math.abs(t - (off.land + .8)) < F / 2) H0 = H; if (Math.abs(t - (off.land + 1)) < F / 2) H1 = H;
+    });
+    assert.ok(worstIn < .04, `${(worstIn * 100).toFixed(0)} cm of him inside the horse`);
+    assert.ok(worstFoot < .05, `a foot that bears him ${(worstFoot * 100).toFixed(0)} cm from its spot`);
+    assert.ok(landY - lowest > .08, `his knees give ${((landY - lowest) * 100).toFixed(0)} cm`);
+    const run = Math.hypot(H1.x - H0.x, H1.z - H0.z) / .2; assert.ok(run > 3.5 && run < 7.2, `a second after he lands he runs at ${run.toFixed(1)} m/s`);
+  });
+  it('armed, his sword hand never takes the saddle and stays out of the horse, held up before his shoulder', () => {
+    const horse = R.createRideHorse({ size: 1.68 }), rider = figure('r'), path = pullingUp(horse), s = { horse, rider }, off = R.getOff(horse, rider, path, { at: 2.6, quick: true, armed: true });
+    let held = 0, worst = 0, lowest = Infinity;
+    play(s, off, off.at, off.land + .6, (t, q) => { if (q._onoff.holds.R) held++; const h = rider.handR.getWorldPosition(V()), sh = rider.armR.getWorldPosition(V()); worst = Math.max(worst, inside({ horse }, rider.handR)); if (t > off.at + .15 && t < off.land) lowest = Math.min(lowest, h.y - sh.y); });
+    assert.equal(held, 0, 'frames with his sword hand on the saddle');
+    assert.ok(worst < .01, `his sword hand ${(worst * 100).toFixed(0)} cm inside the horse`);
+    assert.ok(lowest > -.35, `his sword fist ${(-lowest * 100).toFixed(0)} cm under his shoulder at its lowest: carried up, not hanging`);
+  });
+  it('will not let him go from a galloping horse: he would land faster than a man runs', () => {
+    const horse = R.createRideHorse({ size: 1.68 }), v = R.gaitSpeed('gallop', 1.68), path = R.ridePath([[0, 0, 0], [8, v * 8, 0]], { horse, yaw0: R.headingOf(1, 0) });
+    assert.throws(() => R.getOff(horse, figure('r'), path, { at: 2, quick: true }), /would land at/);
+  });
+  it('the audit says nothing of a clean quick mount and dismount, and names a rise with no gravity, a foot that slides and a landing that does not give', async () => {
+    const kinds = f => [...new Set(f.map(x => x.kind))].sort();
+    const mk = (kind, change) => { const horse = R.createRideHorse({ size: 1.4 }), rider = figure('r'), path = kind === 'on' ? standing(horse) : pullingUp(horse), fn = kind === 'on' ? R.getOn(horse, rider, path, { at: 2, quick: true }) : R.getOff(horse, rider, path, { at: 2.6, quick: true });
+      return R.auditRide({ render: t => { const q = fn(t); if (q) { change(q, t, fn); poseFigure(rider, { phase: 0, stride: 0, ...q }); fn.finish(q); } else { const st = path.at(t); horse.pose(st); const k = R.seatRider(horse, rider, st, { hands: 'reins' }); poseFigure(rider, { phase: 0, stride: 0, ...k }); R.finishSeat(horse, rider, k); } }, mounts: [{ name: 'm', horse, rider, hands: 'reins' }], from: kind === 'on' ? fn.from : 2.5, to: kind === 'on' ? fn.seated + .3 : fn.land + .8 }); };
+    assert.deepEqual(kinds(await mk('on', () => {})), []);
+    assert.deepEqual(kinds(await mk('off', () => {})), []);
+    // the rise drawn at an even speed (it never slows): his hips float up (his hips are 0.75 m over the figure's root)
+    assert.ok(kinds(await mk('on', (q, t, fn) => { if (t > fn.take && t < fn.top) q.y = fn.plan.take + fn.plan.rise * (t - fn.take) / (fn.top - fn.take) - .75; })).includes('no-gravity'));
+    // a planted foot moved 10 cm while he crouches
+    assert.ok(kinds(await mk('on', (q, t, fn) => { if (t > fn.plant && t < fn.take) q._onoff.feet[0].p = q._onoff.feet[0].p.clone().add(V(.1, 0, 0)); })).includes('foot-slide'));
+    // he lands and his hips stop dead where they touch: no give
+    assert.ok(kinds(await mk('off', (q, t, fn) => { if (t >= fn.land && t < fn.land + .3) q.y = .055 + .95 * .75 - .75; })).includes('stiff-landing'));
+  });
+});
+
+// Other mounts (createRideBeast; the user, 2026-11-28, of episode 1's dire-wolf riders: "why this guy keeps looking at
+// this angle while riding a fast running wolf? This doesn't look natural"). The expected measures are the game's models
+// read off vanilla (WolfEntityModel: legs 8 px from a pivot 8 px up, the back's top 13 px up; the pig of src/mobs.js
+// spawnPig: legs 0.35 m, the back's top 0.8 m), the horse kit's own limits (RIDE_LIMITS: a planted hoof on its spot and
+// on the ground) and arithmetic written here: a mount whose legs are as long as a horse's takes that horse's gaits.
+describe('the game\'s wolf and pig as mounts', () => {
+  const ridden = (kind, size, v, o = {}) => { const beast = R.createRideBeast({ kind, size }), rider = figure('rider'), path = R.ridePath([[0, 0, 0], [6, v * 6, 0]], { horse: beast }), mount = R.createMount(beast, rider, q => poseFigure(rider, { phase: 0, stride: 0, ...q }));
+    return { beast, rider, path, at: t => { mount.ride(path.at(t), { path, ...o }); beast.updateMatrixWorld(true); rider.updateMatrixWorld(true); } }; };
+  it('is the game\'s model at its size: the wolf\'s back 13 px up and its legs 8 px long, the pig\'s back 0.8 m up and its legs 0.35 m', () => {
+    for (const [kind, size, back, leg] of [['wolf', 1, 13 / 16, 8 / 16], ['wolf', 2.4, 2.4 * 13 / 16, 2.4 * 8 / 16], ['pig', 1.5, 1.5 * .8, 1.5 * .35]]) {
+      const b = R.createRideBeast({ kind, size, saddle: false });
+      assert.ok(Math.abs(b.measure.barrelTop - back) < .01, `${kind} ${size}: back ${b.measure.barrelTop.toFixed(3)} m, the game's ${back.toFixed(3)}`);
+      assert.ok(Math.abs(b.legLen * size - leg) < .01, `${kind} ${size}: legs ${(b.legLen * size).toFixed(3)} m, the game's ${leg.toFixed(3)}`);
+    }
+  });
+  it('keeps the gaits of a horse whose legs are as long: a wolf of 2.4 (legs 1.2 m) gallops at 13 m/s, where a horse of 1.2 / 0.8225 does', () => {
+    const b = R.createRideBeast({ kind: 'wolf', size: 2.4 }), k = 2.4 * .5 / .8225;
+    assert.ok(Math.abs(b.size - k) < 1e-6, `its gait size ${b.size.toFixed(3)}, the horse's ${k.toFixed(3)}`);
+    assert.equal(R.ridePath([[0, 0, 0], [6, 78, 0]], { horse: b }).at(3).gait.name, 'gallop');
+    assert.equal(R.ridePath([[0, 0, 0], [6, 6, 0]], { horse: b }).at(3).gait.name, 'walk');
+  });
+  it('plants every paw on its spot on the ground while it bears weight, at a gallop and a trot', () => {
+    for (const [kind, size, v] of [['wolf', 2.4, 13], ['wolf', 2.2, 5], ['pig', 1.5, 2.4]]) {
+      const { beast, path, at } = ridden(kind, size, v); let last = null;
+      for (const t of frames(1, 2.5)) { at(t); const soles = beast.soles();
+        soles.forEach((s, i) => { if (!s.planted) return; assert.ok(Math.abs(s.p.y) < R.RIDE_LIMITS.float, `${kind} ${s.leg} ${(s.p.y * 100).toFixed(1)} cm off the ground`);
+          if (last?.[i].planted) assert.ok(Math.hypot(s.p.x - last[i].p.x, s.p.z - last[i].p.z) < R.RIDE_LIMITS.slide, `${kind} ${s.leg} slides`); });
+        last = soles.map(s => ({ planted: s.planted, p: s.p.clone() })); }
+      assert.ok(path.at(2).gait.name === (v > 10 ? 'gallop' : kind === 'pig' ? 'trot' : 'trot'), `${kind} at ${v} m/s: ${path.at(2).gait.name}`);
+    }
+  });
+  it('seats its rider as a horse does: hips on its back over the middle, the shins outside the barrel, the head level in the world', () => {
+    for (const [kind, size, v] of [['wolf', 2.4, 13], ['pig', 1.5, 2.4]]) {
+      const { beast, rider, at } = ridden(kind, size, v), barrel = beast.solids()[0], box = new T.Box3(V(...barrel.min), V(...barrel.max));
+      for (const t of frames(1.5, 2.3)) { at(t);
+        const d = W(rider.hips).sub(beast.seatWorld()), up = V(0, 1, 0).applyQuaternion(beast.body.getWorldQuaternion(new T.Quaternion())), off = d.clone().addScaledVector(up, -d.dot(up)).length();
+        assert.ok(Math.abs(d.dot(up) - .1) < .05 && off < .05, `${kind}: hips ${(d.dot(up) * 100).toFixed(0)} cm over its back, ${(off * 100).toFixed(0)} cm off its middle`);
+        for (const k2 of ['L', 'R']) for (let i = 0; i <= 8; i++) assert.ok(!box.containsPoint(barrel.part.worldToLocal(rider['shin' + k2].localToWorld(V(0, -.375 * i / 8, 0)))), `${kind}: the ${k2} shin is in the barrel`);
+        // the head's roll in the world: its left-right axis level within 8 degrees (BARS.md of episode 1: heads)
+        const across = V(1, 0, 0).applyQuaternion(rider.head.getWorldQuaternion(new T.Quaternion()));
+        assert.ok(Math.abs(Math.asin(across.y)) < 8 * DEG, `${kind}: the head rolled ${(Math.asin(across.y) / DEG).toFixed(1)} degrees`); }
+    }
+  });
+  it('the riding audit finds nothing wrong with a wolf ridden at a gallop on reins tied to its collar, or a pig at a trot', async () => {
+    for (const [kind, size, v, hands] of [['wolf', 2.4, 13, 'reins'], ['pig', 1.5, 2.4, 'none']]) {
+      const { beast, rider, at } = ridden(kind, size, v, { hands });
+      const found = await R.auditRide({ render: t => at(t), mounts: [{ name: kind, horse: beast, rider, hands }], from: 1, to: 3 });
+      assert.deepEqual(found.map(f => `${f.kind}: ${f.text}`), []);
+    }
+  });
+});

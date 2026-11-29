@@ -6,6 +6,7 @@ import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import path from 'node:path';
 import { recordCheck } from './checkStamps.mjs';
+import { clipQuery } from './clipQuery.mjs'; // --clip: set up only the stretch this check sweeps (film/BUILDER_CRITIC.md, speed-up 1)
 
 const page_ = process.argv[2];
 if (!page_) throw new Error('usage: node film/scripts/check-film-shots.mjs <page.html> [--comic]');
@@ -17,7 +18,7 @@ try {
   browser = await chromium.launch({ channel: 'msedge', headless: true });
   const page = await browser.newPage({ viewport: { width: 1360, height: 960 } });
   const errors = []; page.on('pageerror', e => errors.push(e.message));
-  await page.goto(`${server.resolvedUrls.local[0]}${page_}?samples=1`, { waitUntil: 'commit', timeout: 300000 });
+  await page.goto(`${server.resolvedUrls.local[0]}${page_}?${clipQuery()}samples=1`, { waitUntil: 'commit', timeout: 300000 });
   await page.waitForFunction(() => window.pilot?.checkShots, null, { timeout: 600000 }).catch(e => { console.error(errors.join('\n')); throw e; });
   const problems = await page.evaluate(isComic => {
     let times;

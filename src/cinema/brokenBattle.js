@@ -59,6 +59,9 @@ export const REACTS = {
   hit: { pose: { turn: .3, twist: .45, lean: -.38, headPitch: -.45, headYaw: .35, armL: [.7, -.9], armR: [.7, .8], elbowR: .3, legL: .35, kneeL: .3, legR: -.45, kneeR: .2 }, push: .55 }, // the head snaps back, arms fly wide
   kill: { pose: { turn: .35, twist: .5, lean: -.5, headPitch: -.45, headYaw: .4, armL: [.9, -.9], armR: [.7, .9], legL: .3, kneeL: .25, legR: -.4, kneeR: .2 }, push: .45 },
   launch: { pose: { turn: .4, lean: -.6, headPitch: -.5, armL: [2.4, -.9], armR: [2.4, .9], legL: .7, kneeL: .5, legR: -.3, kneeR: .3 }, push: 0 },
+  /** out of the way of a cut (film/guides/SWORD_FIGHT.md R7): ducked under it and a step back, the sword kept low, begun
+   *  by the strike's first frame (state() starts it 0.22 s before the contact, as a parry is) */
+  dodge: { pose: { turn: -.3, twist: -.2, lean: .3, crouch: .34, headPitch: .25, armR: [.7, .45], elbowR: 1.1, armL: [1.1, -.5], elbowL: 1.0, legL: .35, kneeL: .75, legR: -.75, kneeR: .5 }, push: .4 },
 };
 
 /** The fall time of a launch of d metres (a flat, fast arc: about 0.5-0.75 s). */
@@ -119,7 +122,7 @@ export function createBattle(blows, { swings = SWINGS } = {}) {
         const holdEnd = isBind ? h : .12, reactEnd = holdEnd + .38;
         if (u > -.22 && u < reactEnd && b.res !== 'launch') {
           // the reaction rises just before contact (a parry or a block meets the blow) and settles after
-          const k = u < 0 ? smooth(clamp((u + .22) / .22)) * (b.res === 'parry' || b.res === 'block' || b.res === 'shatter' ? 1 : .2)
+          const k = u < 0 ? smooth(clamp((u + .22) / .22)) * (b.res === 'parry' || b.res === 'block' || b.res === 'shatter' || b.res === 'dodge' ? 1 : .2)
             : u < holdEnd ? 1 : 1 - smooth(clamp((u - holdEnd) / .38));
           pose = mixPose(pose, R.pose, k);
           reacting = b;

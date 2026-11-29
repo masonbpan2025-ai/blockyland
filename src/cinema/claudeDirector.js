@@ -196,7 +196,7 @@ export async function createDirector({ story, stage, cast, audioDir, voiceScript
   const tracks = {}, exprCache = {};
   const exprOf = name => (exprCache[name] ??= expressionTrack([[0, name]])(0));
   /** Expression keys for one actor: [[t, 'expression'], ...], blended over 0.35 s. */
-  const expressions = (name, keys) => { tracks[name] = expressionTrack(keys); };
+  const expressions = (name, keys, fade) => { tracks[name] = expressionTrack(keys, fade); };   // (fade, opt-in: a track's own change time in s; 0.35 when not given)
   function face(a, t) {
     if (!a.visible) return;
     const ov = a.userData?.faceOverride;

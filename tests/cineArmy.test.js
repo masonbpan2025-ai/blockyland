@@ -109,3 +109,19 @@ describe('the losing side gives way', () => {
     assert.equal(expressionOf(f), 'fear');
   });
 });
+
+describe('a copy keeps its look while it is drawn (the user, 2026-11-28, magic-vfx at 0:45: "this person suddenly changed outfit")', () => {
+  // An army of two templates drew a copy by its place in the list (i % 2): when one man before him left the list (he died, or a lens's
+  // cull took him), every copy after him changed template from one frame to the next, in view. By the man's own id it cannot.
+  it('a man keeps his template and his horse its coat when a man before them leaves the list', async () => {
+    const { templateOf } = await import('../src/cinema/cineFigureSurface.js'), { coatOf } = await import('../src/cinema/cineArmy.js');
+    const men = Array.from({ length: 12 }, (_, i) => ({ key: `ei1:${i}` })), less = men.filter((_, i) => i !== 3);
+    for (const pick of [templateOf, coatOf]) {
+      for (const m of less) assert.equal(pick(m, less.indexOf(m), 2), pick(m, men.indexOf(m), 2), `${m.key} keeps his look when ei1:3 leaves`);
+      const kinds = new Set(men.map((m, i) => pick(m, i, 2))); assert.equal(kinds.size, 2, 'the men are spread over both looks');
+      // and by place alone (no key) it is what it always was
+      assert.equal(pick({}, 5, 2), 1); assert.equal(pick({}, 4, 3), 1);
+    }
+    assert.equal(templateOf({ key: 'x', template: 1 }, 0, 2), 1, 'a template asked for is the one drawn');
+  });
+});

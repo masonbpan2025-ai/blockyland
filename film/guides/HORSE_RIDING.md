@@ -2,7 +2,7 @@
 
 How horses and riders are built, moved and filmed in a Blockyland film, and how to check them. The tools are
 `src/cinema/cineRide.js` (built 2026-11-27 against `outputs/references/horse-archery` read at 30 frames a second, and
-rebuilt the same day on the game's own horse after the user's review, and in round 02 made to take a horse of any size: "A horse of any size" below); the test is `skilltest-horse-riding.html`, its
+rebuilt the same day on the game's own horse after the user's review, in round 02 made to take a horse of any size: "A horse of any size" below, and in round 03 given the soldier's quick mount and dismount: "In a hurry" below); the test is `skilltest-horse-riding.html`, its
 Theater bundle `film/guides/tests/HORSE_RIDING/skilltest-horse-riding-theater`; the check is
 `film/scripts/check-film-horses.mjs`.
 
@@ -27,7 +27,8 @@ round was handed over, with what was and was not looked at in a browser. Standin
   Only the gallop (77.60-78.57 s) and the walk's planted hooves (4.6-6.0 s) were read off it.
 - **A walking hoof is carried 19 cm up; the reference's is 10-15.**
 - **No jump in the module** (the reference has none in the seconds read). Getting on and off: "Getting on and off" below
-  (from the near side; a horse over about 1.43 needs a step to be climbed).
+  (from the near side; a horse over about 1.43 needs a step to be climbed); in a hurry, "In a hurry" below (round 03: a
+  vault reaches a horse of about 1.47; getting off quickly works on every size).
 - **A mounted archer shoots to his bow side.** For a target within about 35 degrees of the horse's line the archery
   kit turns his chest as far as it goes and brings the bow arm across to the other side of the horse's neck: the bow
   crosses the neck on the way up. Such a shot is given `waiting: 1` (he rides turned to his target with the bow low
@@ -88,7 +89,8 @@ armies may have different size of horse and we want horse size to be adjustable"
 different sizes in the horse riding test".
 
 **The call.** A horse's size is the scale of the game's model (`src/horseModel.js`: 1 is the horse as the game draws
-it; round 01 rode 1.12; the module's default, `HORSE_SIZE`, is 1.68, the user's "about 50% bigger"):
+it; round 01 rode 1.12; the module's default, `HORSE_SIZE`, is 1.68, the user's "about 50% bigger"; **a horse soldiers
+must get onto in a hurry is 1.42 or smaller**, below):
 
 ```js
 const big = R.createRideHorse({ name: 'horseYul', coat: 'brown', marking: 1, size: 1.9 });   // each horse its own size
@@ -306,6 +308,15 @@ const seq = archer.shots([{ release: tLoose, target, speed: R.looseSpeed(path.at
   hips still in the saddle. The arrow is a real shot aimed where his head was; give it a target beyond him (the
   ground 20 m ahead) and look at the frames it passes on.
 
+**The size soldiers can vault onto.** Round 03 gave the module a soldier's quick mount ("In a hurry", below); a vault
+reaches a saddle no higher than a horse of about 1.47's for the cast's figure, less for a shorter one. The user, 2026-11-27
+(about 19:05, through the lead): **"you can make the northern horses a bit smaller"**. So the test film's table is now
+north 1.42 (every trooper's horse: the largest every northern soldier, 0.97-1.03 tall, vaults onto with a margin; a 0.97 is
+refused from 1.45, the cast's 1.0 from 1.48; the calm mount, slower, reaches less: 1.41 for a 0.97, 1.435 for a 1.0), the
+captain's 1.65 (a
+commander's tall horse nobody vaults onto: he gets off it, calmly and in a hurry) and south 1.22. The module's default
+stays 1.68 (other films call it without a size); an army whose soldiers mount in a hurry names 1.42 or less.
+
 ## Getting on and off (`getOn`, `getOff`, `mountPlan`)
 
 The user, 2026-11-27, on the bundle with three sizes of horse: "add getting on and off the horse to the horse riding
@@ -331,7 +342,7 @@ const off = R.getOff(horse, rider, path, { at, groundAt });            // from `
   **mounting block or a rock** beside the horse, put in the set and passed as `step` (its height over the ground; he
   walks up onto it first; `getOn` takes it, but no film or test has climbed from one yet: look at every frame); **a leg up from another man** (a second figure, hands cupped under his bent knee, lifting him
   the rest: not in the module yet, so it is staged by hand and looked at frame by frame); or **a smaller horse** (the test
-  mounts its 1.4 and dismounts its 1.9). Getting off needs no step: he hangs from the saddle's edge and drops the rest.
+  mounts a southern 1.22 and dismounts the captain's 1.65; round 02: a 1.4 and a 1.9). Getting off needs no step: he hangs from the saddle's edge and drops the rest.
 - **Getting on, in frames**: the near hand to the saddle's front (the reins in it), the other to its near side (8); the
   near foot up into the stirrup (8); a crouch on the far leg, the anticipation (6); the spring off it that stands him in
   the stirrup (10); his arms lift him over the saddle, the stirrup coming up with his foot (6-20, by the lift); the far
@@ -361,10 +372,91 @@ const off = R.getOff(horse, rider, path, { at, groundAt });            // from `
 - **The audit reads it** (`auditRide`, the rider's `userData.onoff`): `hand-in-air` (a fist 12 cm from what it holds),
   `foot-off-stirrup` (10 cm while it bears his weight), `through-horse` (hips, chest, knees, feet 4 cm in the barrel),
   `hips-jump` (25 cm in one frame). A rider walking up (`userData.afoot`) is not read as riding.
-- **Known limits**: from the near (left) side only; no step, block or leg up in the module's test (so no mount onto its
-  1.68 or 1.9);
+- **Known limits**: from the near (left) side only; no step, block or leg up in the module's test (so no mount onto the
+  captain's 1.65);
   the horse shifts its weight but does not take a step; the far stirrup hangs at rest until his far foot finds it;
   the box figures' study and the unit tests read joints, not the picture.
+
+## In a hurry: the quick mount and dismount (`getOn` / `getOff` with `{ quick: true }`, `quickPlan`, `QUICK`)
+
+The user, 2026-11-27 (about 17:45), word for word: "horse riding is mostly good. add a quick version of getting on and
+off the horse. Currently the getting on and off horse is fine but it is how people do it when there is nothing urgent.
+Have a fast hop on and off the horse version to represent the way soldiers do it at war time". The calm mount and
+dismount above stay as they are; these are the soldier's who has no time. **The trailer shows no mount at all**, so they
+are built on how cavalry and vaulters do it: the cavalry manual's vault (1860s: "seize the mane with the left hand ...
+raise yourself lightly on the two wrists, the body straight; pass the right leg extended over the croup of the horse,
+without touching him"; off the same way, landing "lightly on the toes, bending the knees a little"), the vaulter's
+vault-on (run in beside the horse's shoulder, the hands on the grips, a jump off both feet, the right leg swung up at
+once, down erect in the seat), and gravity: a real running mount takes about 0.6-1.2 s from the hand on the saddle to
+seated on a horse whose saddle is at a man's chest; on the film's horses, whose saddles are higher against the cast's
+figure, it takes as long as his spring and his arms need (below).
+
+```js
+const on = R.getOn(horse, rider, path, { at, quick: true, from, back, out, groundAt });   // at: his hands on the saddle; from: he is running in
+const q = on(t); if (q) { pose(rider, q); on.finish(q); } else if (t >= on.seated) mount.ride(path.at(t), { path }); else rider.visible = false;
+const off = R.getOff(horse, rider, path, { at, quick: true, armed: true, run: { speed: 4.6 }, groundAt });   // from `at` on, for ever: off.track(t)
+// riding in with his sword out before `at`: q = mount.keys(st, { hands: 'left', path }); q.ikR = R.armedCarry(rider, q._seat.hipsW, st.yaw).toArray(); mount.put(q)
+```
+
+- **Getting on** (`quickOn`): he runs in beside the horse from behind its shoulder and out from it (his own steps: each
+  foot still on its spot while it bears weight; `back`, `out`), his hands go to the saddle's front (the reins in that
+  hand) and its near back corner as his last step gathers him, both feet come down together (1 frame), a crouch (3: the
+  anticipation), the push off both feet (3), and **he rises on his arms at the rate gravity allows**: his legs' spring
+  lifts his hips 0.55 m (a fit man's jump from a run; `QUICK.spring`, for legs of 0.75 m), his arms carry at most 60% of
+  his weight (`QUICK.arms`), so the rise slows by at least 40% of gravity and reaches 1.375 m over standing at most. The
+  right leg swings up behind him as he rises, outside the horse, and over the croup as he turns to face forward (9), and
+  he is down in the seat (3). No foot in a stirrup. The horse leans and dips under his pull, its head up, an ear back
+  (`on.horse`), and goes the moment he is seated: lay its route so it starts at `on.seated`.
+- **The sizes it takes** (`quickPlan`; the cast's rider): a vault reaches a saddle no higher than about 1.47's. His hips
+  must rise from 0.78 m (standing) to 5 cm over the saddle:
+
+  | Horse | Saddle top | His hips rise | His arms carry | From the ground to the top | Hands on the saddle to seated |
+  | --- | --- | --- | --- | --- | --- |
+  | 1.12 | 1.59 m | 0.86 m | 36% | 15.7 frames | 35 frames (1.17 s) |
+  | 1.22 (the test's south) | 1.72 m | 0.99 m | 45% | 18.1 frames | 37 frames (1.24 s) |
+  | 1.4 | 1.96 m | 1.23 m | 55% | 22.5 frames | 41 frames (1.37 s; the calm mount: 2.6 s) |
+  | 1.42 (the test's north) | 2.00 m | 1.26 m | 56% | 23.1 frames | 42 frames (1.40 s) |
+  | 1.45 | 2.07 m | 1.33 m | 59% | 24.4 frames | (the calm mount refuses it) |
+  | 1.68 | 2.53 m | 1.79 m | refused: "needs a step of 0.42 m" | | |
+  | 1.9 | 2.88 m | 2.15 m | refused: a step of 0.77 m | | |
+
+  So the vault takes a slightly bigger horse than the calm climb does (1.47 against 1.43), and nothing over it: a 1.68 or
+  a 1.9 needs a step (a bank, a block: `step`), the calm mount with its step, or a smaller horse. It never floats a man up.
+  **A shorter soldier reaches less** (his legs give the spring): 0.97 tall, 1.44 at most; 1.03 tall, 1.49. The test film's
+  north was 1.68 and could not be vaulted onto; the user: "you can make the northern horses a bit smaller": it is now 1.42,
+  the largest every northern soldier vaults onto with a margin ("A horse of any size").
+- **Onto a moving horse**: he runs beside it at its speed; the horse may walk (the test's second rider: 1.9 m/s), not
+  trot: his feet are down for 6 frames and his hips may pass 0.3 m each way over them (`QUICK.takeoff`): at a trot of
+  4.75 m/s it throws ("as he springs").
+- **Getting off** (`quickOff`): both hands to the saddle's front and the feet out of the stirrups (3 frames), up on his
+  arms (4), the right leg back over the croup as he half turns (7); his hips are carried with the saddle all that time
+  (a horse that pulls up hard skids, and the saddle with it). From a horse whose saddle is high he **slides down its side
+  on his near hand** (his arm carries half of him) until his soles are within 1.5 m of the ground (`QUICK.drop`): 0.29 m
+  from a 1.68, 0.17 m from the captain's 1.65 pulling up in the test (its quarters lower), 0.65 m from a 1.9; then he lets go and **drops in gravity's time** at the speed the horse gave
+  him and a push out from it, **lands with his knees giving** (his hips go on down at the speed he lands with and stop in
+  10-26 cm), and **runs on**: his own steps from the first frame, easing in half a second to `run.speed` along `run.yaw`
+  (by default the horse's way, turned 0.22 rad out from it). The reins are left on the horse's neck; the horse stops, or
+  goes on, by its own route.
+- **He lets go only at a speed he can land and run at**: 6.5 m/s at most (`QUICK.run`); faster, it throws ("would land
+  at"). The test lets its riders go at the first frame of the pull-up the horse is under 5.4 m/s (a hard run, not a
+  sprint): 1.0-1.15 s from his first move to his feet on the ground (a 1.42; the captain's 1.65), the horse stopping
+  0.9-1.15 s after he lands.
+- **Armed** (`{ armed: true }`): his sword hand never takes the saddle; it is carried up before his right shoulder, clear
+  of the horse, from the first frame, and held out ready as he runs (`armedCarry`, which a film also uses to ride him in
+  with the blade up, so nothing pops at `at`). The left hand does the work on the pommel.
+- **The audit reads them** (`auditRide`, the rider's `userData.onoff` with `quick`): as for the calm ones, `hand-in-air`
+  and `through-horse`; and `foot-slide` (a foot that bears his weight 5 cm from where it was put, or moving 3 cm in a
+  frame), `no-gravity` (his hips through the air speeding up or slowing at a rate gravity and his arms cannot make:
+  within 20%), `stiff-landing` (knees that give less than 6 cm in the 6 frames after he lands), `too-fast` (on foot faster
+  than 7.2 m/s), and `hips-jump` read as a change of speed (3 m/s in one frame; against the saddle while he holds it).
+- **Filming them**: from the near side, wide enough for the run in, the spring and the leg over at once (the test's
+  first mount: the standing man's feet to the seated man's head, 8.2 m off); the second, nearer (6.8 m), travels with
+  the walking horse. A dismount from a horse that comes in at a gallop: the lens travels with the horse, settles where
+  he will let go, then turns with him as he runs. Hold his feet in the picture through the landing.
+- **Known limits**: from the near (left) side only; over the croup only (not the neck); no foot used as a step in a
+  stirrup in passing (a stirrup step would reach a little higher: about 1.5 on these numbers); not onto a trotting or
+  cantering horse; the numbers of `QUICK` are a fit man's, estimated, not measured on anyone; his run on foot is the
+  module's own simple steps (no arm swing of cineGait's, no turn), and the film decides where he goes after.
 
 ## 6. Knocked from a horse (`unseat`, `finishFall`)
 

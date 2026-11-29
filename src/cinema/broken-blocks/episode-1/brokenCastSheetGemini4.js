@@ -1,7 +1,7 @@
 // Cast sheet renderer for Gemini 4 Hydrogen character designs (brokenCastGemini4.js).
 // Stages every character in its realm's atmosphere and lighting for portraits, full-body 3/4 shots, and faction lineups.
 import * as T from 'three';
-import * as C from './brokenCastGemini4.js';
+import * as C from '../../brokenCastGemini4.js';
 
 const W = 1280, H = 720;
 const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });

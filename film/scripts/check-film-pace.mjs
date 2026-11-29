@@ -8,6 +8,7 @@
 // unnaturally"), and so did the lords at the altar and Haldor in the Westmarch rebuild; no check saw it.
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
+import { clipQuery } from './clipQuery.mjs'; // --clip: set up only the stretch this check sweeps (film/BUILDER_CRITIC.md, speed-up 1)
 const [page_, ...rest] = process.argv.slice(2);
 if (!page_) { console.error('usage: node film/scripts/check-film-pace.mjs <page.html> [--from=s] [--to=s]'); process.exit(2); }
 const arg = k => rest.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3);
@@ -19,7 +20,7 @@ let found = [];
 try {
   const page = await browser.newPage({ viewport: { width: 640, height: 400 } });
   page.on('pageerror', e => console.log('PAGEERROR', e.message));
-  await page.goto(`${server.resolvedUrls.local[0]}${page_}?export&cine=off`, { waitUntil: 'commit', timeout: 300000 });
+  await page.goto(`${server.resolvedUrls.local[0]}${page_}?${clipQuery()}export&cine=off`, { waitUntil: 'commit', timeout: 300000 });
   await page.waitForFunction(() => window.pilot?.ready && window.pilot?.renderFrame, null, { timeout: 900000 });
   found = await page.evaluate(({ from, to }) => {
     const P = window.pilot, cast = Object.values(P.debug?.cast ?? P.cast ?? {}).filter(a => a?.isObject3D && a.legL);

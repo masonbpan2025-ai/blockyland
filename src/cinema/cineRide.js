@@ -153,8 +153,10 @@ export const headingOf = (dx, dz) => Math.atan2(-dx, -dz);
  */
 export function ridePath(keys, { groundAt = () => 0, phase = 0, skids = [], rears = [], horse = null, size = horse?.size ?? HORSE_SIZE, lead = 'R', rate = 240, yaw0 = null, tempo = 1, fault = null } = {}) {
   if (horse && Math.abs(horse.size - size) > 1e-9) throw new Error(`cineRide.ridePath: the route is given size ${size} and its horse "${horse.name}" is ${horse.size}`);
-  checkSize(size, 'a route for a horse'); const pace = paceOf(size), gaitAt_ = v => gaitAt(v, size), strideTime_ = v => strideTime(v, size);
-  const D =Object.fromEntries(Object.entries(HORSE).map(([k, v]) => [k, Array.isArray(v) ? v.map(x => x * size) : v * size]));
+  // (a mount that is not a horse, createRideBeast: its own legs' measures at its own scale, and the gaits of a horse whose legs are as long, which is its `size`)
+  const own = horse?.rideDims ?? null;
+  if (!own) checkSize(size, 'a route for a horse'); const pace = paceOf(size), gaitAt_ = v => gaitAt(v, size), strideTime_ = v => strideTime(v, size);
+  const D = own ? Object.fromEntries(Object.entries(own).map(([k, v]) => [k, v * horse.rideScale])) : Object.fromEntries(Object.entries(HORSE).map(([k, v]) => [k, Array.isArray(v) ? v.map(x => x * size) : v * size]));
   if (keys.length < 2) throw new Error('ridePath needs two keys or more');
   const K = keys.map(([t, x, z, o = {}]) => ({ t, x, z, ...o })), tA = K[0].t, tB = K[K.length - 1].t, RUN = 1.2;
   // (a horse that is moving at the first or the last key is carried on for 1.2 s at that speed: the footfalls at both ends are whole ones)
@@ -501,11 +503,12 @@ const _plans = new Map();
  *   the barrel's), hips, knee, ankle ([lateral, up, forward] of the left leg: the right is the mirror), thighFwd, shinOut
  *   (degrees), kneeBend (degrees), clear (the shin's side to the barrel's edge, m: under 0 it presses in) }
  */
-export function seatPlan(size, rider = CAST_RIDER, { pad = null } = {}) {
-  const L = legsOf(rider), key = `${size}|${pad}|${L.scale}|${L.legLen}|${L.legJoint}|${L.hipX}|${L.legHalf}`;
+export function seatPlan(size, rider = CAST_RIDER, { pad = null, frame = null } = {}) {
+  // frame: a back that is not the game's horse's (createRideBeast), in metres: { half (the barrel's half width), seatHalf (the saddle's, or the back's flat top), over (the saddle's top over the barrel's) }
+  const L = legsOf(rider), key = `${size}|${pad}|${L.scale}|${L.legLen}|${L.legJoint}|${L.hipX}|${L.legHalf}${frame ? `|${frame.half}|${frame.seatHalf}|${frame.over}` : ''}`;
   if (_plans.has(key)) return _plans.get(key);
   const s = L.scale, a = L.legLen * L.legJoint * s, b = L.legLen * (1 - L.legJoint) * s, hx = L.hipX * s, r = L.legHalf * s, gap = L.gap * s;
-  const W = MODEL.barrelHalf * size, sig = Math.min(size, SADDLE_SIZE), Sw = MODEL.seatHalf * sig, over0 = (MODEL.seatTop - MODEL.barrelTop) * sig, D2R = PI / 180, phi = SEAT.thighDown * D2R;
+  const W = frame ? frame.half : MODEL.barrelHalf * size, sig = frame ? 1 : Math.min(size, SADDLE_SIZE), Sw = frame ? frame.seatHalf : MODEL.seatHalf * sig, over0 = frame ? frame.over : (MODEL.seatTop - MODEL.barrelTop) * sig, D2R = PI / 180, phi = SEAT.thighDown * D2R;
   let best = null;
   for (const p of pad !== null ? [pad] : Array.from({ length: Math.round(SEAT.padMax / .005) + 1 }, (_, i) => i * .005)) for (let f = SEAT.thighFwd[1]; f >= SEAT.thighFwd[0]; f--) {
     const psi = f * D2R, ul = Math.cos(phi) * Math.cos(psi), uf = Math.cos(phi) * Math.sin(psi), hs = over0 + p, hipY = hs + gap;
@@ -528,7 +531,7 @@ export function seatPlan(size, rider = CAST_RIDER, { pad = null } = {}) {
  * his head), knee, foot } (the rider's from seatPlan and his proportions). A lens frames a mount of any size from these.
  */
 export function mountMeasure(horse, rider = CAST_RIDER) {
-  const m = horse.measure, P = seatPlan(horse.size, rider, { pad: horse.pad }), s = legsOf(rider).scale, g = m.barrelTop;
+  const m = horse.measure, P = horse.seatPlanFor ? horse.seatPlanFor(rider) : seatPlan(horse.size, rider, { pad: horse.pad }), s = legsOf(rider).scale, g = m.barrelTop;
   return { ...m, hips: g + P.hips[1], chest: g + P.hips[1] + .45 * s, shoulders: g + P.hips[1] + .72 * s, eyes: g + P.hips[1] + 1.1 * s, head: g + P.hips[1] + 1.4 * s, knee: g + P.knee[1], foot: g + P.ankle[1] - .1 * s, seat: P };
 }
 /**
@@ -559,7 +562,8 @@ export function seatRider(horse, rider, st, { style = null, steady: steadyK = st
   const k = horse.size, s = rider.baseScale ?? 1, D = HORSE, g = st.gait, w = g.w;
   horse.updateMatrixWorld(true);
   const seatW = horse.seatWorld(), bq = horse.body.getWorldQuaternion(new T.Quaternion()), up = V(0, 1, 0).applyQuaternion(bq), fwd = V(0, 0, -1).applyQuaternion(bq), right = V(1, 0, 0).applyQuaternion(bq);
-  const mode = steadyK > .02 ? 'steady' : style && style !== 'steady' ? style : w.trot > .6 ? 'rise' : 'seat';
+  // (a mount with no stirrups, createRideBeast: nothing to rise from, he sits its trot)
+  const mode = steadyK > .02 ? 'steady' : style && style !== 'steady' ? style : w.trot > .6 && !horse.rideDims ? 'rise' : 'seat';
   // how far the hips are over the saddle's top: sitting, the thighs' underside is on it
   let gap = .1 * s, steady = null;
   if (mode === 'rise' || (steadyK > 0 && w.trot > .6)) gap += (1 - steadyK) * .075 * s * w.trot * (.5 - .5 * Math.cos(2 * PI * (st.phase - g.land[1]) + .6));
@@ -576,7 +580,7 @@ export function seatRider(horse, rider, st, { style = null, steady: steadyK = st
   // the legs: from each hip to the ankle the seat plan puts at the stirrup, the knee where the plan has it (seatPlan: out
   // and forward over the barrel, the shin hanging clear of the barrel's edge on a horse of any size)
   const a = L * (rider.legJoint ?? .5), b = L - a, inv = rollQ.clone().invert(), gapX = Math.abs(rider.legL.position.x) * s;
-  const plan = seatPlan(horse.size, rider, { pad: horse.pad }), mesh = horse.model.mesh, inMesh = (p, side) => mesh.localToWorld(V(-side * p[0] / k, MODEL.barrelTop + p[1] / k, -.08 + p[2] / k));
+  const plan = horse.seatPlanFor ? horse.seatPlanFor(rider) : seatPlan(horse.size, rider, { pad: horse.pad }), mesh = horse.model.mesh, inMesh = horse.seatPoint ?? ((p, side) => mesh.localToWorld(V(-side * p[0] / k, MODEL.barrelTop + p[1] / k, -.08 + p[2] / k)));
   const legs = {};
   for (const [side, key] of [[-1, 'L'], [1, 'R']]) {
     const hip = hipsW.clone().addScaledVector(V(1, 0, 0).applyQuaternion(rollQ), side * gapX);
@@ -695,8 +699,10 @@ const reachOf = (p, to, r) => { const d = to.clone().sub(p), n = d.length(); ret
  * saddle, the far foot to its stirrup and the reins gathered (8).
  *   fn.horse(st, t): the horse's state with his weight on it (a dip and a lean toward him, the head up, an ear back to
  *   him); fn.finish(q): after posing him, the shins, the stirrups and the reins; fn.arrive, fn.foot, fn.seated (s).
+ *   { quick: true }: a soldier in a hurry instead (quickOn: he runs in and vaults on; its own options pass through).
  */
-export function getOn(horse, rider, path, { at, side = 'L', step = 0, groundAt = () => 0 } = {}) {
+export function getOn(horse, rider, path, { at, side = 'L', step = 0, groundAt = () => 0, quick = false, ...hurry } = {}) {
+  if (quick) return quickOn(horse, rider, path, { at, side, step, groundAt, ...hurry });
   if (side !== 'L') throw new Error('cineRide.getOn: from the near (left) side only, so far');
   const s = rider.baseScale ?? 1, leg = rider.legLen * s, F = 1 / FPS, plan = mountPlan(horse, rider, { step }), P = seatPlan(horse.size, rider, { pad: horse.pad }), gx = Math.abs(rider.legL.position.x) * s;
   const st0 = path.at(at); horse.pose(st0); const G = groundAt(st0.x, st0.z) + step, Gw = G - step, K0 = sideOf(horse, side, plan, Gw);   // (the plan's heights are over the ground: Gw)
@@ -764,8 +770,10 @@ export function getOn(horse, rider, path, { at, side = 'L', step = 0, groundAt =
  * horse: mountPlan.drop) he lets go and drops in gravity's time; he lands with his knees giving and comes up (12); then
  * stands by the horse's shoulder, the reins in his near hand at its withers.
  *   fn.land, fn.stand (s); fn.drop (m); fn.horse(st, t); fn.finish(q)
+ *   { quick: true }: a soldier in a hurry instead (quickOff: off a moving horse and away running; its own options pass through).
  */
-export function getOff(horse, rider, path, { at, side = 'L', groundAt = () => 0 } = {}) {
+export function getOff(horse, rider, path, { at, side = 'L', groundAt = () => 0, quick = false, ...hurry } = {}) {
+  if (quick) return quickOff(horse, rider, path, { at, side, groundAt, ...hurry });
   if (side !== 'L') throw new Error('cineRide.getOff: to the near (left) side only, so far');
   const s = rider.baseScale ?? 1, leg = rider.legLen * s, F = 1 / FPS, plan = mountPlan(horse, rider, { climb: false }), arm = ((rider.armLen ?? .75) + .06) * s, P = seatPlan(horse.size, rider, { pad: horse.pad }), gx = Math.abs(rider.legL.position.x) * s;
   const st0 = path.at(at); horse.pose(st0); const G = groundAt(st0.x, st0.z), Gw = G, K0 = sideOf(horse, side, plan, G), yawRide = st0.yaw, yawSq = yawTo(-K0.near.x, -K0.near.z);
@@ -824,6 +832,311 @@ export function finishOnOff(horse, rider, q) {
   const hand = rider['hand' + (o.reinHand ?? 'L')].getWorldPosition(V());
   horse.setTack({ reinEnds: [hand, hand], feet: [o.footOn ? feet[0] : o.stirrup ?? horse.restStirrup(0), o.seatedFar ? feet[1] : horse.restStirrup(1)] });
   rider.userData.mount = null; rider.userData.seat = null; rider.userData.onoff = { phase: o.phase, kind: o.kind, holds: o.holds, footOn: o.footOn, weight: o.weight, grounded: o.grounded };
+}
+
+// ------------------------------------------------------------------ in a hurry: the quick mount and the quick dismount
+// The user, 2026-11-27 (about 17:45): "Currently the getting on and off horse is fine but it is how people do it when
+// there is nothing urgent. Have a fast hop on and off the horse version to represent the way soldiers do it at war
+// time." The trailer shows no mount and no dismount. These follow the cavalry's vault (a manual of the 1860s: "seize the
+// mane with the left hand ... raise yourself lightly on the two wrists, the body straight; pass the right leg extended
+// over the croup of the horse, without touching him"; off the same way, landing "lightly on the toes, bending the knees
+// a little") and the vaulter's vault-on (run in beside the horse's shoulder, the hands on the grips, a jump off both
+// feet, the right leg swung up at once, down erect in the seat), at a soldier's strength: what his legs and arms can do
+// decides which horses he can get onto this way, and gravity decides how long each part takes.
+/**
+ * A soldier's strength in a hurry (metres for the cast's legs of 0.75 m; a rider's own legs scale them):
+ *   spring   how far his legs alone lift his hips over standing, off both feet at the end of a run (a fit man's
+ *            standing jump is 0.45-0.5 m; the run adds a little)
+ *   arms     the most of his weight his arms carry on the saddle while he rises up it or slides down it: the rest is
+ *            gravity's, so a rise slows by at least 40% of gravity and a slide speeds up by at least as much
+ *   run      (m/s) the fastest he runs beside a horse, or lands from one and runs on
+ *   drop     the most his soles fall free to the ground; more, and he slides down the horse's side on his near hand first
+ *   takeoff  how far his hips may pass over his planted feet each way while he crouches and springs beside a moving horse
+ *            (it sets how fast a horse may be going when he vaults on beside it)
+ */
+export const QUICK = { spring: .55, arms: .6, run: 6.5, drop: 1.5, takeoff: .3 };
+const GRAV = 9.8;
+/** The frames of the quick moves (30 a second): on, from the hands on the saddle; off, from the first move in the saddle. */
+export const QUICK_FRAMES = { on: { plant: 1, crouch: 3, push: 3, over: 9, seat: 3 }, off: { lean: 3, rise: 4, swing: 7 } };
+/**
+ * What it takes a rider to get onto, and off, a horse of this size in a hurry (metres over the ground under him):
+ *   { saddle (its top), stand (his hips over his soles, legs all but straight), take (his hips as he leaves the ground),
+ *     top (his hips just over the saddle, to swing the leg over), rise (take to top), spring (what his legs give),
+ *     most (the highest rise his spring and his arms can make), u0 (m/s: his hips' speed up as he leaves the ground),
+ *     decel (m/s2: how fast the rise slows: gravity, less what his arms carry), share (of his weight his arms carry),
+ *     climb (s: from leaving the ground to the top), slide (getting off: how far he slides down on his near hand before
+ *     he lets go), drop (how far his soles then fall), step }
+ * Throws, unless { climb: false }, when the rise is more than `most`: "needs a step of ... m".
+ */
+export function quickPlan(horse, rider = CAST_RIDER, { step = 0, climb = true } = {}) {
+  const L = legsOf(rider), s = L.scale, leg = L.legLen * s, k = leg / .75, arm = ((rider.armLen ?? .75) + .06) * s, M = horse.measure, Hs = M.back;
+  const stand = .055 * s + .97 * leg, take = step + stand, top = Hs + .05 * s, rise = top - take, J = QUICK.spring * k, most = J / (1 - QUICK.arms);
+  if (climb && rise > most + 1e-9) throw new Error(`cineRide.quickPlan: a rider whose legs are ${leg.toFixed(2)} m cannot vault onto a horse of size ${horse.size} (its saddle ${Hs.toFixed(2)} m up) in a hurry: his hips must rise ${rise.toFixed(2)} m from the ground, and his spring (${J.toFixed(2)} m) with his arms carrying ${Math.round(QUICK.arms * 100)}% of his weight lifts them ${most.toFixed(2)} m at most; he needs a step of ${(rise - most).toFixed(2)} m or more (quickOn's step), or the calm getOn with its step, or a smaller horse (QUICK)`);
+  const free = rise <= J, u0 = Math.sqrt(2 * GRAV * Math.max(.02, free ? rise : J)), decel = free ? GRAV : u0 * u0 / (2 * rise);
+  // getting off: hanging from the saddle's near edge on a straight arm is the lowest he can let go from (getOff's hang)
+  const sig = horse.saddleSize ?? SADDLE_SIZE, dx = M.barrelHalf + .17 * s - MODEL.seatHalf * sig, hang = Hs + .03 - Math.sqrt(Math.max(0, arm * arm - dx * dx)) - .72 * s;
+  const dropMost = QUICK.drop * k, low = Math.max(hang, stand + dropMost), slide = Math.max(0, top - low);
+  return { saddle: Hs, stand, take, top, rise, spring: J, most, u0, decel, share: 1 - decel / GRAV, climb: u0 / decel, slide, drop: (slide > 0 ? low : top) - stand, hang, step };
+}
+/** A man's steps a second at a speed for his legs (cineGait.js's Froude scaling, its run's cadence), and how much of a run it is. */
+function cadenceOf(v, leg) { const fr = v * v / (GRAV * leg), root = Math.sqrt(GRAV / leg), sf = Math.sqrt(fr), run = clamp((fr - .42) / .18); return { c: Math.max(1.2, lerp(root * (.33 + .65 * sf), root * (.45 + .37 * sf), run)), run }; }
+/**
+ * The footfalls of a man on a track, so that each foot stands still on its spot while it bears weight. track(t) -> V
+ * (his hips over the ground). From t0 his feet are planted at start [L, R] until `free` (the first, `first`, lifts then);
+ * then they come down in turn by the cadence of his speed, each a little ahead of his hips, and lift behind them.
+ * end { at, L, R }: both feet come down together on these points at `at` (a take-off) and stay. count0: how much of a step
+ * is already taken at `free` (a man landing at a run steps at once). -> feet(t) [{ p, planted, id }, x2]
+ */
+function footfalls(track, { t0, t1, leg, gx, start, free = t0, first = 0, end = null, lift = .16, s = 1, count0 = 0 }) {
+  const dt = 1 / 240, plants = [[{ on: -Infinity, off: Infinity, p: start[0].clone(), id: 0 }], [{ on: -Infinity, off: Infinity, p: start[1].clone(), id: 1 }]];
+  plants[first][0].off = free;
+  let n = 0, count = count0, foot = first, id = 2;
+  const stop = end ? end.at - 3 / FPS : t1;
+  for (let t = free; t < stop; t += dt) {
+    const a = track(t), b = track(t + dt), v = a.distanceTo(b) / dt, { c, run } = cadenceOf(Math.max(v, .3), leg);
+    count += c * dt; if (count < 1) continue; count -= 1; n++;
+    const Ts = 1 / c, duty = lerp(.85, .5, run), land = t, ahead = track(t + .5 * duty * Ts), dir = ahead.clone().sub(a).setY(0);
+    if (dir.lengthSq() < 1e-8) dir.set(0, 0, -1); dir.normalize();
+    const side = V(-dir.z, 0, dir.x).multiplyScalar(foot === 0 ? -gx : gx);         // (V(-dz, 0, dx) is his right: the left foot goes the other way)
+    const prevF = plants[foot].at(-1); prevF.off = Math.min(prevF.off, land - .35 * Ts);   // (the foot that lands lifted earlier, and swings)
+    plants[foot].push({ on: land, off: Infinity, p: ahead.clone().add(side), id: id++, dur: duty * Ts });
+    const other = 1 - foot, pr = plants[other].at(-1); pr.off = Math.min(pr.off, Math.max(pr.on + .05, land + (duty - 1) * Ts));
+    foot = other;
+  }
+  for (const P0 of plants) { const last = P0.at(-1); if (last.dur) last.off = Math.min(last.off, last.on + last.dur); }   // (a step the loop did not follow lifts when its stance is over)
+  if (end) for (const f of [0, 1]) { const last = plants[f].at(-1); last.off = Math.min(last.off, end.at - 2.5 / FPS); plants[f].push({ on: end.at, off: Infinity, p: (f ? end.R : end.L).clone(), id: id++ }); }
+  const feet = t => plants.map(P => {
+    let i = P.findLastIndex(q => q.on <= t); if (i < 0) i = 0; const q = P[i];
+    if (t < q.off) return { p: q.p.clone(), planted: true, id: q.id };
+    const nx = P[i + 1]; if (!nx) return { p: q.p.clone(), planted: true, id: q.id };
+    const u = clamp((t - q.off) / Math.max(1e-3, nx.on - q.off)), p = q.p.clone().lerp(nx.p, ease(u)); p.y += lift * s * Math.sin(PI * u);
+    return { p, planted: false, id: -1 };
+  });
+  feet.plants = plants; feet.steps = n;
+  return feet;
+}
+/** Points a running man's fists pump through (world), turned to yaw, his hips at H: one forward as the other goes back, the elbows near square. */
+function pumpHands(H, yaw, ph, s, k = 1) {
+  const q = new T.Quaternion().setFromEuler(new T.Euler(0, yaw, 0, 'YXZ')), f = V(0, 0, -1).applyQuaternion(q), r = V(1, 0, 0).applyQuaternion(q), sw = Math.sin(ph) * k;
+  return [-1, 1].map((side, i) => H.clone().addScaledVector(UP(), (.5 + .1 * (i ? sw : -sw)) * s).addScaledVector(f, (.12 + .2 * (i ? sw : -sw)) * s).addScaledVector(r, side * .3 * s));
+}
+/** A figure's right at yaw. */
+const rightOf = yaw => V(1, 0, 0).applyQuaternion(new T.Quaternion().setFromEuler(new T.Euler(0, yaw, 0, 'YXZ')));
+/**
+ * Where a soldier carries his sword fist when he rides or gets off with his blade out (world): up before his right
+ * shoulder, clear of the horse's neck. armedCarry(rider, hips, yaw, ready = 0): ready 1 is the fist held out before him as
+ * he runs on foot. A film riding him with hands 'left' puts his right fist here (ikR) so quickOff's { armed } starts
+ * where he is.
+ */
+export function armedCarry(rider, H, yaw, ready = 0) { const s = rider.baseScale ?? 1, r = rightOf(yaw), f = V(-Math.sin(yaw), 0, -Math.cos(yaw)); return H.clone().addScaledVector(UP(), lerp(.62, .58, ready) * s).addScaledVector(r, lerp(.36, .3, ready) * s).addScaledVector(f, lerp(.3, .42, ready) * s); }
+/** A horse's place over the ground at t from its route alone (nothing posed): where it is, its forward and its near side. */
+function groundFrame(path, t, side) { const s = path.sample(t), fwd = V(-Math.sin(s.yaw), 0, -Math.cos(s.yaw)), right = V(Math.cos(s.yaw), 0, -Math.sin(s.yaw)); return { p: V(s.x, 0, s.z), fwd, near: right.multiplyScalar(side === 'R' ? 1 : -1), v: s.v, yaw: s.yaw }; }
+/** Points on the saddle's near side a man beside it takes hold of in a hurry (world): its front (the reins in that hand) and its back corner. */
+const nearGrips = (K, s) => ({ front: K.seat.clone().addScaledVector(K.fwd, .24 * K.sig).addScaledVector(K.near, .31 * K.sig).setY(K.seat.y - .01), back: K.seat.clone().addScaledVector(K.fwd, -.2 * K.sig).addScaledVector(K.near, .33 * K.sig).setY(K.seat.y - .03) });
+/**
+ * A soldier with no time gets onto his horse from its near (left) side: he runs in beside it, his hands go to the
+ * saddle's front (the reins in that hand) and its near back corner, both feet come down together, a crouch of 3 frames,
+ * and he springs: his arms carry some of his weight up the saddle (QUICK.arms at most) and his hips rise as gravity and
+ * that allow, to just over the saddle; the right leg swings up behind him and over the croup as he turns to face
+ * forward, and he is down in the seat. No foot in a stirrup. The horse may stand or walk on (he runs beside it at its
+ * speed); it can go off the moment he is seated: ride him with seatRider from fn.seated.
+ *   quickOn(horse, rider, path, { at (his hands on the saddle), from (he is running in: default at - 0.8), back, out
+ *     (where he runs in from at `from`: metres behind the take-off spot and out from it, in the horse's frame), step,
+ *     groundAt }) -> fn(t): pose keys from `from` until fn.seated (null outside)
+ *   fn.horse(st, t): the horse under his weight; fn.finish(q): the shins, the stirrups, the reins (finishQuick);
+ *   fn.from, fn.at, fn.plant (both feet down), fn.take (he leaves the ground), fn.top, fn.seated (s); fn.plan
+ *   (quickPlan); fn.footfalls ([t], for the sound); fn.spot(t) (his hips over the ground while he runs in).
+ * Throws when the horse is too tall for it (quickPlan), or going too fast for him to spring beside it (QUICK.takeoff).
+ */
+export function quickOn(horse, rider, path, { at, from = at - .8, side = 'L', step = 0, groundAt = () => 0, back = null, out = null } = {}) {
+  if (side !== 'L') throw new Error('cineRide.quickOn: from the near (left) side only, so far');
+  const s = rider.baseScale ?? 1, leg = rider.legLen * s, k = leg / .75, F = 1 / FPS, plan = quickPlan(horse, rider, { step }), P = seatPlan(horse.size, rider, { pad: horse.pad }), gx = Math.abs(rider.legL.position.x) * s, QF = QUICK_FRAMES.on;
+  const st0 = path.at(at), G = groundAt(st0.x, st0.z), Gs = G + step;
+  const tPlant = at + QF.plant * F, tCrouch = tPlant + QF.crouch * F, tTake = tCrouch + QF.push * F, tTop = tTake + plan.climb, tOver = tTop + QF.over * F, tSeat = tOver + QF.seat * F;
+  const vMax = Math.max(path.sample(tPlant).v, path.sample(tTake).v), contact = tTake - tPlant;
+  if (vMax * contact > 2 * QUICK.takeoff * k + 1e-9) throw new Error(`cineRide.quickOn: the horse is going ${vMax.toFixed(1)} m/s as he springs: in the ${Math.round(contact * FPS)} frames his feet are down his hips would pass ${(vMax * contact).toFixed(2)} m over them (at most ${(2 * QUICK.takeoff * k).toFixed(2)}): a horse at a walk, or standing (QUICK.takeoff)`);
+  const moving = path.sample(from).v > .3 || vMax > .3, BACK = back ?? (moving ? 1.3 : 2.6) * s, OUT = out ?? .8 * s;
+  /** The horse under him: as his arms pull on the saddle and he springs it rolls toward him and dips, its head up and an ear back to him; it gives again as he comes down in the seat. */
+  const horseAt = (st, t) => { const pull = Math.sin(PI * span(t, at, tTop + 2 * F)), sit = Math.sin(PI * span(t, tOver - 2 * F, tSeat + 5 * F)), e = span(t, at - .3, tSeat + .4);
+    return { ...st, roll: st.roll - .045 * pull - .02 * sit, Hf: st.Hf - .02 * horse.size * pull - .025 * horse.size * sit, Hh: st.Hh - .012 * horse.size * pull - .03 * horse.size * sit, headDown: st.headDown - .14 * Math.sin(PI * e), ears: [st.ears[0] - .55 * Math.sin(PI * e), st.ears[1]] }; };
+  // the spot he springs from, beside the saddle, in the horse's own ground frame (worked once, on the horse as it stands at `at`)
+  const spotLocal = (() => { horse.pose(horseAt(st0, at)); const K = sideOf(horse, side, { stirrup: 0 }, G), g = groundFrame(path, at, side), d = K.seat.clone().addScaledVector(K.near, K.W + .26 * s).addScaledVector(K.fwd, .1 * s).sub(g.p).setY(0); return [d.dot(g.fwd), d.dot(g.near)]; })();
+  const spotAt = t => { const g = groundFrame(path, t, side); return g.p.clone().addScaledVector(g.fwd, spotLocal[0]).addScaledVector(g.near, spotLocal[1]).setY(Gs + .055 * s); };
+  const yawIn = g => yawTo(g.fwd.x * Math.cos(.6) - g.near.x * Math.sin(.6), g.fwd.z * Math.cos(.6) - g.near.z * Math.sin(.6));   // (forward, turned 34 degrees in to the horse)
+  // the take-off: both feet come down beside the saddle where the horse will be half-way through his crouch and spring
+  const tMid = (tPlant + tTake) / 2, yawPlant0 = yawIn(groundFrame(path, tMid, side)), rP = rightOf(yawPlant0), mid = spotAt(tMid);
+  const endL = mid.clone().addScaledVector(rP, -gx), endR = mid.clone().addScaledVector(rP, gx);
+  // running in: from behind the spot and out from it, closing on it (in the horse's frame) as (1 - u)^1.5, so he arrives at the horse's own speed
+  const track = t => { const g = groundFrame(path, t, side), u = (t - from) / (tPlant - from), w = Math.max(0, 1 - u) ** 1.5; return spotAt(t).addScaledVector(g.fwd, -BACK * w).addScaledVector(g.near, OUT * w); };
+  const t0 = from - .6, startP = (() => { const a = track(t0), b = track(t0 + .05), d = b.clone().sub(a).setY(0).normalize(), r = V(-d.z, 0, d.x); return [a.clone().addScaledVector(r, -gx), a.clone().addScaledVector(r, gx)]; })();
+  const feet = footfalls(track, { t0, t1: tPlant, leg, gx, start: startP, free: t0, first: 0, end: { at: tPlant, L: endL, R: endR }, s });
+  const runYaw = t => { const a = track(t - .03), b = track(t + .03); return yawTo(b.x - a.x, b.z - a.z); };
+  const yLow = Gs + plan.stand - plan.u0 * (QF.push * F) / 2, yGather = Gs + plan.stand - .12 * s, runH = Gs + .055 * s + .84 * leg;   // (the push from the crouch's bottom to straight legs ends at u0: a constant push)
+  const fn = t => {
+    if (t < from || t >= tSeat) return null;
+    const st = horseAt(path.at(t), t); horse.pose(st); const K = sideOf(horse, side, { stirrup: 0 }, G), g = groundFrame(path, t, side), seatKeys = seatRider(horse, rider, st, { hands: 'reins' }), hipsSeat = seatKeys._seat.hipsW;
+    const yawPlant = yawIn(g), yawSq = yawTo(-K.near.x, -K.near.z), yawRide = st.yaw, grip = nearGrips(K, s), spot = spotAt(t);
+    const hipsTop = K.seat.clone().addScaledVector(K.near, K.sig * MODEL.seatHalf + .14 * s).setY(G + plan.top), farA = seatAnkle(horse, P, side, false), nearA = seatAnkle(horse, P, side, true);
+    // (the right leg swings up behind him as he rises, outside the horse: at the top his foot is near his hips' height, ready to go over the croup)
+    const behindOf = (H, u = 1) => H.clone().addScaledVector(K.fwd, -.95 * s).addScaledVector(K.near, .3 * s).addScaledVector(UP(), lerp(-.5, .02, u) * s);   // ("the right leg extended": nearly straight)
+    let H, yaw, lean, aL, aR, hL, hR, poleL = null, poleR = null, phase, air = false, planted = [false, false], ids = [-1, -1];
+    if (t < tPlant) {
+      // running in: his own steps (each foot still on its spot while it bears weight), his fists pumping, then reaching for the saddle; the last step gathers him
+      const ft = feet(t), p = track(t), yR = runYaw(Math.min(t, at - 4 * F)), gth = ease(span(t, at - 3 * F, tPlant));
+      yaw = yR + wrap(yawPlant - yR) * ease(span(t, at - 4 * F, tPlant));
+      H = p.clone().setY(lerp(runH, yGather, gth) + .02 * s * Math.cos(2 * PI * 3.2 * (t - from)) * (1 - gth)); lean = lerp(.22, .4, ease(span(t, at - 6 * F, tPlant)));
+      aL = ft[0].p; aR = ft[1].p; planted = [ft[0].planted, ft[1].planted]; ids = [ft[0].id, ft[1].id];
+      const pump = pumpHands(H, yaw, 2 * PI * 1.6 * (t - from), s, 1 - span(t, at - 6 * F, at)), r = ease(span(t, at - 5 * F, at));
+      hL = pump[0].lerp(grip.front, r); hR = pump[1].lerp(grip.back, r); phase = 'run';
+    } else if (t < tTake) {
+      // both feet down beside the saddle: a crouch of 3 frames (the anticipation), then the push off both, his arms pulling
+      H = spot.clone();
+      if (t < tCrouch) { const u = ease(span(t, tPlant, tCrouch)); H.y = lerp(yGather, yLow, u); lean = .4 + .08 * u; phase = 'crouch'; }
+      else { const tau = t - tCrouch, a = plan.u0 / (QF.push * F); H.y = yLow + .5 * a * tau * tau; lean = .48 - .04 * span(t, tCrouch, tTake); phase = 'spring'; }
+      yaw = yawPlant; aL = endL; aR = endR; planted = [true, true]; ids = ['takeL', 'takeR']; hL = grip.front; hR = grip.back;
+    } else if (t < tTop) {
+      // in the air on his arms: his hips rise and slow at the rate his arms and gravity allow; he turns square to the horse and leans in over the saddle
+      const tau = t - tTake, u = span(t, tTake, tTop); H = spot.clone().lerp(hipsTop, ease(u)).setY(Gs + plan.stand + plan.u0 * tau - .5 * plan.decel * tau * tau);
+      yaw = yawPlant + wrap(yawSq - yawPlant) * ease(u); lean = .44 + .18 * ease(u); air = true;
+      aL = endL.clone().lerp(H.clone().addScaledVector(UP(), -leg * .96).addScaledVector(K.near, .05), ease(span(u, 0, .35)));
+      // the right leg: off the ground, back and up behind him, outside the horse, ready to go over the croup
+      const ur = span(u, .1, 1), bh = behindOf(H, ease(ur)); aR = endR.clone().lerp(reachOf(H, bh, leg * .98), ease(span(u, .1, .55))).lerp(reachOf(H, bh, leg * .98), span(u, .55, 1));
+      poleR = H.clone().addScaledVector(K.fwd, -1).addScaledVector(K.near, .5).addScaledVector(UP(), .6); hL = grip.front; hR = grip.back; phase = 'rise';
+    } else if (t < tOver) {
+      // the right leg over the croup, nearly straight, as he turns to face the way the horse faces; his hips come over the saddle
+      const uW = span(t, tTop, tOver), u = ease(uW); H = hipsTop.clone().lerp(hipsSeat.clone().setY(G + plan.top), u); yaw = yawSq + wrap(yawRide - yawSq) * ease(span(uW, .1, .9)); lean = .62 - .3 * u;
+      aR = via(reachOf(hipsTop, behindOf(hipsTop), leg * .98), reachOf(H, K.croup.clone().setY(Math.max(K.croup.y, G + plan.top) + .14 * s), leg * .97), farA, uW);
+      aL = hipsTop.clone().addScaledVector(UP(), -leg * .96).addScaledVector(K.near, .05).lerp(nearA, ease(span(uW, 0, .8))); poleL = H.clone().addScaledVector(K.near, 1).addScaledVector(K.fwd, .5);
+      poleR = H.clone().addScaledVector(K.fwd, -1).addScaledVector(UP(), 1.2); hL = grip.front;
+      { const kk = ease(span(uW, .05, .45)); hR = grip.back.clone().lerp(K.farPommel, kk); hR.y += .1 * s * Math.sin(PI * kk); }
+      phase = 'over';
+    } else {
+      // down in the seat: the feet find the stirrups, the reins are gathered
+      const uE = ease(span(t, tOver, tSeat)); H = hipsSeat.clone().setY(lerp(G + plan.top, hipsSeat.y, uE)); yaw = yawRide; lean = lerp(.32, seatKeys.lean, uE); aR = farA; aL = nearA;
+      hL = grip.front.clone().lerp(V(...seatKeys.ikL), uE); hR = K.farPommel.clone().lerp(V(...seatKeys.ikR), uE); phase = 'seat';
+    }
+    const fw = V(0, 0, -1).applyQuaternion(new T.Quaternion().setFromEuler(new T.Euler(0, yaw, 0, 'YXZ'))), seated = phase === 'seat' || phase === 'over';
+    poleL ??= seated ? H.clone().addScaledVector(K.near, 1).addScaledVector(K.fwd, .4) : H.clone().addScaledVector(fw, 1).addScaledVector(K.near, .3);
+    poleR ??= seated ? H.clone().addScaledVector(K.near, -1).addScaledVector(K.fwd, .4) : H.clone().addScaledVector(fw, 1).addScaledVector(K.near, .3);
+    const lift = .12 * s * ease(span(t, at - 4 * F, tPlant)) * (1 - ease(span(t, tTake, tTake + 6 * F)));
+    const q = bodyKeys(rider, H, yaw, [aL, aR], [poleL, poleR], { lean, spine: .1 * lean, headPitch: .15 * lean, ikL: hL.toArray(), ikR: hR.toArray(), ...(lift > .001 ? { liftL: lift, liftR: lift } : {}) });
+    const on = t >= at;
+    q._onoff = { phase, kind: 'on', quick: true, holds: { L: on ? hL : null, R: on ? hR : null }, stirrup: null, footOn: phase === 'seat', weight: false, reinHand: on ? 'L' : null, seatedFar: phase === 'seat',
+      feet: [{ p: aL, planted: planted[0], id: ids[0] }, { p: aR, planted: planted[1], id: ids[1] }], air, carry: QUICK.arms, afoot: t < tPlant, grounded: t < tTake };
+    return q;
+  };
+  fn.horse = horseAt;
+  fn.finish = q => finishQuick(horse, rider, q);
+  fn.spot = track;
+  const falls = []; for (const P0 of feet.plants) for (const p of P0) if (Number.isFinite(p.on) && p.on >= from && p.on < tPlant + F) falls.push(p.on); falls.sort((a, b) => a - b);
+  return Object.assign(fn, { from, at, plant: tPlant, take: tTake, top: tTop, seated: tSeat, plan, footfalls: falls, moving, yaw: yawPlant0, frames: { ...QF, climb: plan.climb * FPS } });
+}
+/**
+ * A soldier with no time gets off a horse that is still moving, or pulling up hard, to its near (left) side, and runs on.
+ * Both hands go to the saddle's front and his feet out of the stirrups (3 frames); he rises on his arms (4) and swings
+ * the right leg back over the croup as he half turns (7); he pushes off and drops in gravity's time (from a big horse he
+ * slides down its side on his near hand first, until his soles are within QUICK.drop of the ground); he lands with his
+ * knees giving, already running at the speed the horse gave him, and runs on: his own steps, each foot still on its spot
+ * while it bears weight, his speed easing in half a second to `run.speed` along `run.yaw` (by default the way the horse
+ * was going, turned `run.turn` out from it). The reins are left on the horse's neck; the horse goes on, or stops, by its
+ * own route. { armed: true }: his sword hand never takes the saddle: it is carried up before his right shoulder, clear of the
+ * horse, the whole way, and held ready as he runs (the left hand does the work on the pommel).
+ *   quickOff(horse, rider, path, { at, run: { speed, yaw, turn }, armed, groundAt }) -> fn(t): pose keys from `at` on (null before)
+ *   fn.release (he lets go of the far side), fn.dropAt (of the saddle), fn.land (his feet reach the ground), fn.free (his
+ *   first step), fn.slide, fn.drop (m), fn.speed (m/s, as he lands), fn.spot (where he lands), fn.track(t), fn.footfalls;
+ *   fn.horse, fn.finish.
+ * Throws when the horse is going faster than he can land and run (QUICK.run) as he lets go.
+ */
+export function quickOff(horse, rider, path, { at, side = 'L', groundAt = () => 0, run = {}, armed = false } = {}) {
+  if (side !== 'L') throw new Error('cineRide.quickOff: to the near (left) side only, so far');
+  const s = rider.baseScale ?? 1, leg = rider.legLen * s, k = leg / .75, F = 1 / FPS, plan = quickPlan(horse, rider, { climb: false }), P = seatPlan(horse.size, rider, { pad: horse.pad }), gx = Math.abs(rider.legL.position.x) * s, QF = QUICK_FRAMES.off;
+  const st0 = path.at(at), G = groundAt(st0.x, st0.z);
+  if (plan.hang - plan.stand > QUICK.drop * k + 1e-9) throw new Error(`cineRide.quickOff: a horse of size ${horse.size} is too tall to get off in a hurry: hanging from its saddle his soles are ${(plan.hang - plan.stand).toFixed(2)} m up (QUICK.drop ${(QUICK.drop * k).toFixed(2)} m): getOff`);
+  const tLean = at + QF.lean * F, tRise = tLean + QF.rise * F, tRel = tRise + QF.swing * F, aS = (1 - .5) * GRAV, tauS = plan.slide > 0 ? Math.sqrt(2 * plan.slide / aS) : 0, tDrop = tRel + tauS;
+  /** The horse as he leaves it: it rolls a little from him as he swings over, and back as he pushes off. */
+  const horseAt = (st, t) => { const k1 = Math.sin(PI * span(t, at, tRel + 4 * F)), e = span(t, at, tRel + 1); return { ...st, roll: st.roll - .03 * k1, headDown: st.headDown - .08 * Math.sin(PI * e), ears: [st.ears[0] - .4 * Math.sin(PI * e), st.ears[1]] }; };
+  // where he is as he lets go of the saddle: beside its near edge (slid down the horse's side, from a big horse), carried at the horse's speed, and pushing himself out from it
+  const Kat = t => { horse.pose(horseAt(path.at(t), t)); return sideOf(horse, side, { stirrup: 0 }, G); }, yTop = Kat(tRel).seat.y + .05 * s, Kd = Kat(tDrop), sd = path.sample(tDrop);   // (yTop: his hips over the saddle's edge as he lets go of its far side)
+  const vH = V(-Math.sin(sd.yaw), 0, -Math.cos(sd.yaw)).multiplyScalar(sd.v), vRel = vH.clone().addScaledVector(Kd.near, 1.1 * s), yRel = yTop - plan.slide, vy0 = plan.slide > 0 ? -aS * tauS : .45 * s;
+  const pRel = Kd.seat.clone().addScaledVector(Kd.near, plan.slide > 0 ? Kd.W + .17 * s : Kd.sig * MODEL.seatHalf + .14 * s).setY(yRel);
+  const yLand = G + .055 * s + .95 * leg, tau = (vy0 + Math.sqrt(vy0 * vy0 + 2 * GRAV * Math.max(0, yRel - yLand))) / GRAV, tLand = tDrop + tau, vLand = GRAV * tau - vy0, speed = Math.hypot(vRel.x, vRel.z);
+  if (speed > QUICK.run * k + 1e-9) throw new Error(`cineRide.quickOff: he would land at ${speed.toFixed(1)} m/s: a man lands and runs on at ${(QUICK.run * k).toFixed(1)} m/s at most (QUICK.run): let him go later, as the horse pulls up`);
+  const pLand = pRel.clone().addScaledVector(vRel, tau).setY(G + .055 * s);
+  // the knees give: his hips go on down at the speed he lands with and stop in `give` (a constant deceleration), then come up as he runs
+  const give = clamp(.05 * vLand, .1, .26) * s, tGive = tLand + 2 * give / Math.max(1, vLand), runH = G + .055 * s + .84 * leg;
+  // running on: from the speed and the way the horse gave him, easing in half a second to his own run
+  const yawRun = run.yaw ?? (sd.yaw + (side === 'R' ? -1 : 1) * (run.turn ?? .22)), dirRun = V(-Math.sin(yawRun), 0, -Math.cos(yawRun)), vRun = run.speed ?? 4.6 * k, vFlat = vRel.clone().setY(0), dtr = 1 / 120, TR = [pLand.clone()];
+  { let p = pLand.clone(); for (let i = 0; i < 40 / dtr; i++) { const u = ease(clamp(i * dtr / .5)); p = p.clone().addScaledVector(vFlat.clone().lerp(dirRun.clone().multiplyScalar(vRun), u), dtr); TR.push(p); } }
+  const track = t => { if (t <= tLand) return pLand.clone().addScaledVector(vFlat, t - tLand); const f = Math.min(TR.length - 1.001, (t - tLand) / dtr), i = Math.floor(f); return TR[i].clone().lerp(TR[i + 1], f - i); };
+  const dirL = vFlat.clone().normalize(), rL = V(-dirL.z, 0, dirL.x);                     // (rL: his right, facing the way he lands)
+  const startP = [0, 1].map(i => pLand.clone().addScaledVector(dirL, (i ? .14 : .26) * s).addScaledVector(rL, (i ? 1 : -1) * gx));
+  const feet = footfalls(track, { t0: tLand, t1: tLand + 39, leg, gx, start: startP, free: tGive, first: 1, s, count0: .5 });
+  const runYaw = t => { const a = track(t - .03), b = track(t + .03); return yawTo(b.x - a.x, b.z - a.z); };
+  const yawHalf = st0.yaw + wrap(yawTo(-Kd.near.x, -Kd.near.z) - st0.yaw) * .55, yawLand = yawTo(dirL.x, dirL.z);
+  const fn = t => {
+    if (t < at) return null;
+    const st = horseAt(path.at(t), t); horse.pose(st); const K = sideOf(horse, side, { stirrup: 0 }, G), seatKeys = seatRider(horse, rider, st, { hands: 'reins' }), hipsSeat = seatKeys._seat.hipsW, yawRide = st.yaw;
+    const nearA = seatAnkle(horse, P, side, true), farA = seatAnkle(horse, P, side, false), up = K.seat.y + .05 * s, hipsEdge = K.seat.clone().addScaledVector(K.near, K.sig * MODEL.seatHalf + .14 * s).setY(up);
+    let H, yaw, lean, aL, aR, hL, hR, poleL = null, poleR = null, phase, air = false, carry = 0, planted = [false, false], squash = 1, ids = [-1, -1];
+    if (t < tLean) {
+      // both hands to the saddle's front, the feet out of the stirrups
+      const u = ease(span(t, at, tLean)); H = hipsSeat.clone(); yaw = yawRide; lean = lerp(seatKeys.lean, .45, u); aL = nearA.clone().addScaledVector(K.near, .05 * u); aR = farA.clone().addScaledVector(K.near, -.05 * u);
+      hL = V(...seatKeys.ikL).lerp(K.pommel, u); hR = V(...seatKeys.ikR).lerp(K.farPommel, u); phase = 'lean';
+    } else if (t < tRise) {
+      // up on his arms, the body straight
+      const u = ease(span(t, tLean, tRise)); H = hipsSeat.clone().setY(lerp(hipsSeat.y, up + .06 * s, u)); yaw = yawRide; lean = .45 + .1 * u;
+      aL = nearA.clone().addScaledVector(K.near, .05).addScaledVector(UP(), .05 * u); aR = farA.clone().addScaledVector(K.near, -.05).addScaledVector(UP(), .05 * u); hL = K.pommel; hR = K.farPommel; phase = 'rise';
+    } else if (t < tRel) {
+      // the right leg back over the croup to the near side as he half turns; his hips come to the saddle's near edge
+      const uW = span(t, tRise, tRel), u = ease(uW); H = hipsSeat.clone().setY(up + .06 * s).lerp(hipsEdge, u); yaw = yawRide + wrap(yawHalf - yawRide) * ease(span(uW, 0, .8)); lean = .55 + .1 * u;
+      const outside = K.seat.clone().addScaledVector(K.near, K.W + .17 * s).setY(up - leg * .97);
+      aR = via(farA.clone().addScaledVector(K.near, -.05), reachOf(H, K.croup.clone().setY(Math.max(K.croup.y, up) + .14 * s), leg * .92), reachOf(H, outside, leg * .97), uW);
+      aL = nearA.clone().lerp(reachOf(H, outside.clone().addScaledVector(K.fwd, .15), leg * .97), u);
+      poleR = H.clone().addScaledVector(K.fwd, -1).addScaledVector(UP(), 1.2); hL = K.pommel; hR = K.farPommel; phase = 'swing';
+    } else if (t < tDrop) {
+      // a big horse: down its side on his near hand, faster as he goes (his arm carries half of him), the other hand off
+      const tauNow = t - tRel, u = span(t, tRel, tDrop); H = hipsEdge.clone().lerp(K.seat.clone().addScaledVector(K.near, K.W + .17 * s), ease(span(u, 0, .4))).setY(yTop - .5 * aS * tauNow * tauNow);
+      yaw = yawHalf; lean = lerp(.65, .35, u); const below = K.seat.clone().addScaledVector(K.near, K.W + .17 * s).setY(H.y - leg * .96); aL = reachOf(H, below.clone().addScaledVector(K.fwd, .12), leg * .97); aR = reachOf(H, below.clone().addScaledVector(K.fwd, -.04), leg * .97);   // (his legs down the horse's side, where the swing left them: out from it, not under his hips)
+      hL = K.pommel; hR = H.clone().addScaledVector(UP(), .45 * s).addScaledVector(K.near, .3 * s); air = true; carry = QUICK.arms; phase = 'slide';
+    } else if (t < tLand) {
+      // he lets go: gravity's time, at the speed the horse and his push gave him; he turns to the way he will run
+      const tauNow = t - tDrop, u = span(t, tDrop, tLand); H = pRel.clone().addScaledVector(vFlat, tauNow).setY(yRel + vy0 * tauNow - .5 * GRAV * tauNow * tauNow);
+      yaw = yawHalf + wrap(yawLand - yawHalf) * ease(u); lean = lerp(.35, .3, u); const r = rightOf(yaw), f = V(0, 0, -1).applyQuaternion(new T.Quaternion().setFromEuler(new T.Euler(0, yaw, 0, 'YXZ')));
+      const outK = Kd.near.clone().multiplyScalar(.2 * s * (1 - ease(span(u, 0, .6))));
+      aL = H.clone().addScaledVector(UP(), -leg * .95).addScaledVector(r, -gx).addScaledVector(f, .1 * u).add(outK); aR = H.clone().addScaledVector(UP(), -leg * .95).addScaledVector(r, gx).addScaledVector(f, .1 * u).add(outK);
+      poleL = H.clone().addScaledVector(f, 1).addScaledVector(Kd.near, .8); poleR = poleL.clone();
+      [hL, hR] = [-1, 1].map(sd2 => H.clone().addScaledVector(UP(), .55 * s).addScaledVector(r, sd2 * .5 * s).addScaledVector(f, .2 * s)); air = true; carry = 0; phase = 'drop';
+    } else {
+      // he lands with his knees giving and runs on
+      const ft = feet(t), p = track(t), uG = span(t, tLand, tGive), back = ease(span(t, tGive, tGive + .35)), down = t < tGive ? give * (1 - (1 - uG) ** 2) : give * (1 - back);
+      H = p.clone().setY((t < tGive ? yLand : lerp(yLand, runH, back)) - down); yaw = t < tGive + .1 ? yawLand + wrap(runYaw(tGive + .1) - yawLand) * ease(span(t, tLand, tGive + .1)) : runYaw(t); lean = .3 + .9 * down / s; squash = 1 - .25 * down / s;
+      aL = ft[0].p; aR = ft[1].p; planted = [ft[0].planted, ft[1].planted]; ids = [ft[0].id, ft[1].id];
+      [hL, hR] = pumpHands(H, yaw, 2 * PI * 1.6 * (t - tLand), s, ease(span(t, tLand, tLand + .3))); phase = t < tGive ? 'land' : 'run';
+    }
+    const fw = V(0, 0, -1).applyQuaternion(new T.Quaternion().setFromEuler(new T.Euler(0, yaw, 0, 'YXZ'))), seated = phase === 'lean' || phase === 'rise' || phase === 'swing';
+    // (armed: the sword hand carried up before the right shoulder from the first frame, then held ready, out in front, as he lands and runs)
+    if (armed) hR = armedCarry(rider, H, yaw, ease(span(t, tLand, tLand + .3)));
+    poleL ??= seated ? H.clone().addScaledVector(K.near, 1).addScaledVector(K.fwd, .4) : H.clone().addScaledVector(fw, 1).addScaledVector(K.near, .2);
+    poleR ??= seated ? H.clone().addScaledVector(K.near, -1).addScaledVector(K.fwd, .4) : H.clone().addScaledVector(fw, 1).addScaledVector(K.near, .2);
+    const q = bodyKeys(rider, H, yaw, [aL, aR], [poleL, poleR], { lean, spine: .1 * lean, headPitch: .15 * lean, ikL: hL.toArray(), ikR: hR.toArray(), ...(squash !== 1 ? { squash } : {}) });
+    q._onoff = { phase, kind: 'off', quick: true, holds: t < tRel ? { L: hL, R: armed ? null : hR } : t < tDrop ? { L: hL, R: null } : { L: null, R: null }, stirrup: null, footOn: t < tLean, weight: false, reinHand: t < tDrop ? 'L' : null, seatedFar: t < tLean,
+      feet: [{ p: aL, planted: planted[0], id: ids[0] }, { p: aR, planted: planted[1], id: ids[1] }], air, carry, grounded: t >= tLand, afoot: t >= tLand };
+    return q;
+  };
+  fn.horse = horseAt;
+  fn.finish = q => finishQuick(horse, rider, q);
+  fn.track = track;
+  const falls = [tLand]; for (const P0 of feet.plants) for (const p of P0) if (Number.isFinite(p.on)) falls.push(p.on); falls.sort((a, b) => a - b);
+  return Object.assign(fn, { armed, at, release: tRel, slide: plan.slide, slideTime: tauS, dropAt: tDrop, land: tLand, free: tGive, drop: yRel - yLand, speed, landSpeed: vLand, spot: [pLand.x, pLand.z], plan, footfalls: falls, frames: QF });
+}
+/** After a rider is posed with quickOn's or quickOff's keys: the shins, the stirrups (under his feet once he sits), the reins (to his near hand while he holds them, on the neck's knot otherwise). */
+export function finishQuick(horse, rider, q) {
+  rider.shinL.rotation.z = q._shinL ?? 0; rider.shinR.rotation.z = q._shinR ?? 0; rider.updateMatrixWorld(true);
+  const low = (rider.legLen ?? .75) * (1 - (rider.legJoint ?? .5)), o = q._onoff ?? {}, feet = ['shinL', 'shinR'].map(kk => rider[kk].localToWorld(V(0, -low, -.02)));
+  const hand = o.reinHand ? rider['hand' + o.reinHand].getWorldPosition(V()) : horse.knotWorld();
+  horse.setTack({ reinEnds: [hand, hand], feet: o.seatedFar || o.footOn ? feet : [horse.restStirrup(0), horse.restStirrup(1)] });
+  rider.userData.mount = null; rider.userData.seat = null;
+  rider.userData.onoff = { phase: o.phase, kind: o.kind, quick: true, holds: o.holds, footOn: o.footOn, weight: o.weight, grounded: o.grounded, feet: o.feet, air: o.air, carry: o.carry, afoot: o.afoot };
 }
 
 // ------------------------------------------------------------------ ducking, and coming off
@@ -984,6 +1297,11 @@ export const RIDE_LIMITS = {
   hold: .12,         // m: getting on or off, a hand this far from the saddle or the reins it holds is in the air
   stirrupFoot: .1,   // m: getting on, the foot that bears his weight this far from its stirrup is off it
   jump: .25,         // m: getting on or off, hips that move this far in one frame jump (a spring up is 0.12-0.15)
+  jerk: .1,          // m: in a hurry, hips whose step from one frame to the next differs by this from the step before jump (their speed changes by 3 m/s at once; a push off the saddle is 1.2)
+  footOff: .05,      // m: in a hurry (quickOn, quickOff), a foot that bears his weight this far from where it was put is off it
+  gravity: .2,       // in a hurry: his hips through the air speed up or slow down within this share of gravity's rate (less what his arms carry: QUICK.arms)
+  give: .06,         // m: in a hurry, a landing's knees give at least this (for a man of the cast's size) in the 6 frames after it
+  manRun: 7.2,       // m/s: in a hurry, a man on foot runs no faster than this (QUICK.run, and a little)
 };
 const inBox = (S, w) => { const p = S.part.worldToLocal(w.clone()); const dx = Math.min(p.x - S.min[0], S.max[0] - p.x), dy = Math.min(p.y - S.min[1], S.max[1] - p.y), dz = Math.min(p.z - S.min[2], S.max[2] - p.z); return Math.min(dx, dy, dz); };
 /**
@@ -998,8 +1316,10 @@ const inBox = (S, w) => { const p = S.part.worldToLocal(w.clone()); const dx = M
  *    no-suspension, unseated, through-horse, hands-off, loose-rein, in-step, bow-through-horse, bouncing-aim,
  *    up-again (a rider who went down is on his feet or in a saddle again), dead-stop (a riderless horse that stops
  *    in its tracks), under-hooves (a hoof on a rider who lies on the ground); and, getting on or off (getOn, getOff:
- *    the rider's userData.onoff), hand-in-air, foot-off-stirrup, through-horse, hips-jump. A rider walking up to his
- *    horse (userData.afoot) is not read as riding it.
+ *    the rider's userData.onoff), hand-in-air, foot-off-stirrup, through-horse, hips-jump; in a hurry (quickOn,
+ *    quickOff) also foot-slide (a foot that bears his weight off its spot), no-gravity (hips through the air that rise or
+ *    fall at a rate gravity and his arms cannot make), stiff-landing (no give at the knees), too-fast (on foot faster than a
+ *    man runs). A rider walking up to his horse (userData.afoot) is not read as riding it.
  */
 export async function auditRide({ render, mounts = [], troops = [], fallen = [], groundAt = () => 0, fps = FPS, from = 0, to = 0, limits = {}, step = 1 } = {}) {
   const L = { ...RIDE_LIMITS, ...limits }, found = [], F = 1 / fps;
@@ -1032,7 +1352,29 @@ export async function auditRide({ render, mounts = [], troops = [], fallen = [],
         for (const k of ['L', 'R']) { const h = o.holds?.[k]; if (!h) continue; const d = rider['hand' + k].localToWorld(V(0, -(rider.spec?.arm?.hand?.size?.[1] ?? .12) * .45, 0)).distanceTo(h); if (d > L.hold) note('hand-in-air', m.name, t, `getting ${o.kind}: his ${k === 'L' ? 'left' : 'right'} hand is ${(d * 100).toFixed(0)} cm from what it holds (${o.phase})`); }   // (the fist's grip, where the arm reaches to)
         if (o.weight) { const d = rider.shinL.localToWorld(V(0, -low, 0)).distanceTo(horse.stirrups[0].getWorldPosition(V())); if (d > L.stirrupFoot) note('foot-off-stirrup', m.name, t, `getting on: his foot bears his weight ${(d * 100).toFixed(0)} cm from the stirrup`); }
         for (const [nm, p] of [['hips', hips], ['chest', rider.chest.getWorldPosition(V())], ['left knee', rider.shinL.getWorldPosition(V())], ['right knee', rider.shinR.getWorldPosition(V())], ['left foot', rider.shinL.localToWorld(V(0, -low, 0))], ['right foot', rider.shinR.localToWorld(V(0, -low, 0))]]) { const d = inBox(barrel, p) * (horse.scale.y || 1); if (d > L.through) note('through-horse', m.name, t, `getting ${o.kind}: his ${nm} is ${(d * 100).toFixed(0)} cm inside the horse (${o.phase})`); }
-        const was0 = R.onHips; if (was0 && was0.fr === fr - step && hips.distanceTo(was0.p) > L.jump * step) note('hips-jump', m.name, t, `getting ${o.kind}: his hips move ${(hips.distanceTo(was0.p) * 100).toFixed(0)} cm in a frame (${o.phase})`); R.onHips = { fr, p: hips };
+        const was0 = R.onHips; if (!o.quick && was0 && was0.fr === fr - step && hips.distanceTo(was0.p) > L.jump * step) note('hips-jump', m.name, t, `getting ${o.kind}: his hips move ${(hips.distanceTo(was0.p) * 100).toFixed(0)} cm in a frame (${o.phase})`);
+        if (o.quick) { const rel = !!(o.holds?.L || o.holds?.R), p = rel ? hips.clone().sub(horse.seatWorld()) : hips.clone(), Q0 = R.onHipsQ, dv = Q0 && Q0.fr === fr - step && Q0.rel === rel ? p.clone().sub(Q0.p) : null;   // (holding the saddle, his hips are read against it: a horse that skids moves it at once)
+          if (dv && R.onHipsV && R.onHipsV.fr === fr - step && R.onHipsV.rel === rel && dv.distanceTo(R.onHipsV.v) > L.jerk * step) note('hips-jump', m.name, t, `getting ${o.kind} in a hurry: his hips' speed changes by ${(dv.distanceTo(R.onHipsV.v) * fps / step).toFixed(1)} m/s in one frame (${o.phase})`);
+          R.onHipsV = dv ? { fr, v: dv, rel } : null; R.onHipsQ = { fr, p, rel }; }
+        R.onHips = { fr, p: hips };
+        if (o.quick) {
+          // in a hurry (quickOn, quickOff): a foot that bears his weight stays on its spot; through the air his hips speed up or slow down as gravity, less what his arms
+          // carry, makes them; a landing gives at the knees; on foot he runs no faster than a man
+          const Q = (R.quick ??= { feet: [null, null], air: [], land: null, last: null }), s = rider.baseScale ?? 1;
+          (o.feet ?? []).forEach((f, i) => { const k = i ? 'R' : 'L', nm = k === 'L' ? 'left' : 'right', p = rider['shin' + k].localToWorld(V(0, -low, 0));
+            if (!f.planted || !f.p) { Q.feet[i] = null; return; }
+            const d = p.distanceTo(f.p); if (d > L.footOff) note('foot-slide', m.name, t, `getting ${o.kind} in a hurry: his ${nm} foot bears his weight ${(d * 100).toFixed(0)} cm from where it was put (${o.phase})`);
+            const w = Q.feet[i]; if (w && w.fr === fr - step && w.id === f.id) { const dd = Math.hypot(p.x - w.p.x, p.z - w.p.z); if (dd > L.slide * step) note('foot-slide', m.name, t, `getting ${o.kind} in a hurry: his ${nm} foot slides ${(dd * 100).toFixed(0)} cm in a frame while it bears his weight (${o.phase})`); }
+            Q.feet[i] = { fr, p, id: f.id }; });
+          if (o.air) { Q.air.push({ fr, y: hips.y, carry: o.carry ?? 0 }); if (Q.air.length > 3) Q.air.shift(); const [a0, a1, a2] = Q.air;
+            if (a2 && a0.fr === fr - 2 * step && a1.fr === fr - step) { const acc = (a2.y - 2 * a1.y + a0.y) * (fps / step) ** 2, lo = -GRAV * (1 + L.gravity), hi = -GRAV * (1 - Math.max(a0.carry, a1.carry, a2.carry)) * (1 - L.gravity);
+              if (acc < lo || acc > hi) note('no-gravity', m.name, t, `getting ${o.kind} in a hurry: his hips ${acc > hi ? 'rise or fall too gently' : 'are pulled down'} at ${acc.toFixed(1)} m/s2 through the air (gravity, less what his arms carry: ${lo.toFixed(1)} to ${hi.toFixed(1)}) (${o.phase})`); } }
+          else Q.air.length = 0;
+          if (o.kind === 'off' && o.grounded && Q.last && !Q.last.grounded) Q.land = { fr, y: hips.y, low: hips.y };
+          if (Q.land) { Q.land.low = Math.min(Q.land.low, hips.y); if (fr - Q.land.fr >= 6) { if (Q.land.y - Q.land.low < L.give * s) note('stiff-landing', m.name, t, `getting off in a hurry: his knees give ${((Q.land.y - Q.land.low) * 100).toFixed(0)} cm in the 6 frames after he lands`); Q.land = null; } }
+          if (o.afoot && Q.last?.afoot && Q.last.fr === fr - step) { const v = Math.hypot(hips.x - Q.last.p.x, hips.z - Q.last.p.z) * fps / step; if (v > L.manRun * s) note('too-fast', m.name, t, `getting ${o.kind} in a hurry: on foot at ${v.toFixed(1)} m/s (${o.phase})`); }
+          Q.last = { fr, p: hips.clone(), grounded: o.grounded, afoot: o.afoot };
+        }
       } else if (rider && rider.visible !== false && !rider.userData.afoot) {
         rider.updateMatrixWorld(true);
         const seat = rider.userData.seat ?? {}, hips = rider.hips.getWorldPosition(V()), saddle = horse.seatWorld(), bq = horse.body.getWorldQuaternion(new T.Quaternion()), up = V(0, 1, 0).applyQuaternion(bq), rel = hips.clone().sub(saddle);
@@ -1084,4 +1426,165 @@ export function strideTable(path, near, fps = FPS) {
   const a = L[k].td, b = L[k + 1].td, frames = Math.round((b - a) * fps), rows = [0, 1, 2, 3].map(leg => { const out = []; for (let f = 0; f < frames; f++) { const t = a + (f + .5) / fps; out.push(path.stances[leg].some(s => t >= s.td && t < s.lo) ? 1 : 0); } return out; });
   const air = rows[0].map((_, f) => rows.every(r => !r[f]) ? 1 : 0), s = path.sample((a + b) / 2);
   return { from: a, to: b, frames, period: b - a, speed: s.v, travel: Math.hypot(path.sample(b).x - path.sample(a).x, path.sample(b).z - path.sample(a).z), down: Object.fromEntries(LEGS.map((n, i) => [n, rows[i]])), air: air.reduce((x, y) => x + y, 0), land: Object.fromEntries(LEGS.map((n, i) => { const st = path.stances[i].find(x => x.td >= a - 1e-6 && x.td < b - 1e-6); return [n, st ? +((st.td - a) / (b - a)).toFixed(3) : null]; })) };
+}
+
+// ------------------------------------------------------------------ other mounts: the game's wolf and pig
+// The user, 2026-11-28, of episode 1's dire-wolf riders, who sat a box wolf through the film's own ride() with nothing
+// done to the head: "why this guy keeps looking at this angle while riding a fast running wolf? This doesn't look
+// natural" (film/BUILDER_CRITIC.md 3B: "any mount, a wolf or a pig as much as a horse, is ridden with the horse-riding
+// kit"). createRideBeast builds the game's wolf or pig (the models src/mobs.js draws: the wolf as vanilla's
+// WolfEntityModel, src/mobs.js WOLF_MODEL; the pig as spawnPig; each on its own 64 x 32 sheet) with each leg cut at its
+// middle as the horse's is, and gives the kit what a horse gives it: pose(state) from a ridePath of its own (the route
+// takes its legs' measures, rideDims; the gait is the one a horse whose legs are as long takes at that speed, which is
+// its `size`), a back for seatRider (seatPlanFor, seatPoint), reins on the game's collar (the wolf), and the measures,
+// soles and solids createMount, mountMeasure and auditRide read. Nothing of the horse's is changed by it.
+//   const wolf = R.createRideBeast({ kind: 'wolf', name: 'wolfAaron', size: 2.4 });   // a dire-wolf: 2.4 times the game's
+//   const path = R.ridePath(keys, { horse: wolf, groundAt });                          // its legs, its gaits
+//   const mount = R.createMount(wolf, rider, pose); mount.ride(path.at(t), { path });  // seated, the fists on the reins
+/** A sheet's box faces in three's order (+x, -x, +y, -y, +z, -z) from vanilla's layout at [u, v] for a box of [w, h, d] pixels, as src/mobs.js lays each model's. */
+const SHEET_FACES = {
+  wolf: (u, v, w, h, d) => [{ x: u + d + w, y: v + d, w: d, h }, { x: u, y: v + d, w: d, h }, { x: u + d, y: v, w, h: d }, { x: u + d + w, y: v, w, h: d }, { x: u + d, y: v + d, w, h }, { x: u + d + d + w, y: v + d, w, h }],
+  pig: (u, v, w, h, d) => [{ x: u, y: v + d, w: d, h }, { x: u + d + w, y: v + d, w: d, h }, { x: u + d, y: v, w, h: d }, { x: u + d + w, y: v, w, h: d }, { x: u + d, y: v + d, w, h }, { x: u + d + w + d, y: v + d, w, h }],
+};
+function sheetBox(size, rects, tex) {
+  const g = new T.BoxGeometry(...size), uv = g.attributes.uv;
+  rects.forEach((r, f) => { const u0 = r.x / tex[0], u1 = (r.x + r.w) / tex[0], v1 = 1 - r.y / tex[1], v0 = 1 - (r.y + r.h) / tex[1], b = f * 4; uv.setXY(b, u0, v1); uv.setXY(b + 1, u1, v1); uv.setXY(b + 2, u0, v0); uv.setXY(b + 3, u1, v0); });
+  uv.needsUpdate = true; return g;
+}
+/**
+ * The game's models as mounts, at the game's own size (1), in units of `px` metres: boxes as [name, [w, h, d], centre,
+ * turn about x, sheet [u, v, w, h, d]] in the model's frame (+z its front, +x its left, y up from the ground, as
+ * src/mobs.js builds them); the head on a pivot; the legs (one box each, cut in two here); where a rider sits
+ * (`seat`: the back's top, where along it, the barrel's half width, the back's flat top, a saddle's height over it);
+ * pivot and under: the barrel's middle over the legs' pivots and its underside under them (what a leg that bears weight
+ * reaches into, as HORSE's). size: what a film's rider rides it at by default (a dire-wolf 2.4 times the game's wolf;
+ * a pig 1.5 times).
+ */
+export const BEASTS = {
+  wolf: {
+    sheet: 'assets/entity/wolf/wolf.png', tex: [64, 32], coat: '#d4cec6', size: 2.4, px: 1 / 16,
+    boxes: [['body', [6, 9, 6], [0, 10, -2], PI / 2, [18, 14, 6, 9, 6]], ['ruff', [8, 6, 7], [0, 10, 3], PI / 2, [21, 0, 8, 6, 7]]],
+    head: { at: [0, 10.5, 7], boxes: [['head', [6, 6, 4], [0, 0, 0], 0, [0, 0, 6, 6, 4]], ['snout', [3, 3, 4], [0, -1.5, 3], 0, [0, 10, 3, 3, 4]], ['earL', [2, 2, 1], [2, 4, -.5], 0, [16, 14, 2, 2, 1]], ['earR', [2, 2, 1], [-2, 4, -.5], 0, [16, 14, 2, 2, 1]]] },
+    tail: { at: [0, 12, -8], box: [2, 8, 2], sheet: [9, 18, 2, 8, 2], rest: .55 },
+    leg: { box: [2, 8, 2], sheet: [0, 18, 2, 8, 2], x: 1.5, fore: 4, hind: -7, top: 8, paw: .7 }, pivot: 2, under: 1,
+    seat: { back: 13, z: -2.5, half: 3, flat: 2.2, over: 0 }, solid: { barrel: 'body', head: 'head' },
+    // the game's collar (a tamed wolf's, src/mobs.js spawnWolf): the reins are tied to its sides
+    collar: { box: [8.5, 2, 6.5], at: [0, 10, 3] }, bits: [4.6, 10.4, 5.4], knot: [0, 13.8, 1.2],
+  },
+  pig: {
+    sheet: 'assets/entity/pig.png', tex: [64, 32], coat: '#eea6a2', size: 1.5, px: 1,
+    boxes: [['body', [.65, .5, .9], [0, .55, 0], 0, [28, 8, 10, 16, 8]]],
+    head: { at: [0, .75, .55], boxes: [['head', [.5, .5, .5], [0, 0, 0], 0, [0, 0, 8, 8, 8]], ['snout', [.25, .18, .08], [0, -.08, .28], 0, [16, 16, 4, 3, 1]]] },
+    tail: null,
+    leg: { box: [.2, .35, .2], sheet: [0, 16, 4, 6, 4], x: .2, fore: .3, hind: -.3, top: .35, paw: .03 }, pivot: .2, under: .05,
+    seat: { back: .8, z: -.05, half: .325, flat: .22, over: .05 }, solid: { barrel: 'body', head: 'head' },
+    // the game saddles a pig to ride it (its pig_saddle sheet is not in this project's assets: a leather seat in its place)
+    saddle: { box: [.6, .05, .42], at: [0, .825, -.05], colour: '#5a3a22' }, knot: [0, .86, .2],
+  },
+};
+const BEAST_TEX = {};
+function beastSkin(B, { coat = null, tint = null } = {}) {
+  if (coat || typeof document === 'undefined' || typeof T.TextureLoader !== 'function') return new T.MeshLambertMaterial({ color: coat ?? B.coat });
+  const url = (import.meta.env?.BASE_URL ?? '/') + B.sheet;
+  let map; try { map = BEAST_TEX[url] ??= (() => { const t = new T.TextureLoader().load(url); t.magFilter = t.minFilter = T.NearestFilter; t.generateMipmaps = false; t.colorSpace = T.SRGBColorSpace; return t; })(); } catch { return new T.MeshLambertMaterial({ color: B.coat }); } // (no image loader: the coat's colour)
+  const mat = new T.MeshLambertMaterial({ map, transparent: true, alphaTest: .5 }); if (tint) mat.color.set(tint); return mat;
+}
+/**
+ * The game's wolf or pig, built to be ridden in a film (see the section's head). kind: 'wolf' | 'pig'; size: times the
+ * game's model (BEASTS[kind].size by default); tint: a colour the game's sheet is multiplied by (one wolf of a pack
+ * darker than another); coat: a flat colour instead of the sheet; collar: the colour of the wolf's collar (the game's,
+ * as a tamed wolf wears it) or null; reins: from the collar to the rider's fists (a wolf); saddle: the pig's.
+ * The figure has what the kit reads off a horse: pose(state), seatWorld(), bitWorld(i), knotWorld(), setTack(), soles(),
+ * solids(), size (the size of horse whose gaits it keeps: its legs over the horse's), rideDims and rideScale (what
+ * ridePath takes), seatPlanFor(rider) and seatPoint (what seatRider and mountMeasure take), measure, pad. Its rider's
+ * shins hang beside its barrel (seatPlan with its back's own measures; a pelt, or the saddle, raised by `pad` where his
+ * legs need it).
+ */
+export function createRideBeast({ kind = 'wolf', name = kind, size = null, tint = null, coat = null, collar = '#9e2b25', reins = kind === 'wolf', saddle = !!BEASTS[kind]?.saddle } = {}) {
+  const B = BEASTS[kind]; if (!B) throw new Error(`createRideBeast: no mount "${kind}" (${Object.keys(BEASTS).join(', ')})`);
+  const s = size ?? B.size, m = v => v * B.px, skin = beastSkin(B, { coat, tint }), faces = SHEET_FACES[kind];
+  const Lg = m(B.leg.box[1]), top = m(B.leg.top), paw = m(B.leg.paw);
+  const D = { upper: Lg / 2, lower: Lg / 2 - paw, hoof: paw, jx: m(B.leg.x), fz: -m(B.leg.fore), hz: -m(B.leg.hind), stand: top * .985, floor: top * .6, pivot: m(B.pivot), under: m(B.under) };
+  const fig = new T.Group(); fig.name = name; fig.isMount = true; fig.beast = kind; fig.props = {}; fig.face = { set() {} };
+  const body = new T.Group(); body.name = name + ' body'; body.rotation.order = 'ZXY'; fig.add(body);
+  // the legs' pivots are the body's origin (as the horse's); the model is hung under it, turned to face -z as the film's figures do
+  const shell = new T.Group(); shell.name = name + ' shell'; shell.rotation.y = PI; shell.position.y = -top; body.add(shell);
+  const box = (parent, nm, sz, at, rx, sh, mat = skin) => { const g = sh ? sheetBox(sz.map(m), faces(...sh), B.tex) : new T.BoxGeometry(...sz.map(m)), me = new T.Mesh(g, mat); me.name = nm; me.position.set(...at.map(m)); me.rotation.x = rx; me.castShadow = me.receiveShadow = true; parent.add(me); return me; };
+  const parts = {}; for (const [nm, sz, at, rx, sh] of B.boxes) parts[nm] = box(shell, nm, sz, at, rx, sh);
+  const head = new T.Group(); head.name = 'head'; head.position.set(...B.head.at.map(m)); shell.add(head);
+  for (const [nm, sz, at, rx, sh] of B.head.boxes) parts[nm] = box(head, nm, sz, at, rx, sh);
+  let tailG = null; if (B.tail) { tailG = new T.Group(); tailG.name = 'tail'; tailG.position.set(...B.tail.at.map(m)); shell.add(tailG); parts.tail = box(tailG, 'tail', B.tail.box, [0, -B.tail.box[1] / 2, 0], 0, B.tail.sheet); }
+  if (B.collar && collar) parts.collar = box(shell, 'collar', B.collar.box, B.collar.at, 0, null, new T.MeshLambertMaterial({ color: collar }));
+  // the seat: a rider's shins must hang clear of the barrel (seatPlan with this back's measures); where they need the hips higher, a pelt (or the saddle) raises them
+  const frame = { half: m(B.seat.half) * s, seatHalf: m(B.seat.flat) * s, over: m(B.seat.over) * s }, plan0 = seatPlan(1, CAST_RIDER, { frame }), pad = plan0.pad;
+  if (saddle && B.saddle) { const sd = box(shell, 'saddle', B.saddle.box, B.saddle.at, 0, null, new T.MeshLambertMaterial({ color: B.saddle.colour })); sd.scale.y = 1 + pad / s / m(B.saddle.box[1]); sd.position.y += pad / s / 2; parts.saddle = sd; }
+  else if (pad > .005) { const pe = new T.Mesh(new T.BoxGeometry(m(B.seat.flat) * 2.1, pad / s, m(B.seat.flat) * 2.4), new T.MeshLambertMaterial({ color: '#5e4a36' })); pe.name = 'pelt'; pe.position.set(0, m(B.seat.back) + pad / s / 2, m(B.seat.z)); pe.castShadow = pe.receiveShadow = true; shell.add(pe); parts.pelt = pe; }
+  const anchor = (parent, p, nm) => { const o = new T.Object3D(); o.name = nm; o.position.set(...p); parent.add(o); return o; };
+  const seat = anchor(shell, [0, m(B.seat.back + B.seat.over) + pad / s, m(B.seat.z)], 'seat'), knot = anchor(shell, B.knot.map(m), 'rein knot');
+  const bits = B.bits ? [1, -1].map(sx => anchor(shell, [sx * m(B.bits[0]), m(B.bits[1]), m(B.bits[2])], 'bit')) : [knot, knot];
+  // the legs: each one box of the model's, cut at its middle (its sides show the top or the bottom half of their patch)
+  const halfLeg = upper => { const [w, h, d] = B.leg.box, rects = faces(...B.leg.sheet).map((q, f) => (f === 2 || f === 3 ? q : { ...q, y: q.y + (upper ? 0 : q.h / 2), h: q.h / 2 })); const me = new T.Mesh(sheetBox([m(w), m(h) / 2, m(d)], rects, B.tex), skin); me.castShadow = me.receiveShadow = true; return me; };
+  const joints0 = [[-D.jx, D.fz], [D.jx, D.fz], [-D.jx, D.hz], [D.jx, D.hz]];
+  const legs = joints0.map(([x, z], i) => {
+    const g = new T.Group(); g.name = 'leg ' + LEGS[i]; g.position.set(x, 0, z); body.add(g);
+    const up = halfLeg(true); up.position.y = -D.upper / 2; g.add(up);
+    const low = new T.Group(); low.position.y = -D.upper; g.add(low);
+    const dn = halfLeg(false); dn.position.y = -(D.lower + D.hoof) / 2; low.add(dn);
+    const hoof = new T.Group(); hoof.position.y = -D.lower; low.add(hoof);
+    return { g, low, hoof, fore: i < 2 };
+  });
+  const strap = nm => { const me = new T.Mesh(mergedBoxes().add([.02, .02, 1], [0, 0, 0], '#4a2c1a').geometry(), rideMaterial()); me.name = nm; me.castShadow = false; me.frustumCulled = false; fig.add(me); return me; };
+  const reinMesh = reins ? [strap('rein L'), strap('rein R')] : [];
+  const paceSize = Lg * s / (HORSE.upper + HORSE.lower + HORSE.hoof);
+  const headTop = Math.max(...B.head.boxes.map(([, sz, at]) => m(B.head.at[1] + at[1] + sz[1] / 2)));
+  const along = ([, sz, at, rx], k) => m(at[2] + k * (rx ? sz[1] : sz[2]) / 2);
+  Object.assign(fig, { body, shell, head, skull: head, neck: head, tail: tailG ? [tailG] : [], legs: legs.map(l => l.g), limbs: legs, seat, bits, knot, reins: reinMesh, stirrups: [], parts,
+    legLen: Lg, baseScale: s, size: paceSize, rideDims: D, rideScale: s, pad, model: { mesh: shell }, height: headTop * s, dims: D });
+  fig.measure = { size: paceSize, scale: s, length: (Math.max(...B.boxes.map(b => along(b, 1)), m(B.head.at[2]) + .2) - Math.min(...B.boxes.map(b => along(b, -1)))) * s, width: m(Math.max(...B.boxes.map(([, sz]) => sz[0]))) * s, top: headTop * s, belly: (top - D.under) * s, barrelTop: m(B.seat.back) * s, back: m(B.seat.back + B.seat.over) * s + pad, barrelHalf: m(B.seat.half) * s };
+  fig.scale.setScalar(s);
+  fig.seatPlanFor = rider => seatPlan(paceSize, rider, { pad, frame });
+  // (seatPlan's points: [out from the middle, up from the back's top, forward from the seat]; the model's +x is its left)
+  fig.seatPoint = (p, side) => shell.localToWorld(V(-side * p[0] / s, m(B.seat.back) + p[1] / s, m(B.seat.z) + p[2] / s));
+  const _p = V(), _h = V(), _q = new T.Quaternion(), _q2 = new T.Quaternion(), _q3 = new T.Quaternion(), _e = new T.Euler(), DOWN = V(0, -1, 0), XA = V(1, 0, 0);
+  /** Lay it as a ridePath state of its own says (ridePath(keys, { horse: this })): the body over its pivots, every leg from its pivot to its paw, the head held steadier than the body, the tail streaming with the speed. */
+  fig.pose = st => {
+    if (st.size !== undefined && Math.abs(st.size - paceSize) > 1e-9) throw new Error(`cineRide: "${name}" was given a route of another mount (make its route with ridePath(keys, { horse: it }))`);
+    fig.visible = true; fig.userData.ride = st; fig.userData.gait = { legL: 0, legR: 0, ride: true };
+    const G = st.G; fig.position.set(st.x, G, st.z); fig.rotation.set(0, st.yaw, 0); fig.scale.setScalar(s);
+    const hh = (st.Hh - G) / s, cr = Math.cos(st.roll), sr = Math.sin(st.roll);
+    body.rotation.set(st.pitch, 0, st.roll); _p.set(0, 0, D.hz).applyEuler(body.rotation); body.position.set(-hh * sr - _p.x, hh * cr - _p.y, D.hz - _p.z);
+    // (in the model's frame a turn about x by a positive angle lowers the nose)
+    head.rotation.set(clamp(.55 * (st.headDown - .56) + .3 * (st.neck - .72) - .6 * st.pitch, -.5, .6), st.headYaw * .7, 0);
+    if (tailG) tailG.rotation.set(B.tail.rest + .55 * (st.tail[0] - .2), 0, -st.tailSide);
+    fig.updateMatrixWorld(true);
+    const bodyInv = _q3.copy(body.quaternion).invert();
+    st.hooves.forEach((hf, i) => {
+      const L = legs[i], fore = L.fore, a = D.upper, b = D.lower;
+      const target = body.worldToLocal(_p.set(hf.p[0], hf.p[1] + D.hoof * s, hf.p[2]).clone());
+      // a leg that bears weight is straight and its top goes up into the barrel; a carried one hangs from its pivot and folds (the horse's way)
+      const home = _h.set(joints0[i][0], 0, joints0[i][1]), tele = hf.pawed ? 0 : hf.planted ? 1 : hf.u < .2 ? 1 - ease(hf.u / .2) : hf.u > .8 ? ease((hf.u - .8) / .2) : 0;
+      if (tele > 0) { const up = _p.set(joints0[i][0], D.pivot, joints0[i][1]).sub(target).normalize(); L.g.position.copy(target).addScaledVector(up, (a + b) * .999).lerp(home, 1 - tele); } else L.g.position.copy(home);
+      const v = target.sub(L.g.position), dist = clamp(v.length(), Math.abs(a - b) + .005, (a + b) * .999); v.normalize();
+      const alpha = Math.acos(clamp((a * a + dist * dist - b * b) / (2 * a * dist), -1, 1)), bend = PI - Math.acos(clamp((a * a + b * b - dist * dist) / (2 * a * b), -1, 1));
+      L.g.quaternion.setFromUnitVectors(DOWN, v).multiply(_q.setFromAxisAngle(XA, fore ? alpha : -alpha));
+      L.low.rotation.set(fore ? -bend : bend, 0, 0);
+      const flat = _q.copy(L.g.quaternion).multiply(_q2.setFromEuler(_e.set(L.low.rotation.x, 0, 0))).invert().multiply(bodyInv), hang = hf.planted ? 0 : Math.sin(PI * hf.u) ** .7;
+      L.hoof.quaternion.identity().slerp(flat, 1 - .65 * hang);
+    });
+    fig.updateMatrixWorld(true); restTack();
+    { const w = seat.getWorldPosition(_p); fig.userData.seatX = w.x; fig.userData.seatY = w.y; fig.userData.seatZ = w.z; fig.userData.seatPitch = st.pitch; }
+  };
+  const W = o => o.getWorldPosition(V());
+  const lay = (me, a2, b2) => { const A = fig.worldToLocal(a2.clone()), Bp = fig.worldToLocal(b2.clone()), d = Bp.clone().sub(A), len = d.length(); me.position.copy(A).addScaledVector(d, .5); me.quaternion.setFromUnitVectors(V(0, 0, 1), d.normalize()); me.scale.set(1, 1, Math.max(.01, len)); me.updateMatrixWorld(true); };
+  function restTack() { fig.userData.reinEnds = reinMesh.length ? [W(knot), W(knot)] : []; reinMesh.forEach((r, i) => lay(r, W(bits[i]), fig.userData.reinEnds[i])); }
+  /** The reins from the collar to two points in the world (a rider's fists, or knotWorld()); a beast has no stirrups. */
+  fig.setTack = ({ reinEnds = null } = {}) => { if (reinEnds && reinMesh.length) { fig.userData.reinEnds = reinEnds.map(p => p.clone()); reinMesh.forEach((r, i) => lay(r, W(bits[i]), reinEnds[i])); } };
+  fig.seatWorld = () => W(seat); fig.bitWorld = i => W(bits[i]); fig.knotWorld = () => W(knot); fig.restStirrup = () => W(seat);
+  fig.soles = () => legs.map((L, i) => ({ p: L.hoof.localToWorld(V(0, -D.hoof, 0)), planted: !!fig.userData.ride?.hooves[i].planted, slide: !!fig.userData.ride?.hooves[i].slide, leg: LEGS[i] }));
+  /** The solids a rider must stay out of, in each part's own frame: its barrel and its head. */
+  const extent = nm => { const g = parts[nm].geometry; g.computeBoundingBox(); return { min: g.boundingBox.min.toArray(), max: g.boundingBox.max.toArray() }; };
+  fig.solids = () => [{ name: 'barrel', part: parts[B.solid.barrel], ...extent(B.solid.barrel) }, { name: 'head', part: parts[B.solid.head], ...extent(B.solid.head) }];
+  fig.poseFn = (f, q) => { if (q.ride) fig.pose(q.ride); };
+  fig.pose(ridePath([[0, 0, 0, { stop: true }], [1, 0, 0, { stop: true }]], { horse: fig }).at(.5));
+  return fig;
 }

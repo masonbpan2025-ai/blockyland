@@ -9,6 +9,7 @@
 // --depth tries another depth step (outfitLayers.js DEPTH_STEP) without changing the code: compare settings with it.
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
+import { clipQuery } from './clipQuery.mjs'; // --clip: set up only the stretch this check sweeps (film/BUILDER_CRITIC.md, speed-up 1)
 const [page_, ...rest] = process.argv.slice(2);
 if (!page_) { console.error('usage: node film/scripts/check-film-flicker.mjs <page.html> [--times=..] [--no-orbit] [--min=10] [--depth=json]'); process.exit(2); }
 const arg = k => rest.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3);
@@ -22,7 +23,7 @@ let exit = 0;
 try {
   const page = await browser.newPage({ viewport: { width: 960, height: 640 } });
   page.on('pageerror', e => console.log('PAGEERROR', e.message));
-  await page.goto(`${server.resolvedUrls.local[0]}${page_}?export&cine=off`, { waitUntil: 'commit', timeout: 300000 });
+  await page.goto(`${server.resolvedUrls.local[0]}${page_}?${clipQuery()}export&cine=off`, { waitUntil: 'commit', timeout: 300000 });
   await page.waitForFunction(() => window.pilot?.ready, null, { timeout: 600000 });
   if (!(await page.evaluate(() => typeof window.pilot.flicker === 'function'))) { console.log('this film does not expose pilot.flicker (src/cinema/cineFlicker.js)'); process.exit(2); }
   for (const depth of depths) {

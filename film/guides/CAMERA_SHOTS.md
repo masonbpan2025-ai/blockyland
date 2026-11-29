@@ -20,7 +20,7 @@ the check that holds a film to its numbers. Section 17 is the archer's shot the 
 in on the draw, the release in slow motion, the pull-out to where the arrow is going, the arrow arriving.
 
 This guide turns both into numbers, code and a check. It sits beside the guides it draws on: blow-by-blow choreography
-is `FIGHT_SCENES.md` (§5 cameras, §7e intensity), whole-film pace and battle structure is `WAR_ANIMATION.md` (§1-2),
+is `FIGHT_SCENES.md` (§5 cameras, §7e intensity),
 the sound that lands with each blow is `SOUND_EFFECTS.md`, lens optics are `CINEMA_RENDERING.md`, and the general camera
 rules (guards, 180° line, nothing in the lens) are `src/cinema/CINEMA_GUIDELINES.md` §5. Where they give numbers for
 the same thing, this guide's numbers are the ones the check measures.
@@ -156,7 +156,7 @@ the chaos of a battle, never in calm dialogue. Measured on the reference (sectio
 The eye's height is not a default: the reference films a line-up and a run from below the knee, a charge from the
 knee, a hero from under the waist, a close-up from the chest, and at least 14 of its 35 shots from below the waist.
 
-Moves: every shot moves a little (a creep of 2-5% over the shot, `WAR_ANIMATION.md` §2), a **track** alongside a run or
+Moves: every shot moves a little (a creep of 2-5% over the shot), a **track** alongside a run or
 a charge at its speed, an **orbit** round a bind or a standoff, a **crane** to calm the pace after a run of cuts, and
 the **whip-pan** to stitch two angles in 4-6 frames.
 
@@ -927,3 +927,39 @@ The sword-fight test (`src/cinema/skillTests/swordFightMoves.js`) uses all but t
 them at a median of 0.60 s; no hit-stop anywhere (0 stops); 15 frames of slow motion on the one blade that reaches a
 body, in a two-shot with both whole; the over-the-shoulder shot three times (a bind's face, the cut across the board,
 the cut that decides), two-shots for the rest.
+
+## 20. Two masses meet: one wide, then the single fights (2026-11-27)
+
+The user, on a magic-vfx test whose two fronts met pressed together, "more like start a wrestling": "It is hard to film
+how so many soldiers battle. look at the camera of the reference video outputs\references\fight-reference\frames30\
+9m5{5|6|7}s.jpg, after filming two armings rush to each other, the camera immediately zoom in to show individual
+soldier battle and most other soldiers will be in the background. When the camera switch to zoomed in view, you can use
+the SWORD_FIGHT and BODY_ACTING skill to show the battle." (Note and screenshot:
+`outputs/skill-tests/magic-vfx/round-02/user/NOTE.md`.) The reference, read at 30 frames a second
+(`outputs/references/fight-reference/frames30/`, FR):
+
+| FR | The shot |
+| --- | --- |
+| 9:55.000-9:55.867 | **one wide** (26 frames), high and far: the two masses closing and touching along a slope, no single man readable. The only picture of the masses together |
+| 9:55.900 | **the cut in, at once, to the grass**: the lens at knee height, level, 20-30 m from the nearest men; about ten figures, each in his own room on open ground; the two masses a thin soft band on the horizon behind |
+| 9:56.267-9:56.767 | single men meet inside that shot; one thrown (a smear, a body in the air); the others still running in; the lens moves with them |
+| 9:57.000-9:57.900 | the lens travels with the runners and closes; figures to half the frame's height; a runner wipes the lens (9:57.867-9:57.967) |
+| 9:58.000-9:58.967 | behind the wipe, among the fighters: four or five at the middle distance, then **one figure alone**, sharp, the battle soft and small behind |
+
+So a meeting of two hosts is filmed as **one wide of the masses, then the ground with a few men in their own room and
+the masses only as the background, then one fight or one figure at a time**. The masses are never filmed pressed
+front to front, and no lens stands where a viewer would have to read a crowd's bodies. From the cut in, every fight
+the lens shows is made with the sword-fight kit and the body-acting moves (and a rider's with the horse-riding kit),
+and filmed with section 19's calls; the masses behind are copies whose bodies nobody has to read.
+
+**Few wide shots of many, and those short and moving** (the user, 2026-11-28, on magic-vfx at 0:41-0:42, high wides in
+which some men walked and looked away "as if they are completely oblivious to the battle"): "we should try not to use
+broad angle view which take a lot of character in the view ... because it would be very difficult to ensure every
+character has good reaction, body movement and facial expression that is consistent with the story. When we use such
+broad angle view ... we need to try to cover the issue as much as possible, through solutions like zooming into only
+a few character and make all other character as blurred background, or we keep turning the angle of the broad view
+camera to show the overivew of the whole setup quickly to cover up the issue of the oblivious character, or use other
+related methods". So: every figure a viewer can read in a shot acts the story (it runs, braces, fights, reacts); the
+lens prefers a few figures sharp with the rest a soft band (section 20's cut in, `twoSharp`, depth of field); a wide of
+many is used only where the story needs the whole field, kept short (the reference's 26 frames) and moving all the way
+(an orbit, a crane, a fast pan: `orbitCam`, `travelCam`), so no single man stays readable long enough to be seen idle.

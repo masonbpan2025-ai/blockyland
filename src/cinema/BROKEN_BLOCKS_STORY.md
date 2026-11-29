@@ -3,8 +3,8 @@
 A fantasy series in a world of blocks, with some basis in history but characters entirely its own: the Warring States
 of ancient China retold as five invented realms of villagers, pillagers, witches and piglins, in the spirit of a
 sprawling court-and-war drama. Epic and historical in tone, with the comedy coming from the characters. Spoken in
-English, subtitled in English with the Chinese below. Made in the craft of blocky war animation
-(`film/guides/WAR_ANIMATION.md`); the first episode's code is `brokenFilm.js`, `brokenStory.js` (lines), `brokenCast.js`,
+English, subtitled in English with the Chinese below. Made in the craft of blocky war animation; the
+first episode's code is `brokenFilm.js`, `brokenStory.js` (lines), `brokenCast.js`,
 `brokenSets.js`, page `broken-blocks-1.html`.
 
 ## The world

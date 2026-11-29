@@ -12,7 +12,10 @@
 // Flags: --min=30 --max=60 --target=45 (seconds), --quality=cinema, --audio=<wav> (each clip gets its stretch),
 // --replan (read the film again: its timing changed), --plan-only, --only=3,5 (rebuild those clips from the saved
 // plan, no browser), --check (check-theater on each clip after it is built; heavy).
-// Writes <out>/theater1, theater2, ... and <out>/clips.json (the plan) and <out>/README.md (the table).
+// Writes <out>/theater1, theater2, ... and <out>/clips.json (the plan) and <out>/README.md (the table), and in every
+// clip's folder story_brief.md: what the clip tells (the narrator's words), its scenes, its shots and its lines, from the
+// film's own story (the user, 2026-11-28: "for each theater mode clip, there should be a story_brief.md summarizing the
+// content of the clip"). --briefs writes the briefs only (the film is read once if the plan has no lines yet).
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import { spawnSync } from 'node:child_process';
@@ -46,7 +49,7 @@ async function readFilm() {
         title: [st.title, st.englishTitle].filter(Boolean).join(' · '), duration: st.duration,
         coldOpen: st.coldOpen ? { length: st.coldOpen.length, clips: st.coldOpen.clips.map(c => ({ at: c.at, from: c.from, to: c.to })) } : null,
         shots: window.pilot.shotList(),
-        lines: st.lines.filter(l => l.voiced !== false && l.start != null).map(l => ({ id: l.id, start: l.start, end: l.start + (l.duration ?? l.est ?? 0) })),
+        lines: st.lines.filter(l => l.voiced !== false && l.start != null).map(l => ({ id: l.id, start: l.start, end: l.start + (l.duration ?? l.est ?? 0), who: l.who ?? null, en: l.en ?? '', zh: l.zh ?? '', scene: l.scene ?? null })),
       };
     });
   } finally { await browser.close(); await server.close(); }
@@ -95,7 +98,7 @@ let saved = existsSync(planFile) ? JSON.parse(readFileSync(planFile, 'utf8')) : 
 if (!saved || has('replan')) {
   console.log(`reading ${page_} (shots, spoken lines, cold open)...`);
   const film = await readFilm();
-  saved = { page: page_, title: film.title, duration: film.duration, made: new Date().toISOString(), min: MIN, max: MAX, target: TARGET, clips: plan(film) };
+  saved = { page: page_, title: film.title, duration: film.duration, made: new Date().toISOString(), min: MIN, max: MAX, target: TARGET, clips: plan(film), film: { coldOpen: film.coldOpen, shots: film.shots, lines: film.lines } };
   writeFileSync(planFile, JSON.stringify(saved, null, 1));
 }
 for (const c of saved.clips) console.log(`theater${c.n}: ${clock(c.from)}-${clock(c.to)} (${c.length} s) ${c.scenes.length} scene(s) [${c.scenes.join(', ')}]  "${c.first}" ... "${c.last}"`);
@@ -104,6 +107,38 @@ const readme = ['# ' + saved.title + ': Theater Mode clips', '', `Made by \`film
   ...saved.clips.map(c => `| \`${c.folder}\` | ${clock(c.from)}-${clock(c.to)} | ${c.length} s | ${c.scenes.join(', ')} | ${c.first} | ${c.last} |`), ''].join('\n');
 writeFileSync(path.join(out, 'README.md'), readme);
 if (has('plan-only')) process.exit(0);
+
+// ------------------------------------------------------------------ story_brief.md in every clip's folder
+if (!saved.film?.lines?.[0]?.en && saved.film?.lines?.[0]?.en !== '') { // a plan made before the briefs: read the film's lines once
+  console.log('reading the film for the briefs (its lines and shots)...');
+  const film = await readFilm(); saved.film = { coldOpen: film.coldOpen, shots: film.shots, lines: film.lines }; writeFileSync(planFile, JSON.stringify(saved, null, 1));
+}
+const fullClock = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+function brief(c) {
+  const F = saved.film, w = windowsOf({ coldOpen: F.coldOpen }, c.from, c.to), inW = (a, b) => w.some(([x, y]) => a < y && b > x);
+  const lines = F.lines.filter(l => inW(l.start, l.end)).sort((a, b) => a.start - b.start);
+  const shots = F.shots.filter(sh => inW(sh.at, sh.end)).sort((a, b) => a.at - b.at);
+  const told = lines.filter(l => l.who === 'narrator').map(l => l.en).filter(Boolean);
+  const spoken = lines.filter(l => l.who && l.who !== 'narrator');
+  const who = [...new Set(spoken.map(l => l.who))];
+  return [`# Clip ${c.n} of ${saved.clips.length}: ${c.first} … ${c.last}`, '',
+    `${saved.title} · ${clock(c.from)}-${clock(c.to)} (${c.length} s) · scenes: ${c.scenes.join(', ')}${c.from < (F.coldOpen?.length ?? 0) ? ' · the cold open: it flashes moments from later in the film' : ''}`, '',
+    '## What happens', '',
+    told.length ? told.join(' ') : '(No narration in this clip: it is told by its characters, below.)', '',
+    ...(who.length ? [`**Who speaks**: ${who.map(k => `${k} (${spoken.filter(l => l.who === k).length})`).join(', ')}`, ''] : []),
+    '## Lines', '', '| At | Who | Line | 中文 |', '| --- | --- | --- | --- |',
+    ...lines.map(l => `| ${fullClock(l.start)} | ${l.who ?? ''} | ${(l.en ?? '').replace(/\|/g, '/')} | ${(l.zh ?? '').replace(/\|/g, '/')} |`), '',
+    '## Shots', '', '| At | Shot | Scene |', '| --- | --- | --- |',
+    ...shots.map(sh => `| ${fullClock(sh.at)} | ${sh.name ?? ''} | ${sh.scene ?? ''} |`), '',
+    `Written by \`film/scripts/build-theater-clips.mjs\` from \`${saved.page}\`'s own story and shot list (times are the film's).`, ''].join('\n');
+}
+for (const c of saved.clips) {
+  if (only && !only.includes(c.n)) continue;
+  const dir = path.join(out, c.folder); mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, 'story_brief.md'), brief(c));
+}
+console.log(`story_brief.md written in ${only ? only.length : saved.clips.length} clip folder(s)`);
+if (has('briefs')) process.exit(0);
 
 for (const c of saved.clips) {
   if (only && !only.includes(c.n)) continue;

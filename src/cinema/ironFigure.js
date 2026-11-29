@@ -220,6 +220,17 @@ export function poseFigure(fig, q) {
   fig.armL.rotation.set(armL[0], armL[2] ?? 0, armL[1], 'XYZ'); fig.armR.rotation.set(armR[0], armR[2] ?? 0, armR[1], 'XYZ');
   const elbow = s2 => .12 + .35 * walk * Math.max(0, s2) + run * (1.25 + .3 * Math.max(0, s2));
   fig.foreL.rotation.x = q.elbowL ?? elbow(-Math.sin(ph)); fig.foreR.rotation.x = q.elbowR ?? elbow(Math.sin(ph));
+  // a hand that carries something the scene leaves it (film/guides/CHARACTER_DESIGN.md, "Carrying what a hand holds";
+  // the user, 2026-11-27: weapons "can penetrate through their body as they walk"): on a figure that asks for it
+  // (fig.userData.carryArms), the arm takes the carry of what it holds instead of the walk's swing. A pole or a crossbow
+  // is held with the forearm level and the fist ahead at the waist, so the shaft stands in front of the shoulder and
+  // the crossbow rides above the thighs; a sword hangs with a small swing at the side; a shield's arm swings little. A
+  // scene that sets that arm, its wrist, an IK target or free<k> owns it.
+  if (fig.userData.carryArms) for (const [k, arm, fore, side, sw] of [['L', fig.armL, fig.foreL, -1, -armSwing], ['R', fig.armR, fig.foreR, 1, armSwing]]) {
+    if (q['arm' + k] !== undefined || q['wrist' + k] !== undefined || q['free' + k] || q['ik' + k] || q['elbow' + k] !== undefined) continue;
+    const kind = carriedKind(fig['hand' + k]), c = fig.userData.carry?.[kind] ?? CARRY[kind]; if (!c) continue; // (a film's own carry: fig.userData.carry, carryHeld)
+    arm.rotation.set(c.fwd + c.swing * sw, -side * (c.turn ?? 0), side * c.out, 'XYZ'); fore.rotation.x = c.elbow; // (turn: the forearm turned out from the body, a film's carry only)
+  }
   // shoulder clavicle shrug (explicit shrugL/shrugR or autoShrug lift when arm raises high)
   const autoShrugL = q.autoShrug ? Math.max(0, armL[0] - 1.1) * .035 : 0;
   const autoShrugR = q.autoShrug ? Math.max(0, armR[0] - 1.1) * .035 : 0;
@@ -355,21 +366,83 @@ const _sideL = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasi
 const _sideR = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(-1, 0, 0), new T.Vector3(0, 1, 0)));
 const _hq = new T.Quaternion(), _fq = new T.Quaternion(), _tq = new T.Quaternion(), _tiltQ = new T.Quaternion(), _te = new T.Euler();
 const _halfY = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI);
+/** The arm's carry for each kind of held thing (userData.hold): forward (rad), how much of the walk's swing it keeps,
+ *  out from the body (rad), the elbow (rad). An upright pole: the upper arm 0.55 forward and the forearm level, the fist
+ *  about 0.6 m ahead of the shoulder at the waist, so what it holds stands well in front of the face (the user,
+ *  2026-11-28, of a piglin whose axe hid his face: "His arm should be more forward"). A crossbow is carried as a pole is, standing up in front of
+ *  the shoulder (its bolt end up, its prod across the top: the user, 2026-11-27, of crossbows carried across the body:
+ *  "Why not hold the crossbow up like how other character hold the spears"), on the spear's own arm (0.18 out). A blade: the arm hanging, a little out, swinging a little. A shield: the arm a little
+ *  out and forward, the elbow soft. Measured over a stand, a walk and a run (cineBodies.js carryClashes). */
+export const CARRY = Object.freeze({
+  upright: { fwd: .55, swing: .1, out: .15, elbow: 1.0 },
+  level: { fwd: .55, swing: .06, out: .18, elbow: 1.0 },
+  blade: { fwd: .05, swing: .45, out: .1, elbow: .25 },
+  shield: { fwd: .1, swing: .3, out: .16, elbow: .45 },
+});
+/** The kind of what a hand carries: the hold of its first shown prop that has one, or undefined. */
+export function carriedKind(hand) {
+  if (!hand) return undefined;
+  for (const p of hand.children) if (p.visible !== false && p.userData?.hold) return p.userData.hold;
+  return undefined;
+}
+const _bladeQ = new T.Quaternion(), _yAxis = new T.Vector3(0, 1, 0), _cantQ = new T.Quaternion(), _zAxis = new T.Vector3(0, 0, 1);
+/**
+ * A film's own carry (opt-in, per figure: fig.userData.carry; a figure without it is carried as before):
+ *   { upright: { fwd, swing, out, elbow }, level: {...}, ... }  the arm's carry for that kind, in place of CARRY's;
+ *   cant: rad   an upright pole (and a crossbow stood up) leans this much outward, away from the head, about the
+ *               figure's forward line: its upper half stands clear of the face seen from a three-quarter lens;
+ *   frame: 'torso'   the held thing is stood up in the torso's frame, not the figure's: a run's lean and the shoulders'
+ *               counter-turn take it with the arm that holds it, so the forearm does not sweep into the handle.
+ * CARRY_BESIDE is the carry that keeps the face clear (cineBodies.js faceClear).
+ */
+// (the fist at the belt, 0.4 m ahead and 0.6 m out from the middle: the forearm near level and turned 0.6 rad out, so
+// the pole stands beside the head's side, not ahead of the face; measured over episode 1's armed cast with the game's
+// items, standing, walking and running, from 0, 30 and 45 degrees each side: nothing over 10% of a face, nothing in the body)
+export const CARRY_BESIDE = Object.freeze({
+  upright: { fwd: .2, swing: .05, out: .35, elbow: 1.3, turn: .6 },
+  level: { fwd: .2, swing: .05, out: .35, elbow: 1.3, turn: .5 },
+  cant: .2, frame: 'torso', tilt: 0,
+});
+// The carry between the two, which the user chose on 2026-11-28 ("In between": the weapon in front, as the spear carry
+// holds it, but further out, so it passes beside the face rather than across it). Standing, the fist is 0.48 m ahead of
+// the shoulder (the spear carry's is 0.65 m, CARRY_BESIDE's 0.35 m) and 0.75 m out from the body's middle, and the pole
+// leans 13 degrees out. Over episode 1's 29 armed figures with the game's items, standing, walking and running, from 0,
+// 30 and 45 degrees each side: no face hidden over 10%, nothing in the body (cineBodies.js faceClear, carryClashes).
+// An axe's wide head needs a little more lean: CARRY_BETWEEN_AXE_CANT.
+export const CARRY_BETWEEN = Object.freeze({
+  upright: { fwd: .45, swing: .08, out: .42, elbow: 1.1, turn: .4 },
+  level: { fwd: .45, swing: .05, out: .42, elbow: 1.1, turn: .4 },
+  cant: .22, frame: 'torso', tilt: 0,
+});
+export const CARRY_BETWEEN_AXE_CANT = .3;
 export function carryHeld(fig, q = {}) {
   let ready = false;
+  const own = fig.userData?.carry;
   for (const [k, hand] of [['L', fig.handL], ['R', fig.handR]]) {
     if (!hand) continue;
     const owned = q['wrist' + k] !== undefined || q['free' + k];
     for (const p of hand.children) {
-      const hold = p.userData?.hold; if (hold !== 'upright' && hold !== 'shield' && hold !== 'level') continue;
+      const hold = p.userData?.hold; if (hold !== 'upright' && hold !== 'shield' && hold !== 'level' && hold !== 'blade') continue;
       if (!p.userData.restQ) p.userData.restQ = p.quaternion.clone();
       p.userData.carried = !owned;
       if (owned) { p.quaternion.copy(p.userData.restQ); continue; }
       if (!ready) { fig.updateWorldMatrix(true, true); ready = true; }
-      fig.getWorldQuaternion(_fq); hand.getWorldQuaternion(_hq);
+      (own?.frame === 'torso' && fig.torso ? fig.torso : fig).getWorldQuaternion(_fq); hand.getWorldQuaternion(_hq);
+      // (a film's cant: the pole's top leans out, away from the head, on the side of the hand that holds it)
+      if (own?.cant && (hold === 'upright' || (hold === 'level' && fig.userData.carryArms))) _fq.multiply(_cantQ.setFromAxisAngle(_zAxis, (k === 'L' ? 1 : -1) * own.cant));
       // in the figure's own frame (so a body lying down carries it with it): a pole upright, tipped forward a little;
       // a shield at the side, its board facing out
-      _tq.copy(_fq).multiply(_tiltQ.setFromEuler(_te.set(-(p.userData.tilt ?? (hold === 'shield' ? 0 : hold === 'level' ? .35 : .1)), 0, 0)));
+      // a blade at rest: its length (+Y) forward and down, 0.6 rad (35 degrees) below the level, its flat turned on its
+      // side so an edge leads down (CHARACTER_DESIGN.md: at the side, outside the leg, the point clear of the ground)
+      // a crossbow, on a figure that carries as designed: stood up like a spear, its bolt end (the grip's -Z) up and
+      // tipped a little forward, its prod across the top (carried level ahead, its stock ran back along the forearm and
+      // the thigh walked into it; across the body it read as held sideways)
+      if (hold === 'level' && fig.userData.carryArms) _tq.copy(_fq).multiply(_tiltQ.setFromEuler(_te.set(Math.PI / 2 - (p.userData.tilt ?? own?.tilt ?? .1), 0, 0)));
+      else if (hold === 'blade') _tq.copy(_fq).multiply(_tiltQ.setFromEuler(_te.set(-(Math.PI / 2 + (p.userData.tilt ?? .6)), 0, 0))).multiply(_bladeQ.setFromAxisAngle(_yAxis, Math.PI / 2));
+      else _tq.copy(_fq).multiply(_tiltQ.setFromEuler(_te.set(-(p.userData.tilt ?? (hold === 'shield' ? 0 : hold === 'level' ? .35 : own?.tilt ?? .1)), 0, 0)));
+      // an upright thing with one working side (the game's axe: minecraftWeapons.js userData.edgeDir, in its own space)
+      // is turned about its own length so that side faces forward, away from its holder (film/README.md guideline 6)
+      if (hold === 'upright' && Array.isArray(p.userData.edgeDir)) { const [dx, , dz] = p.userData.edgeDir; if (dx || dz) _tq.multiply(_bladeQ.setFromAxisAngle(_yAxis, Math.atan2(dx, -dz))); }
       if (hold === 'shield') _tq.multiply(k === 'L' ? _sideL : _sideR);
       // (the side carry hangs the board with its top rim, the grip's -Z, DOWN: nobody sees it on a plain board, which is the same either way up. A board
       //  with a device on it says so, userData.device, and is carried the right way up: half a turn about its own face. film/README.md guideline 6)

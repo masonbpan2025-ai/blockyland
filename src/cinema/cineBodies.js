@@ -216,3 +216,180 @@ export function propDepth(vols, prop, side, { margin = .03, scale = 1 } = {}) {
   });
   return worst;
 }
+
+// ------------------------------------------------------------------ the head turns above what the shoulders wear
+// (film/README.md, general guideline 8; the user, 2026-11-27, on a northern lord's fur collar: "You should never have a
+// scarf like this because when people turn the head the scarf looks like something stuck in the neck and penetrate
+// through the head"). A block figure has no neck: its head is a box on a pivot at the top of the chest. Anything fixed
+// to the chest that rises past the shoulder line, or stands inside the circle the head's corners sweep, is cut by the
+// head as soon as it turns or nods. A collar, a scarf or a fur is a mantle whose top is under the shoulder line; what
+// rises beside the head (a quiver's arrows) stands outside the head's turning circle; a hood or a helmet is fixed to
+// the head and turns with it.
+
+/** The turns and nods a face gives its head (cineFaceAct.js: -0.2 to +0.14): yaw ±60 degrees, pitch -0.2 (a nod) to
+ *  +0.15 (a look up). A deeper nod (a blow's recoil, -0.45) takes the chin into whatever the chest wears, as it takes
+ *  it into the torso: that reads as a chin in the fur; a head turning through a collar is the fault. */
+export const HEAD_RANGE = { yaw: 1.05, pitch: [-.2, .15] };
+
+const under = (o, root) => { for (let x = o; x; x = x.parent) if (x === root) return true; return false; };
+/** Points on a box's surface (a grid of n x n on each face), in its mesh's local space. */
+function boxPoints(box, n = 5) {
+  const pts = [], { min, max } = box;
+  for (let a = 0; a <= n; a++) for (let b = 0; b <= n; b++) {
+    const u = a / n, v = b / n;
+    const X = min.x + (max.x - min.x) * u, Y = min.y + (max.y - min.y) * v, Z = min.z + (max.z - min.z) * v, Y2 = min.y + (max.y - min.y) * u;
+    pts.push(new T.Vector3(X, Y, min.z), new T.Vector3(X, Y, max.z), new T.Vector3(min.x, Y2, Z), new T.Vector3(max.x, Y2, Z), new T.Vector3(X, min.y, Z), new T.Vector3(X, max.y, Z));
+  }
+  return pts;
+}
+
+/**
+ * The pieces fixed to a figure's chest (not its head, not its arms, not the torso itself) that its head passes
+ * through anywhere in its range of turns and nods. Returns [{ piece, depth (metres inside the piece), yaw, pitch }],
+ * the deepest clash per piece; an empty list: the head turns clear of everything the shoulders wear.
+ * Pose the figure standing first (poseFigure with no head turn); the head is turned here and put back.
+ */
+export function neckClashes(fig, { range = HEAD_RANGE, tol = .004, steps = [9, 5] } = {}) {
+  const head = fig.head, chest = fig.chest; if (!head || !chest) return [];
+  const arms = [fig.armL, fig.armR].filter(Boolean);
+  const box = o => { o.geometry.boundingBox ?? o.geometry.computeBoundingBox(); return o.geometry.boundingBox; };
+  const headMeshes = [], pieces = [];
+  head.traverse(o => { if (o.isMesh && o.geometry && !o.isSkinnedMesh && shown(o)) headMeshes.push({ o, pts: boxPoints(box(o)) }); });
+  chest.traverse(o => {
+    if (!o.isMesh || !o.geometry || o.isSkinnedMesh || under(o, head) || arms.some(a => under(o, a)) || !shown(o)) return;
+    const m = o.material; if (!m || m.transparent || m.blending === T.AdditiveBlending) return; // a glow is light, not a thing
+    pieces.push({ o, b: box(o) });
+  });
+  const saved = head.rotation.clone(), out = new Map(), p = new T.Vector3(), inv = new T.Matrix4();
+  const [ny, np] = steps, [p0, p1] = range.pitch;
+  for (let i = 0; i < ny; i++) for (let j = 0; j < np; j++) {
+    const yaw = -range.yaw + 2 * range.yaw * i / (ny - 1), pitch = p0 + (p1 - p0) * j / (np - 1);
+    head.rotation.set(pitch, yaw, 0, 'YXZ'); fig.updateMatrixWorld(true);
+    for (const pc of pieces) {
+      inv.copy(pc.o.matrixWorld).invert(); const { min, max } = pc.b;
+      let deepest = 0;
+      for (const h of headMeshes) for (const q of h.pts) {
+        p.copy(q).applyMatrix4(h.o.matrixWorld).applyMatrix4(inv);
+        const d = Math.min(p.x - min.x, max.x - p.x, p.y - min.y, max.y - p.y, p.z - min.z, max.z - p.z);
+        if (d > deepest) deepest = d;
+      }
+      if (deepest > tol && deepest > (out.get(pc.o)?.depth ?? 0)) {
+        const s = pc.b.getSize(new T.Vector3());
+        out.set(pc.o, { piece: pc.o.name || `${s.x.toFixed(2)} x ${s.y.toFixed(2)} x ${s.z.toFixed(2)} at y ${pc.o.position.y.toFixed(2)}`, depth: +deepest.toFixed(3), yaw: +yaw.toFixed(2), pitch: +pitch.toFixed(2) });
+      }
+    }
+  }
+  head.rotation.copy(saved); fig.updateMatrixWorld(true);
+  return [...out.values()].sort((a, b) => b.depth - a.depth);
+}
+
+// ------------------------------------------------------------------ what a hand carries stays out of the body as it moves
+// (film/guides/CHARACTER_DESIGN.md, "Carrying what a hand holds"; the user, 2026-11-27: "they didn't hold their weapons
+// in a natural way, for example End-Walker's sword is held in his arm ... when Ignis walk, the cross bow can go through
+// his leg, as the Qin soldier walk the spear can go through his arm"). heldClashes() above leaves the holding arm out
+// (a staff may lie along its forearm), which is where those three were: a blade up the forearm, a shaft up through the
+// arm and shoulder. carryClashes() poses the figure standing, through a walk and through a run, and counts the holding
+// arm too, all of it but the fist and the handle in it (points within `grip` metres of the grip).
+
+/** The gaits a carry is tried in: standing, a walk (stride 0.9) and a run (stride 1.1, run 0.8), each at `phases`
+ *  points of its cycle. */
+export const CARRY_GAITS = [['stand', 0, 0], ['walk', .9, 0], ['run', 1.1, .8]];
+
+/**
+ * What a figure holds, through its stand, walk and run: [{ prop, hand, part, depth (m), gait, phase }], the deepest
+ * clash of each prop with each body part; empty when everything held stays out of the body. pose(q) poses the figure
+ * (ironFigure.js poseFigure(fig, q)); the figure is left standing.
+ */
+export function carryClashes(fig, pose, { phases = 12, margin = .02, grip = .25 } = {}) {
+  if (!fig?.spec?.torso || !fig.handL) return [];
+  const out = new Map(), S = () => fig.scale.x || 1, handAt = new T.Vector3();
+  for (const [gait, stride, run] of CARRY_GAITS) for (let i = 0; i < (stride ? phases : 1); i++) {
+    const phase = 2 * Math.PI * i / phases;
+    pose({ x: 0, z: 0, yaw: 0, phase, stride, run });
+    fig.updateWorldMatrix(true, true);
+    const vols = bodyVolumes(fig), s = S();
+    for (const v of vols) v.inv = new T.Matrix4().copy(v.o.matrixWorld).invert();
+    for (const h of heldProps(fig)) {
+      fig['hand' + h.hand].getWorldPosition(handAt);
+      h.obj.traverse(m => {
+        if (!m.isMesh || !shown(m)) return;
+        const mat = m.material; if (!mat || mat.transparent || mat.blending === T.AdditiveBlending) return;
+        for (const q of propSamples(m.geometry)) {
+          _pt.copy(q).applyMatrix4(m.matrixWorld);
+          const nearFist = _pt.distanceTo(handAt) < grip * s;
+          for (const v of vols) {
+            if (v.arm === h.hand && v.name.startsWith('fore') && nearFist) continue; // the handle in the fist
+            _lp.copy(_pt).applyMatrix4(v.inv);
+            const inside = Math.min(_lp.x - v.min[0], v.max[0] - _lp.x, _lp.y - v.min[1], v.max[1] - _lp.y, _lp.z - v.min[2], v.max[2] - _lp.z) * s;
+            if (inside <= margin) continue;
+            const key = `${h.name}|${v.name}`, was = out.get(key);
+            if (!was || inside > was.depth) out.set(key, { prop: h.name, hand: h.hand, part: v.name, depth: +inside.toFixed(3), gait, phase: +phase.toFixed(2) });
+          }
+        }
+      });
+    }
+  }
+  pose({ x: 0, z: 0, yaw: 0, phase: 0, stride: 0 });
+  return [...out.values()].sort((a, b) => b.depth - a.depth);
+}
+
+// ------------------------------------------------------------------ what a hand carries stays off the face
+// (film/guides/CHARACTER_DESIGN.md, "Carrying what a hand holds"; the user, 2026-11-28, of a piglin whose axe haft ran
+// across his face: "His arm should be more forward"; FACIAL_ACTING.md section 6: nothing between the lens and a face).
+// carryClashes() keeps a held thing out of the body; it says nothing of the picture. A pole carried upright in front of
+// the shoulder, inside the line of the head's side, crosses the face from every lens on its own side at about
+// atan(out / ahead) off the front: from the cast page's three-quarter view, every spear, axe and sword. faceClear()
+// poses the figure as carryClashes does and looks at its face from lenses round its front, at the eyes' height: the
+// share of the face (the head's front, its features' rows) that a held thing hides from each lens.
+
+/** The lenses a face is looked at from: straight on and 30 and 45 degrees to each side, at the eyes' height, 3 m away. */
+export const FACE_LENSES = [0, 30, -30, 45, -45];
+
+/**
+ * What a figure holds, through its stand, walk and run, seen from lenses round its front: [{ prop, hand, angle (deg,
+ * + to the figure's right), gait, phase, covered (0-1 of the face) }], the worst view of each prop that hides more than
+ * `limit` of the face; empty when nothing held stands between a lens and the face. pose(q) poses the figure
+ * (ironFigure.js poseFigure(fig, q)); the figure is left standing.
+ */
+export function faceClear(fig, pose, { angles = FACE_LENSES, dist = 3, grid = 9, phases = 6, limit = .1, rows = [.12, .9] } = {}) {
+  const skull = fig?.skull; if (!skull?.geometry || !fig.handL) return [];
+  skull.geometry.boundingBox ?? skull.geometry.computeBoundingBox();
+  const { min, max } = skull.geometry.boundingBox;
+  const ray = new T.Raycaster(), worst = new Map(), p = new T.Vector3(), cam = new T.Vector3(), dir = new T.Vector3(), mid = new T.Vector3();
+  const yaw = new T.Quaternion(), fq = new T.Quaternion(), up = new T.Vector3(0, 1, 0);
+  for (const [gait, stride, run] of CARRY_GAITS) for (let i = 0; i < (stride ? phases : 1); i++) {
+    const phase = 2 * Math.PI * i / phases;
+    pose({ x: 0, z: 0, yaw: 0, phase, stride, run });
+    fig.updateWorldMatrix(true, true);
+    const held = heldProps(fig).map(h => {
+      const meshes = []; h.obj.traverse(m => { if (m.isMesh && shown(m)) { const mat = m.material; if (mat && !mat.transparent && mat.blending !== T.AdditiveBlending) meshes.push(m); } });
+      return { ...h, meshes };
+    }).filter(h => h.meshes.length);
+    if (!held.length) break;
+    // the face: the skull's front (-Z), the rows from the fringe down to the chin, in the world
+    const pts = [];
+    for (let a = 0; a < grid; a++) for (let b = 0; b < grid; b++) {
+      const u = (a + .5) / grid, v = rows[0] + (rows[1] - rows[0]) * (b + .5) / grid;
+      pts.push(skull.localToWorld(new T.Vector3(min.x + (max.x - min.x) * u, min.y + (max.y - min.y) * v, min.z - .001)));
+    }
+    skull.localToWorld(mid.set((min.x + max.x) / 2, min.y + (max.y - min.y) * .55, (min.z + max.z) / 2));
+    // the way the face looks, on the ground (a run turns the shoulders, and the head with them)
+    skull.getWorldQuaternion(fq); const fw = new T.Vector3(0, 0, -1).applyQuaternion(fq); fq.setFromAxisAngle(up, Math.atan2(-fw.x, -fw.z));
+    for (const deg of angles) {
+      // a lens in front of the face, turned `deg` round to the figure's right, level with the eyes
+      cam.set(0, 0, -dist).applyQuaternion(yaw.setFromAxisAngle(up, -deg * Math.PI / 180)).applyQuaternion(fq).add(mid);
+      for (const h of held) {
+        let hid = 0;
+        for (const q of pts) {
+          dir.copy(q).sub(cam); const far = dir.length(); dir.divideScalar(far);
+          ray.set(cam, dir); ray.far = far - .01;
+          if (ray.intersectObjects(h.meshes, false).length) hid++;
+        }
+        const covered = hid / pts.length, key = h.name + '|' + h.hand;
+        if (covered > limit && covered > (worst.get(key)?.covered ?? 0)) worst.set(key, { prop: h.name, hand: h.hand, angle: deg, gait, phase: +phase.toFixed(2), covered: +covered.toFixed(2) });
+      }
+    }
+  }
+  pose({ x: 0, z: 0, yaw: 0, phase: 0, stride: 0 });
+  return [...worst.values()].sort((a, b) => b.covered - a.covered);
+}

@@ -24,7 +24,7 @@ One blow between two fighters (the wind-up, the strike, the arm, the blade, the 
 | a pose, a reach, an elbow, a held blade, idles, runs | `BODY_ACTING.md` | `cineActing.js` |
 | the lens: sizes, a whip, travelling, the kick on a contact | `CAMERA_SHOTS.md` | `cineCamera.js`: `frameFor`, `framedShot`, `whipIn`, `smearOf`, `pushIn`, `impactCam` |
 | light for a close shot; a figure's paint and plates; a face that acts | `CINEMATIC_LOOK.md`, `CHARACTER_SURFACE.md`, `FACIAL_ACTING.md` | `cineLook.js`, `cineFigureSurface.js`, `cineFaceAct.js` |
-| armies in ranks, a charge, a battle plan | `ARMY_RUSH_BATTLE.md`, `CHARACTER.md` | `cineArmy.js` |
+| armies in ranks, a charge, a battle plan | `ARMY_RUSH_BATTLE.md` | `cineArmy.js` |
 | brawls, super-powered fighters, blasts, auras, comic fights | the older guide below (not rebuilt this round) | `cineFight.js`, `cineAura.js` |
 
 **Only three ways to fight in a battle** (the user, episode 2): on horseback (`HORSE_RIDING.md`), with the bow
@@ -438,7 +438,7 @@ notes and frames, kept out of git, in `outputs/references/fight-reference/`). Re
 **Only three ways to fight in a battle** (the user, episode 2): on horseback (`HORSE_RIDING.md`), with the bow
 (`ARCHERY.md`), and with the sword and shield, the enemy's axe fought the same way (`SWORD_FIGHT.md`). No spears,
 lances or other weapons in any hand: there is no skill behind them and they look stiff. Every fight is rigged and
-physical (`RIG_ANIMATION.md`). Details and the check: `WAR_ANIMATION.md` "Three ways to fight, and no other weapons".
+physical (`RIG_ANIMATION.md`). The check: `film/scripts/check-film-weapons.mjs`.
 
 The tools:
 

@@ -1365,3 +1365,39 @@ test('the check reads what the fist holds: a blade that closes on a stopped arm,
   const eased = faults(await A.auditActing({ render: t => put(b, easing(t), AT0), camera, duration: 4, cast: [b], actions: [{ who: b, tip: b.tip, at: AT, name: 'swing', cock: 5, lag: true }] })).map(f => f.kind + ': ' + f.why);
   assert.match(has(eased, 'loose-blade')[0] ?? '', /the cock's turn is not even/);
 });
+
+// uprightHead (build-critic round 02 of The Age of Broken Blocks, the user's note "why is the commander's head tilted in
+// a weird way?"): a head's nod and roll stacked from the trunk, the pose, an idle and a face are held in the WORLD, last.
+// The limits are the skill's (FACIAL_ACTING.md: a nod under 20 degrees; 12 down, 15 up, 4 of roll), worked by hand:
+// a lean of 0.3 rad (17 degrees) under a head pitched -0.5 (29) is a head 46 degrees down in the world.
+const headWorld = fig => { fig.updateMatrixWorld(true); const e = new THREE.Euler().setFromQuaternion(fig.head.getWorldQuaternion(new THREE.Quaternion()), 'YXZ'); return { yaw: e.y * 180 / Math.PI, pitch: e.x * 180 / Math.PI, roll: e.z * 180 / Math.PI }; };
+test('uprightHead: a bowed, turned head on a leaning trunk keeps where it looks and is held to 12 degrees down, its roll to 4', () => {
+  const fig = figure(), mark = { x: 0, z: 0, yaw: .7, y: 0 };
+  put(fig, A.addPose(A.POSES.restStand, { lean: .3, spine: 0, headPitch: -.5, headYaw: .6, headRoll: .25 }), mark);
+  const before = headWorld(fig);
+  assert.ok(before.pitch < -35, `the stacked nod is ${before.pitch.toFixed(1)} degrees`);
+  const r = A.uprightHead(fig), after = headWorld(fig);
+  assert.ok(r && r.moved > 0);
+  assert.ok(Math.abs(after.pitch + 12.03) < .2, `pitch ${after.pitch.toFixed(2)}`);
+  assert.ok(Math.abs(after.roll) <= 4.02, `roll ${after.roll.toFixed(2)}`);
+  assert.ok(Math.abs(after.yaw - before.yaw) < .2, `the heading moved from ${before.yaw.toFixed(2)} to ${after.yaw.toFixed(2)}`);
+  // the eye line is level in the world within the roll limit: the head's right has almost no height
+  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(fig.head.getWorldQuaternion(new THREE.Quaternion()));
+  assert.ok(Math.abs(Math.asin(right.y)) * 180 / Math.PI <= 4.1);
+});
+test('uprightHead: a chin lifted 25 degrees is held at 15; a head within the limits is not moved', () => {
+  const fig = figure();
+  put(fig, { ...A.POSES.restStand, lean: -.1, spine: -.05, headPitch: .3, headRoll: 0, headYaw: 0, tilt: 0, twist: 0 }); // (lean back 6, spine 3, the head 17: 26 up)
+  assert.ok(headWorld(fig).pitch > 20);
+  A.uprightHead(fig); assert.ok(Math.abs(headWorld(fig).pitch - 14.9) < .2, `pitch ${headWorld(fig).pitch.toFixed(2)}`);
+  const calm = figure(); put(calm, { ...A.POSES.restStand, lean: 0, spine: 0, headPitch: .05, headRoll: .02, headYaw: .3, tilt: 0, twist: 0 });
+  const q0 = calm.head.quaternion.clone(), r = A.uprightHead(calm);
+  assert.equal(r.moved, 0); assert.ok(calm.head.quaternion.angleTo(q0) < 1e-6);
+});
+test('uprightHead: a body lying down, or a trunk far over, is left alone', () => {
+  const lying = figure(); poseFigure(lying, { x: 0, z: 0, yaw: 0, phase: 0, stride: 0, y: 0, lie: 'back', headPitch: -.6 }); lying.updateMatrixWorld(true);
+  const q0 = lying.head.quaternion.clone();
+  assert.equal(A.uprightHead(lying), null); assert.ok(lying.head.quaternion.angleTo(q0) < 1e-6);
+  const dip = figure(); put(dip, A.POSES.commandDip);
+  assert.equal(A.uprightHead(dip), null, 'the order\'s dip (the trunk 45 degrees over for 9 frames) keeps its line');
+});

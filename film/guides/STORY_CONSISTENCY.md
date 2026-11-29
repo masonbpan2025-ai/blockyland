@@ -95,7 +95,7 @@ And one the other way round: a scene that needs words. The twins' report to the 
 - **New lines** go in the story file with a voice direction, then are voiced:
   `node scripts/narrate-claude.mjs <film> <id> <id> --tts=gemini` (ffmpeg on the PATH). Only lines whose text changed
   are voiced again.
-- Movement follows `CHARACTER.md`; fights follow `FIGHT_SCENES.md`; nothing goes through anything solid.
+- Movement follows a route (`cineGait.js`, `film/README.md` general guideline 2); fights follow `FIGHT_SCENES.md`; nothing goes through anything solid.
 
 ## 3. How to check it
 

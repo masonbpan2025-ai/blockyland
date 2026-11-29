@@ -17,6 +17,7 @@ const man = (name, o = {}) => { const f = boxFigure({ name, skirt: 0, ...o }); a
 const sworded = f => { itemWeapon(f, 'R', 'iron_sword', { length: 1.0, depth: .06 }); return f; };
 const yul = sworded(man('yul', { tall: 1.03, helmet: false })), ren = man('ren', { helmet: false });
 const troopers = Array.from({ length: 8 }, (_, i) => man(`rider${i}`, { tall: [1, .97, 1.03, .99][i % 4] }));
+for (const i of [6]) sworded(troopers[i]);                                                 // (the trooper who gets off in a hurry with his sword out: horseRidingFilm.js arms him too)
 const southMan = (name, i, kit = true) => { const f = man(name, { torso: '#9a6a3a', tall: [1.01, .98, 1.02, 1, .99, 1.01][i % 6] }); if (kit) { sworded(f); shieldBoard(f); } return f; };
 const south = { riders: Array.from({ length: 6 }, (_, i) => southMan(`south${i}`, i, i !== 1)), footmen: Array.from({ length: 6 }, (_, i) => southMan(`foot${i}`, i)) };
 // the sizes: the film's table (horseRidingStory.js HORSES), or --sizes=north,big,south to try others (--sizes=1.12,1.12,1.12: round 01's horse)

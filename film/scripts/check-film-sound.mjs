@@ -12,6 +12,7 @@ import { createServer } from 'vite';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { outputDir } from '../../scripts/outputDirs.mjs';
+import { clipQuery } from './clipQuery.mjs'; // --clip: set up only the stretch this check sweeps (film/BUILDER_CRITIC.md, speed-up 1)
 const page_ = process.argv[2]; if (!page_) { console.log('usage: node film/scripts/check-film-sound.mjs <page> [--wav]'); process.exit(2); }
 const film = path.basename(page_, '.html');
 const server = await createServer({ configFile: false, root: path.resolve('.'), cacheDir: 'node_modules/.vite-film-keyframes', optimizeDeps: { entries: [page_], include: ['three'], noDiscovery: true }, logLevel: 'warn', server: { host: '127.0.0.1', port: 3033, hmr: false, watch: { ignored: ['**/outputs/**'] } } });
@@ -21,7 +22,7 @@ let code = 0;
 try {
   const page = await browser.newPage();
   page.on('pageerror', e => console.log('PAGEERROR', e.message));
-  await page.goto(`${server.resolvedUrls.local[0]}${page_}?export&cine=off&physics=off`, { waitUntil: 'commit' });
+  await page.goto(`${server.resolvedUrls.local[0]}${page_}?${clipQuery()}export&cine=off&physics=off`, { waitUntil: 'commit' });
   await page.waitForFunction(() => window.pilot?.ready, null, { timeout: 360000 });
   const t0 = Date.now();
   const wav = await page.evaluate(() => window.pilot.wavBase64());

@@ -159,7 +159,7 @@ function inst(scene, size, n, mat, shadow = false) {
 // every army made, with what it drew last: crowdFigures() lets a check see where the crowd is (a camera inside a
 // formation shows nothing but giant heads or a horse's rump: check-film-crowdcam.mjs)
 const ARMIES = [];
-export function crowdFigures() { const out = []; for (const a of ARMIES) for (const f of a.shown) out.push({ x: f.x, y: f.y ?? 0, z: f.z, kind: a.kind, r: a.kind === 'foot' ? .45 : a.kind === 'horse' ? 1.1 : a.beast === 'ravager' ? 1.5 : a.beast === 'frog' ? 1.0 : .6, h: a.kind === 'horse' ? 2.9 : a.kind === 'foot' ? 2.0 : 1.8 }); return out; }
+export function crowdFigures() { const out = []; for (const [n_, a] of ARMIES.entries()) for (const [i, f] of a.shown.entries()) out.push({ x: f.x, y: f.y ?? 0, z: f.z, look: a.lookOf ? `${n_}:${a.lookOf(f, i)}` : n_, key: f.key, kind: a.kind, r: a.kind === 'foot' ? .45 : a.kind === 'horse' ? 1.1 : a.beast === 'ravager' ? 1.5 : a.beast === 'frog' ? 1.0 : .6, h: a.kind === 'horse' ? 2.9 : a.kind === 'foot' ? 2.0 : 1.8 }); return out; }
 
 export function createArmy(scene, { n, kind = 'foot', weapon = 'spear', shield = false, beast = 'frog', colors = {}, scale = 1, helm = true, rider = true } = {}) {
   const P = {}, col = (k, d) => colors[k] ?? d;
@@ -331,6 +331,10 @@ const EXPR = {
   stern: { brow: .25, browY: -.01, eye: .85, mouth: .3 },      // the march: set jaw, brows low
   fear: { brow: -.4, browY: .03, eye: 1.3, mouth: 1.3 },       // the rout: brows up in the middle, eyes wide
   dead: { brow: 0, browY: 0, eye: .12, mouth: .4 },            // eyes shut
+  shock: { brow: -.2, browY: .04, eye: 1.45, mouth: 1.15 },    // a start: brows up, eyes wide, the mouth dropped open
+  angry: { brow: .55, browY: -.02, eye: .8, mouth: .75 },      // a snarl: brows driven down hard, teeth
+  grim: { brow: .35, browY: -.012, eye: .78, mouth: .12 },     // grim resolve: brows low, the mouth shut
+  pain: { brow: -.5, browY: .02, eye: .25, mouth: 1.0 },       // struck: eyes squeezed, brows up in the middle, the mouth open
 };
 /** The face for a soldier in the moment: f.expr if the film sets one, else from what he is doing. */
 export function expressionOf(f) {
@@ -481,21 +485,27 @@ export function beatTimes(t0, t1, bpm, offset = 0) { const out = []; const dt = 
 // (film/guides/WAR_ANIMATION.md, "One polished soldier, duplicated"): every soldier is an instanced copy of a cast
 // figure (its armour, weapons, hood and painted face), every horse a copy of the game's horse in one of its coats.
 // The soldier states are the same as createArmy's (soldierAt, expressionOf, drop): only the drawing differs.
-const FACE_OF = { fierce: 'fierce', stern: 'stern', fear: 'dread', dead: 'dead' };
+const FACE_OF = { fierce: 'fierce', stern: 'stern', fear: 'dread', dead: 'dead', shock: 'shock', angry: 'angry', grim: 'determined', pain: 'pained' };
+// (a face the army did not paint is drawn as the nearest one it did: opt-in faces never reach an army that did not ask for them)
+const FACE_FALLBACK = { shock: 'fear', angry: 'fierce', grim: 'stern', pain: 'fear' };
+/** Which of a horse army's coats draws an entry: its `coat`, else a hash of its `key` (a man's id: the coat stays his whatever comes into or leaves
+ *  the list), else its place in the list (as before). */
+export function coatOf(f, i, k) { if (Number.isInteger(f?.coat)) return ((f.coat % k) + k) % k; if (f?.key !== undefined && f.key !== null) { let h = 2166136261; for (const c of String(f.key)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) % k; } return i % k; }
 const DEAD_FACE = { eyeOpen: .04, browY: .3, browTilt: -.3, mouthOpen: .2, smile: -.3 };
 /**
  * figure: () => a cast figure (makeFigure: armL, armR, legL, legR, head, face.plane, handR, props); one is built per
  * call and used as the template. horses: [() => gameHorse(...)] for kind 'horse' (a crowd per coat, the riders spread
  * over them), or for a riderless team (rider: false). faceSets: the EXPRESSIONS table of claudeFace.js.
  */
-export function createModelArmy(scene, { n, kind = 'foot', figure, horses = [], rider = true, weapon = 'axe', faceSets, scale = 1, beast = 'wolf' }) {
+export function createModelArmy(scene, { n, kind = 'foot', figure, horses = [], rider = true, weapon = 'axe', faceSets, scale = 1, beast = 'wolf', expressions = [] }) {
   if (kind === 'beast') return createBeastArmy(scene, { n, figure, beast });
   const riderOn = kind === 'foot' || rider;
-  let man = null, manScale = 1, legLen = .75;
+  let man = null, manScale = 1, legLen = .75, painted = null;
   if (riderOn && figure) {
     const fig = figure(); manScale = fig.scale.x; legLen = fig.legLen ?? .75;
     const variants = {};
-    for (const k of ['fierce', 'stern', 'fear', 'dead']) variants[k] = () => fig.face.set(k === 'dead' ? DEAD_FACE : (faceSets?.[FACE_OF[k]] ?? {}));
+    for (const k of ['fierce', 'stern', 'fear', 'dead', ...expressions.filter(e => FACE_FALLBACK[e])]) variants[k] = () => fig.face.set(k === 'dead' ? DEAD_FACE : (faceSets?.[FACE_OF[k]] ?? {}));
+    painted = new Set(Object.keys(variants));
     const props = [fig.handR, fig.handL, fig.props?.shield].filter(Boolean);
     // elbows and knees are segments too: every copy bends them (film/guides/CHARACTER.md: no rigid soldiers)
     const bend = fig.foreL && fig.shinL ? { foreL: fig.foreL, foreR: fig.foreR, shinL: fig.shinL, shinR: fig.shinR } : {};
@@ -505,28 +515,32 @@ export function createModelArmy(scene, { n, kind = 'foot', figure, horses = [], 
   const root = new T.Matrix4(), drop = new T.Matrix4(), _dq = new T.Quaternion(), _dp = new T.Vector3(), _ds = new T.Vector3();
   const lists = herd.map(() => []), men = [];
   const army = {
-    kind, size: n, shown: [], parts: {},
+    kind, size: n, shown: [], parts: {}, lookOf: herd.length > 1 ? (f, i) => coatOf(f, i, herd.length) : null,
     hide() { army.shown = []; man?.hide(); for (const h of herd) h.crowd.hide(); },
     draw(list) {
       army.shown = list.slice(0, n); men.length = 0; for (const l of lists) l.length = 0;
       list.slice(0, n).forEach((f, i) => {
-        const S = (f.tall ?? 1) * scale, dead = clamp(f.dead ?? 0), mounted = kind === 'horse';
+        // (f.seated: opt-in, a man of a foot army drawn as he sits a horse drawn by someone else: the legs and knees as the
+        // mounted copies have them, no running bound; his root at f.y, so the caller puts his hips on the saddle)
+        const S = (f.tall ?? 1) * scale, dead = clamp(f.dead ?? 0), seatedOnly = kind !== 'horse' && !!f.seated, mounted = kind === 'horse' || seatedOnly;
         const ph = f.phase ?? 0, st = clamp(f.stride ?? 0);
         const run = clamp((st - .45) / .55), walk = Math.min(1, st / .45);
         // Forward sprint lean (negative rotation.x tilts head toward -Z = forward, matching ironFigure.js!)
         const lean = (f.lean ?? 0) + (mounted ? 0 : (.16 * walk + .24 * run) * st);
-        if (mounted) {
-          const k = i % herd.length, H = herd[k], g = horseGait(ph, Math.max(st, clamp(f.gallop ?? 0)) * (f.gallop ? .9 : .5), clamp(f.gallop ?? 0));
+        if (mounted && !seatedOnly) {
+          const k = coatOf(f, i, herd.length), H = herd[k], g = horseGait(ph, Math.max(st, clamp(f.gallop ?? 0)) * (f.gallop ? .9 : .5), clamp(f.gallop ?? 0));
           _e.set(-dead * Math.PI / 2 * (f.fallDir ?? 1), f.yaw, 0, 'YXZ'); _q.setFromEuler(_e); _p.set(f.x, (f.y ?? 0) + g.lift * H.scale, f.z); _s.set(H.scale * S, H.scale * S, H.scale * S);
           lists[k].push({ root: new T.Matrix4().compose(_p, _q, _s), seg: { legFL: [g.legs[0]], legFR: [g.legs[1]], legBL: [g.legs[2]], legBR: [g.legs[3]], head: [g.nod + .1], tail: [-.35 - .85 * g.gallop] } });
           if (!riderOn) return;
         }
         // the man (on foot, or in the saddle): forward lean + subtle stride roll + running bound
-        const ms = manScale * S, seatY = mounted ? 1.43 * (herd[i % herd.length]?.scale ?? 1.12) - legLen * ms + .05 : 0;
+        const ms = manScale * S, seatY = mounted && !seatedOnly ? 1.43 * (herd[coatOf(f, i, herd.length)]?.scale ?? 1.12) - legLen * ms + .05 : 0;
+        // (f.crouch 0..1: opt-in, a man who ducks or braces low: thighs forward, knees folded, the body lowered by what the legs give)
+        const cr = mounted ? 0 : clamp(f.crouch ?? 0), cdrop = cr ? legLen * ms * (1 - Math.cos(.95 * cr)) : 0;
         const bound = mounted || dead > 0 ? 0 : Math.abs(Math.cos(ph)) * (.03 + .09 * run) * st * ms;
-        const bodyRoll = mounted || dead > 0 ? 0 : Math.sin(ph) * .055 * run * st;
+        const bodyRoll = (f.roll ?? 0) + (mounted || dead > 0 ? 0 : Math.sin(ph) * .055 * run * st);   // (f.roll: opt-in, round 04 of army-rush-battle: a seated rider leaning with his horse into a turn; 0 leaves every film as it was)
         _e.set(-dead * Math.PI / 2 * (f.fallDir ?? 1) - lean * (1 - dead), f.yaw, bodyRoll, 'YXZ'); _q.setFromEuler(_e);
-        _p.set(f.x, (f.y ?? 0) + seatY + bound + dead * .1 + (f.lift ?? 0), f.z); _s.set(ms, ms, ms); root.compose(_p, _q, _s);
+        _p.set(f.x, (f.y ?? 0) + seatY + bound + dead * .1 + (f.lift ?? 0) - cdrop, f.z); _s.set(ms, ms, ms); root.compose(_p, _q, _s);
         const a = swing(f.attack ?? 0), g = clamp(f.guard ?? 0), fleeing = !!(f.drop && f.drop.u > .3), dr = clamp(f.draw ?? 0);
         // True opposite-limb sprint arm pump: legL = +sin(ph) pairs with armR = +sin(ph) & armL = -sin(ph)!
         const armSwing = mounted ? 0 : (fleeing ? 1.15 : (.72 + .36 * run)) * st * Math.sin(ph);
@@ -538,24 +552,25 @@ export function createModelArmy(scene, { n, kind = 'foot', figure, horses = [], 
         const flare = .13 + .06 * run;
         const headLift = mounted ? 0 : lean * .78 * (1 - dead);
         const seg = {
-          armR: [aR, 0, flare],
+          armR: [aR, f.armRy ?? 0, f.armRz ?? flare],   // (f.armRy, f.armRz: opt-in, the sword arm swung across or out: cineArmyBattle.copyPose's level and diagonal cuts)
           armL: [aL, 0, -flare],
-          legL: [mounted ? 1.3 : legSw + legComp, 0, mounted ? -.35 : 0],
-          legR: [mounted ? 1.3 : -legSw + legComp, 0, mounted ? .35 : 0],
-          head: [(f.headPitch ?? 0) + headLift - (fleeing ? .2 : 0), .14 * Math.sin(ph * .3 + i)],
+          legL: [mounted ? 1.3 : legSw + legComp + .95 * cr, 0, mounted ? -.35 : 0],
+          legR: [mounted ? 1.3 : -legSw + legComp + .95 * cr, 0, mounted ? .35 : 0],
+          head: [(f.headPitch ?? 0) + headLift - (fleeing ? .2 : 0), (f.headYaw ?? 0) + .14 * Math.sin(ph * .3 + i)],   // (f.headYaw: opt-in, the head turned to what he looks at)
         };
         // knees fold as the leg swings through (high knee drive + trailing heel kick in a run), elbows bend and pump in phase with armSwing!
         const knee = (c, back) => mounted ? 1.45 : dead ? .2 : walk * (.85 * Math.max(0, c) ** 1.5) * (1 - run) + run * (.25 + 1.35 * Math.max(0, c) + .40 * Math.max(0, back));
         const atk = clamp(f.attack ?? 0), cock = f.attack ? Math.sin(Math.PI * clamp(atk / .55)) : 0;
         const elbow = s2 => fleeing ? .9 + .4 * Math.max(0, s2) : .16 + .35 * walk * Math.max(0, s2) * (1 - run) + run * (.92 + .48 * Math.max(0, s2));
-        seg.shinL = [-knee(Math.cos(ph), -Math.sin(ph))]; seg.shinR = [-knee(-Math.cos(ph), Math.sin(ph))];
+        seg.shinL = [-knee(Math.cos(ph), -Math.sin(ph)) - 1.9 * cr]; seg.shinR = [-knee(-Math.cos(ph), Math.sin(ph)) - 1.9 * cr];
         seg.foreL = [f.elbowL ?? (weapon === 'bow' ? .08 : g ? .55 + .35 * g : mounted ? .7 : elbow(-Math.sin(ph)))];
         seg.foreR = [f.elbowR ?? (weapon === 'bow' ? .2 + 1.7 * dr : f.attack ? .2 + 1.1 * cock : f.brandish ? .25 : mounted ? .8 : elbow(Math.sin(ph)))];
         let dm = null;
         if (f.drop && f.drop.u > .3) { // the weapon lies where he threw it down
           const d = f.drop; _e.set(Math.PI / 2, d.yaw, 0, 'YXZ'); _dq.setFromEuler(_e); _dp.set(d.x, (f.dropY ?? f.y ?? 0) + .06, d.z); _ds.set(ms, ms, ms); dm = drop.compose(_dp, _dq, _ds).clone();
         }
-        men.push({ root: root.clone(), seg, face: expressionOf(f), drop: dm });
+        const fx = expressionOf(f);
+        men.push({ root: root.clone(), seg, face: !painted || painted.has(fx) ? fx : FACE_FALLBACK[fx] ?? 'stern', drop: dm });
       });
       man?.draw(men); herd.forEach((h, k) => h.crowd.draw(lists[k]));
     },
@@ -584,4 +599,49 @@ function createBeastArmy(scene, { n, figure, beast }) {
   };
   ARMIES.push(army);
   return army;
+}
+
+/**
+ * A figure keeps its look for as long as it is in view (the user, 2026-11-28, magic-vfx at 0:45: "this person suddenly changed outfit"), and
+ * nobody comes or goes out of thin air in the middle of the picture (critic 2's R6 of the same round).
+ * auditLooks({ render, camera, shots: [{ at, end }], cast, from, to, step, near }) -> findings [{ kind, from, to, at: [x, z], why }]: frame by
+ * frame inside each shot, every crowd copy is matched to the copy that stood nearest it a frame before (within `near` m, 0.8 m for a horse):
+ *   'changes look'       a copy in view drawn by another template than the one it matched (crowdFigures' `look`: the army that drew it, and a
+ *                        horse army's coat);
+ *   'vanishes in view'   a copy in view a frame before with no copy and no full figure near where it was now;
+ *   'appears in view'    a copy in view with no copy and no full figure near it a frame before;
+ *   'hand-over in view'  a full figure in view goes and a copy stands in its place, or a copy goes and a figure comes.
+ * A hand-over between a full figure and its copy belongs on a cut, and the copy wears what the figure wore.
+ */
+export async function auditLooks({ render, camera, shots, cast = [], from = 0, to = Infinity, step = 1 / 30, near = .35 } = {}) {
+  const found = [], shotAt = t => shots.findLast(s => t >= s.at - 1e-6) ?? shots[0], fr = new T.Frustum(), M4 = new T.Matrix4(), V = new T.Vector3();
+  const cell = (x, z) => Math.floor(x) + ',' + Math.floor(z), shown = o => { for (let x = o; x; x = x.parent) if (x.visible === false) return false; return true; };
+  const reach = f => (f.kind === 'horse' ? .8 : near);
+  // (a copy is matched to a copy of its own kind: a galloping horse passing where a man on foot stood is not that man changing look)
+  const nearIn = (g, x, z, r, kind = null) => { let best = null, bd = r; for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (const f of g.get(cell(x + dx, z + dz)) ?? []) { if (kind && f.kind !== kind) continue; const d = Math.hypot(f.x - x, f.z - z); if (d < bd) { bd = d; best = f; } } return best; };
+  const heroNear = (hs, x, z) => hs.some(h => Math.hypot(h.x - x, h.z - z) < .8);
+  let prev = null;
+  const t0 = Math.max(from, shots[0]?.at ?? 0), t1 = Math.min(to, shots.at(-1)?.end ?? to);
+  for (let n = 0, t = t0; t <= t1 + 1e-9; n++, t = t0 + n * step) {
+    await render(t); camera.updateMatrixWorld(); fr.setFromProjectionMatrix(M4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const shot = shotAt(t), inView = f => fr.containsPoint(V.set(f.x, (f.y ?? 0) + 1, f.z));
+    const all = crowdFigures(), grid = new Map(), byKey = new Map();
+    for (const f of all) { f.view = inView(f); const k = cell(f.x, f.z); (grid.get(k) ?? grid.set(k, []).get(k)).push(f); if (f.key !== undefined && f.key !== null) byKey.set(f.kind + '|' + f.key, f); }
+    const heroes = cast.filter(a => shown(a)).map(a => { a.getWorldPosition(V); const x = V.x, y = V.y, z = V.z; return { a, x, z, view: inView({ x, y, z }) }; });
+    if (prev && prev.shot === shot) {
+      for (const f of all) {
+        if (!f.view) continue;
+        const keyed = f.key !== undefined && f.key !== null, p = keyed ? prev.byKey.get(f.kind + '|' + f.key) ?? null : nearIn(prev.grid, f.x, f.z, reach(f), f.kind);
+        if (p && p.look !== f.look) found.push({ t, kind: 'changes look', at: [f.x, f.z], why: `a crowd copy drawn by template ${p.look} is drawn by template ${f.look} a frame later, in view${f.key !== undefined ? ` (${f.key})` : ''}` });
+        if (!p && !heroNear(prev.heroes, f.x, f.z)) found.push({ t, kind: 'appears in view', at: [f.x, f.z], why: `a crowd copy${f.key !== undefined ? ` (${f.key})` : ''} with nobody where it stands a frame before` });
+      }
+      for (const p of prev.all) if (p.view && !((p.key !== undefined && p.key !== null) ? byKey.has(p.kind + '|' + p.key) : nearIn(grid, p.x, p.z, reach(p), p.kind)) && !heroNear(heroes, p.x, p.z)) found.push({ t, kind: 'vanishes in view', at: [p.x, p.z], why: `a crowd copy${p.key !== undefined ? ` (${p.key})` : ''} in view is gone a frame later` });
+      for (const h of prev.heroes) if (h.view && !heroes.some(q => q.a === h.a) && nearIn(grid, h.x, h.z, near)) found.push({ t, kind: 'hand-over in view', at: [h.x, h.z], why: `${h.a.name} goes and a crowd copy stands in his place, in view` });
+      for (const h of heroes) if (h.view && !prev.heroes.some(q => q.a === h.a) && nearIn(prev.grid, h.x, h.z, near)) found.push({ t, kind: 'hand-over in view', at: [h.x, h.z], why: `a crowd copy goes and ${h.a.name} stands in its place, in view` });
+    }
+    prev = { shot, grid, all, heroes, byKey };
+    if (n % 30 === 29) await new Promise(r => setTimeout(r, 0));
+  }
+  const out = []; for (const f of found) { const l = out.findLast(o => o.kind === f.kind && Math.hypot(o.at[0] - f.at[0], o.at[1] - f.at[1]) < 1.5 && f.t - o.to <= .25); if (l) l.to = f.t; else out.push({ kind: f.kind, from: f.t, to: f.t, at: f.at, why: f.why }); }
+  return out;
 }

@@ -8,8 +8,7 @@ The gap this closes (`SKILL_ROADMAP.md`, against episodes 1-2 of *The Age of Bro
 small features that vanish at film distance, faces that do not follow the story". In the reference "eyes, lids, brows
 and mouths change inside a shot and lead with the eyes; the face says what the moment is".
 
-It sits beside: `CHARACTER.md` (building and moving the figure; "A face that acts", "Layers that do not flicker",
-"Talking and listening"), `RIG_ANIMATION.md` (the rig's head and the older `gazeForTarget`), `STORY_CONSISTENCY.md`
+It sits beside: `src/outfitLayers.js` (layers that do not flicker), `RIG_ANIMATION.md` (the rig's head and the older `gazeForTarget`), `STORY_CONSISTENCY.md`
 (the picture shows what the words say: the face is part of the picture), `CAMERA_SHOTS.md` (shot sizes; section 6 here
 gives the sizes a face needs), `CINEMATIC_LOOK.md` (the looks a shot is lit with; section 6 says where the key goes for
 a face). The tools are in `src/cinema/cineFaceAct.js`; the older painted faces (`claudeFace.js`, `villagerFace`,
@@ -230,8 +229,8 @@ cast's unit test. `hairline`: how far down the face (px) a hair shell, cap, hood
   painted nose of `faceSkin`.
 - **One pixel size over the whole figure**: the face is 8 px wide, so the chest is 8 x 12, a limb 4 x 12. A face of
   clean large pixels on a body of fine noisy grain looks pasted on (`skillTests/facialActingCast.js` `cloth`).
-- **Hair with thickness** stands 2.5 cm proud of the skull as its own pieces (`CHARACTER.md` "Layers that do not
-  flicker"): a crown in two heights, a back and sides that meet flush at the corners and end at one length, and
+- **Hair with thickness** stands 2.5 cm proud of the skull as its own pieces (`src/outfitLayers.js`: layers that do
+  not flicker): a crown in two heights, a back and sides that meet flush at the corners and end at one length, and
   sides that end level with the face's front (a side panel proud of the face shows its inner wall as a bright line
   beside the eye; a back panel wider than the sides shows as ears).
 
