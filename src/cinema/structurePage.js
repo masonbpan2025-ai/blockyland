@@ -68,10 +68,11 @@ function chunksFor(s, margin = 10) {
 }
 function aim(kind = 'around') {
   if (!cur) return;
-  const [x0, z0, x1, z1] = cur.box, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, size = Math.max(x1 - x0, z1 - z0);
-  controls.target.set(cx, G0 + 4, cz);
-  if (kind === 'above') camera.position.set(cx + .01, G0 + size * 1.25, cz + .01);
-  else camera.position.set(cx + size * .55, G0 + size * .45, cz + size * .75);
+  // (a structure off the ground's level, a beacon on its peak, says its own height: s.y; the lens was in the mountain)
+  const [x0, z0, x1, z1] = cur.box, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, size = Math.max(x1 - x0, z1 - z0), gy = cur.y ?? G0;
+  controls.target.set(cx, gy + 4, cz);
+  if (kind === 'above') camera.position.set(cx + .01, gy + size * 1.25, cz + .01);
+  else camera.position.set(cx + size * .55, gy + size * .45, cz + size * .75);
   controls.update();
 }
 function show(id) {

@@ -17,6 +17,7 @@
 import * as T from 'three';
 import * as A from '../../cineActing.js';
 import * as S from '../../cineSwordFight.js';
+import { route } from '../../cineGait.js';
 
 const F = 1 / 30;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k;
@@ -124,6 +125,11 @@ export function createGateDuel({ bram, e4, e1, vl }, { GY, pose, times, GX, look
   const duck = A.dodge(bram, { kind: 'duck', base: KB.guard, then: false });
   const B0 = { x: GX, z: 71.0 }, B1 = { x: GX, z: 72.4 };
   const UP4 = boardUpFor(e4, c4.great, { x: GX, z: 74, yaw: 0 });
+  // (build-critic round 02, 13-A/13-R: "Majesty, run!" was said with his body squared to E4 and filmed 60 degrees round, the
+  //  side of his head and its cheek guard) for the line he turns his body to the emperor on the wall (38 degrees from E4,
+  //  a turn offset on his mark, stepped by the footwork) and back to E4 after it; the face script lifts his head to him
+  const G0f = nA(times.B_GO0 ?? -1), G1f = nA(times.B_GO1 ?? -1);
+  const RUN_TURN = m => (G0f > FA3 + 8 && G1f + 12 < FA4 ? [mk(G0f, m), mk(G0f + 8, { ...m, turn: -.66 }, { ease: "smooth" }), mk(G1f, { ...m, turn: -.66 }), mk(G1f + 12, m, { ease: "smooth" })] : []);
   const stageA = prev => {
     const pB = (f, p) => (prev ? prev.B(fA(f)) : p), pE = (f, p) => (prev ? prev.E(fA(f)) : p);
     // (1) E4's overhead onto the board turned up to it; Bram stays at B1, E4 is stood
@@ -146,9 +152,12 @@ export function createGateDuel({ bram, e4, e1, vl }, { GY, pose, times, GX, look
     const st6 = stood('A rising cut through him', S.standCut(bram, KB.cuts.rising, e4, { on: 'body', parts: ['hips', 'chest'], pose: pB(FA6, KB.cuts.rising.hit), taking: pE(FA6, head.through), mark: E5m, line: [0, 1], at: fA(FA6), ...L }));
     const B6 = st6.attacker, TT = (m, st) => ({ ...m, turn: st.target.turn });
     // (while Bram shouts to the emperor, E4 circles: a step to one side and back, facing him)
-    const E3a = { x: E3m.x + .5, z: E3m.z + .15 }, E3b = { x: E3m.x - .35, z: E3m.z + .1 };
+    // (build-critic round 02, 13-A/13-R: in front of Bram E4 stood in the line from his face to every lens that could see
+    //  it, so "Run!" was filmed 60 degrees round, the side of his head; tools/run-lens.mjs) E4 circles out to Bram's left
+    //  through the line and back to his place for the cut across the board
+    const E3a = { x: E3m.x + 1.4, z: E3m.z + .1 }, E3b = { x: E3m.x + 1.0, z: E3m.z + .25 };
     const [mB, mE] = facingMarks(
-      [mk(0, B0), mk(FA0, B0), mk(FA0 + 24, B1, { ease: 'smooth' }), mk(FA1, TT(B1, st1)), mk(FA1 + 1, TT(B1, st1)), mk(FA1 + 5, BD, { ease: 'out' }), ...inAt(FA2, B2), mk(FA2 + 2, B2), ...inAt(FA3, B3), mk(FA3 + 6, B3), mk(FA4, TT(B3, st4)), mk(FA5 + duck.start, B3), mk(FA6 - 3, B3), mk(FA6, B6, { ease: 'in' }), mk(FA6 + 8, B6), mk(FAEND, B6)],
+      [mk(0, B0), mk(FA0, B0), mk(FA0 + 24, B1, { ease: 'smooth' }), mk(FA1, TT(B1, st1)), mk(FA1 + 1, TT(B1, st1)), mk(FA1 + 5, BD, { ease: 'out' }), ...inAt(FA2, B2), mk(FA2 + 2, B2), ...inAt(FA3, B3), mk(FA3 + 6, B3), ...RUN_TURN(B3), mk(FA4, TT(B3, st4)), mk(FA5 + duck.start, B3), mk(FA6 - 3, B3), mk(FA6, B6, { ease: 'in' }), mk(FA6 + 8, B6), mk(FAEND, B6)],
       [mk(FE4, E1m), ...inAt(FA1, E1m), mk(FA2, TT(E1m, st2)), mk(FA3, E1m), mk(FA3 + 8, E3m, { ease: 'out' }), mk(FA3 + 44, E3a, { ease: 'smooth' }), mk(FA3 + 88, E3b, { ease: 'smooth' }), mk(FA4 - 14, E3m, { ease: 'smooth' }), ...inAt(FA4, E4m), ...inAt(FA5, E5m), mk(FA6, E5m)], TA);
     const up = UP4, under = add(KB.takes.crushed, { lean: .1, headPitch: -.2 }), driven = add(under, { lean: .04 }), heldLow = add(duck.pose, { hips: [0, 0, .02], twist: -.08 });
     const reb = add(c4.across.hit, { hips: [0, -.06, -.04], lean: -.1, spine: -.04 }); // (off the board his blade comes back with the body that struck: the head cut is made out of it)
@@ -191,7 +200,10 @@ export function createGateDuel({ bram, e4, e1, vl }, { GY, pose, times, GX, look
   const TB = snapF(B_ + 6.4), TBb = fA(FAEND), fB = n => TB + n * F, nB = t => Math.round((t - TB) / F); // (E1's act starts as he leaves his man; Bram's when he has finished E4)
   // (13-17) an exchange: his cut on Bram's blade and Bram's overhead out of that parry 12 frames later (it was 27)
   const FB1 = nB(M_ + 2.0333), FB2 = FB1 + 12, FBEND = nB(M_ + 6.2);
-  const c1 = { diag: wide(K1.cut('diagonal', { tall: .72 })) }, over = KB.cut('overhead', { tall: .92 });
+  // (build-critic round 02, 13-O / G13-02: the overhead's wind-up out of his high parry carried his blade back over his
+  //  head and through his helmet, 0.12 m at 549.9, check-film-bodies) he cuts out of the parry on the diagonal from his
+  //  sword shoulder instead: its wind-up is up beside the head, never over it (SWORD_FIGHT.md section 3, kit.cut planes)
+  const c1 = { diag: wide(K1.cut('diagonal', { tall: .72 })) }, over = KB.cut('diagonal', { tall: .84 });
   const stageB = prev => {
     const pB = (f, p) => (prev ? prev.B(fB(f)) : p), pE = (f, p) => (prev ? prev.E(fB(f)) : p);
     const Bm = SA.B6;
@@ -199,7 +211,7 @@ export function createGateDuel({ bram, e4, e1, vl }, { GY, pose, times, GX, look
     const st1 = stood('B diagonal on the high blade', S.standCut(e1, c1.diag, bram, { on: 'blade', parry: 'high', gap: .25, pose: pE(FB1, c1.diag.hit), mark: Bm, line: [.2, -1], at: fB(FB1), ...L }));
     const Em = st1.attacker;
     // Bram's overhead into his head and shoulder (E1 stays at the end of his parried cut)
-    const st2 = stood('B overhead into him', S.standCut(bram, over, e1, { on: 'body', parts: ['head', 'chest'], pose: pB(FB2, over.hit), taking: pE(FB2, c1.diag.hit), mark: Em, line: [-.2, 1], at: fB(FB2), ...L }));
+    const st2 = stood('B diagonal into him', S.standCut(bram, over, e1, { on: 'body', parts: ['chest', 'head'], pose: pB(FB2, over.hit), taking: pE(FB2, c1.diag.hit), mark: Em, line: [-.2, 1], at: fB(FB2), ...L }));
     const B2 = st2.attacker, TT = (m, st) => ({ ...m, turn: st.target.turn });
     const start = { x: GX - 2.4, z: 76.2 }; // (round 01, check-film-motion: at GX-0.9, 75.6 he stood 0.93 m from E4 through E4's last exchange, 547.3-548.3; now 2.5 m off, in the gate's passage) // (he has cut down his man behind the line and blinks back to the gate to come at Bram: build-critic round 01 moved the battle table's pairs back out of the two-shots)
     const [mB, mE] = facingMarks(
@@ -222,7 +234,7 @@ export function createGateDuel({ bram, e4, e1, vl }, { GY, pose, times, GX, look
   const fallE1 = S.goDown(e1, { kind: 'cut', on: 'body', weight: 3 }, { kind: 'fold', at: T_B2, from: SB.E(T_B2), mark: SB.mE(T_B2), dir: [-.2, 1], ground: GY });
   const e1At = t => (t <= T_B2 ? SB.E(t) : fallE1(t));
   blow({ at: fB(FB1), by: e1, to: bram, kind: 'cut', plane: 'diagonal', on: 'blade', parry: 'high', res: 'parry', stopped: true, weight: 2, point: pointOf(SB.st1), name: 'E1 diagonal on the high blade' });
-  blow({ at: T_B2, by: bram, to: e1, kind: 'cut', plane: 'overhead', on: 'body', res: 'kill', weight: 3, point: pointOf(SB.st2), downs: 'fold', name: 'Bram overhead into E1' });
+  blow({ at: T_B2, by: bram, to: e1, kind: 'cut', plane: 'diagonal', on: 'body', res: 'kill', weight: 3, point: pointOf(SB.st2), downs: 'fold', name: 'Bram diagonal into E1' });
   for (const e of fallE1.events ?? []) events.push({ ...e, n: 10, low: .3, size: .5 });
 
   // ================================================================ Act C: Vex-Ahl
@@ -251,7 +263,10 @@ export function createGateDuel({ bram, e4, e1, vl }, { GY, pose, times, GX, look
     const VK = { x: BC2.x, z: BC2.z + .14 + kickV.sole.ahead };
     // Bram up again and in: his overhead on the high blade, then his level cut on the low blade (Vex-Ahl stays at V2)
     const V2 = { x: GX + .1, z: 76.2 };
-    const st3 = stood('C overhead on the low blade', S.standCut(bram, cB2.over, vl, { on: 'blade', parry: 'low', gap: .85, parryAlong: .32, pose: cB2.over.hit, mark: V2, line: [0, 1], at: fC(FC3), ...L }));
+    // (build-critic round 02, 13-B / G13-04: on his low parry the overhead's middle, at the height a 2.2 m man brings it down,
+    //  could not be reached: the stand failed by 9.8 cm and as played 12-19 cm short) on his upright blade, 2.4 m apart: it
+    //  lands at 0.5 of the blade (tools/study.mjs --stands; as played 1.9 cm off, his own blade clear of his body)
+    const st3 = stood('C overhead on the upright blade', S.standCut(bram, cB2.over, vl, { on: 'blade', parry: 'upright', gap: 1.1, parryAlong: .32, pose: cB2.over.hit, mark: V2, line: [0, 1], at: fC(FC3), ...L }));
     const BC3 = st3.attacker;
     const lvl = KB2.cut('level', { tall: .7 });
     const st4 = stood('C level cut on the rising blade', S.standCut(bram, lvl, vl, { on: 'blade', parry: 'rising', gap: .4, parryAlong: .32, pose: lvl.hit, mark: V2, line: [0, 1], at: fC(FC4), ...L }));
@@ -289,14 +304,14 @@ export function createGateDuel({ bram, e4, e1, vl }, { GY, pose, times, GX, look
   const thrown = S.throwDown(bram, KICK, { at: T_K, from: [SC.BC2.x, SC.BC2.z], dir: [0, -1], dist: 2.6, apex: .4, slide: .5, ground: GY, yaw: Math.PI, lie: 40, from0: SC.B(T_K), rise: {} });
   // ... and up, and in: from where he lies to the place of his overhead, then the two cuts and the thrust (a second phrase)
   const TD = snapF(N_ + .2), fD = n => TD + n * F, nD = t => Math.round((t - TD) / F);
-  const F3 = nD(N_ + 3.4), F4 = nD(N_ + 4.5), F5 = nD(N_ + 5.8), FDEND = nD(N_ + 12);
+  const F3 = nD(N_ + 3.4), F4 = nD(N_ + 4.5), F5 = nD(N_ + 5.8), FDEND = nD(N_ + 12), RUN_F = 30;
   const lvl = KB2.cut('level', { tall: .7 });
   const stageD = prev => {
     const pB = (f, p) => (prev ? prev.B(fD(f)) : p);
     const st3 = SC.st3, st4 = SC.st4;
     const up = thrown.spot ? { x: thrown.spot[0], z: thrown.spot[1] } : { x: SC.BC2.x, z: SC.BC2.z - 2.6 };
     const B3 = st3.attacker, B4 = st4.attacker;
-    const mB = S.markPath([mk(0, up), mk(nD(N_ + 1.2), up), mk(F3 - 8, B3, { ease: 'smooth' }), mk(F3, B3), mk(F3 + 14, B3), ...inAt(F4, B4), mk(F5, B4), mk(FDEND, B4)], { t0: TD, face: t => { const p = SC.mV(t); return [p.x, p.z]; } });
+    const mB = S.markPath([mk(0, up), mk(nD(N_ + 1.2), up), mk(F3 - RUN_F, up), mk(F3 - 10, B3, { ease: 'smooth' }), mk(F3, B3), mk(F3 + 14, B3), ...inAt(F4, B4), mk(F5, B4), mk(FDEND, B4)], { t0: TD, face: t => { const p = SC.mV(t); return [p.x, p.z]; } });
     const sB = script(bram, TD, fD(FDEND), 16)
       .key(0, KB2.guard).key(nD(N_ + 1.2), KB2.guard)
       .cut(cB2.over, F3, { from: KB2.guard, then: cB2.over.hit, stopped: true, hold: 13, settle: 0, wind: 5, top: 2 })
@@ -307,6 +322,11 @@ export function createGateDuel({ bram, e4, e1, vl }, { GY, pose, times, GX, look
     return { mB, B };
   };
   const SD = settle(stageD);
+  // (build-critic round 02, 13-D / G13-12: "The last charge" was 3 m at 1.3 m/s on stepping feet, a stroll) he stands up,
+  // glares, and runs the last metres at his man (BODY_ACTING S4, a run from a route: cineGait route + runStyle, as the sword
+  // test's act IV runs in, SWORD_FIGHT S8), and on the last stride his wind-up begins (R8: on his mark before the contact)
+  const RUN_A = fD(F3 - RUN_F), RUN_B = fD(F3 - 10), RA = SD.mB(RUN_A), RB = SD.mB(RUN_B);
+  const runIn = route([[RUN_A, RA.x, RA.z], [RUN_B, RB.x, RB.z, { yaw: RB.yaw }]], { leg: bram, accel: .18 });
   const T_C5 = fD(F5);
   const fallB = S.goDown(bram, { kind: 'thrust', on: 'body', weight: 3 }, { hero: false, kind: 'fold', at: T_C5, from: SD.B(T_C5), mark: SD.mB(T_C5), dir: [0, -1], ground: GY });
   const T_RISE = N_ + .2;
@@ -323,7 +343,7 @@ export function createGateDuel({ bram, e4, e1, vl }, { GY, pose, times, GX, look
   blow({ at: fC(FC1), by: vl, to: bram, kind: 'cut', plane: 'diagonal', close: true, on: 'board', res: 'shatter', stopped: true, weight: 3, point: pointOf(SC.st1), name: 'Vex-Ahl great diagonal breaks the board' });
   blow({ at: fC(FC2), by: bram, to: vl, kind: 'cut', plane: 'diagonal', on: 'blade', parry: 'high', res: 'parry', stopped: true, weight: 2, point: pointOf(SC.st2), name: 'Bram diagonal on the high blade' });
   blow({ at: T_K, by: vl, to: bram, kind: 'kick', on: 'body', res: 'launch', weight: 3, throws: 2.6, hero: true, name: 'Vex-Ahl kick throws Bram' });
-  blow({ at: fD(F3), by: bram, to: vl, kind: 'cut', plane: 'overhead', on: 'blade', parry: 'low', res: 'parry', bind: 13, stopped: true, weight: 3, point: pointOf(SC.st3), name: 'Bram overhead on the low blade' });
+  blow({ at: fD(F3), by: bram, to: vl, kind: 'cut', plane: 'overhead', on: 'blade', parry: 'upright', res: 'parry', bind: 13, stopped: true, weight: 3, point: pointOf(SC.st3), name: 'Bram overhead on the upright blade' });
   blow({ at: fD(F4), by: bram, to: vl, kind: 'cut', plane: 'level', on: 'blade', parry: 'rising', res: 'parry', bind: 14, stopped: true, weight: 2, point: pointOf(SC.st4), name: 'Bram level cut on the rising blade' });
   blow({ at: T_C5, by: vl, to: bram, kind: 'thrust', on: 'body', res: 'kill', weight: 3, finisher: true, point: pointOf(SC.st5), downs: 'fold', name: 'Vex-Ahl thrust: Bram falls' });
   for (const e of [...(thrown.events ?? []), ...(fallB.events ?? [])]) events.push({ ...e, n: 12, low: .35, size: .55 });
@@ -333,8 +353,11 @@ export function createGateDuel({ bram, e4, e1, vl }, { GY, pose, times, GX, look
   const OWN = new Map([[bram, [TA, Infinity]], [e4, [fA(FE4), T_A6 + 1.45]], [e1, [TB, T_B2 + 1.45]], [vl, [TC, Infinity]]]);
   const owns = (fig, t) => { const w = OWN.get(fig); return !!w && t >= w[0] && t < w[1]; };
   const RUN_LINE = [times.B_GO0 ?? -1, times.B_GO1 ?? -1]; // Bram's "Majesty, run!": he looks up at the emperor
+  // (build-critic round 02, G13-07: lying face down after the thrust his head, a cube wider than his chest is deep, sank
+  //  into the carpet: his body is set 14 cm up and his head turned on its side)
   function direct(t) {
-    if (owns(bram, t)) { const p = bramAt(t), extra = {}; if (p.lie) extra.lie = p.lie; if (look && t > RUN_LINE[0] && t < RUN_LINE[1]) Object.assign(extra, { look, lookAmt: .55 }); play(bram, p, t, Object.keys(extra).length ? extra : undefined); bram.userData.airborne = !!p.airborne; }
+    if (owns(bram, t) && t >= RUN_A && t < RUN_B) { const w = runIn(t); pose(bram, w, t, { ...A.runStyle(w, { carry: 'weapon' }), y: GY }); A.uprightHead(bram); bram.userData.airborne = false; }
+    else if (owns(bram, t)) { const p = bramAt(t), extra = {}; if (p.lie) extra.lie = p.lie; if (p.lie === 'front') Object.assign(extra, { y: GY + .14, headYaw: 1.1 }); if (look && t > RUN_LINE[0] && t < RUN_LINE[1]) Object.assign(extra, { look, lookAmt: .55 }); play(bram, p, t, Object.keys(extra).length ? extra : undefined); bram.userData.airborne = !!p.airborne; }
     if (owns(e4, t)) { const p = e4At(t); play(e4, p, t, p.lie ? { lie: p.lie } : undefined); if (t - fA(FE4) < .2) e4.userData.poof = true; if (t > T_A6 + 1.25) e4.userData.poof = true; }
     if (owns(e1, t)) { const p = e1At(t); play(e1, p, t, p.lie ? { lie: p.lie } : undefined); if (t - TB < .2 || t > T_B2 + 1.25) e1.userData.poof = true; }
     if (owns(vl, t)) { const p = vlAt(t); play(vl, p, t); if (t - TC < .2) vl.userData.poof = true; }

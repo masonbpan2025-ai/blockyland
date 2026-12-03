@@ -1401,3 +1401,19 @@ test('uprightHead: a body lying down, or a trunk far over, is left alone', () =>
   const dip = figure(); put(dip, A.POSES.commandDip);
   assert.equal(A.uprightHead(dip), null, 'the order\'s dip (the trunk 45 degrees over for 9 frames) keeps its line');
 });
+test('uprightInPicture: a face nodded 15 degrees, seen from three quarters, leans at most 7 degrees in the picture', () => {
+  const fig = figure(); put(fig, { ...A.POSES.restStand, lean: 0, spine: 0, headPitch: -.26, headRoll: 0, headYaw: 0, tilt: 0, twist: 0 });
+  A.uprightHead(fig);
+  const head = fig.head.getWorldPosition(new THREE.Vector3()), cam = new THREE.PerspectiveCamera(35, 16 / 9, .05, 100);
+  // the lens 50 degrees round from the face (the face looks along -z), at the eyes' height, 3 m off
+  cam.position.set(head.x - Math.sin(50 * Math.PI / 180) * 3, head.y, head.z - Math.cos(50 * Math.PI / 180) * 3); cam.lookAt(head); cam.updateMatrixWorld(true);
+  const lean = () => { const q = fig.head.getWorldQuaternion(new THREE.Quaternion()), u = new THREE.Vector3(0, 1, 0).applyQuaternion(q); return Math.atan2(u.dot(new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0)), u.dot(new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1))) * 180 / Math.PI; };
+  const before = lean();
+  assert.ok(Math.abs(before) > 9, `the nod leans ${before.toFixed(1)} degrees in the picture`); // (tan 15 x sin 50 = 0.2: 11.6 degrees, worked by hand)
+  const taken = A.uprightInPicture(fig, cam);
+  assert.ok(taken > 0 && Math.abs(lean()) <= 7.01, `after: ${lean().toFixed(2)} degrees`);
+  // a face turned away from the lens is left as it is
+  const back = figure(); put(back, { ...A.POSES.restStand, lean: 0, spine: 0, headPitch: -.26, headRoll: 0, headYaw: 0, tilt: 0, twist: 0 });
+  const c2 = cam.clone(); c2.position.set(head.x, head.y, head.z + 3); c2.lookAt(head); c2.updateMatrixWorld(true);
+  assert.equal(A.uprightInPicture(back, c2), 0);
+});

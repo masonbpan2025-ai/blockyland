@@ -188,10 +188,13 @@ export function mergeLand({ scene }, chunkMeshes, { cell = 64 } = {}) {
   return { before, after };
 }
 
-export function createTrodden(scene, battle, { GY, end, color = 0xd8d2ce, dark = 0xb9aea6 }) {
+export function createTrodden(scene, battle, { GY, end, color = 0xd6d9de, dark = 0xb6bac2 }) {
   const cells = battle.ground(end).trampled.slice().sort((a, b) => a.t - b.t);
   // (a flat seven-sided blob, not a box: bundle 2's first try at it, boxes, read as square tiles with lit edges)
-  const geo = new T.CircleGeometry(.62, 7).rotateX(-Math.PI / 2), mat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 });
+  // (round 10, Opus m1 and Gemini m1: the seven-sided blobs read as pink heptagons in every big view: a ragged rim of 22 points, each its own distance out, so no two
+  //  stamps share an outline once each is turned and stretched; in the cooler grey of trodden snow in shadow)
+  const geo = new T.CircleGeometry(.62, 22).rotateX(-Math.PI / 2); { const p = geo.attributes.position; for (let i = 1; i < p.count; i++) { const k = .72 + .5 * hash(i, 31); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } p.needsUpdate = true; }
+  const mat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 });
   const im = new T.InstancedMesh(geo, mat, Math.max(1, cells.length)); im.receiveShadow = true; im.name = 'trodden snow'; im.frustumCulled = false; scene.add(im);
   const m4 = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), p = new T.Vector3(), c = new T.Color(), c0 = new T.Color(color), c1 = new T.Color(dark), Y = new T.Vector3(0, 1, 0);
   cells.forEach((cl, i) => { const h = hash(Math.round(cl.x * 7), Math.round(cl.z * 7)), k = .7 + h * .55;
@@ -202,7 +205,8 @@ export function createTrodden(scene, battle, { GY, end, color = 0xd8d2ce, dark =
 }
 
 /** A light fall of snow round the lens: flakes drift down and across with the wind, laid each frame round the camera that draws them (onBeforeRender). */
-export function createSnowfall(scene, { n = 1400, box = 26, fall = .9, wind = [.5, .15], size = .07, seed = 3 } = {}) {
+// (round 06, Opus m1, Gemini F16, round 05's G15: a flake within `near` m of the lens is not drawn: at 0.5 m a flake of 7 cm was a white square over a face)
+export function createSnowfall(scene, { n = 1400, box = 26, fall = .9, wind = [.5, .15], size = .07, seed = 3, near = 2.5 } = {}) {
   const pos = new Float32Array(n * 3), base = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { base[i * 3] = hash(i, 1, seed) * box; base[i * 3 + 1] = hash(i, 2, seed) * box; base[i * 3 + 2] = hash(i, 3, seed) * box; }
   const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3));
@@ -212,6 +216,7 @@ export function createSnowfall(scene, { n = 1400, box = 26, fall = .9, wind = [.
   pts.onBeforeRender = (_r, _s, cam) => { const t = pts.userData.t, cx = cam.position.x, cy = cam.position.y, cz = cam.position.z;
     for (let i = 0; i < n; i++) { const sway = Math.sin(t * 1.3 + i) * .25;
       pos[i * 3] = wrap(base[i * 3] + wind[0] * t + sway, cx); pos[i * 3 + 1] = wrap(base[i * 3 + 1] - fall * t * (.8 + (i % 5) * .1), cy); pos[i * 3 + 2] = wrap(base[i * 3 + 2] + wind[1] * t + sway * .6, cz); }
+    if (near > 0) for (let i = 0; i < n; i++) { const dx = pos[i * 3] - cx, dy = pos[i * 3 + 1] - cy, dz = pos[i * 3 + 2] - cz; if (dx * dx + dy * dy + dz * dz < near * near) pos[i * 3 + 1] = cy - 500; }
     geo.attributes.position.needsUpdate = true; };
   return { points: pts, update(t) { pts.userData.t = t; } };
 }

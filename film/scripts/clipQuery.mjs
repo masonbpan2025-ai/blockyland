@@ -29,9 +29,20 @@ export function clipStretch(argv = process.argv.slice(2)) {
   return { from: Math.max(0, +(from - 1).toFixed(2)), to: +(to + 1).toFixed(2) };
 }
 
+// --nodraw (film/README.md, "Running the checks fast"): adds `draw=off&`. A film on the director (claudeDirector.js)
+// then poses every frame and places its lens without drawing it; a pixel read of the screen draws its frame first, and
+// capture()/poster() always draw. Measured on Broken Blocks episode 1 (outputs/test-logs/check-speed-ep1/REPORT.md):
+// the same findings, 6-15 times faster, for motion, solids, bodies, story (--still), crowdcam, grips and faces. Use it
+// only on a check proven both ways (that list); a check about the picture (look, magic --pixels, frames) draws.
+export function drawQuery(argv = process.argv.slice(2)) {
+  if (!argv.includes('--nodraw')) return '';
+  console.log('[draw] --nodraw: frames are posed, not drawn (a pixel read draws its frame)');
+  return 'draw=off&';
+}
+
 export function clipQuery(argv) {
-  const s = clipStretch(argv);
-  if (!s) return '';
+  const s = clipStretch(argv), draw = drawQuery(argv);
+  if (!s) return draw;
   console.log(`[clip] clip mode: the film sets up ${s.from}-${s.to} s only`);
-  return `clip=${s.from}-${s.to}&`;
+  return `clip=${s.from}-${s.to}&${draw}`;
 }

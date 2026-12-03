@@ -32,6 +32,15 @@
 //                       decides (finisherSlowMo); a blade laid across a board from the side, over the sword shoulder, and from the
 //                       side it points to; a whip between two set-ups smeared on its own frames only (whipSmear). Its references are
 //                       the two fights of the sword-fight skill (outputs/skill-tests/sword-fight/round-03/critic/REFERENCE-STUDY.md)
+//  G-H the attack act (round 04, 2026-11-30; cameraShotsAttack.js): CAMERA_SHOTS.md section 21, "an attack among many: at most five
+//                       in focus, the camera shows the effect". The magic-vfx test's lightning attack and its fireball attack, each
+//                       staged again the way Tricky Trials films a blast (outputs/references/tricky-trials/frames30/, TT):
+//                       G  the witch's staff (one figure, the lens in and under); the bolt among five archers: the lens tilts down
+//                          with the stroke, the strike at a quarter speed, every man thrown or knocked out of the picture, the lens
+//                          holds on the scorched ground                                              -> TT 1:57.633-1:59.433
+//                       H  the fire thrown (one figure); the lens travels with the fireball; the burst white; 1.9 s of slow motion
+//                          on one face, low and tilted, his sword and board leaving his hands; a smeared push-in back to speed;
+//                          the landing at full speed                                                 -> TT 1:37.733-1:41.967
 // Shots 1-15 are at round 01's times (the archer's act is after them), so its review's frame numbers still hold.
 // ?camera=plain is the control: the same action from eye level, level and locked, one long shot per staging. The camera
 // check must find it.
@@ -46,6 +55,10 @@ export const FPS = 30;
 /** The fight act's shots (round 03, cameraShotsFight.js), in frames, in order: it comes after shot 16 and is cut by these. */
 // (the whip comes second: last, as it was in the first build, it lay under the film's fade-out. The last shot is 36 frames longer than its blow needs: the fade is over those)
 export const FIGHT_FRAMES = { two1: 32, two2: 32, whip1: 12, whip2: 28, battle1: 45, battle2: 49, fight1: 13, fight2: 13, fight3: 16, fight4: 18, fight5: 42, board1: 24, board2: 24, board3: 62 };
+/** The attack act's shots (round 04, cameraShotsAttack.js), in frames, in order: it comes after the fight act and is cut by these.
+ *  (throw: the release is its 20th frame and the cut 4 after it; follow: the 26 frames left of the fire's flight and 4 of its burst; slow: 56
+ *  frames of slow motion and 6 back to speed; land: 36 frames longer than the landing needs: the film's fade is over those.) */
+export const ATTACK_FRAMES = { staff: 44, strike: 72, throw: 24, follow: 30, slow: 62, land: 68 };
 export const CUT = sequence(0, [
   { frames: 78, id: 'watch', scene: 'watch', name: '1 The watch: a hold that pushes in, a rack focus', ref: 'ref shot 1 (0.67-4.5 s)', what: 'A hold is never still: push in 9% a second; focus pulled from her to him in 12 frames, then he looks up' },
   { frames: 84, id: 'line', scene: 'muster', name: '2 The line: from below the knee, a dolly', ref: 'ref shot 7 (12.97-15.8 s)', what: 'A line-up: the lens below the knee, level, whole figures 67% of the height, a dolly of 11.6% of the width a second' },
@@ -70,8 +83,10 @@ export const CUT = sequence(0, [
 ], { fps: FPS });
 /** Each shot's start by its id, and the film's end. */
 const FIGHT_AT = (() => { const at = {}; let n = 0; for (const [k, len] of Object.entries(FIGHT_FRAMES)) { at[k] = CUT.end + n / FPS; n += len; } at.finish = CUT.end + n / FPS; return at; })();
-// (`end` is where shot 16 ends and stays there: the strings are written to it. The fight act runs from `fight` (the same time) to `finish`, where the film ends.)
-export const T = { ...Object.fromEntries(CUT.map(s => [s.id, s.at])), end: CUT.end, fight: CUT.end, finish: FIGHT_AT.finish };
+const ATTACK_AT = (() => { const at = {}; let n = 0; for (const [k, len] of Object.entries(ATTACK_FRAMES)) { at[k] = FIGHT_AT.finish + n / FPS; n += len; } at.close = FIGHT_AT.finish + n / FPS; return at; })();
+// (`end` is where shot 16 ends and stays there: the strings are written to it. The fight act runs from `fight` (the same time) to `finish`;
+//  since round 04 the attack act runs from `attack` (the same time as `finish`) to `close`, where the film ends.)
+export const T = { ...Object.fromEntries(CUT.map(s => [s.id, s.at])), end: CUT.end, fight: CUT.end, finish: FIGHT_AT.finish, attack: FIGHT_AT.finish, close: ATTACK_AT.close };
 /** The fight act's captions: one for each stretch (its shots are 0.4-1.6 s: a caption a shot could not be read), the older way badged BEFORE. */
 const FIGHT_LABELS = [
   ['two1', 'two2', 'before', 'BEFORE · a two-shot seen three-quarter with the look’s own lens: it is focused on her and opened up, so his head, a metre nearer, is soft'],
@@ -83,6 +98,11 @@ const FIGHT_LABELS = [
   ['board2', 'board3', 'before', 'BEFORE · the same blow over the sword shoulder: her back and arm are in front of it'],
   ['board3', 'finish', 'after', 'F · The same blow from the side the blade points to, behind her and 40 degrees off the line: the whole blade across the board'],
 ].map(([a, b, kind, text]) => ({ from: FIGHT_AT[a] + .03, to: FIGHT_AT[b] - (b === 'finish' ? .1 : .03), kind, text }));
+/** The attack act's captions: one for each scene (its shots are 0.8-2.4 s: a caption a shot could not be read). No badge: nothing here is a "before". */
+const ATTACK_LABELS = [
+  ['staff', 'throw', 'G · An attack among many (section 21): lightning. The witch alone; then five archers, the lens up at the bolt (a quarter speed), down with it, every man thrown out of the picture, the scorched ground · ref Tricky Trials 1:57.6-1:59.4'],
+  ['throw', 'close', 'H · An attack among many: fire. The lens travels with the fireball; the burst white; slow motion on ONE face, low and tilted, his sword and board leaving his hands; a smeared push-in; the landing at full speed · ref Tricky Trials 1:37.7-1:42.0'],
+].map(([a, b, text]) => ({ from: ATTACK_AT[a] + .03, to: ATTACK_AT[b] - (b === 'close' ? .1 : .03), text }));
 const endOf = i => CUT[i + 1]?.at ?? CUT.end;
 
 export const CAMERA_SHOTS_STORY = {
@@ -91,7 +111,7 @@ export const CAMERA_SHOTS_STORY = {
   englishTitle: 'THE LENS GOES WITH THEM',
   tagline: 'Low · Tilted · Travelling · Never still',
   brand: 'BLOCKYLAND PICTURES  ·  CAMERA SHOTS SKILL TEST',
-  duration: FIGHT_AT.finish,
+  duration: ATTACK_AT.close,
   fps: FPS,
   posterTime: T.hero + .9,
   noTitle: true,
@@ -99,6 +119,6 @@ export const CAMERA_SHOTS_STORY = {
   audioDir: null,
   lens: { fstop: 3.2 },
   lines: [],
-  labels: [...CUT.map((s, i) => ({ from: s.at + .02, to: endOf(i) - .02, text: `${s.what} · ${s.ref}` })), ...FIGHT_LABELS],
+  labels: [...CUT.map((s, i) => ({ from: s.at + .02, to: endOf(i) - .02, text: `${s.what} · ${s.ref}` })), ...FIGHT_LABELS, ...ATTACK_LABELS],
   moral: { zh: '', en: '' },
 };

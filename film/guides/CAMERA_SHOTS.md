@@ -940,7 +940,7 @@ the SWORD_FIGHT and BODY_ACTING skill to show the battle." (Note and screenshot:
 
 | FR | The shot |
 | --- | --- |
-| 9:55.000-9:55.867 | **one wide** (26 frames), high and far: the two masses closing and touching along a slope, no single man readable. The only picture of the masses together |
+| 9:53.167-9:55.867 | **one wide** (82 frames, 2.7 s, after 5 frames among the front runners at the grass), high and far, the camera turning all the way (section 21's one exception): the two masses closing and touching along a slope, no single man readable. The only picture of the masses together |
 | 9:55.900 | **the cut in, at once, to the grass**: the lens at knee height, level, 20-30 m from the nearest men; about ten figures, each in his own room on open ground; the two masses a thin soft band on the horizon behind |
 | 9:56.267-9:56.767 | single men meet inside that shot; one thrown (a smear, a body in the air); the others still running in; the lens moves with them |
 | 9:57.000-9:57.900 | the lens travels with the runners and closes; figures to half the frame's height; a runner wipes the lens (9:57.867-9:57.967) |
@@ -961,5 +961,387 @@ a few character and make all other character as blurred background, or we keep t
 camera to show the overivew of the whole setup quickly to cover up the issue of the oblivious character, or use other
 related methods". So: every figure a viewer can read in a shot acts the story (it runs, braces, fights, reacts); the
 lens prefers a few figures sharp with the rest a soft band (section 20's cut in, `twoSharp`, depth of field); a wide of
-many is used only where the story needs the whole field, kept short (the reference's 26 frames) and moving all the way
+many is used only where the story needs the whole field, kept short (the reference's 2.7 s, FR 9:53.167-9:55.867) and moving all the way
 (an orbit, a crane, a fast pan: `orbitCam`, `travelCam`), so no single man stays readable long enough to be seen idle.
+When an attack lands among many (a blast, a bolt, a volley), section 21.
+
+### 20b. The big view of a large group, and the switch from it to a few (2026-11-30)
+
+The user, with a second reference: "outputs\references\villager-vs-pillager-history\frames30 ... shows how the camera
+shot works to film a large group of people/army who are standing and it can be used to film large group of people who
+are doing more or less the same thing in general, like rushing, running, etc. The key is to not show details on the
+people and move the camera to create the sense of motion to avoid the feeling that some people are idle/oblivious to
+the surroundings ... Show how you switch from large group people view to zoomed in view ... following the no more than
+5 people in focus rule." This section is that pair of shots: **the big view** (section 21's one exception) and **the
+switch to a few**. Its tools are `src/cinema/cineCrowdShots.js`; its test is `skilltest-crowd-shots`.
+**Built 2026-11-30 by one builder; no check and no critic was run on it (the user's instruction). The user on its
+Theater bundle the same night: "looks reasonable".** Its scenes at 30 frames a second, with when and how to reuse
+each (S1-S12): `outputs/references/skill-tests/CROWD_SHOTS/NOTES.md`. Read "Known limits" at the end of the section
+first.
+
+**The references, read at 30 frames a second.** VP: `outputs/references/villager-vs-pillager-history/frames30/`
+(13:55.000-14:00.800, one shot of 175 frames, then a hard cut). FR: `outputs/references/fight-reference/frames30/`.
+
+| Reference | Frames | What the lens does | How big a man is | What follows |
+| --- | --- | --- | --- | --- |
+| VP 13:55.000-13:55.767 | 24 | at head height along the nearest rank, rolled 15-20 degrees, every frame smeared | a head half the frame's height and more, gone in 3-5 frames | the same shot goes on |
+| VP 13:55.800-13:57.300 | 46 | out of the rank and up, the roll coming level; the far curve of the host and the castle come into the frame | a head from a third of the height to a twelfth (seen from behind) | the same shot goes on |
+| VP 13:57.333-14:00.800 | 105 | an arc back and up that slows and never stops; a tree comes into the foreground at the end (parallax) | a whole figure 1/25 of the height, then 1/30 (36 px of 1080) | **a hard cut to one face** (14:00.833: a head 1.2 frames high, from below the chin) |
+| FR 9:43.800-9:45.267 | 45 | at grass height ahead of a charge, backing away before its front rank | a figure 1/8-1/6 of the height, the host a band across the frame | a hard cut to one face |
+| FR 9:46.933-9:48.933 | 61 | over the mass from behind, 3-4 m up, travelling with it and overtaking | the nearest heads cross the bottom edge big and smeared; the rest go to the haze | a hard cut to three leaders at the lens |
+| FR 9:53.167-9:55.867 | 82 | high and far, turning and drifting all the way | a man 4-12 px; the far host in haze | **a hard cut to the grass**: about ten men each in his own room, the masses a thin band (9:55.900) |
+| FR 9:55.900-9:59.167 | 63 + 36 | the grass: the lens travels with the runners and closes; a runner covers the lens for 4 frames (9:57.867) and behind him the shot is **one figure alone**, the battle small and soft | a tenth of the height to a half; then one man 60% of it | a whip of 6 frames to the next fight |
+
+What the two references agree on:
+
+- **A big view is 1.5-2.7 s** (45, 61 and 82 frames). VP's 5.8 s is three moves in one shot (through the rank, out,
+  the arc), and a man is unreadable in all but its first second and a half.
+- **The lens travels or turns from its first frame to its last.** No ease at either end: a move that starts from rest
+  is a locked frame on the cut.
+- **A man is 1/25 of the frame's height or less** (a head under 40 px of 1080) wherever the picture is sharp. He is
+  bigger only while he is smeared by the lens's own speed, or sliding out of an edge within a few frames.
+- **The layout is read from the ground and the buildings**, not from the men: a road, a wall, a gap of grass between
+  two hosts.
+- **What follows is a hard cut to one to five figures**, or one of the other switches below.
+
+**The four cases, and a switch for each.**
+
+| Case | The big view | The switch | The few |
+| --- | --- | --- | --- |
+| a host standing in its layout | `passAndRise`: along the nearest rank at head height (24 frames, smeared), out and up by frame 43, level by 70, then an arc that slows and does not stop (VP) | **a hard cut to one face** (VP 14:00.833) | the leader's face (`frameFor` size 2.3, from the chest, `pushIn` 8% a second); then the three who lead, from the knee: the order, each answering his own way |
+| two hosts rush at each other | `turningWide`: high over the open end of the gap between them, 26 degrees across it in 82 frames; the two fronts are oblique (`advancing`'s `echelon`), so they come in from the left and the right and close like a zip, touching far off while the near ends still have open ground (FR 9:53) | **a cut on action to the grass** (FR 9:55.900), then **a runner who crosses the lens** hides the cut to one man (FR 9:57.9) | a few front runners 15 m ahead of their hosts, each in his own room, the other host a far band; then one man from ahead of him (`travelCam`, aim 1) |
+| horse chases, the enemy runs | `overTheMass`: above and behind the riders, gaining on them from the first frame; they slide out under the lens and the rout grows ahead (FR 9:46.9) | **a whip that lands on a face** (`whipIn` with `from`: 2 frames on the face, 11 of whip) | the three last men, each his own fear, the riders soft and growing behind; then one rider from ahead |
+| a column on the march | `flight`: high and off the road, drifting round; the road and the fort give the layout (VP's arc) | **a crane down into a few, one shot, no cut** (`craneInto`) | the three at the column's head, 9 m ahead of its first rank |
+
+Other switches the same tools make: a push-in through the ranks into the depth of field (`craneInto` from a low lens
+ahead of a rank to a face inside it, with `fewLens` opening as it goes), and a rack of focus from the mass to a face
+in front of it (`rackFocus`, section 15). Neither is in the test.
+
+**The tools** (`src/cinema/cineCrowdShots.js`; each lens is a camera `t -> { pos, look, fov, roll }` on film time).
+
+```js
+import * as CS from '../cineCrowdShots.js';
+// a host standing: the pass, the way out, the arc. rank: the stretch of front rank the lens passes; out: the side it is on
+const fly = CS.passAndRise({ at, rank: [[x0, z0], [x1, z1]], out: unit.facing, ground: GY, centre: [hostX, hostZ],
+  wide: [[x, h, z], [x, h, z], [x, h, z]], lookUp: 7 }); // where the lens is 2.5 s in, 4 s in and at the end
+const cam = t => CS.deepLens(fly(t), hostMiddle);       // the big view's lens: stopped down, soft nowhere
+shot.smear = smearOf(cam, { from: fly.smear[0], to: fly.smear[1], flow: .6 });   // 56 frames: until the nearest men are small
+// two hosts closing: az 0 is the lens south of the centre, 90 east; every part goes at an even rate
+CS.turningWide({ at, len: 82 / 30, centre: [0, GY, z], az: [-14, 12], r: [84, 76], h: [31, 27], drift: [0, -6] });
+CS.advancing(unitA, keysA, t, { y: GY, echelon: -.55 }); CS.advancing(unitB, keysB, t, { y: GY, echelon: .55 });   // oblique fronts
+// over a mass that moves: back is metres behind its middle (negative: ahead of it)
+CS.overTheMass(t => ({ x, z: massZ(t), dir: [0, 1] }), { at, len, back: [26, 6], up: [12, 9], side: [-20, -4], ahead: [34, 40] });
+// one shot from the big view down into a few
+CS.craneInto(CS.flight([{ t, pos, look, fov }, ...]), close, { from, to });
+// the lens of the few: focused on a head, opened until what is `behind` metres behind it is too soft to read
+const few = t => CS.fewLens(base(t), headOf(leader), { behind: 10 });
+```
+
+- **`flight(keys)`** flies a lens through keys on a smooth curve; it is already moving at the first key and still
+  moving at the last. Two keys at one place would be a stop.
+- **`fewLens(c, focus, { behind, share, min })`**: `behind` is how far the nearest man who must NOT be read stands
+  behind the ones who are. The f-number is found so his head is blurred by 18% of its own width (a face stops being
+  read at 12%). From 2 m, a host 10 m behind a face is soft at f/1.4-2; from 4.5 m with a lens of 40 degrees, a rank
+  9 m behind three men needs f/0.4; while a lens comes down onto them it needs f/0.12-0.2 for a few frames (`min`).
+- **`readableOf(c, { figures, copies })`** counts who a viewer can read on a frame, full figures and crowd copies: a
+  head 40 px or more of 1080, blurred by under 12% of its width. A head is under 40 px beyond 18.5 m with a lens of
+  40 degrees (`tooSmallBeyond(fov)`): past that distance nobody is read whatever the focus.
+- **`flowOf(cam, t)`**: how fast the picture moves, in picture heights a frame. The test's big views (computed from
+  the lenses, `outputs/skill-tests/camera-shots/crowds-round-01/tools/lens-study.mjs`): 0.015-0.30 in the pass and the
+  way out, 0.055-0.10 in the arc, 0.074-0.080 in the turning wide, 0.067-0.077 over the riders, 0.017-0.023 high over
+  the column. Under 0.005 for eight frames a shot reads as still (`CAMERA_LIMITS.dead`).
+
+**A host doing one thing** (the lists are what `cineArmy.createModelArmy(...).draw` takes; units are
+`cineArmyBattle.makeUnit`; every man keeps his key, so a crowd of several templates gives him the same one each frame):
+
+| Call | What the host does | Its numbers |
+| --- | --- | --- |
+| `standing(unit, t)` | stands in its ranks: each man his own arm, board, weight and head (`copyPose`), a slow look about | nobody a statue; nobody in step |
+| `advancing(unit, keys, t, { echelon })` | goes along a route at a walk or a run, its front ragged (the unit's knots), each man gaining and losing 0.35 m on his place; `echelon`: an oblique front | a run of 5.8 m/s; the route begins and ends 8 s outside the shots (a unit eases in and out of its speed) |
+| `marching(path, unit, sHead, t)` | a column that follows a bent road rank by rank (`pathOf`), boards carried up | 1.5 m/s, four abreast, ranks 1.6 m apart |
+| `fleeing(unit, t, { from })` | a rout: each man his own heading (the body fans out), speed and weave; a share with nothing in their hands, a share looking back | 5.6-6.4 m/s; 30% have thrown down what they held (it lies where they stood), 30% look back, each on his own beat |
+| `riding(unit, keys, t)` | horse at the speed of its route, the stride's time from `cineRide.strideTime`, each horse at its own place in its stride | a gallop of 14.5 m/s on horses of 1.42 |
+
+Staging rules the test found:
+
+- **The few stand apart from the many.** The men of the zoomed-in view are full figures 9-15 m ahead of (or behind)
+  the mass they belong to. Nearer than that, the first ranks of copies are at the size a face is read and no lens
+  blurs them enough.
+- **Two hosts that close are filmed along the gap, with oblique fronts.** From over one host's corner the two bodies
+  read as two blocks far apart, however fast they run (the test's first try). From over the open end of the gap,
+  looking along it, with each front 29 degrees off square (`echelon` 0.55), they come in from the left and the right
+  and meet at the far end as the shot ends, and the men who run ahead at the near end still have 37 m between them
+  for the cut to the grass.
+- **Nobody of a crowd stands in the lens.** The copies within 2.6 m of it are left out of the frame (0.95 m in the
+  pass along a rank, which goes 1.25 m from its faces).
+- **A full figure takes the place of its copy on a cut**, never inside a shot: the two riders the lens comes close to
+  are full mounts from the first frame of their act, and the copies that would stand in them are left out.
+- **A film fades in over its first 12 frames.** A first shot whose opening is its point (the pass along the rank)
+  starts its move 12 frames before the reference's first frame.
+- **What a runner carries is kept off his face.** A sword carried up before him, or raised, stands across his face
+  from a lens ahead of him on his sword side: he carries it low and back (`reach` toward behind the hip), or the lens
+  is on his other side.
+- **The big view needs no light of its own.** `natural` with the scene's time and sun; the lens stopped down
+  (`deepLens`), so nothing is lost to it but size, haze and the lens's own motion.
+
+**In the test** (`skilltest-crowd-shots.html`: `src/cinema/skillTests/crowdShotsFilm.js`, `crowdShotsStory.js`; bundle
+`film/guides/tests/CAMERA_SHOTS/skilltest-crowd-shots-theater`; 29.23 s). The people are the series' own
+(`reedfordCast.js`): the alliance's foot, archers and horse, Chu's bog-warriors; Galen, Balin and Tusker lead.
+
+| Theater | Act | The big view | The switch | In focus after it |
+| --- | --- | --- | --- | --- |
+| 0.00-10.10 | A: a host standing (383 men, 36 of them mounted: five blocks of foot on a crescent before a fort, archers behind, horse on the wings) | 0.00-6.23: `passAndRise` along the eastern block's front rank (0.40-1.20), out and up, and back in an arc to the south, 24 m up and 99 m off | 6.23: a hard cut to Galen's face | 6.23-7.57: 1 (Galen: calm, then his brows come down); 7.57-10.10: 3 (Galen gives the order, Balin answers 9 frames after, Tusker 15), the host behind them soft, its weapons going up each on its own beat |
+| 10.10-15.97 | B: two hosts rush at each other (2 x 336) | 10.10-12.83: `turningWide` over the southern end of the gap; the fronts 37 m apart at the far end on the first frame, 6 m on the last | 12.83: a cut to the grass, behind the alliance's two as Chu's two come on; 14.77: a soldier crosses the lens and the cut is behind him | 12.83-14.77: 2 (Balin and a soldier, from behind; Chu's two are small ahead and growing), Chu's host a far band; 14.77-15.97: 1 (Balin, from ahead: his face goes to a shout), his host soft behind |
+| 15.97-22.43 | C: horse chases, the enemy runs (48 riders, 270 men) | 15.97-18.50: `overTheMass`, gaining 8 m/s on the riders | 18.50: a whip that lands on the middle runner's face | 18.50-21.10: 3 (one looks back once, one twice, one keeps his head down and looks up late), the riders 39 to 15 m behind and soft; 21.10-22.43: 1 (a rider, his sword up), the three coming into the frame as he reaches them |
+| 22.43-29.23 | D: a column on the march (216 men, four abreast, out of the fort's gate) | 22.43-25.23: `flight`, 26 m up and off the road, on a lens of 34 degrees | 25.23-26.83: `craneInto`, 21 m down in 48 frames, no cut | 26.83-29.23: 3 (Tusker calls to his men, one looks to him and lifts his board, one looks back down the column), the ranks behind them soft |
+
+**Known limits** (2026-11-30; `outputs/skill-tests/camera-shots/crowds-round-01/DELIVERY.md` has the list):
+
+- **Nothing was checked.** No `check-film-*`, no `check-theater-draws`, no frame-rate measure, no unit test, no critic:
+  the builder looked at a frame every 0.1-0.2 s of the bundle. The page's own count is there and was not run
+  (`window.pilot.crowdReport()`: for each shot the most in focus and the least the picture moves).
+- **Two big views have men at a readable size for about a second, smeared.** By `readableOf` on the lenses alone: in
+  A's pass and way out, frames 28-48, up to 55 heads over 40 px (faces, seen from the front: VP's are seen from
+  behind); over the riders in C, up to 9 (from behind and above, sliding out of the bottom edge). Both are inside the
+  window the shutter smears. And at 30 frames a second (`outputs/references/skill-tests/CROWD_SHOTS/frames30/`): for about
+  ten frames after A's smear ends (2.27-2.60 s) the nearest block slides out of the bottom-right corner sharp, with heads
+  of 35-39 px (under the count's 40, but its faces can be made out); and on D's way down (26.13-26.40 s) the first two
+  ranks of the column are soft but their faces can still be made out.
+- **The crowd's horses run cineArmy's own gallop** (the copies' legs by `cineHorse.horseGait`), not cineRide's
+  footfalls; only the two full mounts are the horse-riding kit's. The army-rush-battle test bakes cineRide's stride for
+  its copies inside its own film file: that baker is not a module yet.
+- **The copies cast no shadow** (cineCrowd's default): in the wides the hosts lie a little flat on the grass.
+- **The ground is one flat plain.** The layout is read from a road and a fort; VP's is read from terraces and a river
+  too.
+- **B's cut to the grass reads two men, from behind**: five full figures run there, but Chu's two are small until the
+  last frames. The reference has about ten in view, each in his own room.
+- **B stops before the two hosts meet** (the leaders 1.2 m apart on the last frame): the meeting is section 20's and
+  the sword-fight kit's.
+- **The frame rate in the Theater is not known.** The headless browser that drew the builder's frames showed 74-84 ms
+  a frame in the wides of A and B.
+
+## 21. At most five in focus (one exception), and an attack shown by the camera (2026-11-30)
+
+The user, after two builder-critic rounds on the magic-vfx and army-rush-battle tests:
+
+> It is proven hard to create a scene with a lot of people in it and they have have natural and expected reactions,
+> body movement and facial expressions to events like explosions/attacks. We must 1. limit the number of people that
+> are in focus to no more than 5, and make everyone in focus have good reaction/body movement/facial expression that
+> goes well with the scene/story; 2. use camera techniques like slow motion, zoom in, focus, etc to illustrate some
+> core effects rather than getting a large number of people right.
+
+**The few in focus are sharp** (the user, 2026-11-30, about 23:55, on the magic-vfx test's round-07 build):
+
+> one issue I see is that the people are blurred when they should be in focus. For example, here [0:03, "Chu's shamans
+> draw": the nearest Chu archer, soft] the Chu archer should be in focus and clear, and here [0:04, "Into the shield
+> line": the nearest Qi shield man, soft] this Qi soldier holding shield should also be in focus and clear. For the no
+> more than 5 people in focus rule, the people who are actually in focus should be clear. Be sure to address this issue
+> in your next iterations with both magic-vfx and army-rush-battle
+
+- **Who must be sharp:** every figure the shot is about (the five or fewer who act the moment) is sharp on every frame
+  they are in. Only the others are soft.
+- **The fault behind the note:** a very shallow depth of field (f/0.22) focused on the middle of the group. The nearest
+  of the few, the biggest and the first the eye goes to, fell outside the sharp zone.
+- **How to fix it:**
+  - Set the focus distance and the aperture so the near and far edges of the few are both inside the depth of field.
+  - Bring the few closer together in depth: stage them across the frame, not along the lens.
+  - Where they cannot all be sharp, rack the focus to the one acting now, and keep the others out of the frame or small.
+  - The blur belongs to the crowd behind the few, never to the few themselves.
+- **Check it:** a builder's own count of "in focus" also checks that every figure the shot is about has a blur circle
+  smaller than a fraction of its head on every frame (a "story figure soft" finding). A critic looks at the face of
+  each of the few on a full-size frame: soft on any of them is a finding.
+
+**Use all five, and never a few alone on an empty field** (the user, 2026-12-01, about 07:30, on the magic-vfx test's
+round-09 build, where stopping down to keep the few sharp had emptied the field):
+
+> the "few men on an empty field" problem is indeed obvious. For example, this archer is just shooting here by himself
+> which doesn't make sense. You should maximize the people in focus rule becaues the rule currently allow up to 5
+> people, and if you look at your body acting test, you did a good job there and 5 people can give a sense of a field
+> full of people.
+
+- **The model is BODY_ACTING S1** (the line-up at 0:03, `outputs/references/skill-tests/BODY_ACTING/`): five figures
+  fill the frame, each with his own stance, height and idle, all sharp.
+- **A close shot of a battle uses up to five acting figures in focus,** spread across the frame at different heights
+  and depths, in one depth band so a shallow aperture keeps them all sharp, with the army a soft moving band behind and
+  soft figures crossing the foreground.
+- **An archer shoots in his rank** (ARCHERY S3), a fighter fights among other pairs (two pairs and a fifth man make
+  five), and a shot about one face keeps the others around him, soft or among the five.
+- **Nobody fights air** (a swing meets a blade, a board or a body, or a man the viewer sees dodging it), and **arrows
+  from range come down from the sky** onto shields tipped up to take them (ARCHERY S3, S4), never flat at knee height.
+
+**Five is a ceiling, not a target to stay under** (the user, 2026-12-01, about 18:40, on army-rush-battle at 0:39, a raider
+standing alone after a shot of his block): "although there should not be more than 5 people in focus, it is preferred to
+show more people in focus whenever appropriate as long as it doesn't exceed the limit". One figure alone in focus is
+right only when the story isolates him, and never right after a shot that showed his group around him. Every figure in
+focus wears the acting face of `FACIAL_ACTING.md`, unless the figure is designed without one (a mask, a visor, a
+helm that covers the face: the user, 2026-12-01), and a man under a falling volley holds his board level or up.
+
+The user's example is *Tricky Trials*, `outputs/references/tricky-trials/frames30/` (TT; each file is one second as a
+sheet of 30 frames, its time on every frame). The two moments the user named, read frame by frame:
+
+**TT 1:37.733-1:41.967: a charge thrown among many, followed by the lens, with one face in the blast.**
+
+| TT | The shot |
+| --- | --- |
+| 1:37.733-1:37.800 | the thrower alone; the charge leaves it with a flash on its body |
+| 1:37.833-1:39.067 | **the lens travels with the charge** (37 frames) at its speed and height; a zombie and a slime cross the frame big and soft and are gone in a few frames, so nobody stays readable |
+| 1:39.100-1:39.200 | **the burst fills the frame white** for 4 frames (the one frame between shows a body inside the white) |
+| 1:39.233-1:41.267 | **slow motion, almost still, for 61 frames**. **One man is close**, his face to the lens with eyes wide and mouth open, in the air, his sword and shield leaving his hands. The lens is low, rolled about 30 degrees, and creeping in. The three or four others behind him are small, soft and in the air too, with the blast's white rings round them |
+| 1:41.300-1:41.467 | back to speed: the lens rushes in on him, smeared (6 frames) |
+| 1:41.500-1:41.967 | a cut to the floor at full speed: he lands on his back and rolls, his sword and shield land beside him, and one zombie lands behind |
+
+The user: "there were a lot of character in the scene but when explosion happens only one person is in focus as shown
+in 01m39s.jpg."
+
+**TT 1:57.633-1:59.433: a bottle thrown onto the floor among five mobs, and the blast clears the frame.**
+
+| TT | The shot |
+| --- | --- |
+| 1:57.633-1:58.467 | a low lens among about five mobs (the nearest big and soft at the frame's edge), two players small on a ledge above; one throws, and the bottle tumbles down through the frame (26 frames) |
+| 1:58.500-1:58.567 | it breaks on the floor between them: a magenta flash lights the floor and the mobs from below, with red specks |
+| 1:58.600-1:58.967 | **every mob near it is thrown and leaves the frame** (12 frames): the nearest out of the bottom edge, the middle one back onto the floor, the right one tumbling, limbs flung |
+| 1:59.000-1:59.433 | **the lens holds on the emptied floor** (14 frames): specks settling, a dropped bow falling, the throwers small on the ledge, one with his arms up |
+
+The user: "the focus is on the explosion and most people are knocked out of the scene which showed the effect of the
+explosive and also avoided showing a lot of people in the camera and make sure they have good reaction/body
+movement/facial expression to the reaction."
+
+**The rule for every shot, not only attacks: at most five figures in focus.**
+
+**The only exception is a wide of a large group all doing the same thing, with the camera turning all the time.** The
+user, 2026-11-30: "the only except is that when you show a big view of a large group of people rushing, running,
+standing, etc, basically doing the same thing, and in this case your camera view need to keep rotating to give the
+sense of motion to cover that some people may not be reacting well, similar to how the camera works in
+outputs\references\fight-reference\frames30\09m5{3|4|5}.jpg". That reference, read at 30 frames a second (FR):
+
+| FR | The shot |
+| --- | --- |
+| 9:53.000-9:53.133 | 5 frames at the grass among the front runners, smeared by their speed |
+| 9:53.167-9:55.867 | **one wide, 82 frames (2.7 s), high above the field.** Two hosts of thousands, every man a few pixels, all run at each other across a green gap. **The camera turns and drifts all the way and is never still**: the near host's edge sweeps across the frame, the tree at the lower left leaves it by 9:54.4, and the far host swings round towards the lens. Haze softens the far host. No one man can be picked out, and nothing in the frame stands still |
+| 9:55.900 | the cut in to the grass, a few men each in his own room (section 20) |
+
+A wide of many is the exception only when it has all four of these:
+- **one action for everyone:** the whole group rushes, runs, marches or stands in its ranks. Nobody in it has a part
+  of his own to act: no one is struck, no one gives an order, and there is no face to read.
+- **no single figure readable:** every man is small (a few pixels) or soft, so the eye reads the mass, not the men.
+- **the camera moving on every frame:** an orbit, a turning crane, or a drift with a pan (`orbitCam`, `travelCam`).
+  The picture's own motion covers any man who does not act well.
+- **short:** about the reference's 2.7 s, then section 20's cut in to a few men.
+
+A wide of many that is held still, or in which one man can be picked out, or in which an attack lands, is not the
+exception: the five-figure rule applies to it.
+
+How the exception is filmed in four situations (a host standing, two hosts rushing, horse after a rout, a column on
+the march), the lenses that do it, and the ways from it to a few: section 20b and the `skilltest-crowd-shots` test.
+
+And for every attack that lands among many people (the exception never applies while it lands):
+
+1. **At most five figures in focus in any shot of it.** A figure is in focus when a viewer can read his face or his
+   body: he is sharp, big enough and on screen long enough to be looked at. Everyone else is one of these:
+   - soft behind the depth of field;
+   - outside the frame, or thrown out of it;
+   - too small to read;
+   - crossing the frame in a few frames;
+   - inside the flash.
+
+   Count the figures in focus on every frame of the shot, not only on its first frame.
+2. **Each of those five acts the attack, and each differently.**
+   - **The face:** it has the feeling the moment gives him, changed in 4-8 frames with the head (`FACIAL_ACTING.md`).
+     That is pain on the struck man, and shock, fear or anger on those near him.
+   - **The body:** it answers on the frame the effect reaches him (`BODY_ACTING.md`). He is thrown, ducks, raises a
+     board, flinches, steps back or falls. Never two alike, and never late.
+   - **What he holds** leaves his hands when he is thrown.
+3. **The effect is the subject, and the camera shows it.** Use one or more of these:
+   - **Follow what flies.** The lens travels with what is thrown or falls (the charge, the fireball on its lob, the
+     bolt's stroke) at its speed. Figures it passes go by big, soft and quick (TT 1:37.833; `travelCam`, `arrowCam`).
+   - **Let the burst fill the frame.** Show a few frames of white, then the flash lighting the few figures near it.
+     The effect's own light falls on them and on the ground (`MAGIC_VFX.md`).
+   - **Slow motion just after the burst, with one face close** (TT 1:39.233).
+     - The scene's clock is slowed (`slowMo`, `timeRamp`, section 17).
+     - The lens is low, rolled 20-35 degrees (a Dutch tilt), and creeps in.
+     - The face is close enough for its feeling to read, and what he held is leaving his hands.
+     - The others behind him are small and soft, and all do the same thing the blast gives them reason to do (they
+       are in the air).
+     - It goes back to speed with a smeared push-in (`whipIn`, section 13).
+   - **Let the blast clear the frame** (TT 1:58.600).
+     - The few figures near it are thrown out of the shot, and the lens holds on what is left: the scar, the specks,
+       the smoke.
+     - The empty ground is the result.
+   - **Show the landing at full speed:** one man down on the ground, and what he held landing beside him
+     (TT 1:41.500).
+4. **The whole field only by the exception above:** a short wide of everyone doing one thing, with the camera turning,
+   before or after the attack and never while it lands.
+5. **Make the few, not the many.** The figures outside the five are kept out of the lens for the shot:
+   - hidden for the shot;
+   - moved behind the depth of field;
+   - thrown out of the frame by the blast.
+
+   They are not posed one by one, and a crowd's copies are never what the viewer reads.
+
+The tools are:
+- `frameFor` with `also` naming only the figures in focus (section 11);
+- depth of field and `twoSharp` (sections 15 and 18);
+- `slowMo` and `timeRamp` (section 17);
+- the Dutch tilt by degrees (section 2);
+- `whipIn` and the smear (section 13);
+- `travelCam` and `arrowCam` for what flies (section 14);
+- the bolt and the blast of `src/cinema/cineMagicFx.js` and the fireball of `src/cinema/cineFireball.js`
+  (`film/guides/MAGIC_VFX.md`).
+
+**In the camera-shots test** (2026-11-30: one builder and no critic, because the user reviews the Theater bundle
+itself): the magic-vfx test's lightning attack and its fireball attack, each staged again this way. It is **the
+attack act, 42.30-52.30 s of `skilltest-camera-shots`** (`src/cinema/skillTests/cameraShotsAttack.js`, after the fight
+act; `tests/cameraShotsAttack.test.js`; captions G and H). Twelve people are in it (Chu's witch and a fire-thrower,
+five archers and five shield men of the alliance: the magic-vfx test's own designs), and no shot has more than five
+in focus on any frame, counted in the bundle itself (`outputs/skill-tests/camera-shots/round-04/checks/focus-fix.txt`).
+No shot of it is a view of a host: the exception above is not used, before the attacks or after them.
+
+| Theater | Shot | What the lens does | In focus |
+| --- | --- | --- | --- |
+| 42.30-43.77 | G: the witch's staff | from her knee, in and under as she turns twice in 24 frames; the raised crystal and its burst inside the picture | 1: the witch |
+| 43.77-46.17 | G: lightning among the archers | low among them, looking up over their heads; **the bolt's first stroke at a quarter speed with the lens still up** (8 frames of the channel against the sky); **down with it in 5 frames** (smeared); the second stroke a flash of 2-3 frames at full speed; the two nearest thrown, two knocked down, the fifth ducks out of the bottom of the frame; the lens rises over **the scorched ground** and holds: smoke, clods, a bow that has left a hand | at most 5: the archers (pain on the man it lands beside, fear and surprise on the others, each on his own frame); the nearest is soft at the frame's edge |
+| 46.17-46.97 | H: fire thrown | from his knee on his throwing side; the release on its 20th frame, the cut 4 after | 1: the thrower |
+| 46.97-47.97 | H: with the fireball | **beside the fire at its speed and height** (`arrowCam` on `cineMagicFx.fireFlight`); the shield men it comes down among grow from small and soft to big in its last 8 frames; **the burst white for 3 frames** | 0 for most of it; up to 4 for the last frames |
+| 47.97-50.03 | H: one face, in slow motion | **56 frames at 1/16 to 1/10** on the one man the blast throws TOWARD the lens: low, tilted 28 degrees, looking under his head by a drop that shrinks as he nears (his head keeps its height in the picture), his face to it (shock from the first frame, fear slowly), his sword and his board leaving his hands, the fire under and behind him, the four others small and soft behind; **6 frames back to speed as the lens rushes in on his face**, smeared (`whipSmear`) | 1: the leader |
+| 50.03-52.30 | H: the landing | from the ground beside where he comes down, at full speed: he lands on his front and slides, his board lands in the foreground and his sword behind him, the fire's column stands behind; he pushes up, his face (pain, then dazed) round to the lens | 1: the leader |
+
+What the act added for any film that stages an attack this way:
+- **`readable(cam, figures)`** (`cameraShotsAttack.js`): who a viewer can read on a frame: his head inside the visible
+  picture, 40 pixels wide or more (of a 1080-line frame), and blurred by less than 12% of its own width by the shot's
+  lens. The film counts with it (`window.pilot.checkFocus()`), and the unit test holds every frame of the act to five.
+- **A lens of its own on every shot** (`fstopFor(fov, focus, off, px)` there, with `blurAt`): the f-number that
+  blurs what is `off` metres behind the plane of focus by `px` pixels. A wide lens close to a face has a deep field:
+  the others 3 m behind go soft only below f/0.3, which a renderer's lens can do.
+- **The scene on its own clock** (`timeRamp`): the bodies, what flies and the effects are posed at `clock(t)`; the
+  lens, the faces and the cuts keep film time. A face in slow motion changes slowly (`tempo: 3.5` on its beat).
+- **Three opt-in options of the effects kit for a lens within a few metres of an effect** (`cineMagicFx.js`; an effect
+  that asks for none is drawn exactly as before): `fx.fire({ ball })`, the fire in flight drawn at its own size (0.5:
+  beside it at 3 m it is a ball with a trail, not a glare); `fx.fire({ cast })` and `fx.bolt({ cast })`, the share of
+  its light it casts (45 candela 1.5 m from a face is a white-out); `fx.bolt({ flash })`, how strong its flash's glow
+  is drawn (at 1, from 4 m, sixteen frames of the slow motion were a white screen and no bolt was seen). And the
+  kit's own `show` below 1 for a blast filmed from 3 m: at its full size its billow reaches 2-3 m from its middle,
+  and a man 1.5 m from it is inside it.
+- **A man thrown forward** (`blown()` there): `cineSwordFight.knockdown` throws a man backwards, face to the blast;
+  the man whose face the slow motion is on must come AT the lens, so the blast goes off behind him.
+
+**Known limits of the act** (2026-11-30; `outputs/skill-tests/camera-shots/round-04/DELIVERY.md` has the list):
+- The twelve are all there are: no host stands behind them, so "among many" is two groups of five. A view of the
+  hosts before the bolt or the fire would have to be the exception's shot (everyone doing one thing, nobody readable,
+  the camera turning on every frame, about 2.7 s, a cut in to a few men after it, never while the attack lands): it
+  is not built.
+- The men behind the leader in the slow motion are thrown by `knockdown` and wear the director's faces: they are
+  soft, and they would not bear being sharp. The reference's are in the air as high as its hero; ours fly 0.4-0.7 m.
+- The bolt in its slow motion is one frozen channel for 8 frames (the kit draws a stroke as one shape), in a pink
+  haze of its own glow; the kit's fire is soft discs and its column a stack of balls, seen from 3-5 m.
+- The leader is green for the slow motion's first second: the yellow of the fire under him over his blue. Lowering
+  the kit's light on him (`cast` 0.3 to 0.18) did not change it, so it is the billow's own glow spread over him in
+  the picture (probably the renderer's bloom) and not the lamp. Not solved.
+- `check-film-camera` knows none of this section's rules, and reports four things in the act that are the staging:
+  the slow motion's tilt of 28 degrees (its own range is 10-25; this section asks for 20-35), a `whip` on each of the
+  two shots that smear a move of their own in the middle or at the end of the shot (it takes a shot with a smear for a
+  whip-in at its cut), and the lens's shake on the bolt as `jitter` (the bolt is not in `pilot.impacts()`, which the
+  grip and sword checks read as sword blows). Its fifth finding was a fault and is fixed: the slow motion's face out
+  of the top of the picture for 11 frames.
+- The other acts of the test are older than the rule and were not changed: by a count that does not know softness,
+  four of their shots (the line and the company at 2.6-7.7 s, the front rank and the run at the lens at 13.9-16.2 s)
+  have six to eight heads big enough to read (`outputs/skill-tests/camera-shots/round-04/checks/focus-all.txt`).

@@ -275,7 +275,26 @@ export async function createDirector({ story, stage, cast, audioDir, voiceScript
       const point = focus?.isObject3D ? (focus.face ? headPos(focus) : focus.getWorldPosition(new T.Vector3())) : focus?.isVector3 ? focus : null;
       return { fstop: lens.fstop, focus: typeof focus === 'number' ? focus : (point ?? c.look).distanceTo(camera.position) };
     }
+    // ?draw=off (a film check run with --nodraw: film/README.md, "Running the checks fast"): a frame is posed and its
+    // lens placed as always, but not drawn. A check that reads no picture (motion, solids, bodies, story, grips) finds
+    // the same 6-15 times faster: the 3840x2160 draw with soft shadows is 254 of a frame's 264 ms
+    // (outputs/test-logs/check-speed-ep1/REPORT.md). What reads the picture still gets it: a gl.readPixels of the screen
+    // (the faces check's contrast sampler) draws the posed frame first, once; a read from a render target (crowdcam's
+    // depth picture) is left alone; capture() and poster() always draw. Off unless the query asks for it.
+    const NO_DRAW = params.get('draw') === 'off' ? { pending: null, forced: false } : null;
+    const drawnFrame = t => { if (!NO_DRAW) return renderFrame(t); NO_DRAW.forced = true; try { return renderFrame(t); } finally { NO_DRAW.forced = false; } };
+    if (NO_DRAW) {
+      const gl = renderer.getContext(), read = gl.readPixels.bind(gl);
+      gl.readPixels = (...a) => {
+        const p = NO_DRAW.pending;
+        if (p && !NO_DRAW.forced && !renderer.getRenderTarget()) { NO_DRAW.forced = true; try { stageFrame(p.t, p.shot); } finally { NO_DRAW.forced = false; } }
+        return read(...a);
+      };
+      console.log('[draw=off] frames are posed, not drawn; a pixel read of the screen draws its frame first');
+    }
     function stageFrame(t, shot) {
+      if (NO_DRAW && !NO_DRAW.forced) { poseFrame(t, shot); scene.updateMatrixWorld(); camera.updateMatrixWorld(); NO_DRAW.pending = { t, shot }; return; }
+      if (NO_DRAW) NO_DRAW.pending = null;
       if (!cine) { poseFrame(t, shot); renderer.render(scene, camera); return; }
       cine.render(dt => { const ts = shutterTime(t, dt, shot); return lensFor(shot, poseFrame(ts, shot), ts); }, { seed: Math.round(t * story.fps) }); // no sample outside the shot: no ghost of the last staging on a cut
     }
@@ -423,7 +442,8 @@ export async function createDirector({ story, stage, cast, audioDir, voiceScript
           const y0 = 330 - (rows.length - 1) * 21; rows.forEach((r, i) => text(r, 640, y0 + i * 42, 'italic 600 34px Georgia', '#fff6e4', 'center', 14)); text(story.moral.zh, 640, y0 + (rows.length - 1) * 42 + 48, '500 22px "Microsoft YaHei", serif', '#efd9ad'); } else { text(story.moral.zh, 640, 330, '600 46px "Microsoft YaHei", serif', '#fff6e4', 'center', 14); text(story.moral.en, 640, 378, 'italic 20px Georgia', '#efd9ad'); }
         ink.globalAlpha = ease((t - endCard - 2.2) / 1.2); spaced(story.englishTitle, 640, 450, '16px Georgia', '#d8ccb2', 6); ink.globalAlpha = 1;
       }
-      const fade = Math.max(1 - ease(open / .8), ease((t - story.duration + 1.2) / 1.2)); if (fade > 0) { ink.fillStyle = `rgba(4,6,5,${fade})`; ink.fillRect(0, 0, 1280, 720); }
+      const fadeInDur = story.fadeIn ?? .8, fadeOutDur = story.fadeOut ?? 1.2;
+      const fade = Math.max(fadeInDur > 0 ? 1 - ease(open / fadeInDur) : 0, fadeOutDur > 0 ? ease((t - story.duration + fadeOutDur) / fadeOutDur) : 0); if (fade > 0) { ink.fillStyle = `rgba(4,6,5,${fade})`; ink.fillRect(0, 0, 1280, 720); }
       const seek = document.querySelector('#seek'); if (seek) seek.value = t;
       const time = document.querySelector('#time'); if (time) time.textContent = `${format(t)} / ${format(story.duration)}`;
       const label = document.querySelector('#shot'); if (label) label.textContent = shot.name;
@@ -443,7 +463,7 @@ export async function createDirector({ story, stage, cast, audioDir, voiceScript
     seekBar.oninput = e => { stop(); position = Number(e.target.value); renderFrame(position); };
     window.pilot = {
       ready: true, story, renderFrame, buildAudio, mixSoundtrack: soundtrack, shots: () => shots.map(s => ({ at: s.at, end: s.end, name: s.name, scene: s.scene })), async wavBase64() { return wavBase64(await buildAudio()); },
-      capture(t) { renderFrame(t); return canvas.toDataURL('image/jpeg', .97).split(',')[1]; }, poster(t) { renderFrame(t); return canvas.toDataURL('image/png').split(',')[1]; },
+      capture(t) { drawnFrame(t); return canvas.toDataURL('image/jpeg', .97).split(',')[1]; }, poster(t) { drawnFrame(t); return canvas.toDataURL('image/png').split(',')[1]; },
       checkMotion: (o = {}) => checkMotion(o),
       checkSubtitles: () => checkSubtitles(),
       checkBodies: (o = {}) => checkBodies(o),

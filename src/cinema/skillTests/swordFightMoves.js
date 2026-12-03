@@ -29,7 +29,7 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k)
 const ease = k => { k = clamp(k); return k * k * (3 - 2 * k); }, smooth = (a, b, x) => ease((x - a) / (b - a));
 const EAST = -PI / 2, WEST = PI / 2;
 
-export function createMoves({ balin, raider }, { GY = 3, pose }) {
+export function createMoves({ balin, raider }, { GY = 3, pose, act5Step = false }) {   // (act5Step, opt-in, the army-rush-battle test (round 10, Gemini B1): the raider's step into his head cut of act V taken from the circle's middle (frame 34), not in the 3 frames after its last point (52 to 55), where his feet stayed planted and his hips dropped 50 cm for a frame; this test's own film leaves it off and draws what it drew)
   // Balin's two kits: with the board on his arm (Acts III and IV) and without it (II and V: the free arm goes the other way with a swing)
   const KA = S.swordKit(balin, { hand: 'R', shield: true }), KA2 = S.swordKit(balin, { hand: 'R' }), KB = S.swordKit(raider, { hand: 'L' });
   const add = A.addPose, HA = balin.height * (balin.baseScale ?? 1), HB = raider.height * (raider.baseScale ?? 1);
@@ -302,7 +302,7 @@ export function createMoves({ balin, raider }, { GY = 3, pose }) {
     const B_H = stH.attacker;
     const [mA5f, mB5] = facingMarks(
       [...arc5.map(p => p.a), mk(FH - 6, A_DUCK), mk(FCUT - 3, A_DUCK), mk(FCUT, A_CUT, { ease: 'in' }), mk(220, A_CUT)],
-      [...arc5.map(p => p.b), mk(FH - 9, { x: B_H.x + .5, z: B_H.z }), ...inAt(FH, B_H), mk(FCUT - 2, B5, { ease: 'smooth' }), { f: 200, ...B5 }], T5);
+      [...arc5.filter(p => !act5Step || p.b.f < 52).map(p => p.b), mk(FH - 9, { x: B_H.x + .5, z: B_H.z }), ...inAt(FH, B_H), mk(FCUT - 2, B5, { ease: 'smooth' }), { f: 200, ...B5 }], T5);
     const carried = add(KA2.guard, { lean: .2, hips: [0, .05, .05] }); // (carried on past him, the sword coming back to his guard: straight down to a low guard its point went through the ground)
     const heldLow = add(duck.pose, { hips: [0, 0, .02], twist: -.08 }); // (the duck IS the wind-up: HS 1:09.167-.333, held 5 frames)
     const sA = script(balin, T5, AT.end, 9).key(0, liveA).key(FH + duck.start, KA2.guard, 'smooth').keys(duck.keys.slice(1), FH).key(FCUT - 4, heldLow, 'smooth', 'held low')

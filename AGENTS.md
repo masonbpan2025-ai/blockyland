@@ -343,6 +343,27 @@ file.
   exchanges in a two-shot with both figures sharp (`twoSharp`); a whip between two fights of 6 frames (`fightWhip`)
   whose shot carries `smear: whipSmear(cam)`, never a bare `smearOf(cam)` when the shot also has a blow in it. A blade
   laid across a board or a body lies across the line of the fight: film it from the side the blade points to.
+- **Before filming a large group or an attack among many** (an army drawn up, two hosts rushing, cavalry chasing a rout,
+  a column on the march, a blast, a bolt, a volley), read sections 20b and 21 of `film/guides/CAMERA_SHOTS.md`.
+  - **At most five figures in focus on every frame, and those few sharp; everyone else soft, small or out of the frame**
+    (the user, 2026-11-30).
+  - **Use all five** (the user, 2026-12-01): a close shot of a battle has up to five acting figures in focus across the
+    frame, like the body-acting test's line-up (BODY_ACTING S1), never a few men alone on an empty field; nobody swings
+    at air; arrows from range come down from the sky. Each scene is held to the level of the skill test it uses
+    (`film/scripts/parity-sheets.mjs` puts them side by side).
+  - **Five is a ceiling, not a target** (the user, 2026-12-01): show as many in focus as the moment has, up to five; one
+    figure alone only when the story isolates him, never right after a shot of his group. Every figure in focus wears
+    the acting face (`film/guides/FACIAL_ACTING.md`), never the kit's simplified painted face, unless it is designed
+    without a face (a mask, a visor, a covering helm: the user, 2026-12-01); a board against a
+    falling volley is held level or up.
+  - **The only exception is the big view of a group all doing one thing.** No detail on the people, the camera moving on
+    every frame ("to avoid the feeling that some people are idle/oblivious to the surroundings"), about 2.7 s, then a
+    switch to five or fewer. Never while an attack lands.
+  - **The cases, each a big view, a switch and a few:** `src/cinema/cineCrowdShots.js` and the crowd-shots test
+    (`film/guides/tests/CAMERA_SHOTS/skilltest-crowd-shots-theater`; scenes S1-S12 in
+    `outputs/references/skill-tests/CROWD_SHOTS/NOTES.md`).
+  - **An attack among many is shown by the camera:** follow what flies, a white burst, slow motion on one face, the
+    landing. The model is the camera-shots test's scenes S19-S23.
 - **`node film/scripts/check-film-camera.mjs <page>` must say `clean`** for every battle before a render.
 - **`node film/scripts/check-film-crowdcam.mjs <page>` must say `clean`** for the whole film before a render: no
   camera inside an army, a rider or an actor, and no frame blocked by something within 2.2 m.

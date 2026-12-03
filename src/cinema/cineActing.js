@@ -423,17 +423,17 @@ function installAnkles(fig) {
  * goes, the one a speaker speaks to), and holds its nod within `down`..`up` and its roll within `roll` (radians, in the
  * world, not on the neck: 12 degrees down, 15 up, 4 of roll by default, so that a nod seen from three quarters reads as
  * a nod, under 9 degrees of tilt in the picture; FACIAL_ACTING.md: "keep it under 20 degrees or the brows hide the eyes"). A head whose trunk is far over (`trunk`: a bow, a fall, a body lying or in the air) is left
- * alone, as is a head far off upright. Returns { pitch, roll, moved } (the head's world pitch and roll before, and the
+ * alone, as is a head far off upright (its up under `over` of the world up: 0.3, 73 degrees; a scene that keeps a crouching or rising head up passes more). Returns { pitch, roll, moved } (the head's world pitch and roll before, and the
  * angle it was turned, radians), or null when it was left alone.
  */
 const _uq = new T.Quaternion(), _uP = new T.Quaternion(), _ue = new T.Euler(0, 0, 0, 'YXZ'), _uv = new T.Vector3();
-export function uprightHead(fig, { down = .21, up = .26, roll = .07, trunk = .75 } = {}) {
+export function uprightHead(fig, { down = .21, up = .26, roll = .07, trunk = .75, over = .3 } = {}) {
   const h = fig?.head, par = h?.parent; if (!h || !par) return null;
   par.updateWorldMatrix(true, false);
   par.getWorldQuaternion(_uP);
   if (_uv.set(0, 1, 0).applyQuaternion(_uP).y < Math.cos(trunk)) return null; // (the trunk far over: a bow, a fall, lying)
   _uq.copy(_uP).multiply(h.quaternion);
-  if (_uv.set(0, 1, 0).applyQuaternion(_uq).y < .3) return null; // (the head far over)
+  if (_uv.set(0, 1, 0).applyQuaternion(_uq).y < over) return null; // (the head far over)
   _ue.setFromQuaternion(_uq, 'YXZ'); // y: the heading, x: the nod (+ looks up), z: the roll about the line of sight
   const pitch = _ue.x, r0 = _ue.z, p1 = Math.max(-down, Math.min(up, pitch)), r1 = Math.max(-roll, Math.min(roll, r0));
   if (Math.abs(p1 - pitch) < 1e-4 && Math.abs(r1 - r0) < 1e-4) return { pitch, roll: r0, moved: 0 };
@@ -443,6 +443,36 @@ export function uprightHead(fig, { down = .21, up = .26, roll = .07, trunk = .75
   h.quaternion.copy(_uP.invert()).multiply(_uq);
   h.updateMatrixWorld(true);
   return { pitch, roll: r0, moved: before.angleTo(_uq) };
+}
+/**
+ * A head upright in the PICTURE (after uprightHead): what a viewer reads as a tilted head is the face's up seen through
+ * the lens, and a nod that is small in the world (12-15 degrees) still leans the face 10-15 degrees in a three-quarter
+ * view. For a face turned to the lens (more than `facing` of it toward the camera), the head is turned about the line
+ * from the lens to it until its up leans at most `picture` radians in the picture (7 degrees by default): the nod and
+ * the heading stay as the viewer reads them, the lean in the frame goes. `camera`: the lens the frame is drawn through
+ * (its matrixWorld). Returns the angle taken out (radians), 0 when nothing was done.
+ */
+const _pq = new T.Quaternion(), _pr = new T.Quaternion(), _pv = new T.Vector3(), _pc = new T.Vector3(), _pu = new T.Vector3(), _pR = new T.Vector3(), _pU = new T.Vector3(), _pf = new T.Vector3();
+export function uprightInPicture(fig, camera, { picture = .12, facing = .2 } = {}) {
+  const h = fig?.head, par = h?.parent; if (!h || !par || !camera) return 0;
+  camera.updateMatrixWorld?.();
+  h.updateWorldMatrix(true, false);
+  h.getWorldQuaternion(_pq); h.getWorldPosition(_pv); _pc.setFromMatrixPosition(camera.matrixWorld);
+  const toCam = _pc.clone().sub(_pv).normalize();
+  if (_pf.set(0, 0, -1).applyQuaternion(_pq).dot(toCam) < facing) return 0; // (a face not turned to the lens: a nod in profile reads as a nod)
+  _pR.setFromMatrixColumn(camera.matrixWorld, 0); _pU.setFromMatrixColumn(camera.matrixWorld, 1);
+  _pu.set(0, 1, 0).applyQuaternion(_pq);
+  const ang = Math.atan2(_pu.dot(_pR), _pu.dot(_pU));
+  if (Math.abs(ang) <= picture) return 0;
+  const excess = ang - Math.sign(ang) * picture;
+  // turned about the ray from the head to the lens: a positive turn about it (counter-clockwise as the lens sees it) leans
+  // the up toward the picture's left, so the excess is taken back
+  _pr.setFromAxisAngle(toCam, excess);
+  _pq.premultiply(_pr);
+  par.getWorldQuaternion(_pr);
+  h.quaternion.copy(_pr.invert()).multiply(_pq);
+  h.updateMatrixWorld(true);
+  return Math.abs(excess);
 }
 /** A stance pose rewritten in leg angles (for mixing with an airborne pose): the stance keys become rig keys. */
 function legsOf(fig, pose) {

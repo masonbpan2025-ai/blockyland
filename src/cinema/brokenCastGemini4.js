@@ -478,17 +478,24 @@ function hood(H, c, edge, hh = .625) {
  * can act": a brim stops 1.5 px from the top of the face, the brows on bare skin; SWORD_FIGHT.md section 6: a helmet's
  * sides cut back so the wearer is not a blank box from the side): the bowl shortened to end above the brows, the band
  * on it, the cheek guards behind the eyes. Episode 1 of The Age of Broken Blocks wears it (build-critic round 01, 13-11).
+ * (build-critic round 02, A2-04 and G01-05/Gcast-05: from 45 degrees the open galea's cheek guards, plates 20 cm deep in
+ * the middle of the head's sides, read as a grey checked square over the cheek of the archer, Bram and every guard, and
+ * from the side they were his face; its neck guard hung 15 cm under the bowl, floating at the nape) open: the cheek
+ * guards hinged back to the rear of the sides, behind the ear's line (CHARACTER_SURFACE.md: pieces 6-12% of the part's
+ * width proud, plain steel, no noise; FACIAL_ACTING.md: nothing between a three-quarter lens and the face): the front
+ * 60% of each side is the face's and clear; the neck guard hangs from the bowl's back rim and flares back.
  */
 export const HELMET_STYLE = { open: false };
 function galeaHelmet(H, crest = '#a81e1e', metal = '#a4a8ae', hh = .625) {
   const open = HELMET_STYLE.open;
   part(H, open ? [.56, .17, .56] : [.56, .23, .56], [0, open ? hh - .005 : hh - .04, 0], { all: plates(metal, [0, 1], 2), top: pixels(metal, 6, 6, .12, 2) }, { metalness: .7, roughness: .35 });
   for (const x of [-1, 1]) {
-    if (open) part(H, [.05, .3, .2], [x * .28, hh * .48, .02], { all: pixels(metal, 2, 4, .14, 3) }, { metalness: .7, roughness: .35 });
+    if (open) part(H, [.045, .26, .16], [x * .2775, hh * .66, .14], { all: shade(metal, .9) }, { metalness: .6, roughness: .4 });
     else part(H, [.05, .36, .2], [x * .28, hh * .5, -.12], { all: pixels(metal, 2, 4, .14, 3) }, { metalness: .7, roughness: .35 });
   }
   part(H, [.62, .055, .11], [0, open ? hh * .9 : hh * .83, -.29], '#d4aa38', { metalness: .8, roughness: .3 });
-  part(H, [.58, .14, .12], [0, hh * .5, .3], shade(metal, .75), { metalness: .7 }, [-.35, 0, 0]);
+  if (open) part(H, [.56, .2, .05], [0, hh * .73, .27], shade(metal, .8), { metalness: .6, roughness: .4 }, [-.22, 0, 0]);
+  else part(H, [.58, .14, .12], [0, hh * .5, .3], shade(metal, .75), { metalness: .7 }, [-.35, 0, 0]);
   if (crest) {
     part(H, [.07, .08, .38], [0, hh + .1, 0], '#d4aa38', { metalness: .8 });
     for (let i = 0; i < 7; i++) {

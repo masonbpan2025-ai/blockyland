@@ -191,7 +191,7 @@ export function buildReedfordField(stage, { trees = true, decor = true } = {}) {
   if (trees) {
     for (let x = W.x0 + 3; x < W.x1 - 3; x += 7) for (let z = W.z0 + 3; z < W.z1 - 3; z += 7) {
       const jx = x + Math.floor(r(x, z, 70) * 5) - 2, jz = z + Math.floor(r(x, z, 71) * 5) - 2, land = reedfordLand(jx + .5, jz + .5);
-      if (land === 'swamp' && r(jx, jz, 72) < .7) mangrove(jx, jz, 9 + Math.floor(r(jx, jz, 73) * 7));
+      if (land === 'swamp' && r(jx, jz, 72) < .7) { if (jx >= W.x0 + 14) mangrove(jx, jz, 9 + Math.floor(r(jx, jz, 73) * 7)); }   // (round 14, Gemini M5: at the west edge the mangroves' crowns were not drawn and their trunks stood as bare poles on the horizon of 'split': none within 14 m of it)
       else if (land === 'cliff') { const top = G0 + reedfordRelief(jx + .5, jz + .5); const flat = [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => reedfordRelief(jx + a + .5, jz + b + .5) === top - G0); if (flat && r(jx, jz, 74) < .45) oak(jx, jz, top, 5 + Math.floor(r(jx, jz, 75) * 4), r(jx, jz, 76) < .3 ? B.DARK_OAK_LOG : B.OAK_LOG, r(jx, jz, 76) < .3 ? B.DARK_OAK_LEAVES : B.OAK_LEAVES); }
       else if (land === 'plain' && (jz < -36 || jz > 38) && (jx < -2 || Math.abs(jz) > 44) && r(jx, jz, 77) < .35) oak(jx, jz, G0, 6 + Math.floor(r(jx, jz, 78) * 3));
       else if (land === 'rise' && jx > 89 && r(jx, jz, 79) < .5) oak(jx, jz, G0 + REEDFORD.rise.height, 6);

@@ -13,6 +13,7 @@
 // outputs/skill-tests/character-surface/round-01/REFERENCE.md): 8 flat pixels across a head, neighbours 10-25% apart,
 // a piece 6-12.5% of its part's width off the body, an edge line about 1% of the head wide, lit steel blue-grey,
 // nothing on a figure under 0.04. The pure parts (tones, mosaics, the bevelled box, the audit) need no DOM.
+import './cineCanvas.js'; // first: the film's 2D canvases are CPU-backed, so a read does not wait on the GPU
 import * as T from 'three';
 import { texelStats, toneStats, highlightStats, glowStats, judgeSurface, offShare, SURFACE_LIMITS } from './cineFigureSurfaceMetrics.js';
 
@@ -22,6 +23,14 @@ export const SURFACE_PIXEL = 1 / 16;
 export const cellsFor = (metres, pixel = SURFACE_PIXEL) => Math.max(1, Math.round(metres / pixel));
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+/**
+ * A draft of a film (build-theater.mjs --draft, or ?draft on a film page): a coarse preview that loads fast. The figures
+ * keep the cast kit's own paint (surfaceFigure and an army's floor do nothing); motion, lenses, faces and effects are
+ * the film's. Never a picture for review of the look.
+ */
+export function filmDraft() {
+  try { return Boolean(globalThis.__THEATER_CONFIG__?.draft) || /[?&]draft(=|&|$)/.test(globalThis.location?.search ?? ''); } catch { return false; }
+}
 export const rgbOf = c => { const n = parseInt(c.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
 export const hexOf = c => '#' + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
 /** Brightness of a colour as it is seen (Rec.709 luma of the display values), 0..1. */
@@ -715,6 +724,8 @@ export function surfaceFigure(fig, { skin = null, floor = true, regrid = true, s
   // the acting face's skin plane (cineFaceAct.js replacePaintedFace): the face's designed skin on the head's own grid, once
   const plane = skinPlaneOf(fig), [phw, phh] = headOf(fig), DOM = typeof document !== 'undefined';
   if (plane) { fig.userData.skinPlane = plane; face = 'acting'; }
+  // a draft (filmDraft): the cast kit's own paint, none of the repainting that is most of a film's load
+  if (filmDraft()) { fig.userData.surfaced = { faces, materials, face, draft: true }; return fig.userData.surfaced; }
   if (regrid && plane && !plane.userData.surface && DOM && retonePlane(plane, cellsFor(phw, pixel), cellsFor(phh, pixel), { ...(skin ? { base: skin } : {}), seed: 7 })) faces++;
   // the cast kit's painted face: cleaned now and after every redraw
   const kitFace = !plane && regrid && DOM ? kitFaceOf(fig) : null;
@@ -781,8 +792,9 @@ export function createSurfacedArmy(scene, createModelArmy, opts, { floor = true 
   const makers = opts.figures?.length ? opts.figures : [opts.figure], k = makers.length, { figures: _f, ...rest } = opts;
   // every template is audited as it is made (the audit stands for all its copies), and one that was not surfaced is
   // remembered: the check then says so instead of judging a soldier the rank is not made of
-  const templates = [];
-  const armies = makers.map(figure => createModelArmy(scene, { ...rest, n: Math.ceil(opts.n / k), figure: () => { const f = figure(), a = auditFigure(f); templates.push({ name: f.name || 'soldier', copies: Math.ceil(opts.n / k), surfaced: !!f.userData.surfaced, audit: a, problems: [...(f.userData.surfaced ? [] : [{ kind: 'army', problem: 'the template of this army was not surfaced (surfaceFigure(f, { floor: false }) before it is handed over)' }]), ...judgeAudit(a)] }); return f; } }));
+  const templates = [], draft = filmDraft();
+  if (draft) floor = false;
+  const armies = makers.map(figure => createModelArmy(scene, { ...rest, n: Math.ceil(opts.n / k), figure: () => { const f = figure(), a = draft ? { pieces: [], paints: [], glows: [], darkest: 1, steelBlueOverRed: null, polished: null, surfaced: true, draft: true } : auditFigure(f); templates.push({ name: f.name || 'soldier', copies: Math.ceil(opts.n / k), surfaced: !!f.userData.surfaced, audit: a, problems: [...(f.userData.surfaced ? [] : [{ kind: 'army', problem: 'the template of this army was not surfaced (surfaceFigure(f, { floor: false }) before it is handed over)' }]), ...judgeAudit(a)] }); return f; } }));
   const meshes = scene.children.filter(o => !before.has(o) && o.isInstancedMesh);
   if (floor) floorMaterials(meshes);
   for (const m of meshes) { // the crowd's merged materials are new ones: its metal is given the sky again

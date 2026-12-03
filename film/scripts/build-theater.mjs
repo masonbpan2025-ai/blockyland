@@ -55,7 +55,7 @@ function dirSize(dir) {
 const args = parseArgs(process.argv.slice(2));
 const pageFile = args._[0];
 if (!pageFile || !args.out) {
-  console.error('Usage: node film/scripts/build-theater.mjs <page.html> --out=<dir> [--in-place] [--watch] [--from=0] [--to=180] [--audio=<file>] [--audioDir=<public sub-path>] [--quality=cinema]');
+  console.error('Usage: node film/scripts/build-theater.mjs <page.html> --out=<dir> [--in-place] [--watch] [--from=0] [--to=180] [--audio=<file>] [--audioDir=<public sub-path>] [--quality=cinema] [--no-minify] [--draft]');
   process.exit(1);
 }
 
@@ -84,6 +84,8 @@ const viteConfig = {
     emptyOutDir: false,
     target: 'esnext',
     rollupOptions: { input: path.resolve(root, pageFile) },
+    // --no-minify keeps function names, so a CPU profile of the bundle's load reads (outputs/cinema-lab/theater-load/)
+    ...(args['no-minify'] ? { minify: false } : {}),
     // only the files the film imports are watched, so other work in the repository does not trigger a rebuild
     ...(watch ? { watch: { buildDelay: 600 } } : {}),
   },
@@ -109,6 +111,8 @@ const theaterConfig = {
   audio: './soundtrack.mp3',
   audioOffset: from,
   quality,
+  // --draft: a coarse preview that loads fast; the figures keep the cast kit's own paint (cineFigureSurface.js filmDraft)
+  ...(args.draft ? { draft: true } : {}),
   ...(args.sound ? { sound: args.sound } : {}),
   subs: args.subs || 'bi',
   ...(args.camera ? { camera: args.camera } : {}),

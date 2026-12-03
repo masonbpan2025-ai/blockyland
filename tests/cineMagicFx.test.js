@@ -83,6 +83,24 @@ describe('the glowing shot, the staff, the bolt', () => {
   });
 });
 
+describe('the path of a thrown fire (fireFlight): what the kit draws it on, and what a lens that travels with it reads', () => {
+  // thrown from (-20, 2, 0) to land at the origin at t = 10 after 0.9 s, on the default lob of 3 m, size 1: it lands 0.6 of its size above the ground.
+  // Half way (t = 9.55): x = -10; y = (2 + 0.6) / 2 + 4 x 3 x 0.5 x 0.5 = 1.3 + 3 = 4.3
+  const spec = { t: 10, at: [0, 0, 0], from: [-20, 2, 0], flight: .9, arc: 3, size: 1 };
+  it('leaves the hand at t - flight, is highest half way, lands at t', () => {
+    assert.deepEqual(M.fireFlight(spec, 9.1).map(x => +x.toFixed(6)), [-20, 2, 0]);
+    const mid = M.fireFlight(spec, 9.55); near(mid[0], -10, 1e-9); near(mid[1], 4.3, 1e-9); near(mid[2], 0, 1e-9);
+    assert.deepEqual(M.fireFlight(spec, 10).map(x => +x.toFixed(6)), [0, .6, 0]);
+    assert.deepEqual(M.fireFlight(spec, 8).map(x => +x.toFixed(6)), [-20, 2, 0], 'before it is thrown it is in the hand');
+    assert.deepEqual(M.fireFlight(spec, 11).map(x => +x.toFixed(6)), [0, .6, 0], 'after it lands it is where it landed');
+  });
+  it('a fire drawn bigger (show) lands that much higher, and the defaults of the kit are used for what a spec leaves out', () => {
+    near(M.fireFlight({ ...spec, show: 1.5 }, 10)[1], .9, 1e-9);
+    const fx = M.createMagicFx(new T.Scene(), { ground: () => 0 }), e = fx.fire({ t: 10, at: [0, 0, 0], from: [-20, 2, 0] });   // flight 0.9, arc 3, size 1
+    near(M.fireFlight(e, 9.55)[1], 4.3, 1e-9);
+  });
+});
+
 describe('the kit draws everything in a handful of meshes and lights it from a fixed pool', () => {
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(40, 16 / 9, .1, 500); cam.position.set(10, 3, 10); cam.lookAt(0, 2, 0); cam.updateMatrixWorld();
   const fx = M.createMagicFx(scene, { ground: () => 0 });
@@ -98,6 +116,38 @@ describe('the kit draws everything in a handful of meshes and lights it from a f
     assert.equal(fx.lights.length, 4);
     near(Math.max(...fx.lights.map(l => l.intensity)), 45, 1e-6, 'frame 2: the full light of a blast of size 1 (45 cd)');
     fx.update(5, cam); assert.ok(fx.lights.every(l => l.intensity === 0), 'nothing lit before it is thrown');
+  });
+});
+
+describe('for a lens close to an effect: ball, cast and flash are opt-in, and an effect that asks for none is drawn as it was', () => {
+  const cam = new T.PerspectiveCamera(40, 16 / 9, .1, 500); cam.position.set(4, 2, 4); cam.lookAt(0, 1, 0); cam.updateMatrixWorld();
+  /** One effect alone, drawn at time t: its glow instances as [size, alpha] in the order drawn, and the strongest pooled light. */
+  const drawn = (make, t) => { const fx = M.createMagicFx(new T.Scene(), { ground: () => 0 }); make(fx); fx.update(t, cam);
+    const g = fx.layers.glow.geometry, n = g.instanceCount, size = g.attributes.iSize.array, col = g.attributes.iCol.array;
+    return { glow: Array.from({ length: n }, (_, i) => [size[i], col[i * 4 + 3]]), light: Math.max(...fx.lights.map(l => l.intensity)) }; };
+  it('a bolt: cast scales its light (45 cd on its first stroke: 22.5 at a half); flash scales its two flash discs and nothing else', () => {
+    const bolt = o => fx => fx.bolt({ t: 5, at: [0, 0, 0], ...o }), t = 5 + .5 * F;
+    const plain = drawn(bolt({}), t), one = drawn(bolt({ flash: 1, cast: 1 }), t), soft = drawn(bolt({ flash: .3, cast: .5 }), t);
+    assert.deepEqual(one, plain, 'flash: 1 and cast: 1 are what a bolt draws when it asks for nothing');
+    near(plain.light, 45, 1e-6); near(soft.light, 22.5, 1e-6);
+    assert.equal(soft.glow.length, plain.glow.length, 'the same instances are drawn');
+    const changed = plain.glow.map((p, i) => [p, soft.glow[i]]).filter(([p, q]) => p[0] !== q[0] || p[1] !== q[1]);
+    assert.equal(changed.length, 2, 'two instances differ: the flash\u2019s two discs');
+    for (const [p, q] of changed) { assert.equal(q[0], p[0], 'at the same size'); near(q[1], p[1] * .3, 1e-6, 'three tenths as strong'); }
+  });
+  it('a fire in flight: ball is its drawn size (half: its glow and its core half as wide); cast scales its light (12 cd in flight, 45 at the blast)', () => {
+    const fire = o => fx => fx.fire({ t: 10, at: [0, 0, 0], from: [-12, 2, 0], flight: .9, size: 1, ...o });
+    const plain = drawn(fire({}), 9.6), small = drawn(fire({ ball: .5, cast: .3 }), 9.6);
+    near(plain.light, 12, 1e-6); near(small.light, 3.6, 1e-6);
+    assert.equal(small.glow.length, plain.glow.length);
+    plain.glow.forEach((p, i) => { near(small.glow[i][0], p[0] * .5, 1e-6, 'half the size'); assert.equal(small.glow[i][1], p[1], 'as bright'); });
+    // it still flies the same path and goes off where it did: ball is how it is drawn, not where it is
+    const spec = { t: 10, at: [0, 0, 0], from: [-12, 2, 0], flight: .9, size: 1 };
+    assert.deepEqual(M.fireFlight({ ...spec, ball: .5 }, 9.6), M.fireFlight(spec, 9.6));
+    // the blast: as big as ever (ball is the flight's), its light at three tenths: 45 x 0.3 = 13.5 cd on frame 2
+    const blast = drawn(fire({}), 10 + 2 * F), blastSmall = drawn(fire({ ball: .5, cast: .3 }), 10 + 2 * F);
+    near(blast.light, 45, 1e-6); near(blastSmall.light, 13.5, 1e-6); assert.deepEqual(blastSmall.glow, blast.glow, 'the blast is drawn the same');
+    assert.deepEqual(drawn(fire({ show: 1.35 }), 9.6).glow.map(g => +(g[0] / 1.35).toFixed(6)), plain.glow.map(g => +g[0].toFixed(6)), 'without ball the flight is drawn at size x show, as before');
   });
 });
 

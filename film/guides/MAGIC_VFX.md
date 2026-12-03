@@ -20,6 +20,71 @@ the foot pours in behind it. The magic is this skill's; everything else is anoth
 | the light of a shot | `CINEMATIC_LOOK.md` | `cineLook.js`: `natural` with `sources` |
 | crowds | `ARMY_RUSH_BATTLE.md`, `CHARACTER_SURFACE.md` (the character guide was removed on 2026-11-27; its rules are in AGENTS.md) | `cineArmy.createModelArmy` (with `faceSets` and `expressions`), `cineFigureSurface.createSurfacedArmy` (a copy's `key`) |
 | the frame rate | `THEATER_MODE.md` | `cineCompact.compactCast`, `check-theater-draws` |
+| a bolt or a fireball that lands among many, filmed so that at most five people are read (a lens that goes with the fire, the burst white, slow motion on one face) | `CAMERA_SHOTS.md` section 21 | the attack act of the camera-shots test, 42.3-52.3 s (`skillTests/cameraShotsAttack.js`); `fireFlight`, and for a lens within a few metres of an effect `fx.fire({ ball, cast, show })`, `fx.bolt({ flash, cast })` |
+
+## Known limits (round 09, 2026-12-01: the last builder round before the page checks)
+
+Round 09 (`round-09/DELIVERY.md`):
+- **The few stay sharp, and the field stays.** The few of a shot are the men in ONE depth band, at a low stop, so the battle behind them
+  stays a soft band (section 8b). Round 08 stopped down to f/1.3-7.8 for few spread along the lens, and the cull emptied 9-11 shots.
+- **A man is soft, not read, from 0.2 of his head.** This is the crowd-shots skill's `fewLens` bar (0.18); round 07's 0.4 hid a soft band
+  as if it were read.
+- **The big views:**
+  - `thin`, `pour` and `split` are at S4's oblique height (about 27 m up, 60-75 m off), along the valley's open ends;
+  - `open` passes along the backs of the archers;
+  - `above` is 33 m over the wedge and counted.
+
+What is short:
+1. The men right behind the few (within about 10 m) are still read and hidden; the band begins beyond them.
+2. The fights' clinch and bind, no blade smear (`createSweep`), the horse's still start, arrows that stay lit.
+
+## Round 08's limits (as it stood)
+
+Round 08 (`round-08/DELIVERY.md`):
+- **The few of every shot are sharp.** The lens is found from the few (section 8b), and the test holds each of them under 1 px of 1080.
+- **The five big views are the crowd-shots skill's** (`CAMERA_SHOTS.md` 20b, `cineCrowdShots.js`), each with `deepLens` and smeared where
+  it moves fast:
+  - `open`: a pass and a rise;
+  - `thin`, `pour` and `split`: turning wides from about 60 m;
+  - `above`: over the mass of the wedge.
+
+What is short:
+1. **A sharp few behind deep staging costs the background.** A few spread 4-11 m deep needs f/1.3-6. The battle behind them is then sharp
+   enough to read, so the count hides it, and those shots stand in open ground (`grass`, `runners`, `galen`, `files`). Stage the few
+   at one depth to keep the battle a soft band.
+2. **The big views are still at dusk on a field of red blocks**: brighter and flatter than before, not the crowd test's daylight.
+3. The clinch in `duel2` and the held bind in `grass`; no blade smear (`createSweep`).
+
+## Round 07's limits (as it stood)
+
+Round 07 (`round-07/DELIVERY.md`): the count now reads what both critics read (section 8b: a head of 18 px, soft by under 0.4 of its
+width, with the blur the frame is drawn with), and every shot hides for the whole shot the copies it would read; the wides were restaged
+(`thin` is the archers loosing, from 43 m; `pour` from 42 m; `above` a crane over the point; `sky` side-on to the volley, its crowd hidden for the shot). What is
+short, above round 06's list:
+
+1. **The archer's slow motion keeps a white puff by his face** for about 1.5 s: the release streak, three frames of the scene's clock, at
+   1/18 speed (Opus M3). Not fixed.
+2. **The wides are still dim at dusk** (Opus M5): exposed as round 06 had them.
+3. **A shot with few men in it is emptier**: the copies a shot would read are not drawn in it, so the near ground round a fight or a rider is
+   empty and the battle is a soft band beyond (the reference's "each in his own room"); `through` is one rider on an open field.
+
+Round 06's list, as it stood:
+
+Round 06 (`round-06/DELIVERY.md` has the per-shot table and the ranked "Still short"): at most five in focus on every frame of every shot
+(section 8b); the bolt and the fire are the camera-shots test's attack act on this field; the wides are 2.7 s and turning; the faces on film
+time. What is short:
+
+1. **The slow motion's leader is green for its first ~0.7 s**: the fire's yellow, 1.5 m behind his legs, bleeds over his blue in the lens's
+   gather blur at f/0.15. The shot's bloom held down (`bloom: { strength: .05 }`) took it off his arms and chest; a lens less open took it
+   off his legs too but made the four men behind him readable, which the act's recipe has small and soft.
+2. **"Among many" is a soft band**: a shot's clearing is about twice its focus distance at 40 degrees (6-33 m here), so the few stand in
+   open ground and the battle is a blur beyond them; the whole field is seen only in the five wides. A lens far from its few (a rider down a
+   lane, a fight filmed from 4-5 m) clears more: the axe's and the board fight's clear 21-33 m.
+3. **The count measures heads** (round 07: 18 pixels wide, blurred under 40% of that, 20% from round 09; round 06's 40 px and 12% passed crowds the critics read):
+   a man crossing in a few frames, a body lying, a figure seen only to the waist are counted like any other; the burst's white frames are
+   left out.
+4. Round 05's limits 2-9 below stand, except the fire's column (now one column: the kit's `stem: 22`), the faces' clock (fixed) and the
+   charge's full close shots (now cleared).
 
 ## Known limits (round 05, the last builder round, 2026-11-28 18:40-, after critic 2's review of round 04 and the user's notes of 19:00 and 19:15; no critic reads it: the user's review decides)
 
@@ -205,6 +270,12 @@ look: { name: 'natural', subject, time: 'dusk', sun, haze: { start: 4, reach: 24
   brightest effects nearest the lens each frame (`fx.lastLit` names them).
 - **Every effect has a `source`**, a lit source for `cineLook`'s natural look (`{ kind, at, light }`, its `light` a
   light, so the rig adds no lamp of its own for it): declare it with `fx.sourcesIn(from, to)`.
+- **For a lens within a few metres of an effect** (opt-in, 2026-11-30; an effect that asks for none is drawn as before; `tests/cineMagicFx.test.js`):
+  `fireFlight(spec, s)` is where a thrown fire is at time `s` (a lens that travels with it reads it); `fx.fire({ ball: .5 })` draws the
+  fire in flight at that size (beside it at 3 m it is a ball, not a glare); `fx.fire({ cast: .18 })` and `fx.bolt({ cast: .5 })` are the
+  share of its 45 candela it casts (made for men 6 m off; 1.5 m from a face it is a white-out); `fx.bolt({ flash: .15 })` is how strong
+  its flash's two glow discs are drawn (at 1, from 4 m, they fill the frame and hide the bolt); and `show` below 1 draws a blast smaller
+  (at 1 its billow reaches 2-3 m from its middle: a man 1.5 m from it is inside it). How to film an attack with them: `CAMERA_SHOTS.md` section 21.
 - **A blast's reach** (`BLAST_REACH`, per unit of size): thrown inside 2.6 m, knocked down inside 4.2 m, nothing
   beyond. Thrown: `dist = (1.6 + 2.6 k) * sqrt(size)`, `apex = .35 + .75 k`, `air = 8 + 6 k` frames (k = 1 at the
   centre, 0 at 2.6 m).
@@ -218,6 +289,8 @@ look: { name: 'natural', subject, time: 'dusk', sun, haze: { start: 4, reach: 24
 | the alliance's answer | archery | Galen's order (`pointArm` up, then down), `rankOrder(n, { order, since })`, three volleys of the hero rank (into the ground, into two men, into Chu's centre), men down where they stand (`collapse`); the masses are the battle's archers |
 | one archer's shot | camera-shots 17, archery | `archerShot({ archer, target, aim, times, shooter: kit.shooter({ body, stick }) })`: the lens in on the draw, the release again in slow motion, the arrival in a man's chest; `createArrowTrail` |
 | a man thrown by a blast | sword-fight | `knockdown(fig, { at, from, dir, dist, apex, air, ground })` with `blastThrow`'s numbers; the battle's men under it `blastOnCrowd` |
+| the staff, the bolt among the archers, the fire among the shield men (round 06) | camera-shots (section 21) | the camera-shots test's attack act as the user approved it: `createAttack({ witch, thrower, archers, shields }, { GY, pose, at, root, frames, places: { bolt, fire, witch: [x, z, y], thrower } })` (`cameraShotsAttack.js`): its six shots, lenses, clock, bodies, droppers and faces; the kit's `stem: 22` on its fire (one column); section 8b |
+| at most five in focus on every frame (round 06) | camera-shots (sections 20, 21) | each shot focused on its few at f/0.22, a clearing round its lens (`magicVfxMoves`: `FOCUS`, `cullOf`, `inFocus`), the wides 2.7 s and turning; section 8b |
 | a blade in a body | sword-fight | `swordKit`, `kit.cut`, `standCut(..., { on: 'body' })`, `goDown(fig, { kind: 'cut', on: 'body', weight: 3 })` |
 | the wedge | horse-riding | `createRideHorse({ size: 1.42 })`; the troops pushed off one after another and galloped at the kit's speed (`gaitSpeed('gallop', 1.42)` 14.6 m/s) over the last 25 m and through the block, then pulled up; each hero rider on his copy's track in the battle (sampled every 0.2 s, `ridePath`), a full figure only in the shots that need him (`HEROES`), `createMount`, the reins in the left fist; the closed test's lenses: act II's "At the lens" (ahead at 10.5 m, 0.85 m up, closing 1.3 m a second), from above over the point at 9 m, act V's `under4` (still, on the ground off the hero's side) |
 | horse against foot | horse-riding | act VIII on the battle's own strikes by the hero riders (one in each of its three shots: the troops reach the block 0.7 and 1.7 s after the point): the line (`lineAct`: "the board up" when the battle's man saw them, "they come through" as the horse passes), its lenses `line5`, `cut5`, `bowl8`; the cut from the saddle (`cutPoses` / `cutAt`, the arm aimed until the blade's last tenth is 8 cm under the top of the man's head, the man put so the blade is 3-7 cm in him, `collapse` back); a man bowled over by a horse's shoulder (`knockdown`, beside the lane at the barrel's half-width) |
@@ -330,6 +403,50 @@ node film/scripts/heavy.mjs node film/scripts/check-film-magic.mjs skilltest-mag
 | `fire-not-yellow` | a billow that is pale or orange, not saturated yellow | (unit test; `--pixels`) |
 | `redraws-scene` | an effect that draws the scene a second time | `?fault=redraw` |
 | `over-budget` | the effects over 7 draws, or a frame over 700 | (unit test) |
+
+## 8b. At most five in focus, in a battle of hundreds (round 06, the user, 2026-11-30; `CAMERA_SHOTS.md` section 21)
+
+The test's every shot holds the rule, counted on every frame (`tests/magicVfxFocus.test.js` on box figures; the page's
+`window.pilot.checkFocus()` on the real picture). How a battle filmed from an engine does it (`magicVfxMoves.js`, "at most five in focus"):
+
+- **The bolt and the fire are the camera-shots test's attack act** (`cameraShotsAttack.createAttack`), staged on this field with its opt-in
+  `places: { bolt, fire, witch: [x, z, y], thrower }`: its twelve men are full figures, the battle's men inside each blast's reach are not drawn
+  all film long (they are these men), and the twelve stand in as copies where they stood and, after their blast, where they lie. Its clock is
+  the battle's for the act (`magicVfxStory.attackClock`; the moves throw if the two disagree on any frame), and the simulator's clock and the
+  plan's fixed moments after it move by `ACT_II_SHIFT`, so every later shot shows what it showed.
+- **Every other shot is focused on its few** (round 09: section 8b's "The few are sharp" below; f/0.22, `FOCUS_F`, is only the floor):
+  - **Stage the few across the frame, in one depth band.** Then a low stop holds them all, and the battle behind is a soft band, drawn.
+    Spread along the lens, they need f/1.3-7.8, the battle behind is read, and the cull hides it: the shot is an empty field.
+  - **A few is the band, not everyone the shot shows.** Others of the shot in front or behind are soft (`FOCUS[id].few` names the band).
+  - **A rack** goes from one band to the next where the shot is one man after another (`FOCUS[id].rack`).
+  - **What is held sharp is the face's front, not the head's middle.** In a close-up the two are 0.25 m apart, 8-11 px of blur.
+- **The few are sharp** (round 08, the user: "the people who are actually in focus should be clear"):
+  - **The lens:** each shot's lens is found from its few (`FOCUS[id].few`, else its drawn `figs`, else `SUBJECT[id]`, with the men it
+    keeps). The sum is `cineShots.twoSharp`'s for N heads: focused at the harmonic mean of the nearest and farthest heads in the picture,
+    and opened until those two are blurred by 0.7 px of 1080, never under the shot's floor.
+  - **The far blur:** the focus is no nearer than the farthest head over 1.55, because the look's far blur rises from 1.6 times the focus.
+  - **A rack:** `FOCUS[id].rack` moves the lens from one few to another (`slow`: the archer, then the man struck).
+  - **The test:** `tests/magicVfxFocus.test.js` holds every one of the few under 1 px, measured with the blur the frame is drawn with.
+- **Who is read** (round 07, `magicVfxMoves.inFocus`, set on round 06's frames against what both critics read): a head 18 px or more of a
+  1080-line frame, blurred by less than 0.2 of its own width (round 09: was 0.4, see Known limits). Round 06's 40 px and 12% passed the follow shot's 25 calm men (heads 24-38 px,
+  soft by 0.16-0.24) and the sky shot's 30 sharp ones; the split's nearest men, 17 px from 37 m up, were read by neither critic. The blur is
+  the one the frame is drawn with (cineRender's gather blur: 0.9 of `blurAt`; plus the look's far blur beyond 3.2 times the focus, 18 px on
+  a close shot and 7 on a medium one), from the shot's own lens or else the look's (`cineLook.lookLens`, focused on the shot's subject):
+  round 06 counted a shot with no lens of its own as having none, and the sky shot's ranks passed.
+- **each shot hides what it would read** (round 07): a copy the count reads on any frame of the shot is not drawn in that shot (decided once
+  a shot, so nobody comes or goes in view; `cullOf`, `standInCull`, computed before the film plays), except the few it keeps
+  (`FOCUS[id].keep`, `keepNear`), and the full figures it draws are named (`FOCUS[id].figs`). Beyond it the battle is a soft band, the
+  reference's "a few men each in his own room, the masses only as the background" (FR 9:55.9). The wides (`ring: 0`) hide nobody: they
+  are staged so that nobody in them is read (a hole cut in a mass seen from above would show).
+- **A lens of the closed skills that keeps both of a pair sharp** (`twoSharp`) is given `{ min: FOCUS_F }`: its floor was f/2, and the battle
+  behind a fight was as sharp as the fight. The archer's shot keeps its own lenses, opened (`FOCUS[id].open`), its slow motion held on the
+  archer (the arrow's far end soft; its arrival sharp in the next shot).
+- **The wides are the one exception**: the opening, the barrage, the wedge from above, the pour and the split are 2.7 s or less, their lenses
+  turn on every frame (`turning`), nobody in them is read (round 07: from 42 m and more every head is under 18 px), no attack lands in them
+  (round 07: `thin` is the archers loosing, not the volley landing), and the shot after each is a few men in focus (the test holds all four).
+- **Keep the few in the shot by name**: a lens 11 m from a rider far down a lane reads the troop round him, which is then hidden, so the
+  shots of the wedge keep up to three of its riders (`keepNear`) or draw the hero riders; never keep a copy between the lens and the blow
+  (round 07: the charge's kept copies were frozen backs over it).
 
 ## 9. Mistakes made once (rounds 02 and 03)
 

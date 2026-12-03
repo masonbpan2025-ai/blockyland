@@ -30,13 +30,16 @@ const v = (x, y, z) => new T.Vector3(x, y, z);
 export const FIGHTS = [
   // (the men of the two bands that meet on open snow south of the clash, armyRushBattlePlan.js FIELD.skirmMeet: a Qi man of column c faces the
   // raider of column 4 - c; each fight its own shot, one at a time, the battle a band behind: fight-reference 9:58.40 on)
-  { id: 'F1', q: 'qiSkirm:1', r: 'rdSkirm:3', t0: ST.fights + .1, beats: [{ f: 16, by: 'r', on: 'board' }, { f: 40, by: 'q', on: 'body', down: 'fold' }], shot: 'fights', until: ST.round },   // (round 04, the lead's note of 19:10: the full
+  { id: 'F1', q: 'qiSkirm:1', r: 'rdSkirm:3', t0: ST.mass + .1, show: ST.mass, from: ST.footMeet + .7, beats: [{ f: 16, by: 'r', on: 'board' }, { f: 40, by: 'q', on: 'body', down: 'back' }], shot: 'fights', until: ST.round },   // (round 04, the lead's note of 19:10: the full
   // figures of F1 and F2 stay to the cut that ends the fights' shot: they handed over to their copies inside it, in view (33.6 and 35.2, check-film-motion))
-  { id: 'F2', q: 'qiSkirm:2', r: 'rdSkirm:2', t0: ST.fights + 1.7, show: ST.mass, beats: [{ f: 14, by: 'r', on: 'air' }, { f: 25, by: 'q', on: 'body', down: 'back' }], shot: 'fights', until: ST.round },
+  // (round 06, the user's 0:31 note and Opus B3: F1's first exchange is in "Among them", so that shot is a fight that moves, a sword's reach apart, not
+  // two men pressed board to board in guard for 30 frames (round 05 stood F2's men in from there); its decider opens "One fight at a time". `from`: the
+  // battle brings the pair together from just after the bands meet (29.5))
+  { id: 'F2', q: 'qiSkirm:2', r: 'rdSkirm:2', t0: ST.fights + 1.7, beats: [{ f: 14, by: 'r', on: 'air' }, { f: 25, by: 'q', on: 'body', down: 'back' }], shot: 'fights', until: ST.round },
   { id: 'F3', q: 'qiSkirm:3', r: 'rdSkirm:1', t0: ST.fights + 3.3, beats: [{ f: 13, by: 'r', on: 'blade' }, { f: 40, by: 'r', on: 'heavy' }], shot: 'fights', until: ST.round },
 ];
 const simOn = on => (on === 'air' ? 'blade' : on);
-export const scriptedOf = (fights = FIGHTS) => [...fights.map(fg => ({ a: fg.q, b: fg.r, from: fg.t0 - 2.4, room: 6.5, blows: fg.beats.map(b => ({ t: fg.t0 + b.f * F, by: b.by === 'q' ? 'a' : 'b', on: simOn(b.on), weight: b.on === 'heavy' ? 3 : 2 })) })),
+export const scriptedOf = (fights = FIGHTS) => [...fights.map(fg => ({ a: fg.q, b: fg.r, from: fg.from ?? fg.t0 - 2.4, room: 6.5, blows: fg.beats.map(b => ({ t: fg.t0 + b.f * F, by: b.by === 'q' ? 'a' : 'b', on: simOn(b.on), weight: b.on === 'heavy' ? 3 : 2 })) })),
   // the first two of the bands to meet, seen at 20-30 m in the shot on the snow: a cut on the board, then a kick that throws the raider (9:56.27-9:56.77: one thrown)
   { a: 'qiSkirm:0', b: 'rdSkirm:4', from: ST.footMeet - .3, blows: [{ t: ST.footMeet + .75, by: 'b', on: 'board', weight: 2 }, { t: ST.footMeet + 1.3, by: 'a', on: 'kick', weight: 3 }] }];
 // (a fight's full figures stand in for their copies from 0.5 s before its own clock starts, to its end: the sword audit reads 24 frames before
@@ -90,7 +93,7 @@ export function createFights(figs, { battle, GY = 3, pose, fights = FIGHTS }) {
     const [B1, B2] = fg.beats, T1 = f_(B1.f), T2 = f_(B2.f);
     let m, after = null;
     if (fg.id === 'F1') { // the raider's close diagonal laid across the board (1.5 cm past its face); the Qi man driven back 0.35 m; his level cut into the raider's chest
-      const cR = KR.cut('diagonal', { close: true, tall: .74, across: 2, step: .3 }), cQ = KQ.cut('level');   // (F3's diagonal: at tall .64, across 3 it met the film's board 59 degrees off its length, one short of a cut's 60)
+      const cR = KR.cut('diagonal', { tall: .74, across: 2 }), cQ = KQ.cut('level');   // (round 07, Opus B2/M7: no `close`: the pair stands at the kit's reach, so the struck man, going down where he stands, is not inside the striker)   // (F3's diagonal: at tall .64, across 3 it met the film's board 59 degrees off its length, one short of a cut's 60)
       m = settle(prev => {
         const pQ = (f, p) => (prev ? prev.Q(f_(f)) : p), pR = (f, p) => (prev ? prev.R(f_(f)) : p);
         const s1 = S.standCut(r, cR, q, { on: 'board', pose: pR(B1.f, cR.hit), taking: pQ(B1.f, KQ.takes.braced), mark: QM, line: [-u[0], -u[1]], at: T1, ...L });
@@ -126,7 +129,7 @@ export function createFights(figs, { battle, GY = 3, pose, fights = FIGHTS }) {
       blows.push({ fight: 'F2', at: T1, by: r, to: q, kind: 'cut', plane: 'level', on: 'air', dodge: { who: q, kind: 'duck' }, weight: 1, name: 'F2: his cut at the head, ducked', unfelt: true }, { fight: 'F2', at: T2, by: q, to: r, kind: 'cut', plane: 'rising', on: 'body', weight: 3, name: 'F2: the rising cut' });
       after = { who: 'r', fall: S.goDown(r, { kind: 'cut', on: 'body', weight: 3 }, { kind: B2.down, at: T2, from: m.R(T2), mark: m.mR(T2), dir: u, ground: GY }) };
     } else if (fg.id === 'F3') { // the raider's diagonal on the upright blade; his overhead with his weight on the board; the Qi man thrown back
-      const cD = KR.cuts.diagonal, cO = KR.cut('diagonal', { close: true, tall: .74, across: 2, step: .3 });   // (round 03: across 2, on the bands' ground: at 3 it arrived 48 degrees off its own length, point-first) // (a great diagonal from high over the sword shoulder, laid across the board's face with his weight behind it: a close cut is written for the diagonal and the level)
+      const cD = KR.cuts.diagonal, cO = KR.cut('diagonal', { tall: .74, across: 2 });   // (round 07, Opus M7: at the kit's reach, not `close`: his hand stood on the board, the bodies 0.5 m apart)   // (round 03: across 2, on the bands' ground: at 3 it arrived 48 degrees off its own length, point-first) // (a great diagonal from high over the sword shoulder, laid across the board's face with his weight behind it: a close cut is written for the diagonal and the level)
       m = settle(prev => {
         const pQ = (f, p) => (prev ? prev.Q(f_(f)) : p), pR = (f, p) => (prev ? prev.R(f_(f)) : p);
         const s1 = S.standCut(r, cD, q, { on: 'blade', parry: 'upright', pose: pR(B1.f, cD.hit), mark: QM, line: [-u[0], -u[1]], at: T1, ...L });

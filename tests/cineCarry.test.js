@@ -139,8 +139,10 @@ test('every armed figure of episode 1, with the game\'s own items, keeps them of
       const { figure: f } = await buildEntry(e);
       if (!f.spec?.torso || !['L', 'R'].some(k => f['hand' + k]?.children.some(c => c.visible !== false))) continue;
       armed++;
-      for (const c of faceClear(f, pose(f))) found.push(`${e.id}: ${c.prop} hides ${(c.covered * 100).toFixed(0)}% of the face from ${c.angle} degrees (${c.gait})`);
-      for (const c of carryClashes(f, pose(f))) found.push(`${e.id}: ${c.prop} in ${c.part} ${(c.depth * 100).toFixed(0)} cm (${c.gait})`);
+      // (an archer of the archery kit carries its bow by archer.carry, as the film and the cast page pose it: fig.userData.castPose)
+      const P = f.userData?.castPose ?? pose(f);
+      for (const c of faceClear(f, P)) found.push(`${e.id}: ${c.prop} hides ${(c.covered * 100).toFixed(0)}% of the face from ${c.angle} degrees (${c.gait})`);
+      for (const c of carryClashes(f, P)) found.push(`${e.id}: ${c.prop} in ${c.part} ${(c.depth * 100).toFixed(0)} cm (${c.gait})`);
     }
     assert.ok(armed >= 25, `only ${armed} armed figures were built`);
     assert.equal(FACE_LENSES.length, 5);

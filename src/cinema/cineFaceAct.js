@@ -22,6 +22,7 @@
 // Units: lengths of the face are in "face pixels" (px): one eighth of the face's width, the size of one pixel of a
 // Minecraft skin's face. Times are seconds. Angles of brows are degrees; head angles are radians (the rig's).
 // Nothing here needs a DOM: the face is geometry and plain colours, so tests build and measure it in Node.
+import './cineCanvas.js'; // first: the film's 2D canvases are CPU-backed, so a read does not wait on the GPU
 import * as T from 'three';
 import { setDepthStep } from '../outfitLayers.js';
 

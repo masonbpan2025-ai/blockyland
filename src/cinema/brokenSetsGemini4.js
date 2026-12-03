@@ -222,7 +222,11 @@ export function buildSets(stage) {
   for (const x of [gx - 4, gx + 4]) for (const z of [W.z1 + 2, W.z1 + 4]) { put(x, G0, z, B.QUARTZ_PILLAR); put(x, G0 + 1, z, B.LANTERN); }
 
   // Grand Marble Avenue (carpeted down center, clear of path blockers x=26..33) & Marble Forum
+  // (build-critic round 02, G03-06, Gstruct-02: the land's grass and flowers stood on the carpet and the marble, the floor laid
+  //  under them) what grew on the ground the floor is laid on is taken up with it
+  const unplant = (x, z) => { for (const y of [G0, G0 + 1]) if ([B.SHORT_GRASS, B.TALL_GRASS, B.POPPY, B.DANDELION].includes(world.getVoxel(x, y, z))) put(x, y, z, B.AIR); };
   for (let z = 22; z < W.z1 - 2; z++) for (let x = gx - 4; x <= gx + 4; x++) {
+    unplant(x, z);
     const id = Math.abs(x - gx) <= 1 ? B.RED_WOOL
       : Math.abs(x - gx) === 2 ? B.YELLOW_WOOL
         : Math.abs(x - gx) === 4 ? B.CHISELED_QUARTZ_BLOCK ?? B.QUARTZ_BLOCK
@@ -230,6 +234,7 @@ export function buildSets(stage) {
     put(x, G0 - 1, z, id);
   }
   for (let z = 5; z < 22; z++) for (let x = 10; x <= 48; x++) {
+    unplant(x, z);
     const carpet = Math.abs(x - gx) <= 1 && z >= 6 ? B.RED_WOOL : Math.abs(x - gx) === 2 && z >= 6 ? B.YELLOW_WOOL : null;
     put(x, G0 - 1, z, carpet ?? ((x + z) % 2 ? B.SMOOTH_QUARTZ ?? B.QUARTZ_BLOCK : B.POLISHED_ANDESITE));
   }
@@ -987,7 +992,9 @@ export function bed(scene) {
     blockBox(g, [W, .8, .15], [0, .4, L / 2 - .075], { all: OAK, colour })];                                // the footboard
   for (const s of [-1, 1]) boards.push(blockBox(g, [.2, 2.0, .2], [s * (W / 2 - .1), 1.0, -L / 2 + .1], { sides: 'dark_oak_log', ends: 'dark_oak_log', colour })); // the posts
   blockBox(g, [W - .3, .18, .6], [0, .64, -L / 2 + .65], { all: WOOL, colour });                          // the bolster his head lies on
-  const quilt = new T.Group(); quilt.position.set(0, .5, .55); g.add(quilt);
+  // (build-critic round 02, clip 12's "Goodnight": its turned-down top lay level with his face, over his chin, from a lens
+  //  over his knees; 0.25 m toward the foot it is below his chin: builder-09-12/studies/goodnight.mjs)
+  const quilt = new T.Group(); quilt.position.set(0, .5, .8); g.add(quilt);
   // the quilt over him, not through him (round 01's critic: 'a board for a quilt'): a middle over his body 0.92 m up, and a
   // side falling from it to each edge of the mattress
   blockBox(quilt, [.72, .05, 1.9], [0, .42, 0], { all: 'blue_wool', colour });

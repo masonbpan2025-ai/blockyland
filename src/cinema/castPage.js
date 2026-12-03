@@ -88,16 +88,19 @@ function drawList(filter = '') {
 $('find').oninput = e => drawList(e.target.value);
 
 const heightOf = f => f.height ? f.height * f.scale.y : new T.Box3().setFromObject(f).getSize(new T.Vector3()).y;
+// a figure its film poses its own way says so (fig.userData.castPose: an archer of the archery kit carries its bow by
+// archer.carry); the page and its audits pose it that way, every other figure by poseFigure
+const poseOf = f => f.userData?.castPose ?? (q => poseFigure(f, q));
 async function build(id) {
   if (built.has(id)) return built.get(id);
   const entry = CAST.find(e => e.id === id);
   const { figure, faceDesign } = await buildEntry(entry);
   const person = !!(figure.spec?.torso && figure.head && figure.chest);
-  if (person) poseFigure(figure, { x: 0, z: 0, yaw: 0, phase: 0, stride: 0 });
+  if (person) poseOf(figure)({ x: 0, z: 0, yaw: 0, phase: 0, stride: 0 });
   figure.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const b = { entry, figure, faceDesign, person, acting: !!figure.face?.acting, painted: !figure.face?.acting && typeof figure.face?.set === 'function',
-    neck: person ? neckClashes(figure) : null, carry: person ? carryClashes(figure, q => poseFigure(figure, q)) : null,
-    faceHid: person ? faceClear(figure, q => poseFigure(figure, q)) : null, height: heightOf(figure) };
+    neck: person ? neckClashes(figure) : null, carry: person ? carryClashes(figure, poseOf(figure)) : null,
+    faceHid: person ? faceClear(figure, poseOf(figure)) : null, height: heightOf(figure) };
   built.set(id, b); return b;
 }
 
@@ -174,7 +177,7 @@ function tick(now) {
       const yaw = f.rotation.y;
       const headYaw = state.turn ? Math.sin(t * .9) * HEAD_RANGE.yaw : 0;
       const headPitch = (state.turn ? HEAD_RANGE.pitch[0] + (HEAD_RANGE.pitch[1] - HEAD_RANGE.pitch[0]) * (.5 + .5 * Math.sin(t * 1.7)) : 0) + (ep.headPitch ?? 0);
-      poseFigure(f, { x: 0, z: 0, yaw, phase: state.walk ? t * Math.PI * 2 : 0, stride: state.walk ? .9 : 0, headYaw, headPitch, headRoll: ep.headRoll ?? 0 });
+      poseOf(f)({ x: 0, z: 0, yaw, phase: state.walk ? t * Math.PI * 2 : 0, stride: state.walk ? .9 : 0, headYaw, headPitch, headRoll: ep.headRoll ?? 0 });
       f.rotation.y = yaw;
       // a blink every 3.2 s, 4 frames long, as a face does at rest
       const blink = (t % 3.2) < .14;

@@ -1,0 +1,290 @@
+[
+ {
+  "shot": "R01 plan",
+  "what": "R01 plan: the two hosts (big view)",
+  "model": "CROWD_SHOTS S4 10.10-12.83 s",
+  "film": [
+   "outputs/build-trials/<arm>/frames/frames30/t000167.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t001000.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t001833.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t002600.jpg"
+  ],
+  "ref": [
+   "outputs/references/skill-tests/CROWD_SHOTS/frames30/t010200.jpg",
+   "outputs/references/skill-tests/CROWD_SHOTS/frames30/t011100.jpg",
+   "outputs/references/skill-tests/CROWD_SHOTS/frames30/t012000.jpg",
+   "outputs/references/skill-tests/CROWD_SHOTS/frames30/t012733.jpg"
+  ],
+  "note": "a big view that turns on every frame, nobody readable; the hosts read as blocks",
+  "filmFrames": [
+   "R01 f5",
+   "R01 f30",
+   "R01 f55",
+   "R01 f78"
+  ]
+ },
+ {
+  "shot": "R02 order",
+  "what": "R02 order: Haldor's sword up, then levelled; four answers",
+  "model": "CROWD_SHOTS S3 (the sword up) and BODY_ACTING S3 (the levelled order, the answers)",
+  "film": [
+   "outputs/build-trials/<arm>/frames/frames30/t003233.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t003367.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t004267.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t004567.jpg"
+  ],
+  "ref": [
+   "outputs/references/skill-tests/CROWD_SHOTS/frames30/t008033.jpg",
+   "outputs/references/skill-tests/CROWD_SHOTS/frames30/t008300.jpg",
+   "outputs/references/skill-tests/BODY_ACTING/frames30/t009333.jpg",
+   "outputs/references/skill-tests/BODY_ACTING/frames30/t009667.jpg"
+  ],
+  "note": "the wind-up, the sword straight up whole in the frame, the levelled arm dead straight, the answers on their own frames",
+  "filmFrames": [
+   "R02 f16",
+   "R02 f20",
+   "R02 f47",
+   "R02 f56"
+  ]
+ },
+ {
+  "shot": "R03 firstVolley",
+  "what": "R03 firstVolley: the arm comes down; each looses on his own frame",
+  "model": "ARCHERY S3 order 13.53-14.93 s",
+  "film": [
+   "outputs/build-trials/<arm>/frames/frames30/t004967.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t005133.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t005400.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t005700.jpg"
+  ],
+  "ref": [
+   "outputs/references/skill-tests/ARCHERY/frames30/t013700.jpg",
+   "outputs/references/skill-tests/ARCHERY/frames30/t014000.jpg",
+   "outputs/references/skill-tests/ARCHERY/frames30/t014333.jpg",
+   "outputs/references/skill-tests/ARCHERY/frames30/t014700.jpg"
+  ],
+  "note": "full draws held before the order, the captain's arm coming down, releases in a ripple, the follow-through",
+  "filmFrames": [
+   "R03 f8",
+   "R03 f13",
+   "R03 f21",
+   "R03 f30"
+  ]
+ },
+ {
+  "shot": "R04 volleyLands",
+  "what": "R04 volleyLands: arrows down on five raiders under raised boards; one goes down",
+  "model": "ARCHERY S4 rain 15.63-17.43 s",
+  "film": [
+   "outputs/build-trials/<arm>/frames/frames30/t006500.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t006800.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t007100.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t007600.jpg"
+  ],
+  "ref": [
+   "outputs/references/skill-tests/ARCHERY/frames30/t015800.jpg",
+   "outputs/references/skill-tests/ARCHERY/frames30/t016100.jpg",
+   "outputs/references/skill-tests/ARCHERY/frames30/t016633.jpg",
+   "outputs/references/skill-tests/ARCHERY/frames30/t017300.jpg"
+  ],
+  "note": "boards over the heads, shafts IN the boards and the snow, steep and fast; the struck man down where he stood",
+  "filmFrames": [
+   "R04 f12",
+   "R04 f21",
+   "R04 f30",
+   "R04 f45"
+  ]
+ },
+ {
+  "shot": "R05 champPass",
+  "what": "R05 champPass: the blade ridden into the board",
+  "model": "HORSE_RIDING S10 pass6 53.13-53.93 s",
+  "film": [
+   "outputs/build-trials/<arm>/frames/frames30/t007767.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t007933.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t008033.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t008233.jpg"
+  ],
+  "ref": [
+   "outputs/references/skill-tests/HORSE_RIDING/frames30/t053300.jpg",
+   "outputs/references/skill-tests/HORSE_RIDING/frames30/t053567.jpg",
+   "outputs/references/skill-tests/HORSE_RIDING/frames30/t053667.jpg",
+   "outputs/references/skill-tests/HORSE_RIDING/frames30/t053867.jpg"
+  ],
+  "note": "the approach, the blade laid ACROSS the board on the contact frame, the rebound, the raider going back",
+  "filmFrames": [
+   "R05 f2",
+   "R05 f7",
+   "R05 f10",
+   "R05 f16"
+  ]
+ },
+ {
+  "shot": "R06 champFall",
+  "what": "R06 champFall: back over the croup; his horse runs on",
+  "model": "HORSE_RIDING S10 fall6 53.93-55.43 s",
+  "film": [
+   "outputs/build-trials/<arm>/frames/frames30/t008367.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t008633.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t008967.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t009267.jpg"
+  ],
+  "ref": [
+   "outputs/references/skill-tests/HORSE_RIDING/frames30/t054000.jpg",
+   "outputs/references/skill-tests/HORSE_RIDING/frames30/t054433.jpg",
+   "outputs/references/skill-tests/HORSE_RIDING/frames30/t054867.jpg",
+   "outputs/references/skill-tests/HORSE_RIDING/frames30/t055300.jpg"
+  ],
+  "note": "in the air behind the horse, the landing, the slide, still; the horse gone",
+  "filmFrames": [
+   "R06 f2",
+   "R06 f10",
+   "R06 f20",
+   "R06 f29"
+  ]
+ },
+ {
+  "shot": "R07 hammerCharge",
+  "what": "R07 hammerCharge: the hammer at the gallop at the lens",
+  "model": "HORSE_RIDING S9 ahead4 46.33-47.53 s",
+  "film": [
+   "outputs/build-trials/<arm>/frames/frames30/t009367.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t009600.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t009867.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t010133.jpg"
+  ],
+  "ref": [
+   "outputs/references/skill-tests/HORSE_RIDING/frames30/t046400.jpg",
+   "outputs/references/skill-tests/HORSE_RIDING/frames30/t046667.jpg",
+   "outputs/references/skill-tests/HORSE_RIDING/frames30/t047000.jpg",
+   "outputs/references/skill-tests/HORSE_RIDING/frames30/t047400.jpg"
+  ],
+  "note": "low ahead of the front rank, every horse galloping, nobody in step, whole horses",
+  "filmFrames": [
+   "R07 f2",
+   "R07 f9",
+   "R07 f17",
+   "R07 f25"
+  ]
+ },
+ {
+  "shot": "R08 f1a",
+  "what": "R08 f1a: a diagonal on an upright blade",
+  "model": "SWORD_FIGHT S3 clashA 6.27-6.83 s",
+  "film": [
+   "outputs/build-trials/<arm>/frames/frames30/t010333.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t010500.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t010600.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t010700.jpg"
+  ],
+  "ref": [
+   "outputs/references/skill-tests/SWORD_FIGHT/frames30/t006400.jpg",
+   "outputs/references/skill-tests/SWORD_FIGHT/frames30/t006567.jpg",
+   "outputs/references/skill-tests/SWORD_FIGHT/frames30/t006667.jpg",
+   "outputs/references/skill-tests/SWORD_FIGHT/frames30/t006767.jpg"
+  ],
+  "note": "the wind-up, the strike, the contact at the middles of the blades, edge first, the follow-through",
+  "filmFrames": [
+   "R08 f4",
+   "R08 f9",
+   "R08 f12",
+   "R08 f15"
+  ]
+ },
+ {
+  "shot": "R09 f2a",
+  "what": "R09 f2a: his cut laid across the board",
+  "model": "SWORD_FIGHT S6 block 11.20-12.00 s",
+  "film": [
+   "outputs/build-trials/<arm>/frames/frames30/t010800.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t011000.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t011133.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t011333.jpg"
+  ],
+  "ref": [
+   "outputs/references/skill-tests/SWORD_FIGHT/frames30/t011300.jpg",
+   "outputs/references/skill-tests/SWORD_FIGHT/frames30/t011533.jpg",
+   "outputs/references/skill-tests/SWORD_FIGHT/frames30/t011667.jpg",
+   "outputs/references/skill-tests/SWORD_FIGHT/frames30/t011867.jpg"
+  ],
+  "note": "the whip in, the wind-up, the blade ACROSS the board's face seen 40-60 degrees off it, the skid back",
+  "filmFrames": [
+   "R09 f2",
+   "R09 f8",
+   "R09 f12",
+   "R09 f18"
+  ]
+ },
+ {
+  "shot": "R10 f3b+f3c",
+  "what": "R10 f3b+f3c: the cut across his chest; slow: he goes down where he stands",
+  "model": "SWORD_FIGHT S10 cut5, slow5 22.17-23.41 s",
+  "film": [
+   "outputs/build-trials/<arm>/frames/frames30/t011633.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t011833.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t012300.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t012500.jpg"
+  ],
+  "ref": [
+   "outputs/references/skill-tests/SWORD_FIGHT/frames30/t022400.jpg",
+   "outputs/references/skill-tests/SWORD_FIGHT/frames30/t022600.jpg",
+   "outputs/references/skill-tests/SWORD_FIGHT/frames30/t023067.jpg",
+   "outputs/references/skill-tests/SWORD_FIGHT/frames30/t023267.jpg"
+  ],
+  "note": "the cut through his chest, the sword leaving his hand in slow motion, the step back with no air under him, flat on his back",
+  "filmFrames": [
+   "R10 f7",
+   "R10 f13",
+   "R10 f27",
+   "R10 f33"
+  ]
+ },
+ {
+  "shot": "R11 saddleCut",
+  "what": "R11 saddleCut: a rider cuts a man of the rear rank down; the men beside him",
+  "model": "HORSE_RIDING S12 cut5 64.33-65.73 s",
+  "film": [
+   "outputs/build-trials/<arm>/frames/frames30/t012867.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t013133.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t013467.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t013933.jpg"
+  ],
+  "ref": [
+   "outputs/references/skill-tests/HORSE_RIDING/frames30/t064633.jpg",
+   "outputs/references/skill-tests/HORSE_RIDING/frames30/t064900.jpg",
+   "outputs/references/skill-tests/HORSE_RIDING/frames30/t065233.jpg",
+   "outputs/references/skill-tests/HORSE_RIDING/frames30/t065600.jpg"
+  ],
+  "note": "the rider leaning out, the blade's middle on his helmet with his face in the picture, he drops where he stands, the others answer",
+  "filmFrames": [
+   "R11 f8",
+   "R11 f16",
+   "R11 f26",
+   "R11 f40"
+  ]
+ },
+ {
+  "shot": "R12 haldorEnd",
+  "what": "R12 haldorEnd: Haldor looks over the field; his guards",
+  "model": "CAMERA_SHOTS S14 26.63-28.63 s",
+  "film": [
+   "outputs/build-trials/<arm>/frames/frames30/t014433.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t014767.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t015700.jpg",
+   "outputs/build-trials/<arm>/frames/frames30/t016500.jpg"
+  ],
+  "ref": [
+   "outputs/references/skill-tests/CAMERA_SHOTS/frames30/t026800.jpg",
+   "outputs/references/skill-tests/CAMERA_SHOTS/frames30/t027033.jpg",
+   "outputs/references/skill-tests/CAMERA_SHOTS/frames30/t027800.jpg",
+   "outputs/references/skill-tests/CAMERA_SHOTS/frames30/t028433.jpg"
+  ],
+  "note": "a tilted close shot pushing in; the face changes twice with the head; it ends on a picture, not black",
+  "filmFrames": [
+   "R12 f10",
+   "R12 f20",
+   "R12 f48",
+   "R12 f72"
+  ]
+ }
+]

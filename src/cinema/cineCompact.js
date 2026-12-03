@@ -30,6 +30,7 @@
 //
 // Call it BEFORE the look rig first sees the figure (or pass { rig }) and before cineGI.applyGI: both add to a
 // material's shader once, and the compact materials are new.
+import './cineCanvas.js'; // first: the film's 2D canvases are CPU-backed, so a read does not wait on the GPU
 import * as T from 'three';
 import { DEPTH_STEP } from '../outfitLayers.js';
 

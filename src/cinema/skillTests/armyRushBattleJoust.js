@@ -39,14 +39,14 @@ export const JOUST_OUT = [.9995, .03, 0];
 // wound up over the shoulder in 9 frames, out in 3, through in 5; also the hammer's cut from the saddle (act VIII, the film's strike)
 const reach = (fig, base, o) => ({ ...base, ...A.reach(fig, base, { side: 'R', ...o }) });
 export const cutPoses = (fig, hit, { lean = .14, twist = .28, tilt = -.1 } = {}, thru = null) => ({
-  carry: reach(fig, { lean: 0 }, { toward: [.45, -.1, .75], extend: .5, blade: [.1, .97, .15] }),
+  carry: reach(fig, { lean: 0 }, { toward: [.6, -.22, .55], extend: .55, blade: [.42, .82, .38] }),   // (round 09, Opus m and Gemini M4: the blade carried out to his sword side and forward, clear of his face; it stood upright before his chin)
   wind: reach(fig, { lean: -.04, twist: -.38, tilt: .06 }, { toward: [.55, .8, -.3], extend: .78, blade: [.2, .55, -.8] }),
   hit: reach(fig, { lean, twist, tilt }, { toward: hit, extend: 1, blade: 'arm' }),
   thru: reach(fig, { lean: lean + .03, twist: twist + .25, tilt: tilt * .6 }, { toward: thru ?? [hit[0] * .55, hit[1] - .28, -.7], extend: .96, blade: 'arm' }),
 });
 export const cutAt = (fig, C, tc) => s => { const f = (s - tc) * FPS, mix = (a, b, k) => A.blendPose(a, b, k, fig, true);
   return f < -13 ? C.carry : f < -4 ? mix(C.carry, C.wind, ease((f + 13) / 9)) : f < -3 ? C.wind : f <= 0 ? mix(C.wind, C.hit, ((f + 3) / 3) ** 1.4) : f < 5 ? mix(C.hit, C.thru, 1 - (1 - f / 5) ** 2) : f < 26 ? mix(C.thru, C.carry, ease((f - 9) / 16)) : C.carry; };
-export function createJoust({ q, r, battle, t: tp, groundAt = () => 3, pose, out: out0 = JOUST_OUT }) {
+export function createJoust({ q, r, battle, t: tp, groundAt = () => 3, pose, out: out0 = JOUST_OUT, rebound = null }) {   // (round 12: rebound [right, up, ahead]: where the arm goes after the blade meets the board; null: on through, as before)
   let now = 0;
   const poser = fig => qq => { const { x, z, yaw, ...rest } = qq; pose(fig, { x, z, yaw, phase: 0, stride: 0 }, now, rest); };
   const MQ = R.createMount(q.horse, q.rider, poser(q.rider)), MR = R.createMount(r.horse, r.rider, poser(r.rider));
@@ -54,7 +54,7 @@ export function createJoust({ q, r, battle, t: tp, groundAt = () => 3, pose, out
   const path = (keys, horse) => R.ridePath(keys, { groundAt, horse });
   const PQ = path(track(JOUST.q), q.horse);
   // a board held across to the sword side (the left arm brought over, the body turned to the man who comes)
-  const BRACE = { armL: [1.15, -.2], elbowL: 1.15, wristL: [-.72, .22, -.18], twist: -.4, lean: .12, headYaw: -.25 };
+  const BRACE = { armL: [1.0, -.2], elbowL: 1.15,   /* (round 12, Gemini B3: 0.15 lower, his eyes over the rim as HORSE_RIDING S10's face6; at 1.15 it covered his face) */ wristL: [-.72, .22, -.18], twist: -.4, lean: .12, headYaw: -.25 };
   const guardAt = (tc, from = 14) => s => { const k = ease(clamp((s - (tc - from * F)) / (7 * F))); return Object.fromEntries(Object.entries(BRACE).map(([key, val]) => [key, Array.isArray(val) ? val.map(x => x * k) : val * k])); };
   // the solve: the raider's whole route moved along and across the Qi rider's way until the blade lies 0-3 cm past the board's face, two-thirds along it
   const tc = frameAt(tp), lane = R.passLane(q.horse, r.horse, { riderA: q.rider, riderB: r.rider });
@@ -78,7 +78,8 @@ export function createJoust({ q, r, battle, t: tp, groundAt = () => 3, pose, out
     dz += -side * rz + along * fz; dx += -side * rx + along * fx;
     const lat = lane0 + dz * RZ + dx * RX; if (lat < lane) { const d = lane - lat; dz += d * RZ; dx += d * RX; held = true; if (body.tilt > -.7) { body.tilt = Math.max(-.7, body.tilt - d * .9); body.lean = Math.min(.3, body.lean + d * .2); poses = cutPoses(q.rider, out, body); } }
   }
-  const PR = res.PR, cut = cutAt(q.rider, poses, tc), guard = guardAt(tc);
+  if (rebound) poses = cutPoses(q.rider, out, body, rebound);
+  const PR = res.PR, cut = cutAt(q.rider, poses, tc), guard = guardAt(tc, 26);   // (round 08, Gemini M2: up 26 frames before the blow, inside "His board comes up"; at 14 it began after that shot)
   // (the blow's frame shows the blade in his board with him still braced in the saddle; he goes back over the croup from the next frame:
   // unseat's first frame is already the fall's pose, which would take the board 0.7 m from the blade on the frame it lands)
   const fall = R.unseat(r.horse, r.rider, PR, { at: tc + F, kind: 'back', side: -1, groundAt, seat: { hands: 'none', extra: guard(tc) } });

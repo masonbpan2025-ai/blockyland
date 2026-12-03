@@ -73,7 +73,10 @@ export function createGatePairs({ g3, e3, g6, e5 }, { GY, pose, GX, times }) {
   const KG = S.swordKit(g3, { hand: 'R', shield: true }), KE = S.swordKit(e3, { hand: 'R' });
   const T3 = snapF(B_), f3 = n => T3 + n * F, n3 = t => Math.round((t - T3) / F);
   const C1 = n3(TM.c1), C2 = n3(TM.c2), C3 = n3(TM.c3), C4 = n3(TM.c4), C5 = n3(TM.c5), E3IN = n3(TM.e3In), END3 = n3(M_ + 2.8);
-  const G3 = { x: GX + 3.5, z: 71.4 }, E3_0 = { x: GX + 3.5, z: 73.7 };
+  // (build-critic round 02, G13-11 / 13-C: 1 m from the east gate tower its wall filled the left quarter of every shot of
+  //  this pair and E3's blade went into it; tools/g3wall.mjs) 1.3 m west and 1.6 m back: the blades 0.85 m from the tower at
+  //  the nearest, the pair 2.1 m from Bram's at the nearest, every stand landing
+  const G3 = { x: GX + 2.2, z: 69.8 }, E3_0 = { x: GX + 2.2, z: 72.1 };
   const hg3 = H(g3);
   // (an End-Walker stands 2.9 m to a guard's 2.1: each of his cuts is made at the height of what it meets on the guard)
   const cE = {
@@ -211,7 +214,9 @@ export function createGatePairs({ g3, e3, g6, e5 }, { GY, pose, GX, times }) {
   for (const e of [...(kicked.events ?? []), ...(fallG6.events ?? [])]) events.push({ ...e, n: 10, low: .3, size: .5 });
 
   // ================================================================ after: each End-Walker blinks away, and stands at the gate for Vex-Ahl
-  const E3_END = { x: GX + 2.8, z: 76.6 }, E5_END = { x: GX - 2.8, z: 76.6 }, FACE = { x: GX, z: 72.5 }; // (in the gate's passage, either side of Vex-Ahl's way in)
+  // (build-critic round 02, G13-07 / G13-12: in the gate's passage they stood beside Vex-Ahl through "held the shattered gate
+  //  alone", one of them in the open gate leaf) out on the bridge beyond the arch, with the horde, watching
+  const E3_END = { x: GX + 2.0, z: 85.6 }, E5_END = { x: GX - 2.0, z: 85.4 }, FACE = { x: GX, z: 72.5 };
   const yawTo = (m, to) => S.facing(to.x - m.x, to.z - m.z);
   const standAt = (fig, kit, m, seed) => { const idle = live(kit, seed); return t => ({ ...idle(t), x: m.x, z: m.z, yaw: yawTo(m, FACE) }); };
   const e3Gate = standAt(e3, KE, E3_END, 37), e5Gate = standAt(e5, KE5, E5_END, 57);

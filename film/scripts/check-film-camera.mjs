@@ -14,6 +14,11 @@
 //     smeared or does not settle, and over the film: the pace (median 0.8-1.4 s, holds at most a quarter of the
 //     shots, nothing over 4 s), too few low shots (40%) and too few tilted ones (15%). Each limit is the reference
 //     trailer's number (CAMERA_LIMITS, SHOT_KINDS, TRAILER_PACE in src/cinema/cineShots.js).
+// A window that says pace: 'fight' is a sword fight seen close (CAMERA_SHOTS.md, the note of 2026-11-27): its shots are paced by FIGHT_PACE
+// (cineShots.js: 0.3-0.8 s, none under 8 frames), and its blows by fightTier (cineCamera.js): a blow met by a blade, a board or the air
+// (res parry/block/bind/dodge/miss, or on blade/board/air) has no hit-stop and is not a landed blow, and the finisher (finisher: true) is
+// played in slow motion, never a hit-stop. (Before 2026-12-01 the check held every window to a battle's pace and a landed blow's stop:
+// the closed sword-fight test and the army-rush-battle's close fights were reported for following the guide.)
 // The film page provides window.pilot.impacts() -> [{ t, weight, res?, by?, to?, at?: [x, y, z], felt?, hero? }]
 // and may provide window.pilot.combat() -> [{ from, to, name?, holds?: [shot names] }] (else the windows come from
 // the impacts). The bodies are found by name in pilot.cast, the lens is pilot.camera.
@@ -24,6 +29,7 @@ import { createServer } from 'vite';
 import path from 'node:path';
 import { recordCheck } from './checkStamps.mjs';
 import { cutPace, combatWindows } from '../../src/cinema/cineCamera.js';
+import { FIGHT_PACE } from '../../src/cinema/cineShots.js';
 import { clipQuery } from './clipQuery.mjs'; // --clip: set up only the stretch this check sweeps (film/BUILDER_CRITIC.md, speed-up 1)
 
 const args = Object.fromEntries(process.argv.slice(3).map(a => a.replace(/^--/, '')).map(a => { const i = a.indexOf('='); return i < 0 ? [a, true] : [a.slice(0, i), a.slice(i + 1)]; }));
@@ -58,12 +64,13 @@ try {
 
   const fights = !args['grammar-only'];
   // 1. Pace
-  const pace = fights ? cutPace(film.shots, windows) : [];
+  const isFight = w => w.pace === 'fight';
+  const pace = fights ? windows.map(w => ({ ...cutPace(film.shots, [w], isFight(w) ? { max: FIGHT_PACE.max, min: FIGHT_PACE.min, hold: FIGHT_PACE.max, target: FIGHT_PACE.median } : {})[0], fight: isFight(w) })) : [];
   for (const w of pace) {
-    const tag = `pace ${w.name}`;
-    if (w.mean > 2.5 || w.mean < 1.2) problems.push({ kind: 'pace', t: w.from, what: `${tag}: ${w.shots.length} shots average ${w.mean} s (want 1.5-2.5 s)` });
-    for (const s of w.long) problems.push({ kind: 'pace', t: s.at, what: `shot "${s.name}" runs ${s.len} s in a battle (max 2.5 s; 3.5 s if declared a hold)` });
-    for (const s of w.short) problems.push({ kind: 'pace', t: s.at, what: `shot "${s.name}" runs ${s.len} s (under 0.4 s reads as a glitch, not a cut)` });
+    const tag = `pace ${w.name}`, [lo, hi] = w.fight ? [FIGHT_PACE.median[0] - .05, FIGHT_PACE.median[1] + .05] : [1.2, 2.5];
+    if (w.mean > hi || w.mean < lo) problems.push({ kind: 'pace', t: w.from, what: `${tag}: ${w.shots.length} shots average ${w.mean} s (want ${w.fight ? `${FIGHT_PACE.median[0]}-${FIGHT_PACE.median[1]} s, a sword fight seen close (FIGHT_PACE)` : '1.5-2.5 s'})` });
+    for (const s of w.long) problems.push({ kind: 'pace', t: s.at, what: `shot "${s.name}" runs ${s.len} s in a ${w.fight ? 'sword fight' : 'battle'} (max ${w.fight ? FIGHT_PACE.max : 2.5} s${w.fight ? '' : '; 3.5 s if declared a hold'})` });
+    for (const s of w.short) problems.push({ kind: 'pace', t: s.at, what: `shot "${s.name}" runs ${s.len} s (under ${w.fight ? `${Math.round(FIGHT_PACE.min * 30 + .01)} frames` : '0.4 s'} reads as a glitch, not a cut)` });
   }
 
   // 2-4. Impacts, measured frame by frame
@@ -114,14 +121,16 @@ try {
           for (let d = .1; d <= .9; d += .1) { P.renderFrame(i.t + d); cam.updateMatrixWorld(); const a = byName(i.to); if (!a.visible) continue; const p = a.getWorldPosition(new V()); p.y += 1; const q = p.project(cam); n++; if (q.z < 1 && Math.abs(q.x) <= 1 && Math.abs(q.y) <= 1) seen++; }
           flight = n ? seen / n : null;
         }
-        out.push({ t: +i.t.toFixed(2), weight: i.weight ?? 2, res: i.res, by: i.by, to: i.to, felt: !!i.felt, shot: g[0].shot, frames: g.length, seen: post[0].seen || g[0].seen, residual: residual === null ? null : +residual.toFixed(4), punch: +punch.toFixed(3), held, flight: flight === null ? null : +flight.toFixed(2) });
+        out.push({ t: +i.t.toFixed(2), weight: i.weight ?? 2, res: i.res, on: i.on, finisher: !!i.finisher, fight: !!i.fight, by: i.by, to: i.to, felt: !!i.felt, shot: g[0].shot, frames: g.length, seen: post[0].seen || g[0].seen, residual: residual === null ? null : +residual.toFixed(4), punch: +punch.toFixed(3), held, flight: flight === null ? null : +flight.toFixed(2) });
         await new Promise(r => setTimeout(r, 0));
       }
       return out;
-    }, { blows, FPS });
+    }, { blows: blows.map(i => ({ ...i, fight: windows.some(w => isFight(w) && i.t >= w.from && i.t <= w.to) })), FPS });
     for (const m of measured) {
       const who = `${m.by ?? '?'}->${m.to ?? '?'} ${m.res ?? ''} (w${m.weight})`.trim();
-      const heavy = m.weight >= 3, landed = !['block', 'dodge', 'miss'].includes(m.res);
+      // (in a sword fight, fightTier: a blow on a blade, a board or the air is not landed and stops nothing; the finisher is slow motion)
+      const steel = ['parry', 'block', 'bind', 'dodge', 'miss'].includes(m.res) || ['blade', 'board', 'air'].includes(m.on);
+      const heavy = m.weight >= 3, landed = m.fight ? !steel : !['block', 'dodge', 'miss'].includes(m.res);
       if (!m.seen && !m.felt) { if (heavy) notes.push({ t: m.t, what: `heavy blow ${who} lands out of the picture (shot "${m.shot}")` }); }
       else if (m.residual === null) notes.push({ t: m.t, what: `blow ${who}: cut within 4 frames, shake not measured` });
       else {
@@ -129,7 +138,8 @@ try {
         if (!shook && (heavy || landed)) problems.push({ kind: 'shake', t: m.t, what: `${heavy ? 'heavy' : 'medium'} blow ${who} in "${m.shot}": the lens does not shake (jitter ${m.residual} of the frame, punch ${(m.punch * 100).toFixed(1)}%)` });
         if (heavy && m.seen && m.punch < .03) problems.push({ kind: 'punch', t: m.t, what: `heavy blow ${who} in "${m.shot}": no punch-in (${(m.punch * 100).toFixed(1)}%, want 5-8%)` });
       }
-      if (m.held !== null && landed && m.res !== 'ram') {
+      if (m.fight && m.finisher) notes.push({ t: m.t, what: `blow ${who}: the finisher of a sword fight, played in slow motion, not stopped (fightTier)` });
+      else if (m.held !== null && landed && m.res !== 'ram') {
         const need = heavy ? 3 : m.res === 'parry' ? 1 : 2;
         if (m.held < need) problems.push({ kind: 'hit-stop', t: m.t, what: `${heavy ? 'heavy' : m.res === 'parry' ? 'parry' : 'medium'} blow ${who}: the bodies hold the contact ${m.held} frame(s) (want ${need}${heavy ? '-4' : m.res === 'parry' ? '' : '-3'})` });
       } else if (m.held === null && (m.by || m.to) && landed) notes.push({ t: m.t, what: `blow ${who}: bodies not in pilot.cast, hit-stop not measured` });

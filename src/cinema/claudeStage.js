@@ -2,6 +2,7 @@
 // an authored voxel world meshed with the game's own mesher, sky dome, horizon ground,
 // distant mountain ranges (unlit silhouettes with aerial perspective), clouds and flush path decals.
 // A film's set file builds its terrain and buildings with put()/fill(), then calls meshWorld().
+import './cineCanvas.js'; // first: the film's 2D canvases are CPU-backed, so a read does not wait on the GPU
 import * as T from 'three';
 import { World } from '../world.js';
 import { TextureManager } from '../textures.js';

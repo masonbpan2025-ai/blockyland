@@ -162,8 +162,9 @@ test('the fight act: the whip is smeared on its own frames only, and the two-sho
 });
 
 test('the camera-shots film keeps its older times: the fight act starts where shot 16 ended, and its "before" stretches are badged', () => {
-  assert.ok(Math.abs(CT.fight - CT.end) < 1e-9 && Math.abs(X.shots[0].at - CT.end) < 1e-9); assert.ok(Math.abs(CAMERA_SHOTS_STORY.duration - X.times.end) < 1e-9);
-  const labels = CAMERA_SHOTS_STORY.labels.filter(l => l.from >= CT.fight), kinds = labels.map(l => l.kind);
+  assert.ok(Math.abs(CT.fight - CT.end) < 1e-9 && Math.abs(X.shots[0].at - CT.end) < 1e-9); assert.ok(Math.abs(CT.finish - X.times.end) < 1e-9, 'the fight act ends at T.finish');
+  assert.ok(CAMERA_SHOTS_STORY.duration >= X.times.end - 1e-9, 'the film is at least as long as the fight act (since round 04 the attack act follows it: tests/cameraShotsAttack.test.js)');
+  const labels = CAMERA_SHOTS_STORY.labels.filter(l => l.from >= CT.fight && l.from < CT.finish), kinds = labels.map(l => l.kind);
   assert.deepEqual(kinds, ['before', 'after', 'after', 'before', 'after', 'before', 'before', 'after']);
   for (const l of labels.filter(l => l.kind === 'before')) { const ids = X.shots.filter(s => s.at >= l.from - .05 && s.at < l.to).map(s => s.name); assert.ok(ids.length && ids.every(n => n.startsWith('Before')), `the caption "${l.text.slice(0, 30)}" is over "before" shots only`); }
 });

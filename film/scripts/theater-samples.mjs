@@ -6,10 +6,11 @@
 //        [--fps=30] [--width=1280] [--jpeg=80] [--quality=cinema]
 // Frames are <outDir>/frames30/t<milliseconds>.jpg (the Theater's own picture: labels, subtitles and controls as the
 // user sees them), sheets <outDir>/sheets/<nn>-<chapter>.jpg (12 frames spread over each chapter), and
-// <outDir>/NOTES.md. It resumes: a frame already on disk is not drawn again. It prints a line every 100 frames.
+// <outDir>/NOTES.md, and <outDir>/shots.json (the shot each drawn frame belongs to, for film/scripts/shot-sheets.mjs).
+// It resumes: a frame already on disk is not drawn again. It prints a line every 100 frames.
 import { chromium } from '@playwright/test';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const args = process.argv.slice(2);
@@ -46,14 +47,19 @@ try {
   console.log(`[${stamp()}] ${NAME}: ${url} ready; ${from}-${to} s, ${n} frames at ${FPS} fps, ${W}x${H}, ${info.chapters.length} chapters`);
   let drawn = 0;
   const t0 = Date.now();
+  // The shot each frame belongs to (renderFrame says which), kept in <outDir>/shots.json for per-shot contact sheets.
+  const shotsFile = path.join(out, 'shots.json');
+  const shotOf = existsSync(shotsFile) ? JSON.parse(readFileSync(shotsFile, 'utf8')) : {};
   for (let i = 0; i < n; i++) {
     const t = +(from + i / FPS).toFixed(4);
     if (existsSync(fileOf(t))) continue;
-    await page.evaluate(t => { const th = window.pilot.theater; th.seek(t); th.renderFrame(t); }, t);
+    const r = await page.evaluate(t => { const th = window.pilot.theater; th.seek(t); return th.renderFrame(t); }, t);
+    if (r?.shot != null) shotOf[path.basename(fileOf(t))] = { t, shot: r.shot, scene: r.scene ?? null };
     await page.waitForTimeout(40);
     writeFileSync(fileOf(t), await page.screenshot({ type: 'jpeg', quality: JPEG }));
     if (++drawn % 100 === 0) console.log(`[${stamp()}] ${NAME}: ${i + 1}/${n} (${((Date.now() - t0) / drawn).toFixed(0)} ms a frame)`);
   }
+  writeFileSync(shotsFile, JSON.stringify(shotOf));
   info.from = from; info.to = to; info.n = n;
   console.log(`[${stamp()}] ${NAME}: frames done (${drawn} drawn now, ${n} in all) in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 } finally { await browser.close(); srv.kill(); }

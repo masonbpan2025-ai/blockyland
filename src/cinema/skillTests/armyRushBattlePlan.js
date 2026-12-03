@@ -74,7 +74,9 @@ export const FIELD = {
   // the first to meet on foot, on the open left wing of the two lines, away from the cavalry: five of each side who run out wide of the
   // left blocks and meet on the snow (camera-shots section 20: after the wide, the lens on the snow with about ten men each in his own
   // room, the masses a band behind; the close fights are theirs)
-  qiSkirm: [-30, -50], rdSkirm: [20, -50], skirmMeet: [0, -50],
+  // (round 08, Opus B1: the bands meet 9 m north of the north blocks' clash, not 16 m out on open snow: the close fights' lenses look south over them at
+  // the pressed mass, a soft band that moves; 3.5 m between files so the outermost does not run into the block)
+  qiSkirm: [-30, -43], rdSkirm: [20, -43], skirmMeet: [0, -43],
   // each troop's champion rides at its head, on its open side: the two meet first (the horse-riding test's act VI, two riders at each other)
   qiChamp: [-31.9, 47.2], rdChamp: [6.2, 60.0],
   // round 04: three horse-archers who ride a rank behind the left troop and are sent after the raider horse as it breaks (HORSE_RIDING act IV:
@@ -90,12 +92,12 @@ export const PT = {
   footWalk: T(0),
   cavMeet: 20.3,           // the troops meet at a gallop (their first blows), after the champions (PT.joust)
   anvilLocks: T(.38),      // the infantry fronts meet
-  bandsMeet: 29.5,         // the two bands meet on the open left wing (in the film's shot on the snow, after the archers')
+  bandsMeet: 30.0,         // the two bands meet on the open left wing (in the film's shot on the snow, after the archers'; round 08: at the end of the runners' shot)
   charge: T(.30),          // the anvil's last run in (its knots run ahead)
   behind: T(.65),          // the hammer is behind the raider line
   rearStrike: T(.85),      // ... and strikes the backs of the right and centre blocks
   rout: T(.88),            // the raider blocks break
-  volley: T(.505),         // the close archers' volley (in the film's shot of the archers)
+  volley: 26.15,           // the close archers' volley (in the film's shot of the archers; round 08: 26.15 (its ripple looses them 26.8-27.1), so its 2.2 s lob lands inside "Into the outer raider blocks")
   joust: 17.4,             // the champions ride at each other ahead of their troops and pass here (JOUST.t: the frame their tracks are nearest)
   end: 51.4,
 };
@@ -126,8 +128,8 @@ export function makeUnits() {
     AB.makeUnit({ id: 'qiChamp', side: 'qi', kind: 'horse', rows: 1, cols: 1, anchor: FIELD.qiChamp, facing: [1, 0], seed: 51, knots: { share: 0, size: [1, 1], ahead: [0, 0] }, jitter: 0, strength: 1.2, body: HORSE_BODY(1.42) }),
     AB.makeUnit({ id: 'rdChamp', side: 'rd', kind: 'horse', rows: 1, cols: 1, anchor: FIELD.rdChamp, facing: [-1, 0], seed: 53, knots: { share: 0, size: [1, 1], ahead: [0, 0] }, jitter: 0, strength: 1.0, body: HORSE_BODY(1.22) }),
     AB.makeUnit({ id: 'qiChase', side: 'qi', kind: 'horse', rows: 1, cols: 3, anchor: FIELD.qiChase, facing: [1, 0], spacing: 3.2, seed: 57, knots: { share: 0, size: [1, 1], ahead: [0, 0] }, jitter: .2, strength: 1.1, body: HORSE_BODY(1.42), weapon: 'bow' }),
-    AB.makeUnit({ id: 'qiSkirm', side: 'qi', rows: 1, cols: 5, anchor: FIELD.qiSkirm, facing: [1, 0], spacing: 4.5, jitter: .6, seed: 41, knots: { share: 0, size: [5, 5], ahead: [0, 0] }, strength: 1.08 }),
-    AB.makeUnit({ id: 'rdSkirm', side: 'rd', rows: 1, cols: 5, anchor: FIELD.rdSkirm, facing: [-1, 0], spacing: 4.5, jitter: .6, seed: 43, knots: { share: 0, size: [5, 5], ahead: [0, 0] }, strength: 1.0 }),
+    AB.makeUnit({ id: 'qiSkirm', side: 'qi', rows: 1, cols: 5, anchor: FIELD.qiSkirm, facing: [1, 0], spacing: 3.5, jitter: .6, seed: 41, knots: { share: 0, size: [5, 5], ahead: [0, 0] }, strength: 1.08 }),
+    AB.makeUnit({ id: 'rdSkirm', side: 'rd', rows: 1, cols: 5, anchor: FIELD.rdSkirm, facing: [-1, 0], spacing: 3.5, jitter: .6, seed: 43, knots: { share: 0, size: [5, 5], ahead: [0, 0] }, strength: 1.0 }),
   ];
 }
 
@@ -166,11 +168,11 @@ export const WALKS = [
   { units: ['qiCav1', 'qiCav2'], from: 36.4, to: 37.6, why: 'the hammer gathers for the wheel: a canter into the gallop (the horse test\'s start)' },
   { units: ['qiCav1', 'qiCav2'], from: 40.2, to: 41.6, why: 'the hammer in the rear ranks: the horses slow as the blades come down from the saddle' },
   { units: ['rdCav'], from: 20.3, to: 23.4, why: 'the raider horse, beaten at the meeting, breaks away at its own gallop (10.2-15.2 m/s for a horse of 1.22)' },
-  { units: ['qiSkirm', 'rdSkirm'], from: 25.5, to: 26.8, why: 'the bands set off: the first strides of their run' },
+  { units: ['qiSkirm', 'rdSkirm'], from: 26.0, to: 27.3, why: 'the bands set off: the first strides of their run' },
   { units: ['qiInf1', 'qiInf2', 'qiInf3'], from: 10.6, to: 15.4, why: 'the anvil\'s files open to let its archers through (the archers advance through them)' },
   { units: ['qiChamp'], from: 13.8, to: 15.4, why: 'the Qi champion gathers: a canter into the gallop (the horse test\'s start)' },
   { units: ['rdChamp'], from: 9.5, to: 14.4, why: 'the raider champion trots out east to take his run, then gathers' },
-  { units: ['qiSkirm', 'rdSkirm'], from: 29.5, to: 31.9, why: 'single men square up to the man they will fight (the sword kit\'s footwork)' },
+  { units: ['qiSkirm', 'rdSkirm'], from: 30.0, to: 36.8, why: 'single men square up to the man they will fight and trade blows (the sword kit\'s footwork)' },
   { units: ['qiCav1', 'qiCav2'], from: 41.2, to: 42.6, why: 'riders pull up among the broken block (the horse test\'s stop and rear)' },
 ];
 export function makePlans() {
@@ -186,7 +188,19 @@ export function makePlans() {
   const archer = id => { const [x0, z] = FIELD[id]; return [[T(0), x0, z], [T(.06), x0 + 1, z], [T(.10), x0 + 1.5, z], [T(.22), -32, z], [T(.26), -31.5, z], [T(.35), -21.9, z], [T(1), -21.9, z]]; };   // (they stand to loose, then advance with their bows drawn, aiming (ARCHERY IV, "Walking, aiming"; the film draws them so), and stand again to loose)
   // (each volley's flight for its range at about 50 m/s, the archery kit's 45-60: 55 m from the first stand, 40 m from the second, 27 m from the last;
   // check-film-archery found 1.05 s for 26 m, an arrow at 24 m/s)
-  const volleys = (target, dt = 0) => [[T(.07), 1.05], [T(.235), .8], [T(.40), .55], [PT.volley, .55], [T(.55), .55], [T(.60), .55]].map(([t, flight]) => ({ t: t + dt, at: target, hit: .22, flight, ripple: [.2, .5] }));
+  // (round 06, Opus B2 and Gemini F3/G1, the user's 0:28 note: a volley is LOBBED over its own foot, ARCHERY S4's sky: 1.4-1.8 s in the air, its apex
+  // 3.9-5.5 m up, over the anvil's helmets by 2 m and more; round 05's 0.55 s over 27-30 m put the apex at 1.5-1.8 m, through their own line. The
+  // close archers' volley (PT.volley) 1.25 s (3.0 m over the anvil's front), so its men are struck inside the shot that shows them)
+  // (round 07, Opus M1: the third volley at 24.75 (the simulator's t .40 was 22.6), so its arrows are in the air over the anvil in the high wide that names
+  // them, "the archers shoot over it" (25.0-26.4); at 22.6 they had landed before it)
+  // (round 08, Opus B2 and Gemini B3, the user's note of 2026-12-01, "this arrow shoots so low ... it doesn't make sense": a volley comes DOWN from the sky.
+  // A flight of T over R metres arrives at atan(g T^2 / 2R) below level: round 07's 1.25-1.75 s gave 15-16 degrees, a flat arrow at chest height. Each
+  // volley's flight is now about sqrt(2 R tan(40) / g) for its range: 3.1 s over 55-60 m (the first stand: apex 12 m, 40 degrees down), 2.2-2.6 s over
+  // 27-40 m (apex 6-8 m, 40-43 degrees). Slower than the archery kit's 45-60 m/s: the user's rule for a volley wins; the kit's speed stays for a direct
+  // shot (the horse-archer's))
+  // (round 09: the third volley at 23.9, not 24.75: its arrows are over the anvil as the archers' own shot opens (25.0), and the four full archers of that shot
+  // are seen after loosing it, taking new arrows for the next on the order (PT.volley); at 24.75 their copies loosed it 0.1-0.4 s into the shot, from no archer)
+  const volleys = (target, dt = 0) => [[T(.07), 3.1], [T(.235), 2.6], [23.9, 2.3], [PT.volley, 2.2], [T(.55), 2.2], [T(.60), 2.2]].map(([t, flight]) => ({ t: t + dt, at: target, hit: .22, flight, ripple: [.2, .5] }));
   // the hammer: up the right flank, the charge (the meeting just after t .33), through the raider cavalry, re-formed, round behind the
   // raider line (t .65), wheeled inward, and the charge into the backs of the right and centre blocks (t .85; on 4-6 m deeper than the
   // simulator's square, where the rear ranks are)
@@ -225,8 +239,8 @@ export function makePlans() {
     rdCav: { route: rdCav, pass: true, engage: [T(0), 99], foes: QI_CAV, strikes: [], strength: .9 },
     // the bands on the open left wing: with their lines, out wide at the run, met on the snow at PT.bandsMeet
     // (round 04, critic 1's F10: they walk out with their lines and run the last 17 m in at 5.5 m/s, meeting at a run; round 03's walked at 1.1 m/s for 13 s)
-    qiSkirm: { route: [[T(0), ...FIELD.qiSkirm], [26.4, -18.6, -50], [PT.bandsMeet, -1.6, -50]], charge: [26.4, PT.bandsMeet], engage: [PT.bandsMeet - 1.2, 99], reach: 5, melee: PT.bandsMeet + .3, huntSpeed: 5.8 },
-    rdSkirm: { route: [[T(0), ...FIELD.rdSkirm], [26.6, 17, -50], [PT.bandsMeet, 1.6, -50]], charge: [26.6, PT.bandsMeet], engage: [PT.bandsMeet - 1.2, 99], reach: 5, melee: PT.bandsMeet + .3, huntSpeed: 5.8 },
+    qiSkirm: { route: [[T(0), ...FIELD.qiSkirm], [26.9, -18.6, FIELD.skirmMeet[1]], [PT.bandsMeet, -1.6, FIELD.skirmMeet[1]]], charge: [26.9, PT.bandsMeet], engage: [PT.bandsMeet - 1.2, 99], reach: 5, melee: PT.bandsMeet + .3, huntSpeed: 5.8 },
+    rdSkirm: { route: [[T(0), ...FIELD.rdSkirm], [27.1, 17, FIELD.skirmMeet[1]], [PT.bandsMeet, 1.6, FIELD.skirmMeet[1]]], charge: [27.1, PT.bandsMeet], engage: [PT.bandsMeet - 1.2, 99], reach: 5, melee: PT.bandsMeet + .3, huntSpeed: 5.8 },
   };
 }
 

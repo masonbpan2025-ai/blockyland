@@ -293,6 +293,9 @@ export async function mountTheater({
   let speed = 1;
   let position = clipFrom;
   let playing = false;
+  // (a seek ends the warming behind the splash: its timer drew the poster frame again over the frame sought, so a probe
+  //  that seeks with the splash still up got the poster's shot for its first frames; build-critic round 02, G01-01)
+  let warmStopped = false;
   let orbitMode = false;
   let orbitCamState = null;
 
@@ -475,7 +478,8 @@ export async function mountTheater({
       }
     } else {
       const open = t - (story.coldOpen?.length ?? 0);
-      fade = Math.max(1 - ease(open / .8), ease((t - story.duration + 1.2) / 1.2));
+      const fadeInDur = story.fadeIn ?? .8, fadeOutDur = story.fadeOut ?? 1.2;
+      fade = Math.max(fadeInDur > 0 ? 1 - ease(open / fadeInDur) : 0, fadeOutDur > 0 ? ease((t - story.duration + fadeOutDur) / fadeOutDur) : 0);
       if (t > clipTo - .35 && !fullUnlocked) fade = Math.max(fade, ease((t - (clipTo - .35)) / .35));
       // Subtle dissolve veil across dissolve boundaries
       const next = shots[shots.indexOf(shot) + 1];
@@ -627,6 +631,7 @@ export async function mountTheater({
   }
 
   function seekTo(t) {
+    warmStopped = true;
     t = clamp(t, clipFrom, clipTo);
     const wasPlaying = playing;
     if (wasPlaying) stopPlay();
@@ -889,7 +894,7 @@ export async function mountTheater({
     // the picture.
     const warm = [clipFrom, ...(story.coldOpen?.clips ?? []).map(c => c.at + .1)].filter(t => t >= clipFrom && t <= clipTo && Math.abs(t - posterT) > .5);
     const warmNext = () => {
-      if (playing || orbitMode || !warm.length || !$('.th-splash') || $('.th-splash').classList.contains('th-hidden')) return;
+      if (warmStopped || playing || orbitMode || !warm.length || !$('.th-splash') || $('.th-splash').classList.contains('th-hidden')) return;
       renderTheaterFrame(warm.shift());
       showPoster();
       setTimeout(warmNext, 60);

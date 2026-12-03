@@ -22,7 +22,7 @@
 import { reedfordGround, G0, REEDFORD } from '../reedfordField.js';
 import * as AB from '../cineArmyBattle.js';
 import { blastThrow, FPS } from '../cineMagicFx.js';
-import { T as ST, B as SB, battle as BT, FINISH_B } from './magicVfxStory.js';
+import { T as ST, B as SB, battle as BT, FINISH_B, ACT_II_SHIFT, ATTACK_TIMES } from './magicVfxStory.js';
 
 const F = 1 / FPS, PI = Math.PI;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k;
@@ -48,7 +48,11 @@ export const SIM = {
   volleys: [['fa1', 'ei2', .04, .42], ['fa2', 'ei2', .04, .42], ['fa3', 'ei3', .04, .42]],
   phases: [[0, 'Concentrated Barrage'], [.38, 'Wedge Shock Charge'], [.72, 'Infantry Exploitation']],
 };
-const SX = 116, SY = 132, XC = -22, ZO = 2, T0 = 12.8, TD = 40;
+// (round 06: act I is the camera-shots test's attack act, and act II starts ACT_II_SHIFT later in battle time: the simulator's clock and the
+//  plan's fixed moments (the wedge's push-off, the shock, the foot's run, the run through the files) move with it, so every shot after act I
+//  shows what it showed)
+const SHIFT = ACT_II_SHIFT;
+const SX = 116, SY = 132, XC = -22, ZO = 2, T0 = 12.8 + SHIFT, TD = 40;
 /** A simulator point (x across, y down) on the field: [x east, z south] in metres. */
 export const MAP = (x, y) => [+(XC + (y - .40) * SY).toFixed(2), +(ZO - (x - .5) * SX).toFixed(2)];
 /** Battle seconds at the simulator's t, and back. */
@@ -81,12 +85,13 @@ export const SIM_UNITS = { fa1: ['fa1', 'fs1', 'fa1x', 'fs1x'], fa2: ['fa2', 'fa
 export const TIMES = {
   // I (before the simulator's t 0): the shamans' volley (releases), the staff, the bolt, the two fireballs
   shamans: [SB.shamans + 16 * F, SB.shamans + 19 * F, SB.shamans + 23 * F, SB.shamans + 26 * F],
-  twirl: SB.staff + 4 * F, burst: SB.staff + 30 * F, bolt: SB.bolt + 10 * F, throwA: SB.throw + 8 * F, fireA: SB.fire + 6 * F, fireB: SB.fire + 38 * F,
+  // (round 06: the attack act's own moments, cameraShotsAttack.createAttack's: the bolt and the fire on its clock. Round 05's second fire is gone)
+  twirl: ATTACK_TIMES.twirl, burst: ATTACK_TIMES.burst, bolt: ATTACK_TIMES.bolt, throwA: ATTACK_TIMES.throw, fireA: ATTACK_TIMES.fire,
   // II: Galen's order (the arm up, "Loose!"), the barrage
   armUp: SB.galen + 14 * F, order: SB.galen + 33 * F, barrage: [T(.04), T(.42)],
   // IV, V (round 04: the wedge pushes off at `wedgeGo` and gallops at the riding kit's speed; the point troop reaches Chu's inner files at
   // `shock`, the flank troops 0.55 and 0.76 s after; the foot runs into the breach from `footRun`)
-  wedge: T(.35), wedgeGo: 31.15, shock: 34.7, through: T(.68), footRun: 38.9, exploit: T(.72), split: T(1),   // (round 05: the foot runs from 39.6, so the pour's lens is at the knee while it runs, critic 2's R4)
+  wedge: T(.35), wedgeGo: 31.15 + SHIFT, shock: 34.7 + SHIFT, through: T(.68), footRun: 38.9 + SHIFT, exploit: T(.72), split: T(1),   // (round 05: the foot runs from 39.6, so the pour's lens is at the knee while it runs, critic 2's R4)
   end: BT(ST.end) + .5,
 };
 
@@ -113,7 +118,8 @@ export const EFFECTS = {
   shamans: [{ x: -61.2, z: -27.6 }, { x: -62.3, z: -25.9 }, { x: -61.0, z: -24.1 }, { x: -62.4, z: -22.5 }, { x: -60.6, z: -29.6 }],
   witch: { x: -62.0, z: -20.2 },
   // a shaman come out before Chu's centre to throw fire (between its second and third blocks), who walks back into the gap after
-  thrower: { x: -15.2, z: 5.0, back: [-27, 1.0] },
+  // (round 06: 8.7 m before Chu's front, so the lens on his knee has Chu's ranks soft behind him: CAMERA_SHOTS.md 21)
+  thrower: { x: -9.5, z: 8.0, back: [-27, 1.0] },
   // the bolt: onto fa3, the archers' north block (the men it reaches are thrown or knocked down: blastThrow)
   bolt: { x: AX - .6, z: -15.2, size: .6 },
   // fireball A 1.6 m before fa1's shield line (the two men of its middle files thrown, the outer two and two archers knocked down: blastThrow);
@@ -126,7 +132,6 @@ EFFECTS.burn.from = TIMES.fireA + .6;
 export const BLASTS = [
   { t: TIMES.bolt, at: [EFFECTS.bolt.x, G0, EFFECTS.bolt.z], size: EFFECTS.bolt.size, kind: 'bolt' },
   { t: TIMES.fireA, at: [EFFECTS.fireA.x, G0, EFFECTS.fireA.z], size: EFFECTS.fireA.size, kind: 'fire' },
-  { t: TIMES.fireB, at: [EFFECTS.fireB.x, G0, EFFECTS.fireB.z], size: EFFECTS.fireB.size, kind: 'fire' },
 ];
 
 // ================================================================== the units (cineArmyBattle.makeUnit)
@@ -188,7 +193,7 @@ const WEDGE_BACK = { fc1: 0, fc2: 8, fc3: 8 }, WEDGE_GO = { fc1: 0, fc2: 1.1, fc
 // (round 05, critic 2's R2: the push-off as II's start, about 5 m/s within the first second: 4.2 m in it, then 7.2, 11.2, 14.5)
 // (round 05, the user at 0:29: "horse need to run fast, not walk"; HORSE_RIDING.md's start: gathered and still, then the gallop in 1.5-2 s: 8 m/s/s
 //  from 31.15 to 14.5 m/s at 32.95, then the gallop to the block; before, the wedge stands gathered where it waits, it never walks)
-const LEAD = [[31.15, 22.0], [31.45, 21.64], [31.75, 20.55], [32.05, 18.74], [32.35, 16.2], [32.65, 12.94], [32.95, 8.95], [33.6, -.48], [34.7, -16.4], [35.45, -26.5]], PULL = [[.8, -36.2], [1.6, -39.6], [2.4, -40.4]];
+const LEAD = ([[31.15, 22.0], [31.45, 21.64], [31.75, 20.55], [32.05, 18.74], [32.35, 16.2], [32.65, 12.94], [32.95, 8.95], [33.6, -.48], [34.7, -16.4], [35.45, -26.5]]).map(([t, x]) => [t + SHIFT, x]), PULL = [[.8, -36.2], [1.6, -39.6], [2.4, -40.4]];
 function wedgeRoute(id, lane) {
   const d = (CAV.rows - 1) * CAV.rowGap / 2, back = WEDGE_BACK[id], dl = WEDGE_GO[id], X = x => x - d, s35 = simAt(id, .35), s68 = simAt(id, .68), s1 = simAt(id, 1);
   // the point rides on straight and stops; the flank troops open out to their side as they pull up (the simulator's t 1 squares are 10.5 m apart)
@@ -207,8 +212,8 @@ function footRoute(id) {
   //  BODY_ACTING's 5.8 m/s: up behind the archers by T(.2); through the archers' files 25.0-28.0, which act III's two shots film; a dash to
   //  the simulator's t .5 place; from `footRun` into the breach to Chu's old front; the last steps to the t 1 square at the end)
   const RUN = 5.8, run = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]) / RUN, P0 = F_(s0), P1 = [22.5 - d, lerp(s0[1], lane, .8)], P2 = [17.6 - d, lane], P3 = [5.6 - d, lane], P4 = F_(s5), P5 = F_(sr), P6 = [-19.0, sr[1]], P7 = [-21.0, lerp(sr[1], s1[1], .3)], P8 = F_(s1);
-  const t3 = 25.0 + run(P1, P2) + run(P2, P3), t6 = R0 + run(P4, P5) + run(P5, P6), t7 = t6 + run(P6, P7);
-  return [[T(0), ...P0], [T(.2) - run(P0, P1), ...P0], [T(.2), ...P1], [25.0, ...P1], [25.0 + run(P1, P2), ...P2], [t3, ...P3], [T(.5) - run(P3, P4), ...P3], [T(.5), ...P4],
+  const t3 = 25.0 + SHIFT + run(P1, P2) + run(P2, P3), t6 = R0 + run(P4, P5) + run(P5, P6), t7 = t6 + run(P6, P7);
+  return [[T(0), ...P0], [T(.2) - run(P0, P1), ...P0], [T(.2), ...P1], [25.0 + SHIFT, ...P1], [25.0 + SHIFT + run(P1, P2), ...P2], [t3, ...P3], [T(.5) - run(P3, P4), ...P3], [T(.5), ...P4],
     [R0, ...P4], [R0 + run(P4, P5), ...P5], [t6, ...P6], [t7, ...P7], [T(1) - run(P7, P8), ...P7], [T(1), ...P8]];
 }
 /** The broken centre's retreat (cineArmyBattle's rout): back and apart, to the back-left and the back-right of the simulator's t 1 squares. */
@@ -227,7 +232,9 @@ export function makePlans() {
   const chuOuter = id => { const p = (t, dx = 0) => { const q = simAt(id, t); return [T(t), q[0] + (CHU.rows - 1) * CHU.rowGap / 2 + dx, q[1]]; }, a = p(0), b = p(1), r = Math.hypot(b[1] - a[1], b[2] - a[2]) / 5.8; return [a, [T(.68), a[1], a[2]], [T(.68) + r, b[1], b[2]], [b[0], b[1], b[2]]]; };
   const volleyTimes = (dt = 0) => { const out = []; for (let t = T(.04) - .32; t < T(.40); t += 1.9) out.push(t + dt); return out; };
   // (every archer looses each volley: a third of a second after the order, a ripple, nobody together; hit: the share that strike a man)
-  const volleys = (at, dt) => volleyTimes(dt).map((t, k) => ({ t, at: k % 3 === 2 ? at + 'r' : at, hit: .055, flight: .78, ripple: [.25, .6] }));
+  // (round 10, the user at 0:04 and both critics' B2: in 0.78 s over 30 m a volley rose 0.2-0.7 m and came in flat at the knee. Lobbed: 2.2 s, 5-6 m
+  //  over the field at the top, in at 35-40 degrees, ARCHERY S3/S4's arc: the sky over Chu's centre full of arrows coming down)
+  const volleys = (at, dt) => volleyTimes(dt).map((t, k) => ({ t, at: k % 3 === 2 ? at + 'r' : at, hit: .07, flight: 2.2, ripple: [.25, .6] }));
   const centre = id => ({ route: hold(id).map(([t, x, z]) => [t, x - 2 * CHU.rowGap, z]), engage: [T(.5), 99], reach: 3, foes: [...ALLY_FOOT], strength: t => (t < T(.3) ? 1 : t < T(.5) ? .8 : .55), rout: { at: TIMES.shock + .25, ...ROUT[id] }, react: REACT.back });
   const remnant = id => ({ route: hold(id.slice(0, 3)), engage: [T(.5), 99], melee: T(.7), reach: 3.5, foes: [...ALLY_FOOT], strength: .7, react: REACT.front, huntSpeed: 5.6, catchUp: 5.6 });
   return {
@@ -257,14 +264,17 @@ const holdPlan = u => ({ route: [[T(0), ...u.anchor]], hold: true });
  * { t, by: 'a' | 'b', on }. a: the alliance's man, b: Chu's.
  */
 const H = F;
+// (round 10, the user: the close fights at the sword-fight test's level (magicVfxMoves bout, swordFightMoves.js's own steps): every blow here is one the film
+//  shows, a blade on a blade or a board, a bash, a kick, a duck, and the cut that decides; on: 'blade' | 'board' | 'body' | 'bash' | 'kick')
 export const FIGHTS = [
-  { key: 'meetA', a: 'fi1:2', b: 'ei2r:5', room: 2.6, blows: [{ t: SB.grass + .5, by: 'b', on: 'board' }, { t: SB.grass + 1.42, by: 'a', on: 'body' }] },
-  { key: 'meetB', a: 'fi1:4', b: 'ei2r:1', room: 2.6, blows: [{ t: SB.grass + 1.6, by: 'a', on: 'body' }] },
-  // (round 04, F6: the duel as SWORD_FIGHT.md's act V: his cut on the board, his cut at the head ducked, the cut across the chest that decides, in slow motion)
-  { key: 'duel', a: 'fi2:2', b: 'ei3r:3', room: 6.5, blows: [{ t: SB.duel + 10 * H, by: 'b', on: 'board' }, { t: SB.duel2 + 8 * H, by: 'b', on: 'blade', ducked: true }, { t: FINISH_B.duel, by: 'a', on: 'body' }] },
-  { key: 'axe', a: 'fi2:0', b: 'ei3r:5', room: 6.5, blows: [{ t: SB.axe + 24 * H, by: 'a', on: 'body' }] },
-  // (round 04, F6: his cut on Balin's board, Balin's kick drives him back a step, Balin's level cut that decides, in slow motion; a sword's reach apart)
-  { key: 'board', a: 'fi1:3', b: 'ei2r:3', room: 6.5, blows: [{ t: SB.board + 9 * H, by: 'b', on: 'board' }, { t: SB.board2 + 7 * H, by: 'a', on: 'kick' }, { t: FINISH_B.board, by: 'a', on: 'body' }] },
+  { key: 'meetA', a: 'fi1:2', b: 'ei2r:5', room: 2.6, blows: [{ t: SB.grass + 14 * H, by: 'b', on: 'board' }, { t: SB.grass + 36 * H, by: 'a', on: 'body' }] },
+  { key: 'meetB', a: 'fi1:4', b: 'ei2r:1', room: 2.6, blows: [{ t: SB.grass + 24 * H, by: 'b', on: 'blade' }, { t: SB.grass + 46 * H, by: 'a', on: 'kick' }] },
+  // (round 11: the duel and the board fight are the sword-fight test's own acts (magicVfxDuels): their blows at the test's times, from the shots that
+  //  play them: the clash run 12, 19 and 26 frames into clashA; his cut at the head 18 frames into duck5; the cut across the chest; act III's cut across
+  //  the board 14 frames into block, the bash 64, the kick 78)
+  // (round 12: the axe fight is out (Opus M6); the duel plays the test's act II on to its bind (9 frames into duel6) and the rising cut he steps back from (10 into duel7))
+  { key: 'duel', a: 'fi2:2', b: 'ei3r:3', room: 6.5, blows: [{ t: SB.duel + 12 * H, by: 'b', on: 'blade' }, { t: SB.duel + 19 * H, by: 'a', on: 'blade' }, { t: SB.duel + 26 * H, by: 'b', on: 'blade' }, { t: SB.duel6 + 9 * H, by: 'b', on: 'blade' }, { t: SB.duel7 + 10 * H, by: 'b', on: 'blade' }, { t: SB.duel2 + 18 * H, by: 'b', on: 'blade', ducked: true }, { t: FINISH_B.duel, by: 'a', on: 'body' }] },
+  { key: 'board', a: 'fi1:3', b: 'ei2r:3', room: 6.5, blows: [{ t: SB.board + 14 * H, by: 'b', on: 'board' }, { t: SB.board + 64 * H, by: 'a', on: 'bash' }, { t: SB.board + 78 * H, by: 'a', on: 'kick' }] },
 ];
 export const scriptedOf = (fights = FIGHTS) => fights.map(fg => ({ a: fg.a, b: fg.b, from: fg.blows[0].t - 3.2, room: fg.room, blows: fg.blows.map(b => ({ ...b, weight: b.on === 'heavy' ? 3 : 2 })) }));
 

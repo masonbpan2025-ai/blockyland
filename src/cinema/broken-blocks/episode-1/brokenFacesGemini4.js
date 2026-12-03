@@ -29,12 +29,16 @@ export function episodeFaces(X, XE, T) {
     'h-ignis': { emotion: 'shout', amount: .7 },
     'ignis-gift': { emotion: 'resolve', amount: .8, to: 'emperor', react: [r('emperor', 'smile', 1.6), r('emperor', 'doubt', 5.7, { amount: .8 })] },
     'h-vira': { emotion: 'shout', amount: .7 },
-    'vira-gift': { emotion: 'contempt', amount: .6, to: 'emperor', react: [r('emperor', 'smile', 1.4), r('emperor', 'fear', 4.75, { amount: .6 }), r('vesper', 'doubt', 4.9)] },
+    // (build-critic round 02, A2-15: at 0.6 the fear was a smile on screen through "Try it", and the faces check reads only beats
+    // of 0.8 or more) the whole fear, a jolt 0.3 s into the shot (FACIAL_ACTING S1), his unease kept after the line (a beat below)
+    'vira-gift': { emotion: 'contempt', amount: .6, to: 'emperor', react: [r('emperor', 'smile', 1.4), r('emperor', 'fear', 4.85), r('vesper', 'doubt', 4.9)] },
     'h-florin': { emotion: 'shout', amount: .7 },
     'florin-gift': { emotion: 'smile', to: 'emperor', after: 'pain', react: [r('emperor', 'joy', 1.2)] },
     'aaron-gift': { emotion: 'calm', to: 'emperor', after: 'doubt', react: [r('emperor', 'surprise', 1.1), r('emperor', 'doubt', 4.6)] },
     'george-gift': { emotion: 'smile', amount: .8, to: 'emperor', react: [r('emperor', 'smile', 2.8)] },
-    'george-ate': { emotion: 'resolve', to: 'tusker', react: [r('tusker', 'fear', 1.4, { amount: .6 })] },
+    // (build-critic round 02, A2-15, G04-02: resolve's hooked half-smile read as a smirk on "Did you eat the tribute again?!",
+    // said "exasperated, through his teeth") fury, then doubt at Tusker's answer
+    'george-ate': { emotion: 'fury', amount: .8, to: 'tusker', after: 'doubt', react: [r('tusker', 'fear', 1.4, { amount: .6 })] },
     'tusker-shiny': { emotion: 'grief', amount: .5, to: 'george', react: [r('george', 'doubt', 1.6)] },
     'k-oath': { emotion: 'shout', react: [r('ignis', 'resolve', 5.6), r('george', 'resolve', 4.3), r('aaron', 'resolve', 4.6)] },
     // II · the beacon: old Pell, proud of his polish, sorry he never lit it
@@ -82,20 +86,26 @@ export function episodeFaces(X, XE, T) {
     'ignis-burn': { emotion: 'contempt', after: 'contempt' },
     'florin-bed': { emotion: 'groggy', amount: .8, after: 'asleep' }, // (his head laid down on "goodnight", the eyes shut)
     'aaron-no': { emotion: 'resolve', amount: .8, after: 'resolve' }, // (round 02, 10-06: "...No." is a flat refusal, not doubt)
-    'george-go': { emotion: 'thinking', react: [r('tusker', 'doubt', 1.2)] },
-    'tusker-decide': { emotion: 'contempt', amount: .7, to: 'george' },
-    'vira-remembered': { emotion: 'smile', amount: .6 },
+    'george-go': { emotion: 'doubt', amount: .7, after: 'doubt', react: [r('tusker', 'doubt', 1.2)] }, // (build-critic round 02, 13-J / G13-13: 'thinking' read as a smirk while the beacon burned; nothing held after the line)
+    'tusker-decide': { emotion: 'contempt', amount: .7, to: 'george', after: 'contempt' }, // (round 02, 13-J: held after the line)
+    'vira-remembered': { emotion: 'smile', amount: .6, after: 'contempt' }, // (round 02, 13-J: 2.3 s neutral after it; the cold smile turns to scorn)
     'b-go': { emotion: 'shout', to: 'emperor', after: 'resolve', react: [r('emperor', 'alarm', 1.0)] },
     // VIII · the fall and the ashes
-    'k-why': { emotion: 'grief' },
-    'pell-taught': { emotion: 'grief', amount: .5, to: 'emperor', react: [r('emperor', 'grief', 1.8)] },
-    'ilian-summon': { emotion: 'resolve', amount: .8 },
+    'k-why': { emotion: 'grief', after: 'grief' }, // (round 02, 14-B)
+    'pell-taught': { emotion: 'grief', amount: .6, to: 'emperor', after: 'grief', react: [r('emperor', 'grief', 1.8)] }, // (round 02, 14-C / G14-02, the user's N-29 kind: calm 1.2 s after it as Vex-Ahl wound up)
+    'ilian-summon': { emotion: 'resolve', amount: .8, after: 'resolve' }, // (round 02, G15-02)
     'ignis-strongest': { emotion: 'contempt', after: 'resolve' },
   };
   // wordless beats the older keys do not hold: a change inside a line for its own speaker, and the moments between lines
   const beats = [
     { t: X('florin-gift', 2.9), who: 'florin', emotion: 'pain', amount: .7 },           // "—oof—my lumbar!"
     { t: X('aaron-gift', 3.5), who: 'aaron', emotion: 'doubt', amount: .7 },             // "...It was bigger on Tuesday."
+    // (build-critic round 02, A2-15, G04-02: George smiled while Tusker ate his crown, N-29's class) the gag on his face:
+    // surprise as Tusker takes it (brokenFilmGemini4.js CROWN_GRAB = george-gift + 5.0), disbelief at his empty hand
+    { t: X('george-gift', 5.1), who: 'george', emotion: 'surprise' },
+    { t: X('george-gift', 6.35), who: 'george', emotion: 'doubt' },
+    // (A2-15) the emperor's unease after the potion, until Florin's gift delights him
+    { t: XE('vira-gift', .4), who: 'emperor', emotion: 'doubt', amount: .8 },
     { t: X('pell-forty', 4.6), who: 'pell', emotion: 'grief', amount: .5 },              // "Never lit it once."
     // (build-critic round 02, B2-05-03: the two toga dancers frowned at a feast) each dancer's face at the dance, on its own time
     { t: X('n-young-king', 5.7), who: 'courtier4', emotion: 'joy', amount: .8 },

@@ -28,15 +28,28 @@ const F = 1 / FPS;
 export const SHOT2 = { distance: 30.4, speed: 52, stay: 30 };
 const A2 = archerShotTimes({ at: 0, ...SHOT2 }).shots;
 
+/** Round 06 (CAMERA_SHOTS.md section 21, the user, 2026-11-30): the bolt and the fire are the camera-shots test's attack act
+ *  (cameraShotsAttack.createAttack, its shots in this order and these lengths), staged on this field. */
+export const ATTACK_FRAMES = { staff: 44, strike: 72, throw: 24, follow: 30, slow: 62, land: 68 };
+/** This film's shot ids for the act's shots ('slow' is the archer's shot's here). */
+export const ATTACK_IDS = { staff: 'staff', strike: 'strike', throw: 'throw', follow: 'follow', slow: 'face', land: 'landing' };
 export const CUT = sequence(0, [
   // I · Chu strikes first: the shamans' glowing volley into the shield line, the witch's staff and her bolt from the sky, the fire
-  { frames: 90, id: 'open', scene: 'strike', act: 'I', name: 'I · Reedford: the two hosts drawn up' },   // (round 04, F11: the units hold their first key until the simulator's t 0: the title says what is shown)
+  // (round 06: the opening is the one exception of CAMERA_SHOTS.md 21: 2.7 s, the camera turning on every frame, nobody readable, the cut in after it)
+  { frames: 81, id: 'open', scene: 'strike', act: 'I', name: 'I · Reedford: the two hosts drawn up' },   // (round 04, F11: the units hold their first key until the simulator's t 0: the title says what is shown)
   { frames: 36, id: 'shamans', scene: 'strike', act: 'I', name: 'I · Chu\'s shamans draw' },
+  // (round 10, the user at 0:04: "this arrow shoots so low. it doesn't make sense": the glowing volley is lobbed, 2.8 s on a real arc that comes down
+  //  steep (ARCHERY S4's sky arc, then the arrows in boards tipped up to it). This shot is S4's "under the arc": the four in the sky over the field)
+  { frames: 45, id: 'arc', scene: 'strike', act: 'I', name: 'I · The glowing volley, high over the field' },
   { frames: 45, id: 'glowhit', scene: 'strike', act: 'I', name: 'I · Into the shield line' },
-  { frames: 39, id: 'staff', scene: 'strike', act: 'I', name: 'I · The witch\'s staff' },
-  { frames: 45, id: 'bolt', scene: 'strike', act: 'I', name: 'I · Lightning on the archers' },
-  { frames: 30, id: 'throw', scene: 'strike', act: 'I', name: 'I · Fire thrown' },
-  { frames: 60, id: 'fire', scene: 'strike', act: 'I', name: 'I · Fire in the shield line' },
+  // (round 06: the camera-shots test's act G and H, as the user approved it: the staff, lightning among five archers, the fire thrown, with the
+  //  fire, one face in slow motion, the landing)
+  { frames: ATTACK_FRAMES.staff, id: 'staff', scene: 'attack', act: 'I', name: 'I · The witch\'s staff' },
+  { frames: ATTACK_FRAMES.strike, id: 'strike', scene: 'attack', act: 'I', name: 'I · Lightning among the archers' },
+  { frames: ATTACK_FRAMES.throw, id: 'throw', scene: 'attack', act: 'I', name: 'I · Fire thrown' },
+  { frames: ATTACK_FRAMES.follow, id: 'follow', scene: 'attack', act: 'I', name: 'I · With the fire' },
+  { frames: ATTACK_FRAMES.slow, id: 'face', scene: 'attack', act: 'I', name: 'I · One face, in slow motion' },
+  { frames: ATTACK_FRAMES.land, id: 'landing', scene: 'attack', act: 'I', name: 'I · The landing' },
   // II · the alliance's archers take it behind the boards, then answer, all of it on Chu's centre
   { frames: 45, id: 'behind', scene: 'archers', act: 'II', name: 'II · Behind the boards' },
   { frames: 42, id: 'galen', scene: 'archers', act: 'II', name: 'II · Galen: "Archers!"' },
@@ -45,13 +58,15 @@ export const CUT = sequence(0, [
   { frames: A2[0].frames, id: 'draw', scene: 'archers', act: 'II', name: 'II · One archer draws' },
   { frames: A2[1].frames, id: 'slow', scene: 'archers', act: 'II', name: 'II · His arrow' },
   { frames: A2[2].frames, id: 'hit2', scene: 'archers', act: 'II', name: 'II · Into a man of Chu' },
-  { frames: 24, id: 'sky', scene: 'archers', act: 'II', name: 'II · Under the arc' },
+  { frames: 24, id: 'sky', scene: 'archers', act: 'II', name: 'II · The volley comes down' },
   { frames: 45, id: 'land', scene: 'archers', act: 'II', name: 'II · Into Chu\'s centre' },
   { frames: 54, id: 'volleys', scene: 'archers', act: 'II', name: 'II · Volley after volley' },
-  { frames: 90, id: 'thin', scene: 'archers', act: 'II', name: 'II · From above: the centre thins' },
+  // (round 06: the one exception of CAMERA_SHOTS.md 21: a wide of many doing one thing, 2.7 s, turning on every frame, nobody readable; the cut in
+  //  to a few runners straight after it. Its 9 frames went to the run, so every later shot shows what it showed)
+  { frames: 81, id: 'thin', scene: 'archers', act: 'II', name: 'II · From above: the ranks loose again' },
   // III · the foot moves on, through the archers' files
-  { frames: 88, id: 'march', scene: 'foot', act: 'III', name: 'III · The foot moves on' },   // (round 05: +28 frames, so act IV starts at the wedge's push-off)
-  { frames: 75, id: 'files', scene: 'foot', act: 'III', name: 'III · Through the archers\' files' },
+  { frames: 97, id: 'march', scene: 'foot', act: 'III', name: 'III · The foot runs on' },   // (round 05: +28 frames, so act IV starts at the wedge's push-off)
+  { frames: 75, id: 'files', scene: 'foot', act: 'III', name: 'III · They halt in the lanes' },
   // IV · the wedge, ridden as HORSE_RIDING.md's charges are (round 04): the start and the gallop at the lens (act II), from above as it closes, a
   // still lens on the ground the troop passes (act V), the shock as Chu's men brace, step off and run (act VIII's line), the cut from the saddle
   // and a man bowled over, each by a troop that comes after the point (act VIII), through and pulled up
@@ -66,21 +81,38 @@ export const CUT = sequence(0, [
   { frames: 36, id: 'through', scene: 'wedge', act: 'IV', name: 'IV · Through: the centre driven apart' },
   // V · into the breach, as CAMERA_SHOTS.md section 20 films a meeting: one wide (craning down to the runners at the knee), then the grass at
   // knee height, then one fight at a time
-  { frames: 152, id: 'pour', scene: 'breach', act: 'V', name: 'V · The foot pours into the breach' },
-  { frames: 60, id: 'grass', scene: 'breach', act: 'V', name: 'V · On the grass: man meets man' },
+  // (round 06: round 05's one shot of 5.07 s, a crane from 9 m up to the knee, is two: the exception's short turning wide of the masses, then the
+  //  cut in to a few runners at the knee, CAMERA_SHOTS.md 20 and 21; the same 152 frames)
+  { frames: 81, id: 'pour', scene: 'breach', act: 'V', name: 'V · The foot pours into the breach' },
+  // (round 10, the user at 0:49: the run at the knee is cut before anybody reaches a man of Chu: 28 frames, the rest to the meeting and the fights)
+  { frames: 28, id: 'runin', scene: 'breach', act: 'V', name: 'V · At the knee, with the runners' },
+  { frames: 63, id: 'grass', scene: 'breach', act: 'V', name: 'V · On the grass: man meets man' },   // (round 11, Gemini B5: its last 0.93 s held one man's back: cut as the kicked man lands)
   { frames: 45, id: 'runners', scene: 'breach', act: 'V', name: 'V · With the runners' },
   // (round 04, F6: two of the fights cut as SWORD_FIGHT.md's are, CAMERA_SHOTS.md 19: one action a shot, 0.3-0.8 s; the exchange in a two-shot,
   //  a dodge or a kick, the blow that decides past the attacker's shoulder at the struck man's face in slow motion, the man down)
-  { frames: 15, id: 'duel', scene: 'breach', act: 'V', name: 'V · One fight: his cut on the board' },
-  { frames: 15, id: 'duel2', scene: 'breach', act: 'V', name: 'V · One fight: a cut at the head, ducked' },
-  { frames: 27, id: 'duel3', scene: 'breach', act: 'V', name: 'V · One fight: the cut that decides' },
-  { frames: 12, id: 'duel4', scene: 'breach', act: 'V', name: 'V · One fight: down' },
-  { frames: 48, id: 'axe', scene: 'breach', act: 'V', name: 'V · The axe' },
-  { frames: 15, id: 'board', scene: 'breach', act: 'V', name: 'V · On the board' },
-  { frames: 15, id: 'board2', scene: 'breach', act: 'V', name: 'V · The kick' },
-  { frames: 27, id: 'board3', scene: 'breach', act: 'V', name: 'V · Through' },
-  { frames: 12, id: 'board4', scene: 'breach', act: 'V', name: 'V · Down' },
-  { frames: 87, id: 'split', scene: 'breach', act: 'V', name: 'V · From above: Chu split in two' },
+  // (round 11, both critics: the fights re-typed from the test were still below it (the lens on the winner's back, a clinch, the fall after the slow
+  //  motion, no sword let go, no pair behind): the fights ARE the sword-fight test's now (magicVfxDuels.js, swordFightMoves.createMoves), its own shots
+  //  at its own lengths: act II's clashA and clashB, act V's duck5, cut5 and slow5 (the fall in the test's slow motion, to the ground), act III's block,
+  //  lean, sweep, bash and kick)
+  { frames: 17, id: 'duel', scene: 'breach', act: 'V', name: 'V · One fight: a diagonal on an upright blade' },
+  { frames: 15, id: 'duel1', scene: 'breach', act: 'V', name: 'V · A level cut on his low blade, a backhand on a hanging one' },
+  // (round 12, Opus M6: the axe fight was the one close fight still typed by hand (bout), below SWORD S4. Its time goes to the duel's own act II run,
+  //  the sword-fight test's next three shots at their own lengths: apart (12 frames), the overhead on the blade held over the head, a bind (19, S4),
+  //  thrown off and his rising cut stepped back from (15))
+  { frames: 12, id: 'duel5', scene: 'breach', act: 'V', name: 'V · Apart' },
+  { frames: 19, id: 'duel6', scene: 'breach', act: 'V', name: 'V · His overhead on the blade over his head: a bind' },
+  { frames: 15, id: 'duel7', scene: 'breach', act: 'V', name: 'V · Thrown off; his rising cut, a pace back' },
+  { frames: 19, id: 'duel2', scene: 'breach', act: 'V', name: 'V · His cut at the head, ducked' },
+  { frames: 8, id: 'duel3', scene: 'breach', act: 'V', name: 'V · The cut across his chest' },
+  { frames: 30, id: 'duel4', scene: 'breach', act: 'V', name: 'V · Slow: down where he stands' },
+  { frames: 24, id: 'board', scene: 'breach', act: 'V', name: 'V · His cut across Balin\'s board' },
+  { frames: 16, id: 'board2', scene: 'breach', act: 'V', name: 'V · A level cut, leant out of' },
+  { frames: 16, id: 'board3', scene: 'breach', act: 'V', name: 'V · A sweep at the legs, on the board' },
+  { frames: 14, id: 'board4', scene: 'breach', act: 'V', name: 'V · The bash' },
+  { frames: 24, id: 'board5', scene: 'breach', act: 'V', name: 'V · The kick' },
+  { frames: 81, id: 'split', scene: 'breach', act: 'V', name: 'V · From above: Chu split in two' },
+  // (round 06: the exception's cut in to a few men after its wide: Balin over the man he cut down)
+  { frames: 66, id: 'last', scene: 'breach', act: 'V', name: 'V · Balin' },
 ], { fps: FPS });
 /** Each shot's start (film time) by its id, and the film's end. */
 export const T = { ...Object.fromEntries(CUT.map(s => [s.id, s.at])), end: CUT.end };
@@ -94,16 +126,40 @@ const warp2 = timeRamp(TM2.keys), STOP2 = 3;
 const base = t => warp2(t < TM2.hit ? t : t < TM2.hit + STOP2 * F ? TM2.hit : t - STOP2 * F);
 /** Round 04 (F6; CAMERA_SHOTS.md 19, cineCamera.finisherSlowMo): the blow that decides each of the two fights cut close is 9 frames into its
  *  third shot, and the 15 frames from the one after it play at a fifth (the whole scene slows: the battle's clock holds back 12 frames each). */
-export const FINISH = { duel: T.duel3 + 9 * F, board: T.board3 + 9 * F };
-export const SLOW = Object.values(FINISH).map(t => ({ from: t + F, to: t + 16 * F, rate: .2 }));
-const held = t => { let l = 0; for (const q of SLOW) if (t > q.from) l += (Math.min(t, q.to) - q.from) * (1 - q.rate); return l; };
-export const battle = t => base(t) - held(t);
+// (round 10: the duel's cut that decides comes out of the duck 8 frames after his cut at the head, which ends duel2: SWORD_FIGHT S9-S10)
+// (round 11: the duel is the sword-fight test's act V (magicVfxDuels): its cut across the chest 7 frames into its cut5 shot, and the test's own slow
+//  motion after it (cineCamera.finisherSlowMo: 15 frames at a fifth from the frame after, back to full speed over 3): the battle's clock is the test's
+//  scene clock there, so the man goes down to the ground inside it as in S10. The board fight is act III: it ends on the kick, no blade, no slow motion)
+// (round 13, Opus M3: the grass's cut that decides (Ally 0's on Bog 8, 36 frames into the shot: magicVfxPlan FIGHTS meetA) had no slow motion, where SWORD S10 and
+//  CAMERA S17 put the blow that decides in it: 11 frames at a quarter from the frame after (a shorter hold than the duel's, so the other pair's kick, 10 frames
+//  of the battle after it, is still thrown and lands inside the shot))
+export const FINISH = { grass: T.grass + 36 * F, duel: T.duel3 + 7 * F };
+const SLOW_OF = { grass: { frames: 11, rate: .25 }, duel: { frames: 15, rate: .2 } };
+export const SLOW = Object.entries(FINISH).map(([k, t]) => ({ from: t + F, to: t + (1 + SLOW_OF[k].frames) * F, rate: SLOW_OF[k].rate, out: 3 }));
+const SLOW_RAMP = timeRamp(SLOW.flatMap(q => [{ t: q.from, rate: q.rate, cut: true }, { t: q.to, rate: q.rate }, { t: q.to + q.out * F, rate: 1 }]));
+const held = t => SLOW_RAMP.lost(t);
+/**
+ * Round 06: the attack act's own clock (cameraShotsAttack.createAttack: the bolt's first stroke at a quarter, the fire's white frames at three
+ * quarters, 56 frames of one face at 1/16 to 1/10, never caught up), the same keys from the same cut list. magicVfxMoves checks that the act's
+ * clock and this one agree on every frame of the act.
+ */
+export const ATTACK_AT = (() => { const at = {}; let n = 0; for (const [k, len] of Object.entries(ATTACK_FRAMES)) { at[k] = T.staff + n * F; n += len; } at.end = T.staff + n * F; return at; })();
+const A_FS = ATTACK_AT.strike + 30 * F, A_TR = ATTACK_AT.throw + 20 * F, A_TF = A_TR + 30 * F;
+export const attackClock = timeRamp([
+  { t: ATTACK_AT.strike + 24 * F, rate: 1 }, { t: ATTACK_AT.strike + 28 * F, rate: .25 }, { t: A_FS + 8 * F, rate: .25 }, { t: A_FS + 11 * F, rate: 1 },
+  { t: A_TF, rate: .75, cut: true }, { t: ATTACK_AT.slow, rate: 1 / 16, cut: true }, { t: ATTACK_AT.slow + 56 * F, rate: 1 / 10 }, { t: ATTACK_AT.land, rate: 1 },
+]);
+/** The act's moments in battle time: the twirl, the burst, the bolt, the release, the fire (cameraShotsAttack's TW, BURST, TB, TRs, TFs). */
+export const ATTACK_TIMES = { twirl: ATTACK_AT.staff + 4 * F, burst: ATTACK_AT.staff + 30 * F, bolt: attackClock(A_FS), throw: attackClock(A_TR), fire: attackClock(A_TR) + 30 * F };
+export const battle = t => base(t) - attackClock.lost(t) - held(t);
 export const LAG = T.end - battle(T.end);
 /** Film time at battle time b (the first film frame that shows it: inside a slow motion, the frame of it). */
-export const filmAt = b => { if (b <= TM2.cut) return b; let lo = TM2.cut, hi = T.end + 10; if (battle(hi) < b) return b + LAG; for (let i = 0; i < 56; i++) { const m = (lo + hi) / 2; if (battle(m) < b) lo = m; else hi = m; } return hi; };
+export const filmAt = b => { const k0 = attackClock.keys[0].t; if (b <= k0) return b; let lo = k0, hi = T.end + 10; if (battle(hi) < b) return b + LAG; for (let i = 0; i < 56; i++) { const m = (lo + hi) / 2; if (battle(m) < b) lo = m; else hi = m; } return hi; };
 export const FINISH_B = Object.fromEntries(Object.entries(FINISH).map(([k, t]) => [k, battle(t)]));
 /** Each shot's start in battle time. */
 export const B = Object.fromEntries(Object.entries(T).map(([k, t]) => [k, battle(t)]));
+/** Round 06: how much later act II starts in battle time than in round 05 (11.5 s): the simulator's clock and the plan's fixed moments move with it. */
+export const ACT_II_SHIFT = B.behind - 11.5;
 
 export const MAGIC_VFX_STORY = {
   id: 'skilltest-magic-vfx',
@@ -113,18 +169,20 @@ export const MAGIC_VFX_STORY = {
   brand: 'BLOCKYLAND PICTURES  ·  MAGIC VFX SKILL TEST',
   duration: CUT.end,
   fps: FPS,
-  posterTime: T.fire + 1.0,
+  posterTime: T.face + 1.0,
   noTitle: true,
   noEndCard: true,
   audioDir: null,
   lens: { fstop: 4 },
   lines: [],
+  // (round 06, the Gemini critic's G17: labels of 140-210 characters ran under the frame-rate pill; each is under 90 now)
   labels: [
-    { from: actAt('I') + .05, to: actEnd('I') - .05, text: 'I · Chu strikes first: glowing arrows into the shield line (eyes up 3 fr before, streak 3, sparks 18); a staff burst; a bolt from the sky; fire white 3 fr, yellow, orange at 12 · ref PI 33-34, 46-47, 50-52' },
-    { from: actAt('II') + .05, to: actEnd('II') - .05, text: 'II · Concentrated barrage (simulator t 0.04-0.42): every alliance archer on Chu\'s centre; men down where they stand; the two centre blocks thin · ARCHERY.md, ref FR 10:11.6-10:17.2' },
-    { from: actAt('III') + .05, to: actEnd('III') - .05, text: 'III · The foot moves on through the archers\' files (simulator: infantry from t 0 to 0.5)' },
-    { from: actAt('IV') + .05, to: actEnd('IV') - .05, text: 'IV · Wedge shock charge (simulator t 0.35-0.68): three troops in a wedge through the softened centre; cut from the saddle, bowled over · HORSE_RIDING.md acts V, VIII' },
-    { from: actAt('V') + .05, to: actEnd('V') - .05, text: 'V · Infantry exploitation (simulator t 0.72-1): the foot pours into the breach and splits Chu in two; man against man · CAMERA_SHOTS.md 20, SWORD_FIGHT.md' },
+    { from: actAt('I') + .05, to: T.staff - .05, text: 'I · Chu strikes first: glowing arrows into the shield line · ref PI 33.2-34.3' },
+    { from: T.staff + .05, to: actEnd('I') - .05, text: 'I · Lightning, fire: five in focus, the camera shows it · CAMERA_SHOTS 21, ref TT' },
+    { from: actAt('II') + .05, to: actEnd('II') - .05, text: "II · The barrage on Chu's centre; men down where they stand · ARCHERY.md, FR 10:11" },
+    { from: actAt('III') + .05, to: actEnd('III') - .05, text: "III · The foot moves on through the archers' files, at a run" },
+    { from: actAt('IV') + .05, to: actEnd('IV') - .05, text: 'IV · The wedge through the softened centre · HORSE_RIDING.md acts II, VIII' },
+    { from: actAt('V') + .05, to: actEnd('V') - .05, text: 'V · Into the breach: one wide, then one fight at a time · CAMERA_SHOTS 20' },
   ],
   moral: { zh: '', en: '' },
 };

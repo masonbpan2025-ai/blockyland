@@ -14,6 +14,7 @@
 // elbows and knees of every copy bend (film/guides/CHARACTER.md: no soldier is a rigid block). The painted face is captured once per
 // expression into its own texture, so a copy can be fierce, stern, afraid or dead. Prop meshes (a weapon, a shield)
 // can be laid on the ground with a `drop` matrix (a weapon thrown down) or hidden.
+import './cineCanvas.js'; // first: the film's 2D canvases are CPU-backed, so a read does not wait on the GPU
 import * as T from 'three';
 
 const _m = new T.Matrix4(), _r = new T.Matrix4(), _e = new T.Euler(), _q = new T.Quaternion(), ZERO = new T.Matrix4().makeScale(0, 0, 0);

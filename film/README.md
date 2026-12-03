@@ -10,6 +10,8 @@ films live here in `film/`.
 - **Every film has a cast page and a structure page**: `cast.html` and `structure.html` beside its clips.
 - **Skills**: what each one does, how to use it, and which of them a movie may use.
 - **General guidelines**: the rules for every film, whatever skills it uses.
+- **Loading a film fast**: the standard for every Theater Mode build: the film's canvases are CPU-backed, and loads are
+  timed one page job at a time.
 - **Tools** and **Films**: the scripts in `film/scripts/` and the films made so far.
 
 ## The first rule: the game and the skills before anything new
@@ -112,6 +114,39 @@ it. This way each clip can be much faster and use less resources.").
   place (`--only=<n>`) and say which clip to reload. Plan again with `--replan` when the movie's timing changes (a
   line re-voiced, a shot moved). A render can also go clip by clip and be stitched (`guides/THEATER_MODE.md`).
 
+## From a plain story to code: the annotated story comes first
+
+**The rule** (the user, 2026-12-01): when a movie, a clip or a test film is built from a plain text story, an **annotated
+story** is written first, before any code for its Theater Mode. The annotated story is the implementation plan, and
+the code builds what it says. How to write one: `guides/CREATE_ANNOTATED_STORY.md`.
+
+- **The three pieces, in this order:**
+  1. **`STORY.md`:** the plain story. Who, where, what happens, in what order. No cameras, no skills, no code.
+  2. **`ANNOTATED_STORY.md`:** the plan written from it. In time order, every shot gets:
+     - its camera;
+     - what is in view;
+     - who is in focus, doing what, with what face;
+     - which skill scene stages it, and with which calls;
+     - the arrows and effects;
+     - what must be on the frames before it counts as done.
+  3. **The code** that builds the Theater Mode bundle from the plan.
+- **A story told in several clips:** each clip gets its own `STORY.md`, its own `ANNOTATED_STORY.md` and its own code,
+  in that order. The three live together in the clip's folder, in the movie's own directory (`film/` holds only what is
+  general). A skill test keeps its pair in `guides/tests/<NAME>/`.
+  - A clip's `story_brief.md` (written by `build-theater-clips.mjs`) is a summary of what was built. It is not a
+    substitute for the clip's `STORY.md` or its plan.
+- **The annotated story and the code are one piece, always in sync.** The plan says what the code does, shot by shot.
+  The code does what the plan says. A change to one is a change to both, made at the same time:
+  - a shot moved, a lens changed, a figure added, a face's beat retimed;
+  - a fix from a review, from the user's notes or from a check.
+  The code never drifts from its plan, and the plan never describes code that no longer exists.
+- **In builder and critic rounds** (`BUILDER_CRITIC.md` for a movie, `guides/SKILL_BUILDER_CRITIC.md` for a skill test):
+  - a critic says where the code is wrong (the picture does not do what the plan says), and also where the plan itself
+    is wrong (a shot planned the wrong way, a beat missing, a lens that cannot work);
+  - the builder fixes both in the same round, and its delivery names, for each change, the plan's section and the
+    code's file.
+- **Examples:** `guides/tests/MAGIC_VFX/STORY.md` with its `ANNOTATED_STORY.md`, and `guides/tests/ARMY_RUSH_BATTLE/`'s pair.
+
 ## Every film has a cast page and a structure page
 
 **Beside its Theater clips, every film has `cast.html` and `structure.html`** (the user, 2026-11-27: "In the
@@ -185,8 +220,10 @@ good"; later the same day: "only army-rush-battle and magic-vfx are not done") c
 | `facial-acting` | close and medium shots, dialogue, reactions, looks, a change of feeling; designing a face | **closed by the user** ("facial-acting ... good") | `FACIAL_ACTING/skilltest-facial-acting-theater` |
 | `character-surface` | skin, cloth, hair, armour, helmets, hoods, glowing trims; an army's look | **closed by the user** ("character-surface ... good") | `CHARACTER_SURFACE/skilltest-character-surface-theater` |
 | `camera-shots` | placing and cutting shots, the lens, shake, hit-stop, slow motion, the archer's shot | **closed by the user** (its fight basics: "fight basic ... good") | `CAMERA_SHOTS/skilltest-camera-shots-theater` |
+| `camera-shots`: a large group | the big view of a host (standing, rushing, riding, fleeing, marching) and the switch from it to at most five in focus (`CAMERA_SHOTS.md` 20b; `src/cinema/cineCrowdShots.js`) | built 2026-11-30; the user on its Theater bundle: "looks reasonable"; no critic and no checks were run; its scenes S1-S12 at 30 fps: `outputs/references/skill-tests/CROWD_SHOTS/NOTES.md` | `CAMERA_SHOTS/skilltest-crowd-shots-theater` |
 | `body-acting` | poses and timing: a stance, a raise, an order, a reach, a swing, a dodge, a fall, a landing, a rank, a run | **closed by the user** (its fight basics: "fight basic ... good") | `BODY_ACTING/skilltest-body-acting-theater` |
 | `sword-fight` | two figures fighting with swords or shields | **closed by the user** ("sword fight ... good", its sixth build) | `SWORD_FIGHT/skilltest-sword-fight-theater` |
+| `block-studio-logo` | the Blocky Studio Logo intro/bumper animation (`film/guides/blocky_studio_logo.gif`) | **ready for review** (2026-11-29) | `BLOCK_STUDIO_LOGO/skilltest-block-studio-logo-theater` |
 | `fight-scenes` | super-powered fighters, blasts and auras (the older part of its guide) only | **stopped by the user** (2026-11-27); its test is not a model | `FIGHT_SCENES/skilltest-fight-scenes-theater` |
 
 Every usable skill is described below: what to read first, what to build with, what checks it, and where its test is.
@@ -282,6 +319,12 @@ Every usable skill is described below: what to read first, what to build with, w
   `check-film-crowdcam.mjs <page>` for the whole film, before a render.
 - **Test**: `skilltest-camera-shots.html` (`cameraShotsFilm.js`, `cameraShotsFight.js`, `cameraShotsStory.js`).
   `siege-before.mp4` and `siege-after-theater` in the same folder are a siege before and after the skill.
+  Since 2026-11-30 its last act (`cameraShotsAttack.js`, 42.3-52.3 s; `tests/cameraShotsAttack.test.js`) is section 21's
+  "an attack among many": a bolt and a fireball among twelve people, at most five in focus, the lens showing the effect.
+- **Second test, a large group** (2026-11-30; the user: "looks reasonable"; no critic, no checks run): `skilltest-crowd-shots.html` (`crowdShotsFilm.js`,
+  `crowdShotsStory.js`, on `src/cinema/cineCrowdShots.js`): four cases of section 20b, each the big view, the switch and
+  the few: a host standing in its layout (a hard cut to one face), two hosts rushing (a cut to the grass, a runner who
+  crosses the lens), horse after a rout (a whip that lands on a face), a column on the march (a crane down with no cut).
 
 #### `body-acting` (`film/guides/BODY_ACTING.md`)
 
@@ -368,7 +411,8 @@ film stays: general guidelines 2 (routes) and 6 (held things the right way round
 `BUILDER_CRITIC.md` is the process for a movie, clip by clip. A critic reviews each group of clips and a builder fixes
 them, above all by using the skills wherever one covers what is on screen. It lists what the critic looks for (a skill
 not used, something through a body, too dark, a weird posture, unnatural movement, a held thing wrong, a face hidden,
-the words not on screen) and how rebuilds and checks are kept fast (clip mode, and only the checks a change can reach).
+the words not on screen) and how rebuilds and checks are kept fast (`--nodraw`, and only the checks a change can reach:
+"Running the checks fast", below).
 
 ### Making or improving a skill
 
@@ -381,6 +425,7 @@ in place, never in a new folder. When a skill gains or loses its test, update th
 
 | Guide | What it covers |
 | --- | --- |
+| `CREATE_ANNOTATED_STORY.md` | how a plain `STORY.md` becomes an `ANNOTATED_STORY.md`, the shot-by-shot plan a builder follows without guessing: the sections, what each shot block holds (the model scene and its code, the camera, who is in focus doing what with what face, the arrows, "done when"), how to route every beat to a closed skill, numbers by probe and by picture, and the mistakes of the first two plans (2026-12-01) |
 | `CHARACTER_DESIGN.md` | how a film's figures are designed: hair like Steve's, how a hand carries what it holds (the arm's carry, `carryClashes`), what the shoulders wear under a turning head (`neckClashes`), rulers who look like rulers; general guidelines 8-11 |
 | `RIG_ANIMATION.md` | how to use the figure rig (`ironFigure.js`, `cineRig.js`): wrist joints, clavicle shrug, 2-bone arm IK, eye-target gaze, BVH motion retargeting (`cineBvh.js`), and animated glTF 2.0 prop coupling (`cineGltfProp.js`) |
 | `SCENE_CONSISTENCY.md` | the picture shows the scene's own place: one world many places (a scene's own ground with `remesh`), the season and the land (no green or water in winter), nothing blocking the view; `check-film-scenery.mjs` |
@@ -451,8 +496,9 @@ One exception is sound. The game's sounds are synthesised (`src/audio.js`), and 
 ### 5. Every check, over the whole film, before every render
 
 - Run motion, solids, bodies, story (`--still`), shots and sound over the **whole film**, not only the scenes changed.
-  While a scene is being built, a check may run in clip mode (`--clip`) and only the checks a change can reach may run
-  (`BUILDER_CRITIC.md` section 6); before a render, every check runs on the whole film.
+  While a scene is being built, only the checks a change can reach may run (`BUILDER_CRITIC.md` section 6); before a
+  render, every check runs on the whole film. Run them the fast way: `--nodraw` on every check proven for it, several
+  checks in one detached hold ("Running the checks fast", below).
 - A failing check blocks the render, whoever wrote the scene. `scripts/render-film.mjs` enforces it: each check records
   its runs (`film/scripts/checkStamps.mjs`), and a render of a film with the checks stops unless motion, solids, bodies,
   shots and story `--still` have run clean on the current sources over everything it would draw.
@@ -545,7 +591,7 @@ What the reference does (`outputs/references/fight-reference/frames30/`, read at
 
 | Time | The shot |
 | --- | --- |
-| 9:55.000-9:55.867 | **one wide shot**, high and far: the two armies closing and touching. No single man can be made out. This is the only shot of the armies together |
+| 9:53.167-9:55.867 | **one wide shot** (2.7 s), high and far, the camera turning on every frame: the two armies closing and touching. No single man can be made out. This is the only shot of the armies together, and the one kind of shot allowed more than five figures in focus (`guides/CAMERA_SHOTS.md` section 21) |
 | 9:55.900 | **straight down to the grass**: the camera at knee height, about ten men each with room around him, the two armies a thin, soft band on the horizon |
 | 9:56.267-9:57.900 | single men meet inside that shot; the camera moves with the runners and closes on them; a runner crosses right in front of the lens |
 | 9:58.000-9:58.967 | among the fighters, then **one figure alone**, sharp, with the battle soft and small behind |
@@ -562,6 +608,198 @@ What the reference does (`outputs/references/fight-reference/frames30/`, read at
 - **Where this lives in the guides**: the camera's side is `guides/CAMERA_SHOTS.md`, section 20, and the process's is
   `guides/SKILL_BUILDER_CRITIC.md`, section 7 (a scene skill is made of the closed skills).
 
+## Loading a film fast
+
+**The standard for every Theater Mode build** (the user, 2026-12-02, on the change below: "worked well ... it becomes
+the new standard of building theater mode").
+
+### What a load is
+
+A film builds itself in the browser every time its page or bundle is opened. It simulates the battle, builds and
+paints every figure, stages every shot, and compacts the cast. Only then does it draw its first frame. The download
+plays no part: a bundle's 250 files arrive in about 1 s from `serve.mjs`.
+
+Measured on 2026-12-02 on the review laptop (Iris Xe), headless Edge, one page job at a time. The times are from
+opening the page to `window.pilot.theater`. The numbers are in `outputs/cinema-lab/theater-load/SUMMARY.md`.
+
+| Film | Before | With CPU-backed canvases |
+| --- | --- | --- |
+| magic-vfx, the Opus build (`skilltest-reedford-battle-opus`) | 62 s | **20 s** |
+| army-rush-battle, the Opus build (`skilltest-hammer-anvil-opus`) | 49 s | **21 s** |
+
+### Why it was slow
+
+Painting a figure reads its pictures back again and again: to retone the skin, to lay the floor of light under dark
+cloth, to find a material's mean colour, and to pack the figure's atlas when it is compacted. Measured on the two films
+above:
+- 35,000-43,000 reads (`getImageData`) of 22,000-27,000 small canvases, about 700 pixels each;
+- the browser had kept each canvas on the GPU, so every read waited for the GPU;
+- 40 of magic's 62 s and 27 of army's 49 s were spent inside those reads.
+
+In CPU memory, the same reads take 0.4-0.5 s in all.
+
+### The rules
+
+1. **Every 2D canvas a film opens is CPU-backed.** `src/cinema/cineCanvas.js` does it for the whole page (it asks for
+   `willReadFrequently: true`). These modules import it first:
+   - `ironFigure.js`, `cineFigureSurface.js`, `cineFaceAct.js`, `cineCompact.js` and `cineCrowd.js`;
+   - `claudeStage.js`.
+
+   A film built on them has it already. The pixels are the same, and WebGL uploads them as before.
+2. **A new module that paints or reads canvases, and does not come through those modules, imports it first**:
+   `import './cineCanvas.js';` as its first line. Never ask for `willReadFrequently: false` without a measured reason.
+3. **Rebuild a bundle to get it.** A bundle is a frozen copy of the code it was built from, so every bundle built before
+   2026-12-02 at 21:40 loads at the old speed until it is rebuilt: `build-theater.mjs <page> --out=<its folder>
+   --in-place`. Checks load the page from the source, so they have it already.
+4. **Time a load with nothing else loading.** Two page jobs at once (`heavy.mjs` allows two) slowed each load about
+   four times: 218-270 s for the films above. Under the CPU profiler a load takes more than twice as long, so a time
+   from a profiled run is not the film's time.
+5. **When a film loads slowly, measure before changing anything.**
+   - `outputs/cinema-lab/theater-load/load-time.mjs <bundle> <out.md> <label>`, run through `heavy.mjs`: the time to
+     ready, the film's own log lines with their times, and every canvas read.
+   - `profile-load.mjs` in the same folder: a CPU profile from navigation to ready. Build the bundle with
+     `build-theater.mjs --no-minify` for it, so the profile has function names.
+   - `?gpucanvas` on a film page turns the CPU-backed canvases off, to compare.
+6. **`build-theater.mjs --draft` is a coarse preview and never a review copy.** Its figures keep the cast kit's own
+   paint (`filmDraft()` in `cineFigureSurface.js`); motion, lenses, faces and effects are the film's.
+   - Since the CPU-backed canvases, it saves only about 3 s of a load: 17 s against 20 s for magic.
+   - The figures' look is not the film's, so the look is never judged on it.
+
+### What does not help
+
+- **A server that stays running, as the game has.** The files are not the slow part.
+- **Browser GPU flags** (`--use-angle=d3d11 --force_high_performance_gpu --ignore-gpu-blocklist`, from teardown and
+  claude-motion's frame capture). Headless Edge already draws on the GPU (ANGLE, Direct3D 11), and the loads were the
+  same with the flags: 61 s against 62 s, 49 s against 49 s.
+
+### What a sample costs now
+
+The magic Opus film's draft at 30 fps (quality fast) took 289 s for 2,007 frames, with its load: 24 s to load and
+127 ms a frame. An mp4 of the frames takes 17 s with ffmpeg. Drawing is now most of a sample's time:
+- the cinema quality (bloom, depth of field) is about 390 ms a frame;
+- `theater-samples.mjs` waits 40 ms after every frame, about 80 s over 2,007 frames.
+
+## Running the checks fast
+
+Every builder and critic who runs a `check-film-*.mjs` runs it this way. The numbers were measured on 2026-11-30 on
+*The Age of Broken Blocks* episode 1 (`outputs/test-logs/check-speed-ep1/REPORT.md`, clip 9: 57.5 s of film).
+
+### Where a check's time goes
+
+| Part | Time | What it is |
+| --- | --- | --- |
+| Start | about 3 s | Vite's dev server and headless Edge |
+| Page load | 3-6 minutes | the film building itself in the browser, from about 1,200 modules served one by one |
+| Sweep | seconds to hours | posing the film frame after frame and measuring it |
+
+The sweep is the long part, and almost all of it is **drawing**. In a check's export mode, `renderFrame` draws every
+frame at 3840x2160 with soft shadows: 254 of the frame's 264 ms. Only the faces check reads that picture, and only on a
+few frames; crowdcam draws its own small depth picture.
+
+A whole-film run of motion, solids, bodies, crowdcam, story, grips and faces (clips 1-4) took about 5 h 15 min.
+
+### The rules
+
+1. **Add `--nodraw` to every check on the list below.** The film then poses each frame and places its lens, but draws
+   nothing that the check does not read. The findings are the same, line for line, 6-15 times faster.
+2. **Leave `--nodraw` off every check about the picture.** That is `check-film-look`, `measure-look`,
+   `check-film-surface`, `check-film-magic --pixels`, `check-film-flicker`, story's `--sheets`, frames, stills, review
+   videos and Theater builds. A check not on the list is run without it until it is proven (rule 6).
+3. **While building, run only the checks a change can reach, over the times it changed** and their neighbours
+   (`--from`/`--to`; which checks: `BUILDER_CRITIC.md` section 6, "Speed-up 2").
+4. **Before a render, every check over the whole film** (general guideline 5), with `--nodraw` where the list allows.
+5. **Several checks go in one hold**, one after another, through `heavy.mjs`, detached, with a progress log (below).
+   Never one hold per check: each waits in the queue.
+6. **To add a check to the list**, run it both ways back to back in one hold, on the same code, over a stretch where it
+   has findings. If the two outputs are identical, it joins the list here, with where it was proven.
+7. **Clip mode (`--clip`) is not a speed-up.** It was measured and saves nothing (`BUILDER_CRITIC.md` section 6,
+   "Speed-up 1"). Leave it off unless you need it for another reason.
+
+### Which checks take `--nodraw`
+
+| Check | Proven | Faster | How it was proven |
+| --- | --- | --- | --- |
+| `check-film-motion` | yes | (draws nothing already: 1x) | |
+| `check-film-solids` | yes | 15x (239 s → 16 s) | the script with and without `--nodraw`, 21 findings identical line for line |
+| `check-film-bodies` | yes | 6x (112 s → 19 s) | its page call both ways, findings identical |
+| `check-film-story --still` | yes | 6x (231 s → 38 s) | claims and stillness both ways, identical |
+| `check-film-crowdcam` | yes | 6x (92 s → 16 s) | the script both ways, identical; its finding over clip 9 ("Across lava", 36% of the frame) reproduced with `--nodraw`: its own depth picture still draws |
+| `check-film-grips --only=facing` | yes | 10x (554 s → 54 s) | its page code both ways, identical |
+| `check-film-faces` | yes | 15x (1,389 s → 95 s) | the script both ways over 340-350 s, all 64 lines identical, contrast findings included. A frame is drawn only where the contrast sampler reads it: 5 of 4,547 frames |
+| `check-film-grips` (the `through` pass), `-shots`, `-acting`, `-swords`, `-horses`, `-archery`, `-camera`, `-outfits` | not yet | | run without `--nodraw` until proven (rule 6) |
+| `check-film-sound` | no use | | it sweeps no frames |
+
+All of these were proven on episode 1 (`outputs/test-logs/check-speed-ep1/`, `REPORT.md` sections 2 and 5).
+
+- **Solids, faces and crowdcam** were run as scripts, with and without `--nodraw`.
+- **Bodies, story and grips** were proven in the probes, with the draw skipped at the same place inside `renderFrame`.
+  The director's switch skips exactly that draw.
+
+### How to run them
+
+A hold is a bash script that runs the checks one after another, each into its own file, with a timestamped line per
+step:
+
+```bash
+#!/bin/bash
+# <round>/tools/checks.sh: the checks a change of poses at 300-340 s can reach
+cd /c/Users/pope1/.gemini/antigravity/scratch/Minecraft_in_browser
+P=broken-blocks-gemini4.html; O="outputs/broken-blocks/<episode>/<round>/checks"; R="--from=298 --to=342 --nodraw"
+for c in motion solids bodies; do
+  echo "== $(date +%T) $c"; node film/scripts/check-film-$c.mjs $P $R > "$O/$c.txt" 2>&1; tail -1 "$O/$c.txt"
+done
+echo "== $(date +%T) grips facing"; node film/scripts/check-film-grips.mjs $P $R --only=facing > "$O/grips.txt" 2>&1; tail -1 "$O/grips.txt"
+echo "== $(date +%T) done"
+```
+
+(`check-film-bodies` has no `--from`/`--to`: give it `--at=<t1,t2,...>`, or run it on the whole film.)
+
+Start it detached, through a launcher whose path has no spaces (`Start-Process` does not quote its arguments):
+
+```bash
+# launcher.sh, in a folder without spaces (your scratchpad)
+cd /c/Users/pope1/.gemini/antigravity/scratch/Minecraft_in_browser
+node film/scripts/heavy.mjs bash "<round>/tools/checks.sh" >> "<round>/checks/run.log" 2>&1
+```
+
+```powershell
+Start-Process -FilePath 'C:\Program Files\Git\bin\bash.exe' -ArgumentList '<path of launcher.sh>' -WindowStyle Hidden
+```
+
+Read `run.log` from time to time. `heavy.mjs` gives the hold a slot when one is free and memory allows.
+
+### What it saves
+
+| Run | Before | With `--nodraw` | With the runner as well (not built yet) |
+| --- | --- | --- | --- |
+| motion and solids, clip 9 | 610 s | about 390 s (the two page loads stay) | about 90 s (one load of a built copy, 56-72 s, and 26 s of sweeps) |
+| the whole film: motion, solids, bodies, crowdcam, story, grips, faces (clips 1-4) | about 5 h 15 min | about 1-1¼ h | about 35-40 min |
+
+### Not built yet: one page load, a built copy
+
+Measured, but not yet built.
+
+- **One page load for every check.** Vite and Edge start once, the page loads once, and each check runs in it. This
+  saves 3-6 minutes for every check after the first. It is planned in `outputs/test-logs/check-runner/BRIEF.md`
+  (`check-film-all.mjs`), to be built after the user approves magic-vfx.
+- **A built copy of the page instead of the dev server.** The page loads in 56-72 s instead of 188-369 s, with the same
+  findings line for line. `vite build` takes 0.8 s.
+
+When they are built, this section says how to run them.
+
+### How the switch works
+
+- `--nodraw` on a check's command line: `film/scripts/clipQuery.mjs` (`drawQuery`) adds `draw=off` to the page's URL.
+  Every check already puts `clipQuery()` in its URL.
+- `draw=off` in the page: `src/cinema/claudeDirector.js`, in `stageFrame`.
+  - Every film and skill test is built on the director, so all of them obey it.
+  - The film poses each frame, updates the scene's matrices and places its lens, as when it draws, and leaves the
+    picture undrawn.
+  - A `gl.readPixels` of the screen draws the posed frame first, once.
+  - A read from a render target (crowdcam's depth picture) is left alone.
+  - `capture()` and `poster()` always draw.
+- It is off unless the query asks for it. Theater Mode, the film page and renders never see it.
+
 ## Tools (`film/scripts/`)
 
 | Script | What it does |
@@ -571,7 +809,7 @@ What the reference does (`outputs/references/fight-reference/frames30/`, read at
 | `check-film-bodies.mjs <page>` | every body (actors and instanced crowds) in one piece: no head or limb floating off it |
 | `check-film-sound.mjs <page> [--wav]` | no video-game sounds: no pure tone swept in pitch (a synth "boo") anywhere in the soundtrack |
 | `check-film-story.mjs <page> --still [--from= --to=]` | the lines' claims are on screen (a claim tied to its words for most of the time they are said); no line over a still picture; every subtitle fits the frame; each sentence told over one scene; every action line carries a claim; every arrow in story order at a bow's speed; every horse the game's |
-| `clipQuery.mjs`, and `--clip` on every `check-film-*.mjs` | clip mode: the film sets up only the stretch the check sweeps (`--clip` takes the check's `--from`/`--to` or `--at=`; `--clip=<a>-<b>` names it), so a check loads in about a minute instead of six. The film must read `?clip=<a>-<b>` (episode 1 of The Age of Broken Blocks does); one that does not loads in full (`BUILDER_CRITIC.md`, speed-up 1) |
+| `clipQuery.mjs`: `--nodraw` and `--clip` on every `check-film-*.mjs` | `--nodraw` (`drawQuery`): the film poses every frame without drawing it, 6-15 times faster with the same findings, on the checks listed in "Running the checks fast" above. `--clip`: the film sets up only the stretch the check sweeps (`--clip` takes the check's `--from`/`--to` or `--at=`; `--clip=<a>-<b>` names it); measured, it saves no time (`BUILDER_CRITIC.md`, speed-up 1). The film must read `?clip=<a>-<b>` (episode 1 of The Age of Broken Blocks does); one that does not loads in full |
 | `checkStamps.mjs` | the checks' record (`outputs/<theme>/<film>/checks.json`) and the gate `render-film.mjs` puts a render through |
 | `check-film-shots.mjs <page>` | lens not blocked or in a wall, speakers in the picture and not hidden, nobody floating |
 | `check-film-camera.mjs <page> [--from= --to=]` | the camera work of the fights (needs `pilot.impacts()`): battle shots 1.5-2.5 s, a shake and punch-in on every blow seen, hit-stops of 2-4 frames, thrown bodies kept in frame (`camera-shots`) |
@@ -595,6 +833,8 @@ What the reference does (`outputs/references/fight-reference/frames30/`, read at
 | `check-film-grips.mjs <page> [--from= --to= --step=0.1 --grip=0.16 --handle=0.16 --boxes]` | every held object (sword, spear, staff, shield, cup) clear of its holder's body: no blade turned back through the forearm or chest. It tests the prop's own vertices (a plain box every 10 cm over its faces) against limbs where they are bent, joints included, every 0.1 s; the handle below the fist is allowed 0.16 m (`--handle`), and a second fist on the same hilt is a grip (`--boxes`: the older test of bounding-box corners against unbent boxes). **And every held thing the right way round** (general guideline 6; `src/cinema/cineHeld.js`), on every frame: `edge-backward` (carried, an axe's edge faces back up its holder's forearm, or at his chest or face), `back-first` / `flat-first` (a blow led by the back of the head or the flat), `wrong-end`, `upside-down`, `unmarked` (an axe, hoe, scythe or sabre that declares no working side: read from its shape instead), `mismarked`. `--only=facing` or `--only=through` runs one pass; `--query=held=asbuilt` loads the film with the builder's turn switched off (the fault on purpose: the check must find it) |
 | `heavy.mjs <command...>` | runs one job that loads a film page (a check, a probe, a Theater build) in one of two machine-wide slots (two jobs at a time since 2026-11-28, shared in turns between tasks: the `outputs/<theme>/<task>` a command names; run a long hold detached, with its own progress log; holds short: `SKILL_BUILDER_CRITIC.md` section 9), waiting for a slot and 3 GB of free memory, so several agents can share the machine |
 | `theater-samples.mjs <bundle> <outDir> --name=<NAME>` | draws a skill test's Theater bundle at 30 fps into `frames30/`, a sheet for each chapter and a `NOTES.md`: the samples in `outputs/references/skill-tests/<NAME>/` that a scene is held to, act by act (`guides/SKILL_BUILDER_CRITIC.md` section 7, `BUILDER_CRITIC.md` section 1); run through `heavy.mjs` |
+| `shot-sheets.mjs <samplesDir> [--out=<dir>] [--title=<text>]` | one sheet per shot (9 frames, 3 x 3, the film time burnt in) and `SHOTS.md`, from what `theater-samples.mjs` drew (it writes `shots.json`, the shot of every frame); the frames a critic reads (`guides/SKILL_BUILDER_CRITIC.md` section 6); ffmpeg only |
+| `parity-sheets.mjs <pairs.json> [--out=<dir>] [--title=<text>]` | a film's shots against the skill-test scenes they are modelled on: the film's frames on top, the model scene's from `outputs/references/skill-tests/<SKILL>/frames30/` below, and `PARITY.md`; is each scene at its skill's level (`outputs/skill-tests/SKILL-PARITY-LOOP.md`); ffmpeg only |
 | `probe-film.mjs <page> [query] [t1,t2..] [dir]` | stills at given times, and how long each takes |
 | `scout-camera.mjs <page> <candidates.json> <outDir>` | candidate cameras (`{ t, pos, look, fov, rel }`) measured for what blocks the lens, with a still of each: place cameras from what they see (`pilot.viewFrom`) |
 | `acting-strip.mjs <study.mjs> [names] [--out=]` | every frame of a body performance as a sheet, **without a browser**: box figures on the real rig holding the game's item sprites, drawn by a software rasteriser through the study's cameras (`guides/BODY_ACTING.md` §5; example study `guides/tests/BODY_ACTING/study.mjs`, which also checks held things and weapons under the ground at every frame) |

@@ -26,6 +26,10 @@
 //   const fx = createMagicFx(scene, { ground: (x, z) => y });
 //   fx.fire({ t: 12.4, at: [x, y, z], from: [x, y, z], flight: .9, size: 1, show: 1 }); // lands at t; thrown flight s before (show: drawn bigger, same reach)
 //   fx.bolt({ t: 20.1, at: [x, y, z] });
+//   For a lens within a few metres of an effect (opt-in; left out, an effect is drawn as it always was; CAMERA_SHOTS.md section 21):
+//     fx.fire({ ..., ball: .5 })   the fire IN FLIGHT drawn that size (default: size x show): beside it at 3 m it is a ball with a trail, not a glare
+//     fx.fire({ ..., cast: .3 }), fx.bolt({ ..., cast: .5 })   the share of its light it casts (1: 45 cd, made for men 6 m off; 1.5 m from a face it is a white-out)
+//     fx.bolt({ ..., flash: .3 })  how strong its flash's two glow discs are drawn (1: from 4 m they fill the frame and hide the bolt)
 //   fx.staff({ t0, burst, crystal: s => Vector3 });                                // the lit crystal's place at time s
 //   fx.arrows({ shots: [{ release, flight: flightArc(...), hit, eyes: [mesh], bow: s => Vector3, stuck: () => seat }] });
 //   fx.update(t, camera);                                                          // every frame, after the bodies are posed
@@ -108,6 +112,17 @@ export function blastThrow(blast, man, { seed = 1 } = {}) {
   if (d >= R1) return { kind: 'knocked', dir, dist: .4 + .8 * (1 - (d - R1) / (R2 - R1)), d };
   const k = 1 - d / R1;                                           // 1 on the centre, 0 at the edge of the thrown ring
   return { kind: 'thrown', dir, dist: (1.6 + 2.6 * k) * Math.sqrt(S), apex: .35 + .75 * k, air: Math.round(8 + 6 * k), d };
+}
+
+/**
+ * Where a thrown fire is at time s: fireFlight(spec, s) -> [x, y, z]. spec: what fx.fire() takes ({ t, at, from, flight,
+ * arc = 3, size = 1, show = 1 }): it leaves `from` at t - flight, lands at `at` (0.6 of its drawn size above the ground)
+ * at t, on a lob `arc` metres high. The path the kit draws it on: a lens that travels with a fireball reads it here
+ * (CAMERA_SHOTS.md section 21, "follow what flies").
+ */
+export function fireFlight(e, s) {
+  const [x, y0, z] = arr(e.at), S = (e.size ?? 1) * (e.show ?? 1), A = arr(e.from), u = clamp((s - (e.t - e.flight)) / e.flight);
+  return [mix(A[0], x, u), mix(A[1], y0 + .6 * S, u) + 4 * (e.arc ?? 3) * u * (1 - u), mix(A[2], z, u)];
 }
 
 /** The ray lengths of a burst on frame f from its start (each 0..1 of its reach; every ray a different length on every frame, PI 1408-1414). */
@@ -279,7 +294,7 @@ export function createMagicFx(scene, { ground = () => 0, lights = FX_BUDGET.ligh
 // bundle's frames, a lemon-lime, not the reference's (253, 225, 85); at 0.8 the magic check still read (255, 255, 166) on frame 5;
 // the white flash's frames keep their full value)
 const FIRE_GAIN = .55;   // (round 03: .62 left fire A at 255, 255, 154 on frame 5 seen from 13 m at dusk; B, smaller, passed)
-  const fireLin = f => linFire(fireColour(f, RAMP).map(x => Math.min(254, x))).map(v => v * (f < 3 ? 1 : f < 4 ? 1 - (1 - FIRE_GAIN) * (f - 3) : FIRE_GAIN)), fireGlow = f => lin(fireColour(f, RAMP));
+  const fireLin = (f, ramp = RAMP) => linFire(fireColour(f, ramp).map(x => Math.min(254, x))).map(v => v * (f < 3 ? 1 : f < 4 ? 1 - (1 - FIRE_GAIN) * (f - 3) : FIRE_GAIN)), fireGlow = (f, ramp = RAMP) => lin(fireColour(f, ramp));
   const add = (kind, spec) => {
     const e = { kind, id: spec.id ?? `${kind} ${effects.length + 1}`, ...spec, source: { kind: kind === 'bolt' || kind === 'staff' || kind === 'arrows' ? 'lamp' : 'fire', at: V(...(spec.at ? arr(spec.at) : [0, 0, 0])), light: { isLight: true, intensity: 0, distance: 26, color: new T.Color(kind === 'fire' ? 0xffa040 : 0xc878ff) }, effect: null } };
     e.source.effect = e; e.redraws = fault === 'redraw' ? 1 : 0; effects.push(e); return e;
@@ -287,29 +302,31 @@ const FIRE_GAIN = .55;   // (round 03: .62 left fire A at 255, 255, 154 on frame
 
   // ---------------------------------------------------------------- fire: a fireball's flight and its blast
   function drawFire(e, t, cands) {
+    const R_ = e.ramp ?? RAMP, fLin = f => fireLin(f, R_), fGlow = f => fireGlow(f, R_);   // (opt-in: e.ramp, this fire's own colours by frame)
     // S: how big it is drawn (size x show); its reach and its light are its size's (show: a fire the lens is far from may be drawn bigger)
     const S0 = e.size ?? 1, S = S0 * (e.show ?? 1), [x, y0, z] = arr(e.at), f = (t - e.t) * FPS, seed = e.seed ?? (e.t * 7.31 + x);
     // in flight: a white-hot core in a yellow flame, a trail that cools to orange and red into grey smoke; it lights what it passes
+    const CAST = e.cast ?? 1;   // (opt-in: the share of its light it casts)
     if (e.from && f < 0 && t >= e.t - e.flight) {
-      const at = s => { const u = clamp((s - (e.t - e.flight)) / e.flight), A = arr(e.from); return [mix(A[0], x, u), mix(A[1], y0 + .6 * S, u) + 4 * (e.arc ?? 3) * u * (1 - u), mix(A[2], z, u)]; };
-      const p = at(t);
-      for (let k = 18; k >= 1; k--) { const age = k * .022, q = at(t - age), j = .05 + age * .9, c = fireLin(6 + age * 30); fire.push([q[0] + (h(seed, k, 1) - .5) * j, q[1] + (h(seed, k, 2) - .5) * j + age * .6, q[2] + (h(seed, k, 3) - .5) * j], (.32 + age * 1.8) * S, c, .85 * (1 - age / .42), h(seed, k) * 6.3, 0); }
-      for (let k = 1; k <= 7; k++) { const age = .1 + k * .06, q = at(t - age); smoke.push([q[0], q[1] + age * .8, q[2]], (.35 + age) * S, C.smoke, .45 * (1 - age / .55), h(seed, k, 9) * 6.3, 0); }
-      glow.push(p, 1.4 * S, fireGlow(5), .7, t * 3, 0, 1.4); glow.push(p, .55 * S, C.white, 1, 0, 0, 3);
-      cands.push({ e, p, i: 12 * S0, c: 0xffa040 });
-      e.source.at.set(...p); e.source.light.intensity = 12 * S0;
+      const at = s => fireFlight(e, s);   // (the same lob as before, now a function a lens can read too)
+      const p = at(t), SB = e.ball === undefined ? S : S0 * e.ball;   // (opt-in: the fire in flight at its own drawn size)
+      for (let k = 18; k >= 1; k--) { const age = k * .022, q = at(t - age), j = .05 + age * .9, c = fLin(6 + age * 30); fire.push([q[0] + (h(seed, k, 1) - .5) * j, q[1] + (h(seed, k, 2) - .5) * j + age * .6, q[2] + (h(seed, k, 3) - .5) * j], (.32 + age * 1.8) * SB, c, .85 * (1 - age / .42), h(seed, k) * 6.3, 0); }
+      for (let k = 1; k <= 7; k++) { const age = .1 + k * .06, q = at(t - age); smoke.push([q[0], q[1] + age * .8, q[2]], (.35 + age) * SB, C.smoke, .45 * (1 - age / .55), h(seed, k, 9) * 6.3, 0); }
+      glow.push(p, 1.4 * SB, fGlow(5), .7, t * 3, 0, 1.4); glow.push(p, .55 * SB, C.white, 1, 0, 0, 3);
+      cands.push({ e, p, i: 12 * S0 * CAST, c: 0xffa040 });
+      e.source.at.set(...p); e.source.light.intensity = 12 * S0 * CAST;
       return;
     }
     if (f < 0) { e.source.light.intensity = 0; return; }
     const lightK = fault === 'no-light' ? 0 : blastLight(f);
     // (light levels worked from the reference: +7-10% on the ground 5-8 m off at frame 4, the runner's near side strongly yellow at 2-3 m;
     //  against the film's daylight of about 3 (sun 1.9, sky 1.45) a blast of size 1 is 45 candela at its peak: +40% at 6 m on what faces it)
-    e.source.at.set(x, y0 + 1.5 * S, z); e.source.light.intensity = 45 * S0 * lightK;
-    if (lightK > .01) cands.push({ e, p: [x, y0 + 1.5 * S, z], i: 45 * S0 * lightK, c: f < 3 ? 0xfff0c8 : 0xffa848 });
+    e.source.at.set(x, y0 + 1.5 * S, z); e.source.light.intensity = 45 * S0 * lightK * CAST;
+    if (lightK > .01) cands.push({ e, p: [x, y0 + 1.5 * S, z], i: 45 * S0 * lightK * CAST, c: f < 3 ? 0xfff0c8 : 0xffa848 });
     // the flash: white over the frame's side for 3-4 frames (bloom takes it further)
     // (round 02, measured on the bundle's frames: a flash held to frame 4 under Theater Mode's bloom kept the billow white-yellow, (255, 254, 193)
     //  on frame 5 against the reference's (252, 251, 101): it is gone by frame 3 now)
-    if (f < 3) { const k = f / 3; glow.push([x, y0 + 1.2 * S, z], (5 + 6 * Math.sqrt(k)) * S, C.white, (1 - k) ** 2, seed, 0, 3); glow.push([x, y0 + .9 * S, z], 2.6 * S, C.white, 1 - k * .85, seed + 1, 0, 5); }
+    if (f < 3) { const k = f / 3; glow.push([x, y0 + 1.2 * S, z], (5 + 6 * Math.sqrt(k)) * S, C.white, e.flashHold ? Math.max(.92, (1 - k) ** 2) : (1 - k) ** 2, seed, 0, 3);   /* (opt-in: e.flashHold, the white held through the burst's three frames) */ glow.push([x, y0 + .9 * S, z], 2.6 * S, C.white, 1 - k * .85, seed + 1, 0, 5); }
     // the billow (opaque, flat, firm-edged): a dome that swells to its full size by frame 5, lifts from 7 into a cap on a stem
     const lift = Math.max(0, f - 6) * .16 * S + Math.max(0, f - 14) * .05 * S, grow = 1 - Math.exp(-(f + .5) / 2.2), P = 26;
     if (f < 30) for (let k = 0; k < P; k++) {
@@ -318,19 +335,19 @@ const FIRE_GAIN = .55;   // (round 03: .62 left fire A at 255, 255, 154 on frame
       const py = y0 + .35 * S + Math.sin(el) * r * .95 + lift * (.6 + .5 * Math.sin(el)) + capped * 1.2 * S;
       // (round 02, measured on the dusk bundle: puffs up to 2 frames 'younger' than the blast kept its blue at 219-156 on frames 4-7 against
       //  the reference's 165-101; each puff is now within a frame of the blast's own age)
-      const life = f + .5 - 1.0 * h(seed, k, 4) * (inner ? 0 : 1), c = fireLin(inner ? life * .95 : life);
+      const life = f + .5 - 1.0 * h(seed, k, 4) * (inner ? 0 : 1), c = fLin(inner ? life * .95 : life);
       const dark = smooth(15, 24, f) * (inner ? .55 : 1);
       const fade = f < 18 ? 1 : 1 - smooth(18, 30, f) * (inner ? .7 : 1);
       fire.push([x + Math.cos(a) * Math.cos(el) * r, py, z + Math.sin(a) * Math.cos(el) * r], (1.05 + .5 * h(seed, k, 5)) * S * (.7 + .3 * grow) * (1 + .25 * capped), c.map(v => v * (1 - .8 * dark)), fade, h(seed, k, 6) * 6.3 + f * .02, 2);
     }
-    // the stem under the cap, then the column that stands: clean orange, pale at its core, a second and more
+    // the stem under the cap, then the column that stands: clean orange, pale at its core, a second and more (fx.fire({ stem: 22 }): one column, not a stack of balls)
     if (f >= 7) {
-      const stand = 1 - smooth(45, FIRE_FRAMES.gone, f), top = Math.min(1.2 * S + lift + 1.2 * S, 7 * S), steps = 9;
+      const stand = 1 - smooth(45, FIRE_FRAMES.gone, f), top = Math.min(1.2 * S + lift + 1.2 * S, 7 * S), steps = e.stem ?? 9;   // (opt-in, stem: how many puffs make it; at 9 there is sky between them)
       for (let k = 0; k < steps; k++) {
         const u = k / (steps - 1), py = y0 + .2 + u * top, r = (.5 - .18 * u + .25 * (u > .85 ? (u - .85) * 6 : 0)) * S * (f < 18 ? 1 : .8);
-        const c = fireLin(f < 18 ? 9 + u * 4 : 13 + u * 3).map(v => v * (f > 40 ? .7 + .3 * (1 - smooth(40, 70, f)) : 1));
+        const c = fLin(f < 18 ? 9 + u * 4 : 13 + u * 3).map(v => v * (f > 40 ? .7 + .3 * (1 - smooth(40, 70, f)) : 1));
         fire.push([x + (h(seed, k, 11) - .5) * .12 * S, py, z + (h(seed, k, 12) - .5) * .12 * S], r * 2.2, c, stand * (f < 45 ? 1 : .8), h(seed, k, 13) * 6.3 + f * .03, 2);
-        if (f > 12) glow.push([x, py, z], r * 1.3, fireGlow(10), .35 * stand, k, 0, 1.6);
+        if (f > 12) glow.push([x, py, z], r * 1.3, fGlow(10), .35 * stand, k, 0, 1.6);
       }
     }
     // dark grey-blue smoke between the curls from frame 15, a veil that drifts and thins
@@ -344,7 +361,7 @@ const FIRE_GAIN = .55;   // (round 03: .62 left fire A at 255, 255, 154 on frame
       }
     }
     // the ground glows under it for 6-8 frames (PI 1500-1508)
-    if (f < 7) glow.push([x, y0 + .15, z], 4.2 * S, fireGlow(5), .3 * (1 - f / 7), seed, 0, 1.1);
+    if (f < 7) glow.push([x, y0 + .15, z], 4.2 * S, fGlow(5), .3 * (1 - f / 7), seed, 0, 1.1);
     // embers and sparks thrown up (the reference has none in its shot; this blast lands among men)
     for (let k = 0; k < 24; k++) {
       const age = f / FPS, life = .6 + h(seed, k, 44) * .7; if (age > life) continue;
@@ -356,18 +373,19 @@ const FIRE_GAIN = .55;   // (round 03: .62 left fire A at 255, 255, 154 on frame
   // ---------------------------------------------------------------- the bolt from the sky
   function drawBolt(e, t, cands) {
     const f = (t - e.t) * FPS, [x, y0, z] = arr(e.at), top = e.top ?? [x + 3, y0 + 40, z - 2], seed = e.seed ?? 3, L = fault === 'no-light' ? 0 : boltLight(f);
-    e.source.at.set(x, y0 + 3, z); e.source.light.intensity = 45 * L; e.source.light.color.setHex(0xd8c8ff);
-    if (L > .01) cands.push({ e, p: [x, y0 + 3, z], i: 45 * L, c: 0xd8c8ff });
+    const CAST = e.cast ?? 1, FLASH = e.flash ?? 1;   // (opt-in: the share of its light it casts; how strong its flash's glow is drawn)
+    e.source.at.set(x, y0 + 3, z); e.source.light.intensity = 45 * L * CAST; e.source.light.color.setHex(0xd8c8ff);
+    if (L > .01) cands.push({ e, p: [x, y0 + 3, z], i: 45 * L * CAST, c: 0xd8c8ff });
     if (f < -BOLT.pre || f > 40) return;
     if (f < 0) { glow.push(top, 14, C.bolt, .2 * (1 + Math.sin(f * 9)) / 2, seed, 0, 1); return; }
     const stroke = BOLT.strokes.find(s0 => f >= s0 && f < s0 + BOLT.flash);
-    const P = boltPath(top, e.at, { seed: seed + (stroke ? 7 : 0) }), on = stroke !== undefined, after = f >= BOLT.strokes[1] + BOLT.flash && f < BOLT.glow;
+    const P = boltPath(top, e.at, { seed: seed + (stroke ? 7 : 0) + (e.crackle ? Math.floor(f / e.crackle) * 31 : 0) }), on = stroke !== undefined,   /* (opt-in: e.crackle, frames of its clock between new channels: in slow motion one channel stood frozen) */ after = f >= BOLT.strokes[1] + BOLT.flash && f < BOLT.glow;
     if (on || after) {
       const k = on ? 1 : .35 * (1 - (f - BOLT.strokes[1] - BOLT.flash) / (BOLT.glow - BOLT.strokes[1] - BOLT.flash));
       const line = (pts, w) => { for (let i = 1; i < pts.length; i++) { rib.seg(pts[i - 1], pts[i], w * 3, w * 3, withA(C.bolt, .35 * k, 1.5)); ink.seg(pts[i - 1], pts[i], w * 1.6, w * 1.6, [...C.boltEdge, .9 * k]); ink.seg(pts[i - 1], pts[i], w * .8, w * .8, [...C.boltCore, k]); rib.seg(pts[i - 1], pts[i], w * .5, w * .5, withA(C.core, k, 3)); } };
       line(P.main, .14); if (on) for (const b of P.branches) line(b, .06);
     }
-    if (on) { glow.push([x, y0 + 2, z], 6, C.core, .22, seed, 0, 1.4); glow.push([x, y0 + 1, z], 2, C.core, .7, seed, 0, 3); }             // the flash over the ranks (2 frames): white-violet, the burst's own
+    if (on) { glow.push([x, y0 + 2, z], 6, C.core, .22 * FLASH, seed, 0, 1.4); glow.push([x, y0 + 1, z], 2, C.core, .7 * FLASH, seed, 0, 3); }             // the flash over the ranks (2 frames): white-violet, the burst's own
     // the strike's star of rays on the ground (PI 52.9: a power arrives as a burst)
     if (f < 7) { const rays = burstRays(f * 1.5, { n: 40, seed }); rays.forEach((r, i) => { const a = i / rays.length * 6.283 + h(seed, i) * .2, el = .1 + h(seed, i, 2) * 1.1, R = 3.2 * r; const tip = [x + Math.cos(a) * Math.cos(el) * R, y0 + .3 + Math.sin(el) * R, z + Math.sin(a) * Math.cos(el) * R]; ink.seg([x, y0 + .3, z], tip, .07, .01, [...C.rayIn, .9 * (1 - f / 7)], [...C.rayOut, .5 * (1 - f / 7)]); }); glow.push([x, y0 + .4, z], 1.4, C.core, 1 - f / 7, 0, 0, 3); }
     // smoke and embers where it struck
@@ -408,7 +426,7 @@ const FIRE_GAIN = .55;   // (round 03: .62 left fire A at 255, 255, 154 on frame
       if (fault === 'dark-arrow') continue;
       const bow = sh.bow ? arr(sh.bow(t)) : null;
       // the star at the bow (2 frames) and the sparks that hang (18 frames), drifting down and out
-      if (bow && t >= sh.release && t < B.star) { glow.push(bow, .55, C.core, 1, i, 1, 4); glow.push(bow, 1.2, C.spark, .8, i, 0, 2.5); lit = Math.max(lit, 1); }
+      if (bow && t >= sh.release && t < B.star) { const st_ = e.star ?? 1; glow.push(bow, .55 * st_, C.core, 1, i, 1, 4); glow.push(bow, 1.2 * st_, C.spark, .8, i, 0, 2.5); lit = Math.max(lit, 1); }   // (opt-in: e.star, the release star's size)
       if (bow && t >= sh.release && t < B.sparks + 8 * F) for (let k = 0; k < 14; k++) { const age = t - sh.release - h(seed, k) * 3 * F; if (age < 0) continue; const life = ARROW_GLOW.sparks * F * (.7 + .6 * h(seed, k, 2)); if (age > life) continue;
         const a = h(seed, k, 3) * 6.283, out = .25 + .5 * h(seed, k, 4); glow.push([bow[0] + Math.cos(a) * out * age * 3, bow[1] + (h(seed, k, 5) - .3) * .6 * age * 3 - .5 * age * age, bow[2] + Math.sin(a) * out * age * 3], .05 + .04 * h(seed, k, 6), C.spark, 1 - age / life, a, 1, 3); }
       if (!sh.flight) continue;
@@ -461,15 +479,15 @@ const FIRE_GAIN = .55;   // (round 03: .62 left fire A at 255, 255, 154 on frame
       const core = k < 6, a = core ? k / 6 * 6.283 : h(seed, k, 51) * 6.283, d = core ? R * .35 * h(seed, k, 52) : R * (.45 + .6 * h(seed, k, 53)), sz = core ? R * .75 : .25 + h(seed, k, 54) * .35;
       const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, gy = ground(px, pz);
       _e.set(core ? 0 : (h(seed, k, 55) - .5) * .5, a, core ? 0 : (h(seed, k, 56) - .5) * .5); _q.setFromEuler(_e); _p.set(px, gy + (core ? .012 : sz * .18), pz); _s.set(sz, core ? .03 : sz * .55, sz);
-      _m.compose(_p, _q, _s); scars.setMatrixAt(scars.count, _m); scars.setColorAt(scars.count, SCAR_COL[k % SCAR_COL.length]); scars.count++;
+      _m.compose(_p, _q, _s); scars.setMatrixAt(scars.count, _m); scars.setColorAt(scars.count, (e.scarCol ? (e._scarCol ??= e.scarCol.map(c => new T.Color(c))) : SCAR_COL)[k % SCAR_COL.length]); scars.count++;   // (opt-in: e.scarCol)
     }
   }
 
   const api = {
     effects, layers: { glow: glow.mesh, fire: fire.mesh, smoke: smoke.mesh, ribbons: rib.mesh, strokes: ink.mesh, clods, scars }, lights: POOL, colours: C,
-    /** A fireball: lands (and goes off) at t at `at`; thrown from `from` `flight` seconds before, on a lob `arc` metres high. */
+    /** A fireball: lands (and goes off) at t at `at`; thrown from `from` `flight` seconds before, on a lob `arc` metres high. Opt-in, for a lens close to it: ball (its drawn size in flight), cast (the share of its light it casts). */
     fire: spec => add('fire', { size: 1, flight: .9, arc: 3, ...spec }),
-    /** A bolt from the sky onto `at` at t (its first stroke), from `top`. */
+    /** A bolt from the sky onto `at` at t (its first stroke), from `top`. Opt-in, for a lens close to it: flash (how strong its flash's glow is drawn), cast (the share of its light it casts). */
     bolt: spec => add('bolt', { ...spec }),
     /** A staff twirled from t0 and burst at `burst`; crystal(s) -> where the lit crystal is at time s (the film's own posed staff). */
     staff: spec => add('staff', { at: [0, 0, 0], ...spec }),

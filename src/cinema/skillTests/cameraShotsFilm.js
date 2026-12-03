@@ -8,24 +8,32 @@
 // Round 03 (2026-11-27): the fight act after shot 16 (cameraShotsFight.js: one exchange of the scout and the shield-bearer, written
 // with the sword kit, filmed for comparison): twoSharp beside the look's own lens, the battle pace with its hit-stops beside FIGHT_PACE
 // with fightTier and finisherSlowMo, a blade laid across a board from three sides, and a fightWhip smeared by whipSmear.
+// Round 04 (2026-11-30): the attack act after the fight act (cameraShotsAttack.js; CAMERA_SHOTS.md section 21, "an attack among many: at most five in
+// focus, the camera shows the effect"): the magic-vfx test's lightning attack and its fireball attack, each staged again the way Tricky Trials
+// films a blast: a lens that goes with what falls or flies, the burst filling the frame, slow motion on one face, the men thrown out of the
+// picture, the landing at full speed. Its people are the magic-vfx test's own designs (reedfordCast.js); its effects that test's kit (cineMagicFx.js).
 import * as T from 'three';
 import { BLOCKS as B } from '../../blocks.js';
 import { CAMERA_SHOTS_STORY as story, CUT, T as AT, FPS, ARCHER } from './cameraShotsStory.js';
 import { createStage, meshWorld, addSkyAndHorizon, applyLook, rand } from '../claudeStage.js';
 import { createDirector, whipCam } from '../claudeDirector.js';
-import { part } from '../ironFigure.js';
+import { part, paintedFace } from '../ironFigure.js';
 import { CAST_KIT } from '../brokenCastGemini4.js';
 import { createMinecraftSword, createMinecraftShield } from '../minecraftWeapons.js';
 import { watchLayers } from '../../outfitLayers.js';
 import { compactCast, compactPilot } from '../cineCompact.js';
 import { createLookRig, createLookProbe } from '../cineLook.js';
-import { faceScript } from '../cineFaceAct.js';
+import { faceScript, replacePaintedFace } from '../cineFaceAct.js';
 import { createEpicSound } from '../epicSound.js';
 import { wavBase64 } from '../claudeSound.js';
 import { route } from '../cineGait.js';
 import * as A from '../cineActing.js';
 import { buildCast } from './facialActingCast.js';
 import { createFight } from './cameraShotsFight.js';
+import { createAttack } from './cameraShotsAttack.js';
+import * as RC from '../reedfordCast.js';
+import * as SF from '../cineFigureSurface.js';
+import { makeBow } from '../cineArchery.js';
 import { hitStop, impactCam, frameFor, framedShot, shotKind, pushIn, truck, travelCam, whipIn, snapZoom, blowOrbit, rackFocus, smearOf, bestSide, auditCamera, inPicture, poseOf } from '../cineCamera.js';
 import { galen as galenOfEp2, haldor as haldorOfEp2 } from '../brokenCastEp2.js';
 import { attachBowWithStrings } from '../cineBow.js';
@@ -113,7 +121,28 @@ await Promise.all([arm(bram, 'iron_sword', 1.05), arm(wren, 'netherite_sword', 1
 // the archer's act (round 02): Galen and an armoured Haldor of The Age of Broken Blocks, episode 2, as that film builds them
 const galen = galenOfEp2(), haldor = haldorOfEp2();
 galen.props.bowRig = attachBowWithStrings(galen);
-const cast = [wren, bram, holt, tobb, ...guards, galen, haldor];
+// the attack act (round 04): Chu's witch and a fire-thrower, five archers and five shield men of the alliance: the magic-vfx test's own designs
+// (reedfordCast.js), as that test arms them. The six a lens reads close (the archers, the shield men's leader) wear acting faces (FACIAL_ACTING.md).
+const STEEL = { metalness: .28, roughness: .6 };
+const actingFace = (fig, look) => { replacePaintedFace(fig, look, paintedFace); fig.userData.skin = look.skin; return fig; };
+const witch = RC.chuWitch(); witch.props.staff = RC.chuStaff(witch.handR);
+const thrower = RC.chuShaman(5); thrower.name = 'thrower';
+{ // what he throws, in his fist until it leaves (the kit's fire starts at the release): a coal that glows
+  const m = new T.Mesh(new T.BoxGeometry(.15, .15, .15), new T.MeshStandardMaterial({ color: '#ffb040', emissive: '#ff8a20', emissiveIntensity: 2.6, roughness: .5 }));
+  m.name = 'ember'; m.position.set(0, -.03, 0); m.castShadow = false; m.userData.compact = false; m.userData.noFrame = true; thrower.handR.add(m); thrower.props.ember = m; }
+// (the bare-headed ones of the series' archers: a hood's edge shades an acting face's brows)
+const ARCHER_IRIS = ['#1b348f', '#27408c', '#3a2a8a', '#1f4a9a', '#2a3a90'];
+const archers = [1, 2, 4, 5, 8].map((i, k) => { const f = RC.allianceArcher(i), skin = [SKIN.light, SKIN.villager, SKIN.olive, SKIN.dark][i % 4];
+  actingFace(f, { skin, iris: ARCHER_IRIS[k], hair: [['#2a1c14', '#3e2a1a', '#1e1814'][i % 3], 0], beard: i % 3 === 1 ? '#3a2a1c' : undefined, browThick: .44 });
+  f.props.bow = makeBow({ side: 1 }); f.props.bow.rotation.x = PI / 2; f.handL.add(f.props.bow); return f; });
+const shields = [0, 1, 2, 3, 4].map(i => RC.allianceSoldier(i, ['qi', 'qi', 'yan', 'qi', 'song'][i]));
+{ // their leader goes bare-headed (his face is the slow motion's): the helmet off, the series' hair on, an acting face
+  const f = shields[0]; f.name = 'qiLeader'; f.props.helmet?.removeFromParent(); f.props.helmet = null; SF.hairShell(f, '#2a1c14', { crown: .08, len: .3, seed: 5 });
+  actingFace(f, { skin: SKIN.light, iris: '#1b348f', hair: ['#2a1c14', 0], beard: '#2a1c14', browThick: .44 }); }
+await Promise.all(shields.map(f => arm(f, 'iron_sword', 1.0, STEEL)));
+for (const f of shields) { f.props.shield = createMinecraftShield(f.handL, { width: .62, height: .94, gripGap: .125 }); f.props.shield.userData.face = .185; }
+const attackCast = [witch, thrower, ...archers, ...shields];
+const cast = [wren, bram, holt, tobb, ...guards, galen, haldor, ...attackCast];
 for (const a of cast) scene.add(a);
 const dust = A.createDust(scene, { color: 0xd8c4a0 });
 
@@ -126,11 +155,15 @@ const { POSES } = A;
 const FIGHT = createFight({ a: wren, b: tobb }, { GY, pose, at: AT.fight, centre: [26, -8] });
 scene.add(FIGHT.set);                                                      // (what has left a hand in the fight act lies in it)
 const FT = FIGHT.times;
+// the attack act (round 04): the bolt among the archers, the fire among the shield men. Made here, before the faces are written, for its cuts and its beats.
+const ATTACK = createAttack({ witch, thrower, archers, shields }, { GY, pose, at: AT.attack, root: scene });
+scene.add(ATTACK.set);                                                     // (what has left a hand in the attack act lies in it)
+const XT = ATTACK.times;
 
 // ------------------------------------------------------------------ the faces of the two leads, written from the shots
 const FAR = v(-6, GY + 2.2, 30), UP = v(2, GY + 6, 14), AHEAD = v(16, GY + 2, 22); // AHEAD: what the scout looks at in the last shot, on the lens's side of her (a face that looks away from its close-up is the back of a head)
 const script = faceScript({
-  cast: { wren, bram }, lines: [], duration: story.duration, opening: { wren: 'calm', bram: 'calm' }, cuts: [...CUT.map(s => s.at), ...FIGHT.shots.map(s => s.at)],
+  cast: { wren, bram, ...ATTACK.faceCast }, lines: [], duration: story.duration, opening: { wren: 'calm', bram: 'calm' }, cuts: [...CUT.map(s => s.at), ...FIGHT.shots.map(s => s.at), ...ATTACK.cuts],
   beats: [
     { t: 0, who: 'wren', emotion: 'calm', look: FAR, snap: true }, { t: 0, who: 'bram', emotion: 'calm', look: FAR, snap: true },
     // the watch: the focus reaches him at 0.85 s; 5 frames later his head comes up, then alarm; she sees it after him
@@ -146,6 +179,8 @@ const script = faceScript({
     { t: AT.last, who: 'wren', emotion: 'resolve', look: AHEAD, snap: true }, { t: AT.last + .4, who: 'wren', emotion: 'smile', blink: false },
     // the fight act: her face changes only on a cut (most of its shots are under a second)
     { t: AT.fight, who: 'wren', emotion: 'resolve', look: null, snap: true }, { t: FT.AT.battle1, who: 'wren', emotion: 'fury', snap: true },
+    // the attack act: what each man the lens can read feels, and when (cameraShotsAttack.js)
+    ...ATTACK.faceBeats,
   ],
 });
 function faces(t) { for (const a of [wren, bram]) if (a.visible) { a.updateMatrixWorld(true); a.userData.faceMode(true); } script.apply(t, undefined, { headShare: .5 }); }
@@ -153,6 +188,7 @@ function settle() { for (const a of cast) if (a.visible) { a.updateMatrixWorld(t
 D.expressions('holt', [[0, 'bored'], [AT.whip, 'fierce'], [AT.snap, 'angry']]);
 D.expressions('tobb', [[0, 'calm'], [AT.whip, 'fierce'], [AT.duel, 'stern'], [AT.duel + 1.2, 'strain'], [AT.fight, 'stern'], [FT.battle[2], 'strain'], [FT.battle[3], 'shock'], [FT.AT.fight1, 'stern'], [FT.fight[2], 'strain'], [FT.fight[3], 'shock'], [FT.AT.board1, 'strain']]); // (in the film's order: the whip stretch is before the battle stretch)
 guards.forEach((g, i) => D.expressions(g.name, [[0, 'stern'], [AT.answer, 'excited'], [AT.whip, 'fierce']]));
+for (const [name, keys] of ATTACK.expressions) D.expressions(name, keys, .1);  // (the attack act's men who are never sharp: the director's own faces, changed in 3 frames)
 
 // ------------------------------------------------------------------ stagings (one director per shot.scene)
 // 1 the watch: she is low in front, he stands behind her; the same field, the lens between them and what they hear
@@ -278,7 +314,9 @@ D.expressions('haldor', [[0, 'stern'], [TM.hit, 'strain']]);
 
 // F: the fight act: the exchange at whatever time of its own the stretch of the film shows (FIGHT.sceneAt)
 function fight(t) { FIGHT.direct(t); faces(t); settle(); }
-const bodies = { watch, muster, order, charge, duel, gang, flashA: t => order(t, flashOrderShift), flashB, flashC, flashD, last, archer, fight };
+// G-H: the attack act: its bodies and its effects at the scene's own time (ATTACK.clock: two slow motions, never caught up); the faces keep film time
+function attack(t) { ATTACK.direct(t); faces(t); settle(); }
+const bodies = { watch, muster, order, charge, duel, gang, flashA: t => order(t, flashOrderShift), flashB, flashC, flashD, last, archer, fight, attack };
 
 // ------------------------------------------------------------------ the cameras: every one a call of the shot grammar
 // (the order's raise is aimed across the lens that films it: solve the lens on the slouch, aim the pose, solve again)
@@ -359,17 +397,23 @@ let list = CUT.map(s => ({ at: s.at, scene: s.scene, name: s.name, id: s.id, cam
 let plan = Object.fromEntries(CUT.map(s => [s.name, PLAN_OF[s.id]]));
 // the fight act's shots after them, each with its own lens, look, subject and plan (cameraShotsFight.js)
 list.push(...FIGHT.shots); Object.assign(plan, FIGHT.plan);
+// ... and the attack act's (cameraShotsAttack.js): each carries its own lens, and declares the effects that light it to its look (lookMore.sources)
+list.push(...ATTACK.shots); Object.assign(plan, ATTACK.plan);
 if (PLAIN) {
   // the control: one shot per staging, from the height of the eye, level, locked where it stood on the shot's first frame
   const merged = []; for (const s of CUT) { const m = merged.at(-1); if (m && m.scene === s.scene) m.ids.push(s.id); else merged.push({ at: s.at, scene: s.scene, ids: [s.id], name: `plain: ${s.scene}` }); }
   list = merged.map(m => { const who = PLAN_OF[m.ids[0]].subject || wren, c = frameFor((bodies[m.scene](m.at + .01), who), { size: .5, height: 'eye', side: 'front', fov: 40 }); return { at: m.at, scene: m.scene, name: m.name, cam: () => ({ pos: c.pos.clone(), look: c.look.clone(), fov: c.fov }), look: LOOKS[m.ids[0]][0], subject: LOOKS[m.ids[0]][1], who }; });
   { const at = AT.fight, c = frameFor((bodies.fight(at + .01), wren), { size: .5, height: 'eye', side: 'front', fov: 40 }); list.push({ at, scene: 'fight', name: 'plain: fight', cam: () => ({ pos: c.pos.clone(), look: c.look.clone(), fov: c.fov }), look: 'natural', subject: [wren, tobb], who: wren }); }
+  for (const sh of ATTACK.shots.filter(q => ['staff', 'strike', 'throw', 'follow'].includes(q.id))) { const who = [sh.subject].flat()[0], c = frameFor((bodies.attack(sh.at + .01), who), { size: .5, height: 'eye', side: 'front', fov: 40 }); list.push({ at: sh.at, scene: 'attack', name: `plain: attack (${sh.id})`, cam: () => ({ pos: c.pos.clone(), look: c.look.clone(), fov: c.fov }), look: 'natural', subject: sh.subject, lookMore: sh.lookMore, who }); }
   plan = Object.fromEntries(list.map(s => [s.name, { kind: 'free', subject: s.who, weapon: true }]));
 }
-const shots = rig.shots(list.map(({ look, subject, id, who, ...s }) => ({ ...s, look: { name: look, subject } })));
+const shots = rig.shots(list.map(({ look, subject, id, who, lookMore, ...s }) => ({ ...s, look: { name: look, subject, ...(lookMore ?? {}) } })));
 const directors = bodies;
 for (const e of [{ t: T_BLOW + F, kind: 'skid', at: [DUEL.tobb.x + .1, GY, DUEL.tobb.z], dir: [1, 0], strength: .9, n: 10, low: .3, back: .3, size: .5 }]) dust.burst(e, e.n);
-function reset(t, shot) { dust.update(t); arrowA.visible = false; SEQ.streak.visible = false; trailA.update(null); if (shot?.scene !== 'fight') FIGHT.away(); } // (outside the fight act his dropped sword is back in his hand)
+// (the attack act's landings: the men a blast throws, on the film's clock)
+const dustX = A.createDust(scene, { color: 0x5e4a30, size: 1.25 });   // (the sword-fight test's: the ground's own brown, clods of 5-15 cm)
+for (const e of ATTACK.events) dustX.burst({ ...e, t: ATTACK.clock.film(e.t) }, e.kind === 'land' ? 10 : 6);
+function reset(t, shot) { dust.update(t); dustX.update(t); arrowA.visible = false; SEQ.streak.visible = false; trailA.update(null); if (shot?.scene !== 'fight') FIGHT.away(); if (shot?.scene !== 'attack') ATTACK.away(); } // (outside the fight act his dropped sword is back in his hand; outside the attack act everything is, and no effect is drawn)
 
 // ------------------------------------------------------------------ sound: wind, a pulse on the cuts, steel on the blow
 async function soundtrack() {
@@ -402,12 +446,21 @@ async function soundtrack() {
   E.swish(FT.fight[3] - .1, { gain: .2, len: .14, pitch: .85 }); E.swish(FT.fight[3] + .03, { gain: .14, len: .5, pitch: .3 }); E.warDrum(FT.fight[3], { gain: .34, pitch: .6 }); E.bodyFall(FT.AT.board1 - 12 * F, { gain: .5 }); // (the slow motion: the same air, long and low)
   FT.board.forEach(t => onBoard(t, .9)); E.swish(FT.whip.from, { gain: .18, len: .2, pitch: .8 }); clash(FT.whip.blow);
   for (const id of ['two1', 'battle1', 'fight1', 'board1', 'whip1']) E.warDrum(FT.AT[id], { gain: .26, pitch: .85 });
+  // the attack act: the staff's burst, thunder on the stroke (the film's clock: its slow motion stretches what comes after), the fire's flight, its burst, a long low air through the slow motion, the landing
+  E.strings(AT.attack, AT.close - AT.attack, ['D3', 'A3', 'F4'], { gain: .034, trem: .2 });
+  E.swish(XT.TW, { gain: .14, len: .7, pitch: .7 }); E.timpani(XT.BURST, 'D2', { gain: .3 }); E.riser(XT.AT.strike, XT.FS - XT.AT.strike, { gain: .1 });
+  E.boom(XT.FS, { gain: .55 }); E.explosionBass(XT.FS, { gain: .6, len: .9 }); E.timpani(XT.FS + .05, 'A1', { gain: .3 }); E.bodyFall(XT.FS + .9, { gain: .4 }); E.bodyFall(XT.FS + 1.05, { gain: .3, p: .3 });
+  E.swish(XT.TR - .05, { gain: .18, len: .25 }); E.fire(XT.TR, XT.TF - XT.TR, { gain: .12 });
+  E.explosionBass(XT.TF, { gain: .75, len: .6 }); E.boom(XT.TF, { gain: .45 }); E.swish(XT.AT.slow, { gain: .12, len: XT.AT.land - XT.AT.slow, pitch: .3 }); E.fire(XT.AT.land, AT.close - XT.AT.land, { gain: .14 });
+  E.bodyFall(XT.LAND_F, { gain: .5 }); E.mail(XT.LAND_F + .02, { gain: .12, len: .3 }); E.grunt(XT.LAND_F + .1, { gain: .14, pitch: .8, vowel: 'o', len: .3 });
   const buffer = await ctx.startRendering();
   return { buffer, report: { silent: false, sweeps: E.sweeps } };
 }
 
 // Theater Mode: every figure is drawn in a few calls (cineCompact.js). ?compact=0 draws the figures' own pieces; the checks' pages do too.
 const compacted = compactCast(cast, { rig });
+// (the attack act's acting faces: their own pieces, which are not compacted, cast no shadow: the head they sit on casts it. The magic-vfx film's measure: a figure stays under 60 draws)
+for (const a of [...archers, shields[0]]) for (const l of a.userData.compact?.left ?? []) { let o = l.mesh; while (o && o !== a.head) o = o.parent; if (o && l.mesh.isMesh) l.mesh.castShadow = false; }
 await D.mount({ shots, directors, reset, light: () => {}, grade: () => 'none', soundtrack, wavBase64, watch: [] });
 
 // ------------------------------------------------------------------ for the checks and the critic
@@ -424,8 +477,13 @@ window.pilot.combat = () => [FIGHT.combat[0], { name: 'the blow', from: AT.duel,
 window.pilot.checkCamera = (o = {}) => auditCamera({ render: t => window.pilot.renderFrame(t), camera: stage.camera, shots: window.pilot.shotList(), plan, cast, fps: FPS, arrows: PLAIN ? [] : SEQ.arrows, ...o });
 /** One frame's numbers for a figure, for the delivery's tables: pilot.measureShot('wren', 12.3). */
 window.pilot.measureShot = (name, t) => { window.pilot.renderFrame(t); const c = poseOf(stage.camera), m = inPicture(c, cast.find(a => a.name === name)); return { ...m, tilt: +(c.roll * 180 / PI).toFixed(1), lensY: +(c.pos.y - GY).toFixed(2) }; };
-window.pilot.times = { T_RAISE, T_BLOW, ...AT, archer: TM, fight: FT };
+window.pilot.times = { T_RAISE, T_BLOW, ...AT, archer: TM, fight: FT, attack: XT };
 window.pilot.fight = FIGHT; // the fight act: its stands, blows and report(), for the delivery's tables
+window.pilot.attack = ATTACK; // the attack act (round 04): its clock, its men, focus(t) (who a viewer can read on a frame) and report()
+/** The attack act's figures a viewer can read on each of its frames (CAMERA_SHOTS.md section 21: at most five): for each shot, the frame with the most. */
+window.pilot.checkFocus = () => ATTACK.shots.map((sh, i) => { let most = { n: -1 }; const end = ATTACK.shots[i + 1]?.at ?? XT.end;
+  for (let t = sh.at; t < end - 1e-6; t += F) { if (XT.flash.some(([a, b]) => t >= a - 1e-6 && t < b - 1e-6)) continue; window.pilot.renderFrame(t); const r = ATTACK.focus(t); if (r.length > most.n) most = { shot: sh.name, t: +t.toFixed(3), n: r.length, who: r.map(q => q.name) }; }
+  return most; });
 window.pilot.flashBSide = B_SIDE;
 window.pilot.archer = SEQ; // the archer's sequence, for the delivery's tables (its clock, flight, framings)
 window.pilot.lookProbe = createLookProbe({ stage, rig, cast, render: t => window.pilot.renderFrame(t) }); // check-film-look.mjs: the measured look of the frame just drawn (it draws nothing itself)

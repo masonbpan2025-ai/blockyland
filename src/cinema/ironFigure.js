@@ -14,6 +14,7 @@
 // feet planted; when explicit legL/legR are given, lowers the hips into the stride without erasing it) · kneel (0…1) ·
 // sit (on a chair, seat: its height) · sitFloor (0…1) · lie ('back' | 'front') · fly (lean of the body, rad) · squash ·
 // breathe.
+import './cineCanvas.js'; // first: the film's 2D canvases are CPU-backed, so a read does not wait on the GPU
 import * as T from 'three';
 import { skinTwoBones, solveTwoBone } from './cineRig.js';
 import * as bodiesMod from './cineBodies.js';

@@ -34,6 +34,56 @@ that the critic could have found is the critic's failure. "It is a draft", "the 
 not verdicts. The critic is a fresh agent each round where it can be, so it sees the test as a viewer does and not as
 the builder explained it.
 
+**The annotated story and the code are one piece** (the user, 2026-12-01; `film/README.md`, "From a plain story to
+code: the annotated story comes first"; how to write one: `film/guides/CREATE_ANNOTATED_STORY.md`).
+- **The order:** a skill test or scene built from a plain story has its `STORY.md`, then its `ANNOTATED_STORY.md` (the implementation
+  plan, shot by shot), then the code. A story told in several clips has the three for each clip.
+- **The critic** reviews both. It says where the code is wrong (the picture does not do what the plan says), and also
+  where the plan is wrong (a shot planned the wrong way, a beat of the story missing, a lens or a staging that cannot
+  work, a rule the plan breaks).
+- **The builder** fixes both in the same round, so they stay consistent. Every change to the code is written into the
+  plan, and every change to the plan is built. The delivery names, for each fix, the plan's section and the code's
+  file. A plan that describes code that no longer exists, or code that does what no plan says, is a finding.
+
+**Two critics each round, working apart** (the user, 2026-11-30: "each critic round should ask both Opus 5.5 xHigh and
+Gemini 4 Neon xHigh (called through antigravity subscription) to do two separate independent review and write their
+review output as REVIEW.md and GEMINI_REVIEW.md ... If Gemini ran out of usage limit then its review can be skipped").
+
+| Critic | Started by | Writes | Its evidence |
+| --- | --- | --- | --- |
+| Claude Opus 5.5 at `xhigh` | the lead, with the Agent tool (`model: opus`, `effort: xhigh`) | `round-NN/REVIEW.md` | `round-NN/critic/` |
+| Gemini 4 Neon at `xhigh` (`gemini-4-neon-xhigh`), on the user's Antigravity subscription | the lead, with the Antigravity CLI `agy` (below) | `round-NN/GEMINI_REVIEW.md` | `round-NN/gemini-critic/` |
+
+- **One brief for both.** The lead writes the brief once as `round-NN/CRITIC-BRIEF.md` (the user's notes word for word,
+  what is reviewed, the standard, the rules of section 9) and gives it to both. The example of a Gemini review is
+  `outputs/skill-tests/army-rush-battle/round-05/GEMINI_REVIEW.md` (the user ran it on 2026-11-29).
+- **Independent.** Neither critic reads the other's review of the same round before its own is written. Both get the
+  same frames, drawn by the lead before they start (section 6, "How a critic works"). Each draws more frames or
+  measures for itself only to settle a doubt. Both follow section 6 and write the same form (section 6, step 6).
+- **Gemini is run detached**, like any long job (section 9), from the repository root in PowerShell:
+  `Start-Process -FilePath 'C:\Users\pope1\AppData\Local\agy\bin\agy.exe' -WorkingDirectory <repo> -ArgumentList @('--print', '"Read outputs/skill-tests/<name>/round-NN/CRITIC-BRIEF.md and do all of it. Write your review as GEMINI_REVIEW.md in that folder and your evidence under its gemini-critic/ folder."', '--model', 'gemini-4-neon-xhigh', '--effort', 'xhigh', '--mode', 'auto') -RedirectStandardOutput <round>\gemini-critic\agy.out -RedirectStandardError <round>\gemini-critic\agy.err -WindowStyle Hidden -PassThru`
+  (`agy models` lists the models; `Start-Process` does not quote its arguments, so the prompt carries its own quotes
+  and the paths have no spaces). Its page loads go through `heavy.mjs` like any critic's. The lead reads `agy.out` and
+  the review's "If I stop now" from time to time.
+- **On this machine (Windows 10), run headless with file tools only** (found 2026-11-30, episode 1's round 02).
+  - `--mode auto` is not available: it needs a sandbox that only Windows 11 24H2 has. The CLI then falls back to its
+    default mode, where a headless run cannot approve a shell command. The critic's first command is refused, and it
+    ends with "no output produced".
+  - An allow-list of command names did not help.
+  - What worked: `--settings <file>` allowing `read_file(<repo>)`, `view_file(<repo>)` and `list_dir(<repo>)`, and
+    `write_file(<round folder>)` and `edit_file(<round folder>)` only. The prompt says it has no shell and must use only
+    its file tools, and the brief lists frames already drawn for it, which it looks at with `view_file`. Both Gemini
+    critics of that round wrote full reviews this way.
+  - A path with spaces is passed through a small bash launcher (`Start-Process` on `bash.exe` with the launcher's
+    path), not on `Start-Process`'s own argument list.
+  - `--dangerously-skip-permissions` would give it every tool on the machine. It is used only with the user's word.
+- **Skipped when Gemini is out of usage.** If `agy` reports its usage limit or quota (or cannot start), the round goes on
+  with `REVIEW.md` alone, and the lead says so in the log and to the user. A Gemini review that comes after the builder
+  has started is passed to the builder as soon as it lands.
+- **The builder works from both.** A finding in either review is a finding. Where the two disagree on a fact, the builder
+  measures it on frames and says in its delivery which was right. The fix list is the two lists merged, ranked by what
+  the user would stop on first (the lead may write the merged order in its brief to the builder).
+
 **The lead** (the session that started the work) picks the skills, starts builders and critics, carries the review to
 the builder, shows the user each round, and brings the user's notes back in. A note from the user outranks both roles
 and is added to the guide in the user's words.
@@ -67,10 +117,11 @@ node film/scripts/heavy.mjs node film/scripts/build-theater.mjs skilltest-<name>
 - **Every held thing the right way round** (`film/README.md`, general guideline 6): every item put in a hand says
   which hand (`createMinecraftSword(hand, item, { hand: 'R' })`: the builder turns an axe's edge to lead), and
   `node film/scripts/check-film-grips.mjs skilltest-<name>.html --only=facing` must say `clean: everything held is
-  the right way round` (it reads every held thing on every frame: `edge-backward`, `back-first`, `flat-first`,
-  `wrong-end`, `upside-down`, `unmarked`, `mismarked`). The check reads where an edge faces, not the picture, so
-  before a bundle is handed over the builder still looks at one still of every figure that holds something, in each
-  hand it is held in, and says so in the delivery. An axe carried edge-backward went through a builder, a critic and
+  the right way round` once the user has approved the skill (section 5: page checks run after approval). It reads
+  every held thing on every frame: `edge-backward`, `back-first`, `flat-first`, `wrong-end`, `upside-down`,
+  `unmarked`, `mismarked`. The check reads where an edge faces, not the picture. So before every bundle is handed
+  over, before approval too, the builder looks at one still of every figure that holds something, in each hand it is
+  held in, and says so in the delivery. An axe carried edge-backward went through a builder, a critic and
   a fix round unseen (the user found it on 2026-11-27).
 - Where it helps, a **before and after**: the same moment without the skill, then with it. **A "before" stretch must
   say so on the picture**: its label carries `kind: 'before'` and the act that answers it `kind: 'after'`, which
@@ -144,33 +195,111 @@ In `outputs/skill-tests/<name>/round-NN/DELIVERY.md`:
    has not finished the round.
 5. What it knows is still short of the reference, and why.
 
-**Before it builds, the builder of a scene skill goes through the closed skills' 30 fps samples** (section 7) act by
-act and fills the inventory: every act with a place in its scene is used there, called as the test calls it. The
-delivery carries the inventory.
+**Before it builds, the builder of a scene skill reads `outputs/references/skill-tests/NOTES.md` and each applicable
+`outputs/references/skill-tests/<NAME>/NOTES.md` + `frames30/`** (section 7), fills the reusable-scene inventory, and
+uses every closed skill and reusable scene its test has a place for, called the way the closed test calls it (never
+copying any `BEFORE` control). The delivery carries the inventory.
 
 **The builder looks for the critic's list on its own frames before it hands over**: everything in section 6.4 (the
 user's notes of 2026-11-28 among them: calm faces after an attack, a look that changes in view, walking in a battle,
 anyone in view not in the story, wide shots of many). The user: "Both builder and critic should ensure" it. A builder
 that hands over a frame the user would stop on for one of these has not finished the round.
 
-Before handing over, on the skill-test page as it is handed over (once, in one hold, at the end of the round; between
-fixes a hold is the rebuild and its frames, section 9): `check-film-motion`, `check-film-bodies`, `check-film-solids`,
-`check-film-crowdcam`, `check-film-outfits`, the facing pass of `check-film-grips` (`--only=facing`: every held thing
-the right way round) and any check of the skill's own must say `clean` (each through `film/scripts/heavy.mjs`), and
-the Theater bundle passes `check-theater.mjs`.
+**The page checks come after the user approves the skill, not before** (the user, 2026-11-30, about 21:40: "only run
+the tests and do the improvement based on the tests after I (human) approve the skill. Before human approval, just do
+critic right after the builder finishes so that we can speed up the builder critic loop much faster").
+
+- **Before approval, the loop is builder, critic, builder, user.** No round waits on a run of page checks:
+  - the builder delivers when its frames look right to it;
+  - the lead starts the critics (section 2) at once, on that bundle;
+  - the builder's fix round works from both reviews;
+  - the user watches the result.
+- **What the builder still does before it hands over:**
+  - its unit tests (`node scripts/test.mjs --files <files>`), which take a minute or two;
+  - for a shared engine file, that file's tests and `node --check`, so no other film breaks (section 9);
+  - the rebuild in place;
+  - its own frames, looked at, against the look-for list (6.4).
+- **What waits for approval:**
+  - `check-film-*` on the page;
+  - `check-theater-draws`;
+  - `theater-both-ways`;
+  - the fixes those findings call for.
+- **The critics don't run page checks either.** They review what is on screen.
+- **After the user approves the skill**, the full set runs once, on the approved build:
+  - the list: `check-film-motion`, `check-film-bodies`, `check-film-solids`, `check-film-crowdcam`, `check-film-outfits`,
+    the facing pass of `check-film-grips` (`--only=facing`: every held thing the right way round), any check of the
+    skill's own, `check-theater.mjs` and `check-theater-draws.mjs`, each through `film/scripts/heavy.mjs`;
+  - **run the fast way** (`film/README.md`, "Running the checks fast"): `--nodraw` on every check proven for it (the
+    film poses its frames without drawing them: the same findings, 6-15 times faster), all of them in one detached
+    hold;
+  - each must say `clean`;
+  - the builder fixes what they find, rebuilds in place and runs again only the checks a fix can reach (section 9);
+  - the lead tells the user what the checks found and what changed. A fix that changes what is on screen is shown to
+    the user before the skill is closed.
+- **The first skill done this way is magic-vfx.** After the user approves it, the lead first builds one page load for
+  all the checks (`outputs/test-logs/check-runner/BRIEF.md`), then runs it on magic-vfx and applies its fixes.
 
 ## 6. A round: what the critic does
+
+**How a critic works: fast and thorough** (the user, 2026-11-30, about 21:40: "compare the Opus and Gemini critic
+carefully and see why Gemini is so much faster, and improve Opus review accordingly"; the comparison is
+`outputs/skill-tests/magic-vfx/round-07/CRITIC-COMPARE.md`).
+
+Why the times differed:
+- **Round 05, the Opus critic: about 3 h 30 min.** Most of it went on drawing its own frames from the film page (5-9
+  minutes a load) with two hours in the queue, plus about ten measuring scripts and 19 mutation tests before it looked
+  at the test.
+- **Round 05, the Gemini critic: about 16 minutes.** One script, one Theater-bundle load of 41 s, then the review in
+  one pass.
+- **Round 07, same frames, big steps:** Opus took 8.7 minutes and Gemini 21. Gemini looked deeper and found more real
+  faults: 20 reference sheets against 3, 45 full frames against 16, and the source read for causes.
+
+**The method, for both critics:**
+1. **The lead draws the frames before the critics start, from the Theater bundle** (it loads in about a minute):
+   - the whole film at 30 fps (`film/scripts/theater-samples.mjs <bundle> <round>/frames`);
+   - **one sheet per shot** (9 frames over the shot, 3 x 3, 520 px a tile with the time burnt in) and a `SHOTS.md`
+     that lists every shot with its time, its title, the builder's own count and its frames
+     (`outputs/skill-tests/magic-vfx/round-07/tools/shot-sheets.mjs` is the model).
+
+   The critics start the moment the builder delivers. They don't wait in the render queue.
+2. **Read in one batch:**
+   - the brief;
+   - `SHOTS.md`;
+   - the delivery;
+   - the rule sections the brief names;
+   - the user's notes;
+   - the last round's reviews.
+3. **Study every reference sheet the brief names before looking at the test.** That is all of them, not a sample: write
+   down what each shows.
+4. **Go through every shot's sheet in order**, 6-10 images a step in parallel, with notes per shot as you go.
+5. **Open about one full-size frame per shot**, more where a sheet leaves a doubt. A 520 px tile hides an arrow across
+   a face, a head cut off, a blade through a body.
+6. **For each finding, find its cause in the test's code and name the function and the line.** For example: a count
+   whose head-size limit lets a crowd through, or a time shifted twice. The builder starts from the cause, and a whole
+   class of faults is closed at once.
+7. **Measure, draw more frames, or test the tests (mutations) only to settle a doubt a frame leaves.** Say in the review
+   which doubt each settled. Run no page checks before the user approves the skill (section 5). After it, a check run to
+   settle a doubt is run the fast way (`film/README.md`, "Running the checks fast").
+8. **Write the review in one pass**, with the phases timed and the count of images and steps at its end.
+
+Aim for about 15-25 minutes. A review that took far less and opened few full frames looked too little. A review that
+took hours waited for something.
+
+The steps of a review:
 
 1. **Reads** the guide, the skill, the unit tests (what they pin and what they leave open) and the delivery.
 2. **Studies the reference shots** for this skill at full frame rate, and writes down its own measurements before
    looking at the test, so the test is held to the reference and not the other way round. For a scene skill (a
-   battle, magic, anything made of other skills), it also studies **the closed skills' 30 fps samples** act by act
-   (section 7) and judges whether the test used those skills as much as it could, the tests' acts above all.
-3. **Watches the test as a viewer**: a review video and stills of the whole test
-   (`node film/scripts/heavy.mjs node film/scripts/review-video.mjs skilltest-<name>.html <round dir>/review --fps=24 --seg=30`,
-   which draws without the cinematic renderer; for light, surfaces and depth of field also take stills with it on:
-   `probe-film.mjs <page> "export" <times> <dir>`), then every frame through each action. It builds its own
-   side-by-sides; it does not trust the builder's choice of frames.
+   battle, magic, anything made of other skills), it also reads the master routing index
+   **`outputs/references/skill-tests/NOTES.md`** and each applicable skill's **`outputs/references/skill-tests/<NAME>/NOTES.md`**
+   + `frames30/` at 30 fps (section 7), judging whether the test used every closed skill and reusable scene whenever
+   possible, the tests' scenes above all.
+3. **Watches the test as a viewer**, on the frames the lead drew from the Theater bundle ("How a critic works" above):
+   every shot's sheet, then every frame through each action, at 30 fps. It does not trust the builder's choice of
+   frames. Only when those frames lack what a finding needs, it draws more from the bundle
+   (`outputs/skill-tests/magic-vfx/round-06/tools/theater-frames.mjs`, through `heavy.mjs`). Before, critics drew from
+   the film page: a review video (`review-video.mjs`), or stills with the cinematic renderer
+   (`probe-film.mjs <page> "export" <times> <dir>`).
 4. **Looks for what the user would stop on**: pause on any frame; a frame that would make the user stop is a finding.
    The standing lists apply: `outputs/broken-blocks/CRITIC.md` sections 4 and 9, and `film/BUILDER_CRITIC.md` section 3.
    **The patterns behind the user's notes** (the full table, with how each showed and the method that fixes it, is
@@ -234,6 +363,50 @@ the Theater bundle passes `check-theater.mjs`.
      character in the camera view are actively doing things that align with the story." Every figure a viewer can
      read acts the moment: runs, braces, fights, reacts, looks at what matters. A man strolling, idling or looking
      away from a battle beside him is a finding.
+   - **The few in focus are blurred** (the user, 2026-11-30, about 23:55, on magic-vfx at 0:03 and 0:04): "the people
+     are blurred when they should be in focus ... the Chu archer should be in focus and clear ... this Qi soldier
+     holding shield should also be in focus and clear. For the no more than 5 people in focus rule, the people who are
+     actually in focus should be clear." Every figure a shot is about is sharp on every frame. A depth of field so
+     shallow that the nearest of the few goes soft is a finding (`CAMERA_SHOTS.md` section 21, "The few in focus are
+     sharp"). Look at each of the few on a full-size frame.
+   - **A few alone on an empty field** (the user, 2026-12-01, about 07:30, on magic-vfx at 0:21: "this archer is just
+     shooting here by himself which doesn't make sense. You should maximize the people in focus rule ... 5 people can
+     give a sense of a field full of people"). A close shot of a battle with one or two men on bare ground is a finding:
+     use up to five acting figures, sharp, across the frame (BODY_ACTING S1), with the army a soft band behind
+     (`CAMERA_SHOTS.md` section 21, "Use all five"). So is a man swinging at nobody, and an arrow from range flying
+     flat at knee height.
+   - **A scene below its skill's test** (the same note: "use your skills much better so that the individual scenes ...
+     can really reach the level of smoothness and details as those in the skills"). Put each close shot beside the skill
+     scene it should match (`film/scripts/parity-sheets.mjs`); a close sword fight below SWORD_FIGHT's test, a rank
+     below ARCHERY's or a charge below HORSE_RIDING's is a finding.
+   - **A single figure in focus where the story has a group** (the user, 2026-12-01, about 18:40, on army-rush-battle at
+     0:39: "it doesn't make sense since the previous shot showed that there were groups of soliders standing together,
+     but now you are showing just one soldier standing there in focus with no soldiers around"). Five in focus is a
+     ceiling, not a target to stay under: **show as many in focus as the moment has, up to five, whenever it fits.** A
+     lone figure in focus is right only when the story isolates him (the last man standing, a messenger, a duel's one
+     face), and never right after a shot that showed his group around him.
+   - **A simplified face on a figure in focus** (the same note, on magic-vfx at 0:22: "All people in focus should have
+     the more detailed face as in FACIAL_ACTING.md, but some people have this kind of not very good looking simplified
+     face"). Every figure a viewer can read wears the acting face (`faceSkin` and `installActingFace`,
+     `film/guides/FACIAL_ACTING.md` section 2: eyes with whites, irises and lids, brows of the hair's colour, a black
+     mouth), driven by a track or a script that acts the moment. The cast kit's painted face (a block-pixel face, eyes as
+     white squares) is for copies too small or too soft to read. Look at each of the few's faces on a full-size frame.
+     A figure designed without a face is exempt (the user, 2026-12-01: "if the character is not intended to have face
+     for reasons like wearing mask, then the requirement ... doesn't apply"): a mask, a visor or a helm that covers the
+     face, such as Chu's bone-masked shamans and witch in magic-vfx, whose glowing eyes are the magic. It keeps its
+     mask, built and lit as carefully as a face.
+   - **A shield held low against arrows from above** (the same note, on magic-vfx at 0:06: "soldier block the arrow
+     falling so low with shield doesn't make sense. Soldier should hold shield leveled or up to block the arrows"). A
+     man taking a volley that falls from the sky holds his board level over his head or tipped up toward the arrows
+     (ARCHERY S4), never down at his knees with the arrow striking it from above.
+   - **More than five in focus when an attack lands** (the user, 2026-11-30): "limit the number of people that are in
+     focus to no more than 5, and make everyone in focus have good reaction/body movement/facial expression ... use
+     camera techniques like slow motion, zoom in, focus, etc to illustrate some core effects rather than getting a
+     large number of people right". Count the readable figures on every frame of a blast, a bolt or a volley. The
+     camera must show the effect: follow what flies, a white burst, slow motion on one face, the blast clearing the
+     frame (`CAMERA_SHOTS.md` section 21). Five in focus is the rule for every shot. The only exception is a short
+     wide of a large group all doing one thing (rushing, running, standing), where no man can be picked out and the
+     camera turns on every frame (`fight-reference` 9:53.167-9:55.867). The model, approved by the user: `CAMERA_SHOTS` S19–S23 (`outputs/references/skill-tests/CAMERA_SHOTS/NOTES.md`, the camera-shots test at 42.30–52.30 s). How the exception itself is filmed, and the ways from it to a few (a hard cut to a face, a cut to the grass, a whip that lands on a face, a crane down): `CROWD_SHOTS` S1–S12 (`outputs/references/skill-tests/CROWD_SHOTS/NOTES.md`; the user on its Theater bundle, 2026-11-30: "looks reasonable"; no critic has read it).
    - **A wide shot of many** (the same note, on 0:41): "we should try not to use broad angle view which take a lot of
      character in the view ... because it would be very difficult to ensure every character has good reaction, body
      movement and facial expression that is consistent with the story." Prefer a few figures sharp with the rest a
@@ -243,7 +416,8 @@ the Theater bundle passes `check-theater.mjs`.
 5. **Tests the skill, not only the film**: Is the tool reusable or written for this one scene? Would another agent,
    reading only the guide, produce this quality? Do the unit tests fail when the behaviour is broken (change a number
    in a scratch copy and see)? Does the guide give numbers or adjectives?
-6. **Writes `REVIEW.md`** in the round's folder:
+6. **Writes its review** in the round's folder, `REVIEW.md` (the Opus critic) or `GEMINI_REVIEW.md` (the Gemini critic,
+   section 2), each with "If I stop now" at the top while it works:
    - **Verdict**: `satisfied` or `not yet`, with counts by severity.
    - **Findings**, most severe first: id, severity (blocker: looks broken; major: the user would stop on it or it is
      clearly below the reference; minor: polish), test time, reference shot and time, what is seen in each (with
@@ -284,20 +458,24 @@ camera) and **scenes** (a melee, a charge, magic, archery, riding), and scene sk
   shooting, commander commanding group of archers, and arrow flying out ... create 30fps sample for all skills in
   film\guides\tests\ ... and ask critic to look at them carefully and judge whether the movie actually used those
   skills as much as possible, especially those in the tests, and ask builder to use them as much as possible too").
-  Each closed skill's test is drawn at 30 fps in `outputs/references/skill-tests/<NAME>/` (`frames30/t<ms>.jpg`, a
-  sheet for each chapter in `sheets/`, `NOTES.md` with the chapters and where the test's code is), by
-  `film/scripts/theater-samples.mjs`, and redrawn when the test's bundle is rebuilt. They are the standard a scene is
-  held to:
-  - **The inventory.** The builder of a scene, before building, lists every act of every closed test (ARCHERY: a rank
-    on an order, walking while aiming, the kneeling line, the arrows in the air, the shield line that takes a volley,
-    the big target; HORSE_RIDING: the gaits, the gallop at the lens, the turn that leans, the duck, the shot from the
-    saddle, the troop that wheels, riders through each other, the cut from the saddle, the man bowled over, the rear;
-    SWORD_FIGHT: the exchanges, the parries, the finisher; BODY_ACTING: runs, dodges, kicks, falls, orders; CAMERA_SHOTS:
-    the charge's lenses, whips, slow motion, the archer's shot; FACIAL_ACTING, CINEMATIC_LOOK, CHARACTER_SURFACE) against
-    the moment of its scene that could show it, uses it there as the test's code calls it, and puts the list in its
-    delivery: used as the test does, or no place in the story, and why.
-  - **The critic** checks that list against the frames: each used act beside its sample, frame against frame; each act
-    the story had a place for and the scene left out is a finding.
+  Each closed skill's test is drawn at 30 fps in `outputs/references/skill-tests/<NAME>/` (`frames30/t<ms>.jpg`,
+  contact sheets in `sheets/`, and a scene-by-scene reuse guide in **`<NAME>/NOTES.md`**), indexed by movie situation
+  in the master routing table **`outputs/references/skill-tests/NOTES.md`** (`film/scripts/theater-samples.mjs` draws
+  the frames and sheets; the `NOTES.md` files break every test into separate reusable scenes `S1..Sn` / `N1..N7` with
+  exact frame ranges, "when to use" triggers, code API calls, known limits, critic bars, and clearly separated `BEFORE`
+  anti-pattern controls never to copy). **Both builder and critic MUST consult `outputs/references/skill-tests/NOTES.md`
+  and each relevant `<NAME>/NOTES.md`, and use these closed skills and their reusable scenes whenever possible:**
+  - **The inventory.** The builder of a scene, before building, starts from `outputs/references/skill-tests/NOTES.md`
+    ("Find a Reusable Scene by Movie Situation") and reads every applicable `<NAME>/NOTES.md` + `frames30/`, listing
+    every reusable scene of every closed test (`ARCHERY` S1–S9; `HORSE_RIDING` S1–S14; `SWORD_FIGHT` S1–S10;
+    `BODY_ACTING` S1–S17; `CAMERA_SHOTS` S1–S23 (S19–S23: an attack among many, at most five in focus: the caster alone, a bolt among five, a fireball followed to a white burst, one face in slow motion, the landing; S2, S3, S8 and S9 show 6–8 readable heads, over the five); `CROWD_SHOTS` S1–S12 (the camera-shots skill's second test, `CAMERA_SHOTS.md` 20b: the big view of a large group and the switch from it to at most five in focus, in four cases, each copied as a set: a host standing in its layout (S1–S3: a pass along the rank and an arc, a hard cut to one face, the three who lead), two hosts rushing (S4–S6: a turning wide along the gap, a cut to the grass and a runner across the lens, one man), horse after a rout (S7–S9: over the riders, a whip that lands on a face, one rider), a column on the march (S10–S12: high and off the road, a crane down with no cut, the three at its head)); `FACIAL_ACTING` S1–S4; `CINEMATIC_LOOK` N1–N7 & L1–L6;
+    `CHARACTER_SURFACE` S1–S6) against the moment of its scene that could show it, uses it there as the test's code
+    calls it (never copying a `BEFORE` control), and puts the list in its delivery: used as the test does, or no place
+    in the story, and why.
+  - **The critic** reads `outputs/references/skill-tests/NOTES.md`, each relevant `<NAME>/NOTES.md`, and the 30 fps
+    frames, and checks that list against the test's frames: each used scene beside its sample, frame against frame;
+    each reusable scene the story had a place for and the test left out (or used below the test's standard) is a
+    finding.
 - The last test of a group of skills is a **combined scene**: a short sequence that needs all of them, paired with a
   run of reference shots. It is reviewed like any skill.
 
@@ -311,11 +489,13 @@ A critic's verdict is still `satisfied` or `not yet` (`satisfied`: no blockers, 
 the test beside the reference in front of the user without a note it could have made itself), but it is given once.
 
 **At most one critic round on one task** (a skill, a combined scene, a skill reopened by a note of the user's),
-unless the user asks for more on that task. On 2026-11-28, about 08:20, the user asked for two on army-rush-battle
+unless the user asks for more on that task. A critic round is two independent reviews, Opus and Gemini (section 2;
+Gemini's skipped when it is out of usage). On 2026-11-28, about 08:20, the user asked for two on army-rush-battle
 round 04 ("do 2 rounds of builder-critic"): critic, builder, critic, builder. The second critic reviews the first
 builder's round as section 6 says, and the last builder round is reviewed by no critic, as below.
 
-The default, one round:
+The default, one round. The critic starts as soon as the builder delivers, and no run of page checks comes between
+them; the checks and their fixes come after the user approves the skill (section 5, the user's rule of 2026-11-30):
 
 - Round 01: the builder delivers nearly the whole skill. The critic reviews it once and names what one more round
   can reach: its list is sized for one round, with what will not fit said.
@@ -356,6 +536,8 @@ The default, one round:
   is only the log read again. One script for each hold; nothing appended to a script that is running. Git Bash has no
   `setsid`; start it from PowerShell:
   `Start-Process -FilePath 'C:\Program Files\Git\bin\bash.exe' -ArgumentList @('-c', '"cd /c/<repo> && exec node film/scripts/heavy.mjs bash <script> >> <log> 2>&1"') -WindowStyle Hidden -PassThru`.
+- **Before the user approves a skill, a hold is the rebuild and its frames only** (section 5, the user's rule of
+  2026-11-30). The rest of this item is for the checks run after approval.
 - **A hold is short: the rebuild and its frames first, every check once, at the end** (the user, 2026-11-28 16:10,
   after a round in which 3 h 20 min went to a rebuild of 9 s, frames of 2-4 minutes, checks of 36-49 minutes after every
   rebuild and 95 minutes in the queue). A hold between fixes is the rebuild in place, its draws and its frames (about
@@ -365,9 +547,27 @@ The default, one round:
 - **No source edits while your own hold's pages are loading.** A check loads the page from the source as it is when it
   starts, so a line broken half way through a hold breaks every check after it (two checks, 18 minutes, lost that way
   on 2026-11-28). Edit after the hold ends, or in a scratch copy written over the file in one step when it has ended.
-- **Planned, not built yet: one page load for all the checks.** Each check now starts its own browser and builds the
-  film again (about 1-2 minutes each, 11 checks a full run); one runner that loads the page once and runs every check's
-  probe in turn would save about a third of a full run.
+- **Checks are run the fast way: `film/README.md`, "Running the checks fast"** (built 2026-11-30). It has the rules,
+  the commands, a hold's script and the list of checks that take `--nodraw`. Read it before running any check.
+  - **Why it is fast.** In a check's sweep, the film drew every frame at 3840x2160 with soft shadows: 254 of a frame's
+    264 ms. No check looks at that picture, except faces on a few frames.
+  - **The switch.** `--nodraw` poses each frame and places its lens without drawing it
+    (`film/scripts/clipQuery.mjs` adds `draw=off`; `src/cinema/claudeDirector.js` honours it).
+  - **Measured** on Broken Blocks episode 1 (`outputs/test-logs/check-speed-ep1/REPORT.md`): solids, faces, grips,
+    bodies, story and crowdcam found the same, line for line, 6-15 times faster.
+- **Planned, not built yet: one page load for all the checks, and a built copy of the page.** Each check now starts its
+  own browser and builds the film again.
+  - **The cost today:** a full run on the magic-vfx test took 7-14 minutes a check, about 2.5-3 hours for 13 checks
+    (2026-11-30). The film page loads in 5-9 minutes through the Vite dev server; the built Theater bundle of the same
+    film loads in 41-75 s. On episode 1 a `vite build` copy of the check page loaded in 56-72 s against 188-369 s,
+    with the same findings.
+  - **The plan** (`outputs/test-logs/check-runner/BRIEF.md`; a rewrite in a compiled language was considered and turned
+    down, because the time is the browser and the film's own setup, not the measuring):
+    - measure where each check's time goes;
+    - one runner that loads the page once and runs every check's probe in turn;
+    - each frame posed once for every check that reads it;
+    - possibly a built copy of the check page instead of the dev server.
+  - **When:** after the user approves magic-vfx (the user, 2026-11-30).
 - **The user's usage limit is shared by every agent.** Three builders at `xhigh` in parallel used about half of a
   5-hour limit in two hours (2026-11-25). The lead runs **one agent at a time** by default (a builder or a critic), in
   parallel only when the user says the budget allows it, and stops starting agents when the limit is near, leaving the

@@ -87,7 +87,8 @@ export function createWallPair({ g, e }, { GY, pose, times }) {
   function direct(t) {
     if (owns(g, t)) play(g, gAt(t), t);
     if (owns(e, t) && t < GONE) {
-      const p = eAt(t); play(e, p, t, p.lie ? { lie: p.lie } : undefined);
+      // (skid on the blink: he comes out of the horde below in a puff, not a run of 23 m in one frame; check-film-motion)
+      const p = eAt(t); play(e, p, t, { ...(p.lie ? { lie: p.lie } : {}), ...(t - T0 < .3 ? { skid: true } : {}) });
       if (Math.abs(t - T0) < .2 || t > T_P3 + 1.2) e.userData.poof = true;
       if (e.props?.aura) e.props.aura.visible = t - T0 >= 0 && t - T0 < .4;
     }

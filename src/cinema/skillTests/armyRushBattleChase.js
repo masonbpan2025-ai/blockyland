@@ -71,7 +71,9 @@ export function createChase({ archer, victim, battle, from, to, groundAt = () =>
   AR.solveShots([seq]);
   const sh = seq.list[0], TH = frameAt(sh.flight.hit + F * .49);
   victimAt(TH - F);
-  fall = R.unseat(victim.horse, victim.rider, PV, { at: TH, kind: 'side', side: -1, groundAt, seat: { hands: 'left' } });
+  // (round 10, Gemini B1: the arrow is in his BACK (the horse-archer rides behind him), and the side fall's whole roll laid him on his back: the arrow went into the snow
+  // under him at 24.1 and was gone. Half a roll: he comes to rest face down, the arrow standing up out of his back, as HORSE_RIDING S8's man lies with his arrow up)
+  fall = R.unseat(victim.horse, victim.rider, PV, { at: TH, kind: 'side', side: -1, turns: .5, groundAt, seat: { hands: 'left' } });
   const events = [...R.dustEvents(PA, { from: from - .3, to }), ...R.dustEvents(PV, { from: from - .3, to }), ...(fall.events ?? []).map(e => ({ n: e.kind === 'land' ? 14 : 5, low: .3, back: .2, size: .55, ...e }))];
   impacts.push({ t: fall.land, weight: 2, stop: 0, at: [fall.spot[0], groundAt() + .2, fall.spot[2]], dir: [0, -1, 0], by: victim.rider.name, to: 'the ground', res: 'hit' });
   return {

@@ -26,15 +26,21 @@ const C = {
   archers: Array.from({ length: 8 }, (_, i) => man(`archer${i}`, { tall: [1, .97, 1.03, .99][i % 4] })),
   shamans: Array.from({ length: 5 }, (_, i) => man(`shaman${i}`, { torso: '#5a2a4a', helmet: false })),
   thrower: man('thrower', { torso: '#5a2a4a', helmet: false }), witch: man('witch', { torso: '#2a1a20', tall: 1.06, helmet: false }),
-  bogs: Array.from({ length: 12 }, (_, i) => (i % 2 || i >= 10 ? board(sword(man(`bog${i}`, { torso: '#4a5a2a' }))) : axe(man(`bog${i}`, { torso: '#4a5a2a' })))),   // (10, 11: round 04's men of the shock: the one cut down, the one who braces)
-  allies: Array.from({ length: 10 }, (_, i) => board(sword(man(`ally${i}`, { torso: '#2a3a7a' })))),
+  // (round 11: Bog 1, Bog 7 and Bog 12 are the sword-fight test's raiders (magicVfxDuels): the sword in the LEFT hand, no board)
+  bogs: Array.from({ length: 17 }, (_, i) => ([1, 7, 12].includes(i) ? (f => (itemWeapon(f, 'L', 'iron_sword', { length: 1.0, depth: .06 }), f))(man(`bog${i}`, { torso: '#4a5a2a' })) : i % 2 || i >= 10 ? board(sword(man(`bog${i}`, { torso: '#4a5a2a' }))) : axe(man(`bog${i}`, { torso: '#4a5a2a' })))),   // (10, 11: round 04's men of the shock: the one cut down, the one who braces)
+  // (round 11: Ally 7 is the sword-fight test's "balin" in the duel, whose kit has a board (act III): he carries it out of sight, as the test hides its own outside act III)
+  allies: Array.from({ length: 10 }, (_, i) => (f => (board(f), i === 7 ? (f.props.shield.visible = false) : 0, f))(sword(man(`ally${i}`, { torso: '#2a3a7a' })))),
   jins: [axe(man('jin0', { torso: '#7a2a1a' })), axe(man('jin1', { torso: '#7a2a1a' }))],
-  riders: Array.from({ length: 3 }, (_, i) => sword(man(`rider${i}`, { torso: '#2a3a7a' }))),
-  horses: Array.from({ length: 3 }, (_, i) => R.createRideHorse({ name: `horse${i}`, coat: ['brown', 'chestnut', 'darkbrown', 'gray', 'black'][i], size: P.ALLY_HORSE })),
+  riders: Array.from({ length: 5 }, (_, i) => sword(man(`rider${i}`, { torso: '#2a3a7a' }))),
+  horses: Array.from({ length: 5 }, (_, i) => R.createRideHorse({ name: `horse${i}`, coat: ['brown', 'chestnut', 'darkbrown', 'gray', 'white'][i], size: P.ALLY_HORSE })),
 };
 for (const f of [...C.shamans, C.thrower, C.witch]) glowEyes(f);
 C.witch.props.staff = chuStaff(C.witch.handR);
-export const cast = [C.galen, C.balin, C.tusker, ...C.archers, ...C.shamans, C.thrower, C.witch, ...C.bogs, ...C.allies, ...C.jins, ...C.riders];
+// (round 06: the attack act's twelve, as the film arms them: the witch and the thrower above, five archers with bows, five shield men; cameraShotsAttack.js)
+{ const m = new T.Mesh(new T.BoxGeometry(.14, .14, .14), new T.MeshBasicMaterial({ color: '#ff9a30' })); C.thrower.handR.add(m); C.thrower.props.ember = m; }
+const bowOf = f => { const g = new T.Group(); g.name = 'bow'; const m = new T.Mesh(new T.BoxGeometry(.05, 1.5, .06), new T.MeshBasicMaterial({ color: '#7a4a22' })); g.add(m); g.rotation.x = Math.PI / 2; f.handL.add(g); f.props.bow = g; return f; };
+C.attack = { witch: C.witch, thrower: C.thrower, archers: Array.from({ length: 5 }, (_, i) => bowOf(man(`boltArcher${i}`, { tall: [1, .97, 1.03, .99, 1][i] }))), shields: Array.from({ length: 5 }, (_, i) => board(sword(man(i ? `fireShield${i}` : 'qiLeader', { torso: '#1d3a78', helmet: i > 0 })))) };
+export const cast = [C.galen, C.balin, C.tusker, ...C.archers, ...C.shamans, C.thrower, C.witch, ...C.bogs, ...C.allies, ...C.jins, ...C.riders, ...C.attack.archers, ...C.attack.shields];
 const things = [...C.horses];
 const pose = (fig, w, t, q = {}) => { fig.visible = true; poseFigure(fig, { x: w.x, z: w.z, yaw: w.yaw, phase: w.phase, run: w.run, y: q.y ?? w.y ?? P.G0, ...q, stride: (q.stride ?? 1) * (w.stride ?? 0) }); };
 export const battle = P.makeBattle();
@@ -44,6 +50,8 @@ export function renderAt(t) {
   const [shot] = shotOf(t);
   for (const a of [...cast, ...things]) a.visible = false; moves.hideArrows();
   moves.direct[shot.scene](BT(t), t);
+  // (round 14: with STUDY_FIGS=1, only the figures the shot names are drawn, as the film draws them: its focusSpec figs)
+  if (process.env.STUDY_FIGS) { const fs_ = moves.focusSpec[shot.id], allow = fs_?.figsAt ? fs_.figsAt(t) : fs_?.figs; if (allow) for (const a of cast) if (a.visible && !allow.includes(a.name)) a.visible = false; }
   for (const a of [...cast, ...things]) if (a.visible) a.updateMatrixWorld(true); world.updateMatrixWorld(true);
   return [...things.filter(a => a.visible), ...cast.filter(a => a.visible), world];
 }

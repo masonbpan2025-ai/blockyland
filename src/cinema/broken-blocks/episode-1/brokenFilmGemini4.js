@@ -12,7 +12,7 @@ import {
   ignis, qinSoldier, vira, bogAssassin, bogArcher, bogBoatman,
   florin, qiScholar, qiMariner, aaron, yanScout,
   george, tusker, jinWarden, jinZhaoRider, jinHanSmith, piglinBrute,
-  vexAhl, witherCultist, endWalker, beast, slime, crown, torch, cup, bow,
+  vexAhl, witherCultist, endWalker, beast, slime, crown, torch, cup, bow, scroll,
 } from '../../brokenCastGemini4.js';
 import {
   buildSets, SITES, G0, landHeight, fire, beam, flag, EMBLEMS,
@@ -92,7 +92,9 @@ const { groundAt } = buildSets(stage);
 // (clips 9-12, build-critic round 02: 09-01 and 09-02) the night ride's own ground, in the game's blocks: a lava channel beside
 // Ignis's way north of Qin's wall ("across lava": its glow the fire the ride's look declares, low behind him), and snow on
 // the frozen north where Aaron's wolves run ("and blizzard"). Laid before the world is meshed.
-for (let x = -95; x <= -38; x++) { for (const z of [-30, -29]) stage.put(x, G0 - 1, z, BLOCKS.LAVA); for (const z of [-31, -28]) stage.put(x, G0 - 1, z, BLOCKS.MAGMA_BLOCK); }
+// (round 02, after the rebuild: the channel was on the lens's side of the ride, under it and never in the picture; now on the far
+//  side, beyond the standard-bearer and the torch-runners, only where the ground is plain: the trees at x -63..-49 stand)
+for (let x = -95; x <= -20; x++) for (const [z, b] of [[-40, BLOCKS.MAGMA_BLOCK], [-41, BLOCKS.LAVA], [-42, BLOCKS.LAVA], [-43, BLOCKS.MAGMA_BLOCK]]) { const plain = [-1, 0, 1].every(d => groundAt(x + .5, z + d + .5) === G0); if (plain) stage.put(x, G0 - 1, z, b); }
 for (let x = 0; x <= 126; x++) for (let z = -52; z <= -34; z++) { const y = groundAt(x + .5, z + .5) - 1; if (y >= G0 - 1 && y <= G0 + 2) stage.put(x, y, z, BLOCKS.SNOW); }
 const MESHED = meshWorld(stage, { lights: true, water: true, surfaces: (IS_THEATER || query.get('surfaces') === 'off') ? false : { pbr: true } });
 const { lightSources, water: waterMat } = MESHED;
@@ -257,6 +259,12 @@ const FAR = [[160, -150], [240, -40], [250, 90], [170, 200], [40, 260], [-140, 2
 const REALM_ORDER = ['jin', 'qin', 'yan', 'chu', 'qi'];
 
 const BRAZIERS = [brazier(scene, [TH[0] - 5.5, G0 + 1, 5.5]), brazier(scene, [TH[0] + 5.5, G0 + 1, 5.5])];
+// (build-critic round 02, clips 13-16, the user's N-12 "this scene is too dark. You can use some cinematic look", reopened at
+// 0.11-0.15 after three turns of exposure, fill and an invented lamp behind them) the method that closed N-13: the scene's own
+// fire. A brazier (the kit's, as the throne hall's) in Jin's yard in front of George and Tusker on the lenses' side, and one
+// behind them in the picture; one on Chu's dock at Vira's front-left. Lit only for these lines, declared to their looks
+// (CINEMATIC_LOOK N5: a night with one local source); hidden the rest of the film
+const REALM_FIRES = { jin: [brazier(scene, [JIN.x - .2, JIN.y, -70.6]), brazier(scene, [JIN.x + .3, JIN.y, -76.4])], chu: [brazier(scene, [CHU.x - 1.2, CHU.y, CHU.z - 1.1])] };
 const HEARTHS = [fire(scene, [QIN.x - 10, G0, 3], { size: 1.2, light: IS_THEATER ? 0 : 16 }), fire(scene, [QIN.x + 10, G0, 3], { size: 1.2, light: IS_THEATER ? 0 : 16 }), fire(scene, [JIN.x - 7, G0 + 1, -70], { size: .9 }), fire(scene, [YAN.x + 4, G0, -57], { size: 1 })];
 const CITY_FIRES = [[16, 9, 30], [42, 9, 40], [2, 9, 48], [58, 9, 50], [20, 9, 62], [-1, 8, 32], [44, 8, 64], [22, 19, 77], [36, 19, 77], [29, 21, -6]].map(([x, y, z], i) => fire(scene, [x, y, z], { size: 2.4, light: IS_THEATER && i < 7 ? 0 : 18 }));
 const gateFire = fire(scene, [GX, G0, 77], { size: 1.6, light: 12 });
@@ -265,7 +273,9 @@ for (const m of gateFire.children) if (m.isMesh) m.material.color.multiplyScalar
 // fourth turn of exposure, the scene's own light) two fires burning before the gate where the defenders' fire arrows fell
 // (clip 12), behind the ram's crew from its lenses: the crew dark against fire-lit ground and gate (blueNight's staging, a
 // warm light low behind the figures), declared as the ram shots' sources. The set's own fire().
-const RAM_FIRES = [[GX - 3.1, 82.2], [GX + 3.3, 83.0]].map(([x, z]) => fire(scene, [x, groundAt(x, z), z], { size: 1.3, light: 16 }));
+// (build-critic round 02, G13-06: at size 1.3 the right fire, on the line from "Heave"'s lens to the crew, bloomed white over
+// the left half of the frame, 539.2) the flames smaller, the light they give the crew the same (N-13 stays closed by it)
+const RAM_FIRES = [[GX - 3.1, 82.2], [GX + 3.3, 83.0]].map(([x, z]) => fire(scene, [x, groundAt(x, z), z], { size: .75, light: 16 }));
 const LEAVES = gateLeaves(scene, [GX, G0, 78.5]);
 const RAM = ram(scene);
 // Animated glTF 2.0 Golden Siege Ballista on the west battlements (RIG_ANIMATION.md §4: deterministic update + IK grip)
@@ -359,6 +369,13 @@ const torches = [...pillagers.slice(0, 4), ...norths.slice(0, 2), ...guards.slic
   t.userData.light.distance = 14;
   return t;
 });
+// (build-critic round 02, clips 13-16, 14-A: the flight was black after two looks and two lens moves; the method changed
+//  to the scene's own light, CINEMATIC_LOOK N5 "a night with one local source": the emperor carries the game's torch up
+//  the peak in his free right hand (the sceptre is put away from the young king on), declared to the flight's look; it
+//  is hidden with the other torches every frame and lit by directFall during the flight only)
+// (round 02, 15-D / G15-03: "The scrolls went out" with no scroll) the seal's scroll in Florin's hand on the quay (the kit's scroll()), thrown away over his shoulder
+const FL_SCROLL = scroll(FL.handR); FL_SCROLL.visible = false;
+const FLEE_TORCH = torch(K.handR); FLEE_TORCH.rotation.x = -.25; FLEE_TORCH.userData.light.distance = 14; torches.push(FLEE_TORCH);
 
 // ------------------------------------------------------------------ the finished foundation skills (2026-11-26)
 // facial-acting (film/guides/FACIAL_ACTING.md): the human cast's painted kit faces become acting faces (eyes with
@@ -512,7 +529,9 @@ EX('george', [[0, 'proud'], [X('george-ate', -.3), 'stern'], [X('george-ride', -
 EX('tusker', [[0, 'happy'], [X('george-ate', 0), 'worried'], [X('tusker-shiny', -.2), 'worried'], [X('tusker-you', -.3), 'stern'], [X('k-joke', 1), 'stern'], [X('tusker-decide', -.3), 'sulk'], [X('n-no-listen'), 'proud']]);
 EX('pell', [[0, 'calm'], [X('pell-forty', 1.8), 'sad'], [X('pell-shine', -.2), 'proud'], [X('n-lit', .5), 'surprised'], [X('pell-finally', -.2), 'excited'], [X('pell-finally', 3.6), 'curious'], [X('n-nobody-came'), 'sad'], [X('pell-anyone', -.5), 'sad'], [X('pell-taught', -.3), 'calm']]);
 EX('mordrek', [[0, 'stern'], [X('void-take', .5), 'knowing'], [X('n-ilian-crowned'), 'calm']]);
-EX('maren', [[0, 'sad'], [X('n-cast-aside', -.2), 'cry'], [X('n-ilian-crowned'), 'relieved']]);
+// (build-critic round 02, A2-14, G04-02: Maren wept from the first frame, through the comic oath) a reserved queen at the
+// oath, a doubt at the potion; her sorrow from Selene's coming, her grief when she is cast aside
+EX('maren', [[0, 'calm'], [X('vira-gift', 4.9), 'bored'], [X('florin-gift', 1.0), 'calm'], [X('n-selene', 2), 'sad'], [X('n-cast-aside', -.2), 'cry'], [X('n-ilian-crowned'), 'relieved']]);
 EX('princeIlian', [[0, 'calm'], [X('n-cast-aside', -.2), 'sad'], [X('n-ilian-crowned'), 'determined'], [X('n-small-palace'), 'worried'], [X('ilian-summon', -.2), 'determined']]);
 EX('princeValen', [[0, 'proud'], [X('k-new-heir', -.2), 'greedy'], [X('n-peak', -1), 'cry']]);
 EX('herald', [[0, 'proud']]);
@@ -529,7 +548,7 @@ function reset(t) {
   BOLT_STREAKS.begin();
   for (const a of cast) { a.userData.airborne = false; if (a.props.aura) a.props.aura.visible = a === VL; }
   if (RIG_V2) for (const e of enders) if (e.props.sword) e.props.sword.visible = true;
-  for (const p of [GOLD, SLIME, ICE, PUDDLE, GIFTCROWN, RAM, FALLEN, WAGON, SHIPS[2], ...BOATS, HORSE, ...LORD_HORSES.values()]) p.visible = false;
+  for (const p of [FL_SCROLL, GOLD, SLIME, ICE, PUDDLE, GIFTCROWN, RAM, FALLEN, WAGON, SHIPS[2], ...BOATS, HORSE, ...LORD_HORSES.values()]) p.visible = false;
   for (const b of BEAST_RIDES) b.visible = false; if (BEARER.props.spear) BEARER.props.spear.visible = true; // (clips 9-12, round 02: the game's wolves and pig, the standard-bearer's horse)
   if (AA_ARCH) { AA_ARCH.bow.visible = IN_C(t); if (AA_GAME_BOW) AA_GAME_BOW.visible = !IN_C(t); } // (N-22: Aaron's bow is the archery kit's in clips 9-12)
   BOG_ARCH.forEach((a, i) => { if (!a) return; a.bow.visible = IN_C(t); if (BOG_BOWS[i]) BOG_BOWS[i].visible = !IN_C(t); });
@@ -540,8 +559,9 @@ function reset(t) {
   K.props.sceptre.visible = t < X('n-young-king');
   PE.props.lantern.visible = false; PE.props.broom.visible = false; PE.props.torch.visible = false;
   K.props.crown.visible = t < CROWN_FALL; SHOE.visible = true; // (14-01: off his head on the frame he is cut; it was on it 1.1 s more, beside the crown that flew)
-  if (IL.props.circlet) IL.props.circlet.visible = t < X('n-ilian-crowned', .8);
-  if (IL.props.crown) IL.props.crown.visible = t >= X('n-ilian-crowned', .8);
+  // (build-critic round 02, 14-G / G14-05: the crown was on him 4.7 s before "crowned") it is set on his head as Mordrek's hands come down on it
+  if (IL.props.circlet) IL.props.circlet.visible = t < X('n-ilian-crowned', 5.45);
+  if (IL.props.crown) IL.props.crown.visible = t >= X('n-ilian-crowned', 5.45);
   if (IL.props.scroll) IL.props.scroll.visible = t >= X('ilian-summon', -.4) && t < X('n-no-listen', 4);
   NIGHT_STAND.userData.flame.userData.update(t, t > X('florin-bed', -3) && t < X('n-no-help') ? 1 : 0);
   FL.wear((t > X('florin-shoe', -3) && t < X('n-fewer', -1)) || (t > X('florin-bed', -2) && t < X('n-no-help')) ? 'pyjamas' : 'robe');
@@ -550,6 +570,7 @@ function reset(t) {
   for (const b of [GREAT, ...Object.values(REALM_BEAMS)]) nearBeam(b);
   FAR.forEach((f, i) => f.userData.update(t, Math.min(greatBurn(t), Math.max(clamp((t - SPREAD - 2 - i * .25) / .5), t > AGAIN1 + 2 ? 1 : 0, t > SIEGE_LIT + 3 ? clamp((t - SIEGE_LIT - 3 - i * .35) / .5) : 0))));
   for (const b of BRAZIERS) b.userData.fire.userData.update(t, t < X('n-walls', -6) ? 1 : 0);
+  { const on = t > X('george-go', -1.5) && t < X('n-no-help', -.5); for (const b of [...REALM_FIRES.jin, ...REALM_FIRES.chu]) { b.visible = on; b.userData.fire.userData.update(t, on ? 1 : 0); } } // (round 02, N-12)
   for (const h of HEARTHS) h.userData.update(t, 1);
   const burning = clamp((t - BURST) / 4);
   CITY_FIRES.forEach((f, i) => f.userData.update(t, t > X('n-walls', 6 + i * 1.5) && t < X('n-move-east', 2) ? Math.min(1, burning + .4) : 0));
@@ -616,9 +637,23 @@ function withCarry(fig, pose, free = '') {
 /** Pose `fig` on `mark` ({ x, z, yaw, y? }) from a performance at t, its head kept level (as playB). */
 function playA(fig, mark, perf, t, extra = {}) {
   const m = { ...mark, y: mark.y ?? G(mark.x, mark.z) }, r = CA.resolve(fig, m, typeof perf === 'function' ? perf(t) : perf);
-  act(fig, r, t, { ...r.q, y: m.y, headRoll: clamp((r.q.headRoll ?? 0) * .2, -.06, .06) - (r.q.tilt ?? 0), ...extra });
+  poseA(fig, r, t, { ...r.q, y: m.y, headRoll: clamp((r.q.headRoll ?? 0) * .2, -.06, .06) - (r.q.tilt ?? 0), ...extra });
   return r;
 }
+// (the user's N-22, 2026-11-28: "take a look at how skeleton hold bow in Minecraft. All archers are holding the bow in the
+// wrong way"; build-critic round 02, A2-23, A2-29, Gcast-01) Aaron and the three Bog-Bender archers are the archery kit's
+// archers in clips 2-4 too, as in clips 8-12 (AA_ARCH, BOG_ARCH: createArcher, archer.carry): the bow upright in the left
+// fist, out in front and low, as the game's skeleton holds it; the game's bow item hidden while they are posed so
+const BOW_FRONT = [-.55, -.7, .45]; // (0.4 m ahead, 0.68 m out: no face hidden from 0, 30 or 45 degrees, eyes or low; builder-01-04/tools/study-bowarm.mjs)
+function poseA(fig, place, t, q = {}) {
+  const b = bogs.indexOf(fig), arch = fig === AA ? AA_ARCH : b >= 0 && b < 3 ? BOG_ARCH[b] : null, game = fig === AA ? AA_GAME_BOW : b >= 0 ? BOG_BOWS[b] : null;
+  if (!arch) return act(fig, place, t, q);
+  const { q: _q, ...pl } = place;
+  try { arch.bow.visible = true; if (game) game.visible = false; RIDE_T = t; arch.carry({ phase: 0, stride: 0, ...pl, ...q, ...armKeys(fig, 'bowFront', 'L', BOW_FRONT, .95) }, { tilt: .35 + .3 * (pl.run ?? q.run ?? 0) }); }
+  catch (e) { if (!WARN_A.has('arch')) { WARN_A.add('arch'); console.warn('[clips 2-4] the archer\'s carry:', e); } arch.bow.visible = false; if (game) game.visible = true; act(fig, place, t, q); }
+}
+const WARN_A = new Set();
+const goA = (a, keys, t, q = {}) => { const w = walk(a, keys)(t); poseA(a, w, t, q); return w; };
 /** Where `to` (a world point) lies from a mark, as [right, up, forward]: a direction for pointArm / reach. */
 const towardA = (m, to, up = 0) => { const f = [-Math.sin(m.yaw), -Math.cos(m.yaw)], r = [-f[1], f[0]], d = [to[0] - m.x, to[2] - m.z], n = Math.hypot(...d) || 1; return [(d[0] * r[0] + d[1] * r[1]) / n, up, (d[0] * f[0] + d[1] * f[1]) / n]; };
 // (a beat with a top, the weapon travelling on at the top of the wind-up, needs its wind pose: act() blends toward it)
@@ -692,7 +727,7 @@ const kingSeatA = () => actA('kingSeatA', () => {
  *  end), a point to the Great Beacon on "When the Great Beacon burns", his fist to his chest on "you ride to me!". */
 const kingOath = () => actA('kingOath', () => {
   const P = CA.posesFor(K), add = CA.addPose, B0 = CA.idle(47, { base: withCarry(K, P.heroStand), kinds: ['chinUp', 'glance'], period: 1.9 });
-  const RAISE = CA.pointArm(K, add(P.commandRaise ?? P.heroStand, { headPitch: -.06 }), [.15, 1, .25], { side: 'R', via: 'side', blade: null });
+  const RAISE = CA.pointArm(K, add(withCarry(K, P.heroStand), { headPitch: -.06 }), [.15, 1, .25], { side: 'R', via: 'side', blade: null }); // (round 02, G04-04: commandRaise's free arm, the sceptre's, thrown out to the side as a Y; his sceptre kept in its carry)
   // (the point with the free left hand: the sceptre's hand, coming down from it, swept the upright sceptre through his head)
   const BEACON = CA.pointArm(K, add(P.heroStand, { lean: .04, twist: -.15 }), towardA(K_UP, [LX, 0, LZ], .45), { side: 'L', blade: null });
   const TO_ME = { ...withCarry(K, add(P.heroStand, { lean: .06, headPitch: .04 })), ...CA.reach(K, P.heroStand, { side: 'L', toward: [.35, -.05, .5], extend: .5, blade: null }) };
@@ -701,7 +736,9 @@ const kingOath = () => actA('kingOath', () => {
 /** The herald's three calls (03-07): the arm up and straight at its end (POSES.commandRaise), held through the call. */
 const heraldCalls = () => actA('herald', () => {
   const P = CA.posesFor(HE), add = CA.addPose, B0 = CA.idle(53, { base: P.heroStand, kinds: ['chinUp', 'glance'], period: 2.0 });
-  const CALL = CA.pointArm(HE, add(P.commandRaise ?? P.heroStand, { headPitch: -.12 }), [.2, 1, .2], { side: 'R', via: 'side', blade: null });
+  // (round 02, G03-04, stalled: commandRaise throws the free arm out level to the side, a Y over the courtier beside him, and
+  //  its shoulder read as parted from the body from three quarters) the call's arm up from his own stand, the other at rest
+  const CALL = CA.pointArm(HE, add(P.heroStand, { headPitch: -.12 }), [.2, 1, .2], { side: 'R', via: 'side', blade: null });
   return CA.act(HE, { base: B0, beats: ['h-ignis', 'h-vira', 'h-florin'].map(id => beatA('calls', X(id, .15), CALL, { wind: add(P.heroStand, { lean: .1, hips: [0, 0, .04] }), hold: Math.round((XE(id) - X(id) - .6) * 30), then: B0 })) });
 });
 /** The six lords waiting in their line (lineup: each his own stand, gestures and periods), then the bow, each on his own
@@ -738,13 +775,21 @@ const giftOf = a => actA('gift' + a.name, () => {
     return CA.act(a, { base: CA.idle(seed, { base: { ...rest, ...ICE_CARRY(a, rest) }, kinds: ['glance'], period: 2.4 }), beats: [beatA('presents the ice', X('aaron-gift', 1.45), OFFER, { hold: 50, then: OFFER }), beatA('It was bigger', X('aaron-gift', 3.4), LOOK, { anticipation: 7, hold: Infinity, then: LOOK })] });
   }
   if (a === GE) {
+    // (build-critic round 02, A2-19, G04-03, stalled: his gold staff, carried in between in his right hand, stood between
+    // him and Tusker at his right and crossed Tusker's face in "Tusker eats it", "Did you eat the tribute?" and "Tusker",
+    // which bestSide's five rays did not see) at the step he grounds it at his right side, a little behind him: the fist
+    // at the hip behind the shoulder's line, the staff upright (the carry's torso frame), behind the plane of both faces,
+    // so no lens before them sees it cross one (a scene that poses the arm owns it: CHARACTER_DESIGN.md, the carry)
+    const staffBack = { armR: [-.32, .14, 0], elbowR: .25 }, restG = { ...rest, ...staffBack }, carried = { ...rest, ...CROWN_CARRY(a, rest) };
     // (the crown held out and across toward his right, where Tusker stands: within Tusker's reach)
-    const OFFER = { ...rest, ...CA.reach(a, rest, { side: 'L', toward: [.85, .2, .5], extend: .95, blade: null }) }, EMPTY = add(OFFER, { headPitch: .3, headYaw: -.12 }); // (round 01, second builder: held out further to his right, where Tusker now stands 1.25 m off)
-    const ACCUSE = { ...add(rest, { twist: -.22, headYaw: -.45, lean: .04 }), ...CA.reach(a, rest, { side: 'L', toward: [.55, -.12, .85], extend: .9, blade: null }) };
-    return CA.act(a, { base: CA.idle(seed, { base: { ...rest, ...CROWN_CARRY(a, rest) }, kinds: ['glance'], period: 2.2 }), beats: [
+    const OFFER = { ...restG, ...CA.reach(a, restG, { side: 'L', toward: [.85, .2, .5], extend: .95, blade: null }) }, EMPTY = add(OFFER, { headPitch: .3, headYaw: -.12 }); // (round 01, second builder: held out further to his right, where Tusker now stands 1.25 m off)
+    const ACCUSE = { ...add(restG, { twist: -.22, headYaw: -.45, lean: .04 }), ...CA.reach(a, restG, { side: 'L', toward: [.55, -.12, .85], extend: .9, blade: null }) };
+    return CA.act(a, { base: CA.idle(seed, { base: carried, kinds: ['glance'], period: 2.2 }), beats: [
+      beatA('grounds his staff', X('george-gift', 1.25), { ...carried, ...staffBack }, { anticipation: 4, strike: 8, hold: Infinity, then: { ...carried, ...staffBack } }),
       beatA('presents the crown', X('george-gift', 2.4), OFFER, { hold: Infinity, then: OFFER }),
       beatA('the empty hand', CROWN_GONE + .55, EMPTY, { anticipation: 4, strike: 6, hold: 24, then: EMPTY }),
-      beatA('Tusker.', X('george-ate', -.15), ACCUSE, { anticipation: 8, hold: Infinity, then: ACCUSE })] });
+      beatA('Tusker.', X('george-ate', -.15), ACCUSE, { anticipation: 8, hold: Infinity, then: ACCUSE }),
+      beatA('takes up his staff', XE('tusker-shiny', .15), { ...ACCUSE, armR: rest.armR, elbowR: rest.elbowR }, { anticipation: 3, strike: 8, hold: Infinity, then: { ...ACCUSE, armR: rest.armR, elbowR: rest.elbowR } })] });
   }
   if (a === TU) {
     const GUILT = add(rest, { headPitch: .4, shrugL: .07, shrugR: .07, lean: .06, twist: .1 }), SHINY = add(GUILT, { headPitch: .18, headYaw: .32 });
@@ -779,14 +824,14 @@ function directOath(t) {
   LORDS.forEach((a, i) => {
     const [qx, qz] = QUEUE[i], q0 = { x: qx, z: qz, yaw: N };
     if (t < inCourt) {
-      go(a, timed(P0 + i * .5, P0 + i * .5 + 11, [[GX + (i % 2 ? 1.4 : -1.4), 58 - i * 2.2], [GX + (i % 2 ? 1.4 : -1.4), 44 - i * 2.2]]), t); // (round 01, second builder: 34 m in 11 s was a run, 3.1 m/s; 14 m, a lord's walk of 1.3 m/s)
+      goA(a, timed(P0 + i * .5, P0 + i * .5 + 11, [[GX + (i % 2 ? 1.4 : -1.4), 58 - i * 2.2], [GX + (i % 2 ? 1.4 : -1.4), 44 - i * 2.2]]), t); // (round 01, second builder: 34 m in 11 s was a run, 3.1 m/s; 14 m, a lord's walk of 1.3 m/s)
       return;
     }
     const [c0, c1] = CALLS[a.name], up = X(c0, -.2) + (UP_SHIFT[a.name] ?? 0), done = XE(c1, .6), s = stepOf(a);
     const carryQ = a === AA ? ICE_Q() : a === GE && t < CROWN_GRAB ? CROWN_Q() : {};
-    if (t > up && t < up + WALK_A) go(a, [[up, qx, qz], [up + WALK_A, s.x, s.z, { yaw: s.yaw }]], t, carryQ);
+    if (t > up && t < up + WALK_A) goA(a, [[up, qx, qz], [up + WALK_A, s.x, s.z, { yaw: s.yaw }]], t, carryQ);
     else if (t >= up + WALK_A && t <= done) playA(a, s, a === TU ? tt => tuskerBite(tt, giftOf(a)(tt)) : giftOf(a), t, lookAt(a === TU && t > X('george-ate') ? GE : K, a === TU || a === GE ? .3 : .4));
-    else if (t > done && t < done + WALK_A * 1.3) go(a, [[done, s.x, s.z, { back: true }], [done + WALK_A * 1.3, qx, qz, { yaw: N }]], t); // (back into his place without turning his back on the throne)
+    else if (t > done && t < done + WALK_A * 1.3) goA(a, [[done, s.x, s.z, { back: true }], [done + WALK_A * 1.3, qx, qz, { yaw: N }]], t); // (back into his place without turning his back on the throne)
     else playA(a, q0, lordWait(i), t, t > X('h-ignis') ? lookAt(K) : {});
   });
   // Vira's shadow assassin stands beside her in the queue and steps up behind her during her presentation; he leans in on "insists"
@@ -805,11 +850,11 @@ function directOath(t) {
   if (t < X('k-oath', -.5)) {
     const q = kingSeatA()(t);
     still(K, TH[0], TH[1], S, t, { sit: true, seat: DAIS_Y + .5, lean: q.lean, spine: q.spine, armL: q.armL, elbowL: q.elbowL, wristL: q.wristL, armR: q.armR, elbowR: q.elbowR, wristR: q.wristR, headYaw: q.headYaw, headPitch: q.headPitch, headRoll: q.headRoll });
-  } else if (t < X('k-oath', .4)) go(K, [[X('k-oath', -.5), TH[0], TH[1], { yaw: S }], [X('k-oath', .4), K_UP.x, K_UP.z]], t, { y: DAIS_Y });
+  } else if (t < X('k-oath', .4)) go(K, [[X('k-oath', -.5), TH[0], TH[1] + .6, { yaw: S }], [X('k-oath', .4), K_UP.x, K_UP.z]], t, { y: DAIS_Y }); /* (round 02, A2-24, G04-04: standing up at the seat's place he stood in the throne for 0.33 s: he rises onto his feet, in front of the seat) */
   else playA(K, K_UP, kingOath(), t);
   playA(VE, VE_MARK, idleA(VE, 71, ['glance', 'chinUp']), t);
   playA(BR, BR_MARK, idleA(BR, 73, ['glance', 'shiftFoot'], { headPitch: -.04 }), t);
-  playA(MA, MA_MARK, idleA(MA, 79, ['lookDown', 'glance'], { headPitch: .1 }), t, lookAt(K, .3));
+  playA(MA, MA_MARK, idleA(MA, 79, ['glance', 'chinUp']), t, lookAt(K, .3)); // (A2-14: a queen's bearing at the oath, not grief's downcast head)
   playA(HE, HE_MARK, heraldCalls(), t);
   courtiers.forEach((c, i) => {
     const x = i < 3 ? GX - 9.6 : GX + 9.6, z = 7 + (i % 3) * 2.6, face = i < 3 ? E : Wd, xb = x + (i < 3 ? -.8 : .8);
@@ -827,7 +872,7 @@ function directOath(t) {
   const fg = X('florin-gift', 1.0), MAR_UP = X('h-florin', -1.4), MAR_HOME = [GX + 7.2, QUEUE[5][1] + 1.6], MAR_LANE = QUEUE[5][1] - 2.3;
   const mid = (a, out = v()) => { a.updateMatrixWorld(true); const l = a.handL.getWorldPosition(v()), r = a.handR.getWorldPosition(v()); return out.copy(l).add(r).multiplyScalar(.5); };
   if (t < MAR_UP) { GOLD.position.set(MAR_HOME[0], G0, MAR_HOME[1] - .9); GOLD.rotation.set(0, 0, 0); }
-  else if (t < CHEST_TAKE) { const m = mid(mariners[0]).add(mid(mariners[1])).multiplyScalar(.5); GOLD.position.set(m.x, m.y - .22, m.z); GOLD.rotation.set(0, mariners[0].rotation.y, 0); }
+  else if (t < CHEST_TAKE) { mariners[0].updateMatrixWorld(true); mariners[1].updateMatrixWorld(true); const m = mariners[0].handR.getWorldPosition(v()).add(mariners[1].handL.getWorldPosition(v())).multiplyScalar(.5); GOLD.position.set(m.x, m.y - .22, m.z); GOLD.rotation.set(0, mariners[0].rotation.y, 0); }
   else { const m = mid(FL), rest = v(stepOf(FL).x, G0, STEP_Z - .62), k = ease(clamp((t - CHEST_DOWN) / .32)); m.y = Math.max(G0, m.y - .2); GOLD.position.copy(m.lerp(rest, k)); GOLD.rotation.set(0, N, 0); }
   // the two mariners carry the chest up between them, to Florin's right, and go back once he has it
   // (round 01, second builder: they cut through the queue into Aaron at 1:42.5, check-film-motion, and ran back at 4.7 m/s
@@ -835,7 +880,13 @@ function directOath(t) {
   //  it, and go back the same way, at a walk (cineGait routes)
   mariners.slice(0, 2).forEach((m, i) => {
     const upM = MAR_UP, qx = MAR_HOME[0] + (i ? .7 : -.7), qz = MAR_HOME[1], home = CHEST_TAKE + 3.6, back = home + 7.2, mx = stepOf(FL).x + 1.45 + (i ? .55 : -.55), mz = STEP_Z + .35;
-    const carry = { armL: [1.1, i ? .1 : -.1], armR: [1.1, i ? .1 : -.1], elbowL: .9, elbowR: .9 };
+    // (build-critic round 02, G04-01: both arms typed forward to the chest, and the spear in each right fist stood up through
+    //  the chest and across both faces) each porter holds the chest by its end with the hand on its side, an arm of body-acting's
+    //  reach, and carries his spear in the other as the cast carries it (the carry in between): the porter on the chest's
+    //  left has his on his left for the carry, back in his right once the chest is Florin's
+    const inner = i ? 'L' : 'R', sp = m.props.spear, carrying = t >= upM && t < CHEST_TAKE, hold = carrying && !i ? m.handL : m.handR;
+    if (sp && sp.parent !== hold) hold.add(sp);
+    const carry = carrying ? (() => { const P = CA.posesFor(m), base = withCarry(m, P.restStand, inner), r = CA.reach(m, base, { side: inner, toward: [i ? -.4 : .4, -.38, .83], extend: .82, blade: null }); return { ['arm' + inner]: r['arm' + inner], ['elbow' + inner]: r['elbow' + inner], ...(base['arm' + (i ? 'R' : 'L')] ? { ['arm' + (i ? 'R' : 'L')]: base['arm' + (i ? 'R' : 'L')], ['elbow' + (i ? 'R' : 'L')]: base['elbow' + (i ? 'R' : 'L')] } : {}) }; })() : {};
     if (t < upM || t > back) playA(m, { x: qx, z: qz, yaw: yawTo(qx, qz, GX, 0) }, idleA(m, 83 + i * 4), t);
     else if (t < fg - .2) go(m, [[upM, qx, qz], [upM + 2.3, qx, MAR_LANE], [fg - .2, mx, mz, { yaw: N }]], t, carry);
     else if (t < home) still(m, mx, mz, N, t, t < CHEST_TAKE ? carry : {});
@@ -866,6 +917,11 @@ const framedA = (subject, of, o = {}, more = [], smoothly = true) => {
   catch (e) { console.error('[clips 2-4] no lens found by framedShot; a plain front lens instead:', e); return D.cams.front([].concat(subject)[0], { dist: 3.2, side: .4, up: 0, fov: 34 }); }
 };
 const kindA = (name, o = {}) => ({ ...shotKindA(name), ...o });
+// (build-critic round 02, A2-15, G03-07: the emperor's close-ups were sized 1.6-1.9 by the head with his crown counted in it,
+// so the crown's top sat 12% under the frame's top and his mouth under the subtitles: "delight" read sleepy and "beams"
+// showed no smile) a close-up of the crowned king is sized 1.3, the crown's top 6% under the frame's top: the head is 40%
+// of the picture's height and the mouth above the subtitles' band, at 55-60% down
+const kingCU = side => kindA('closeUp', { size: 1.3, side, tilt: 0, headroom: .06 });
 // (round 01, second builder: the gifts' faces stood 55-75 degrees off the lens, two speakers were filmed from behind and
 //  Vira's staff and Tusker's axe crossed their faces, each on a side typed for its shot: the method that failed) the side
 //  is found by looking: camera-shots' bestSide (CAMERA_SHOTS.md 11) tries sides within 45 degrees of the face, nearest
@@ -878,6 +934,20 @@ const SIDES_SEEN_A = (globalThis.__sidesA = {});
 // `fig` may be two figures (a two-shot): the side is scored by the less seen of their heads. Of the sides that see the
 // heads best, the one the face is most turned to is kept (bestSide alone keeps the first, though a head turned to the
 // one beside him faces another side: George's accusation stood 60 degrees off the first).
+/** The share of a figure's face (its head's front, 5 x 5 points from the fringe to the chin) that a lens at `eye` does not
+ *  see: a ray to the point meets one of `others` (and what they hold) or the figure's own body other than its head. */
+const RAY_A = new T.Raycaster(), shownA = o => { for (; o; o = o.parent) if (o.visible === false) return false; return true; };
+function faceCoverA(eye, fig, others = []) {
+  fig.updateWorldMatrix(true, true);
+  const hs = fig.spec?.head?.size ?? [.5, .625, .5], under = o => { for (; o; o = o.parent) if (o === fig.head) return true; return false; }, blockers = [fig, ...others.filter(o => o?.isObject3D && o.visible !== false)];
+  let hid = 0, n = 0;
+  for (let a = 0; a < 5; a++) for (let b = 0; b < 5; b++) {
+    const p = fig.head.localToWorld(new T.Vector3((-.4 + .2 * a) * hs[0], (.15 + .175 * b) * hs[1], -hs[2] / 2 - .012)), d = p.clone().sub(eye), L = d.length(); n++;
+    RAY_A.set(eye, d.divideScalar(L)); RAY_A.near = .05; RAY_A.far = L - .02;
+    if (RAY_A.intersectObjects(blockers, true).some(h => h.object.isMesh && shownA(h.object) && !under(h.object))) hid++;
+  }
+  return hid / n;
+}
 function faceSideA(fig, o, times, others = [], pose = oathPose) {
   try {
     const figs = [].concat(fig), opts = { ...o }; delete opts.side;
@@ -886,6 +956,11 @@ function faceSideA(fig, o, times, others = [], pose = oathPose) {
     const sides = clear.length ? clear : FACE_SIDES_A, poses = times.map(t => () => pose(t));
     const runs = figs.map(f => bestSideA(f, { ...opts, ...(f === figs[0] ? {} : { size: (opts.size ?? 1) * .8 }) }, { sides, poses, others: [...others, ...figs].filter(x => x && x !== f) }).all);
     const all = sides.map((side, i) => ({ side, seen: Math.min(...runs.map(a => a[i].seen)), facing: runs[0][i].facing }));
+    // (build-critic round 02, A2-19, G04-03: bestSide's headSeen sends five rays to the head's middle plane, and a thin staff
+    // across the face passed between them) each side is scored again on the face itself, as the shot's own lens sees it
+    // at the key: 25 rays to the head's front, past the others (and what they hold) and the figure's own arms and props
+    pose(times[1] ?? times[0]);
+    for (const a of all) { const c = frameForA(figs.length > 1 ? figs : figs[0], { ...opts, side: a.side }); a.cover = Math.max(...figs.map(f => faceCoverA(c.pos, f, [...others, ...figs].filter(x => x && x !== f)))); a.seen = Math.min(a.seen, 1 - 1.5 * a.cover); }
     const top = Math.max(...all.map(a => a.seen)), best = all.filter(a => a.seen >= top - .05).reduce((a, b) => (b.facing > a.facing + .02 ? b : a));
     SIDES_SEEN_A[`${figs.map(f => f.name).join('+')} ${times[0].toFixed(2)}`] = { side: best.side, seen: +best.seen.toFixed(2), facing: +best.facing.toFixed(2), clear: clear.length };
     return best.side;
@@ -945,7 +1020,11 @@ function directRealmDay(name) {
       playA(AA, mk(YAN.x), realmLord(AA, 'yan', 99, X('n-five-yan', .8), 'raise', { side: 'R' }), t);
       const LINE = actA('yanLine', () => CA.lineup(4, 23, { kinds: [['glance', 'chinUp'], ['glance', 'shiftFoot'], ['lookDown', 'glance'], ['chinUp', 'shiftFoot'], ['glance', 'lookDown'], ['shiftFoot', 'chinUp']], bases: norths.map((f, j) => { const P = CA.posesFor(f); return withCarry(f, [P.heroStand, P.restStand, CA.mirrorPose(P.heroStand), CA.mirrorPose(P.restStand)][j]); }) }));
       norths.forEach((n, i) => playA(n, { ...mk(YAN.x + (i < 2 ? -2.4 - i * 2 : 2.4 + (i - 2) * 2)), z: YAN.z - .35 }, LINE[i], t)); // (round 01, second builder: what two of them carry stood in the merlons ahead, 0:54-0:59, check-film-solids: a step back from them)
-      { const T0 = X('n-five-yan', -.5), T1 = XE('n-five-yan', .4); WOLVES.forEach((w, i) => go(w, [[T0, YAN.x - 5 + i * 2, -56 + (i % 2)], [T1, YAN.x - 2 + i * 2, -56 + (i % 2), { yaw: S }]], t)); }
+      // (build-critic round 02, A2-30, Gcast-04: the kit's box wolves walked here while the film rides the game's) the
+      // Yan's dire-wolves are the game's wolf (cineRide createRideBeast, the ones Aaron and his scouts ride in clips 8-9),
+      // walking on the riding kit's route below the rampart
+      { const T0 = X('n-five-yan', -.5), T1 = XE('n-five-yan', .4); for (const w of WOLVES) w.visible = false;
+        WOLF_RIDES.forEach((w, i) => { const x = YAN.x - 6.5 + i * 2.6, z = -56 + (i % 2); if (rideBeast(w, null, Object.assign([[T0, x, z], [T1, x + 3, z, { stop: true }]], { ground: EASED_GROUND }), t)) w.visible = true; }); }
     }
     if (name === 'jin') {
       const mk = (x, z) => ({ x, z, yaw: yawTo(x, z, JIN.x, -60), y: JIN.y }), mkG = (x, z) => ({ x, z, yaw: yawTo(x, z, JIN.x, -60) });
@@ -955,7 +1034,11 @@ function directRealmDay(name) {
       playA(JH, mk(JIN.x + 3.6, JIN.z + 1.2), idleA(JH, 109, ['glance', 'chinUp']), t);
       // villager wardens and piglins side by side in the yard under the one banner, cheering, each on his own delay: one people
       const people = [...wardens, ...piglins], CHEERS = realmCrowd(people, 'jin', 111, X('n-five-jin', 2.2), { side: 'L' });
-      people.forEach((p, i) => playA(p, mkG(i < 3 ? JIN.x - 6 + i * 2 : JIN.x + 3 + (i - 3) * 2, -69.5 + (i % 2 ? .6 : -.4)), CHEERS[i], t));
+      // (round 02, A2-12, G03-01: three wardens at one end and three piglins at the other, piglin 1 in a block) side by side,
+      // a warden, a piglin, a warden..., 1.5 m apart, in front of the lords' platform under the banner
+      // (seen in builder-01-04/frames/c3/t60200.jpg: a line across the middle stood in the lens of 'George and Tusker') a gap of
+      // 5 m before the lords, three each side
+      people.forEach((p, i) => { const k = i < 3 ? 2 * i : 2 * (i - 3) + 1; playA(p, mkG(JIN.x + [-5.5, -4, -2.5, 2.5, 4, 5.5][k], -70.55 + (k % 2 ? .45 : 0)), CHEERS[i], t); });
     }
   };
 }
@@ -1007,7 +1090,7 @@ function lensScoreB(c, fig, subj) {
   if ((inPictureB(c, fig).facing ?? 1) < .3) return 0;
   const eye = fig.head.localToWorld(new T.Vector3(0, .5 * (fig.spec?.head?.size?.[1] ?? .6), 0)), d = eye.clone().sub(p), L = d.length(); d.divideScalar(L);
   for (let s = .1; s < L - .3; s += .05) if (voxB(p.x + d.x * s, p.y + d.y * s, p.z + d.z * s)) return 0;
-  const others = [...cast, HORSE].filter(a => a && !subj.includes(a) && a.parent && shownB(a) && a.getWorldPosition(V_B).distanceTo(p) < Math.max(8, L + 1));
+  const others = [...cast, HORSE, SLIME, COUCH, THRONE, EMERALDS, GOLD, BED, ...BOATS].filter(a => a && !subj.includes(a) && a.parent && shownB(a) && a.getWorldPosition(V_B).distanceTo(p) < Math.max(8, L + 1)); // (round 02: and the props: the slime stood over half of "The king dances")
   for (const a of others) a.updateMatrixWorld(true);
   CAM_B.fov = c.fov; CAM_B.position.copy(p); CAM_B.up.set(0, 1, 0); CAM_B.lookAt(c.look); CAM_B.updateProjectionMatrix(); CAM_B.updateMatrixWorld(true);
   const seen = headSeenB(CAM_B, fig, others), ax = camAxesB(c), th = Math.tan(c.fov * Math.PI / 360), vy = 1 - 2 * LETTERBOX_B;
@@ -1074,7 +1157,7 @@ const safeLensB = (k, make, fallback) => { try { const c = make(); c(0); return 
 // 05-01, 05-02: "Forty years I've polished this beacon": he polishes it (a hand on the beacon's iron, rubbed in strokes
 // of 14 frames, the other braced beside it), straightens on "Forty years!", sags on "Never lit it once." and presents it
 // on "...Lovely shine on it, though" with a straight arm (pointArm). By day the lantern stays hung up: no lamp on his face.
-const PELL_MARK = { x: LX - 1.95, z: LZ - .35, yaw: E, y: TOWER_Y }, BEACON_TOP = [LX, TOWER_Y + 2.05, LZ];
+const PELL_MARK = { x: LX - 2.3, z: LZ - .35, yaw: E, y: TOWER_Y }, /* (round 02, j2 solids 275.6-282: his body in the beacon's iron base 0.45 m in front of him: 0.35 m further back) */ BEACON_TOP = [LX, TOWER_Y + 2.05, LZ];
 // (round 02, B2-05-01: "Forty years I've polished this beacon" and his hands lay on the iron base's top 1.3 m short of the
 // beacon) he stands ON the beacon's iron base (a block high, three wide, the beacon block in its middle: the game's
 // beacon), 0.5 m from the beacon block's west face, and his strokes land on that face (0-1 m over his feet)
@@ -1089,11 +1172,11 @@ const pellPolish = () => actB('pell', () => {
   // (round 02) the left hand braced on the beacon block's top edge, the right rubbing its face in strokes across it
   const RUB = s => { const q = { ...BENT, ...CA.reach(PE, BENT, { side: 'L', at: [-.24 / H, 1.07 / H, .45 / H], blade: null }) }; return { ...q, ...CA.reach(PE, q, { at: [(.06 + .16 * s) / H, .66 / H, .37 / H], blade: null }) }; }; // (studied on the film's Pell, builder-05-08/tools/pell-base.mjs: the rubbing fist 0-2 cm on the beacon block's face, the left on its top)
   const R0 = RUB(-1), R1 = RUB(1), UP = add(P.restStand, { lean: -.06, headPitch: .12 }), SAD = add(P.restStand, { lean: .1, spine: .06, headPitch: .08 }); // (SAD: the face's grief nods the head -.2 itself; -.26 here as well put it 50 degrees down at 158.0-161.3)
-  const SHOW = CA.pointArm(PE, add(P.restStand, { lean: -.04, twist: .16, headPitch: .14 }), [.12, -.12, 1]);
+  const SHOW = CA.pointArm(PE, add(P.restStand, { lean: -.04, twist: .16, headPitch: .14 }), [.35, .12, .9]); // (round 02: out over the beacon's top, not into it: solids 161.6)
   const strokes = Array.from({ length: 6 }, (_, k) => ({ name: 'polish', at: onFrame(T0 + .75 + .47 * k), wind: k % 2 ? R1 : R0, hit: k % 2 ? R0 : R1, anticipation: k ? 3 : 10, top: 0, strike: 10, hold: 1, settle: 0, over: 0, sink: 0, then: k % 2 ? R0 : R1, show: false }));
   return CA.act(PE, { base: CA.idle(23, { base: P.restStand, kinds: ['glance', 'shiftFoot'], period: 1.7 }), beats: [...strokes,
-    { name: 'Forty years!', at: onFrame(X('pell-forty', 3.4)), wind: add(BENT, { lean: .08 }), hit: UP, anticipation: 6, top: 1, strike: 7, hold: 24, settle: 8, over: .04, then: UP, show: false },
-    { name: 'Never lit it once', at: onFrame(X('pell-forty', 4.9)), wind: add(UP, { lean: .02 }), hit: SAD, anticipation: 4, top: 0, strike: 12, hold: 90, settle: 10, over: 0, then: SAD, show: false },
+    { name: 'Forty years!', at: onFrame(X('pell-forty', 3.4)), wind: add(BENT, { lean: .08 }), hit: UP, anticipation: 6, top: 1, strike: 7, hold: 24, settle: 8, over: .04, then: CA.idle(25, { base: UP, kinds: ['glance', 'shiftFoot'], period: 1.6, arms: 1 }), show: false }, // (round 02: acting check, his arms held 160 frames: a hold that lives)
+    { name: 'Never lit it once', at: onFrame(X('pell-forty', 4.9)), wind: add(UP, { lean: .02 }), hit: SAD, anticipation: 4, top: 0, strike: 12, hold: 30, settle: 10, over: 0, then: CA.idle(27, { base: SAD, kinds: ['lookDown', 'shiftFoot'], period: 1.8, arms: 1 }), show: false },
     { name: 'Lovely shine', at: onFrame(X('pell-shine', .5)), wind: add(SAD, { twist: -.12, hips: [0, 0, .03] }), hit: SHOW, anticipation: 8, top: 1, strike: 5, hold: 40, settle: 10, over: .04, give: .2, then: add(P.restStand, { headPitch: .1 }) }] });
 });
 function directBeacon(t) {
@@ -1147,7 +1230,7 @@ const bramKneel = () => actB('bramKneel', () => {
   return CA.act(BR, { base: CA.idle(33, { base: P.restStand, kinds: ['glance'], period: 2 }), beats: [
     { name: 'kneels', at: onFrame(CUT_B.bram + .6), wind: add(P.restStand, { lean: .16, hips: [0, .02, .1] }), hit: KNEEL, anticipation: 10, top: 1, strike: 7, hold: 6, settle: 6, over: .03, then: KNEELING, show: false },
     { name: 'the northern wastes', at: onFrame(X('bram-warn', 1.9)), wind: add(KNEEL, { twist: -.1 }), hit: POINT, anticipation: 7, top: 1, strike: 5, hold: 30, settle: 10, over: .04, give: .2, then: KNEELING, show: false },
-    { name: 'rises', at: onFrame(X('k-tomorrow', 3.35)), wind: add(KNEEL, { lean: .42 }), hit: P.restStand, anticipation: 6, top: 0, strike: 12, hold: 4, settle: 6, over: .02, then: P.restStand, show: false }] });
+    { name: 'rises', at: onFrame(CUT_B.selene + .3), wind: add(KNEEL, { lean: .42 }), hit: P.restStand, anticipation: 6, top: 0, strike: 12, hold: 4, settle: 6, over: .02, then: P.restStand, show: false }] });
 });
 // 06-01: "the cold and stately Consort Selene": she arrives at a walk and stands with her chin up
 const seleneStand = () => actB('seleneStand', () => { const P = CA.posesFor(SE); return CA.idle(41, { base: CA.addPose(P.restStand, { headPitch: .05 }), kinds: ['chinUp', 'shiftFoot'], period: 2.1 }); });
@@ -1256,7 +1339,7 @@ function directGarden(t) {
 
 // clip 7: the scheme's cuts (dialogue cut at 1.4-4.2 s, each reaction of the face script on screen: 07-01), its marks
 const CUT_S = { slips: X('g-plan', -1.4), listens: X('g-plan', 2.8), whisper: X('g-light', -.2), hears: X('g-light', 3.8), joy: X('g-light', 6.3), stride: X('b-no', -1.8), no: X('b-no', -.4), vdoubt: X('b-no', 1.8), contempt: X('b-no', 3.9), light: X('k-light', -.5), grief: X('k-light', 3.4), lightIt: X('k-light', 4.6) };
-const SCH = { K: { x: TH[0], z: TH[1] + .9, yaw: S, y: DAIS_Y }, VE: { x: TH[0] + 1.5, z: TH[1] + 1.1, yaw: yawTo(TH[0] + 1.5, TH[1] + 1.1, TH[0], TH[1]), y: DAIS_Y }, SE: { x: TH[0] - 1.4, z: TH[1] - .2, yaw: S, y: DAIS_Y },
+const SCH = { K: { x: TH[0], z: TH[1] + .9, yaw: S, y: DAIS_Y }, VE: { x: TH[0] + 1.5, z: TH[1] + 1.1, yaw: yawTo(TH[0] + 1.5, TH[1] + 1.1, TH[0], TH[1]), y: DAIS_Y }, SE: { x: TH[0] - 2.3, z: TH[1] - .9, yaw: S, y: DAIS_Y }, /* (round 02, B2-07-02: off the line from "No!"'s lens to Bram, which she stood on through three rounds) */
   BR0: { x: TH[0] - 2.0, z: TH[1] + 3.9, yaw: yawTo(TH[0] - 2.0, TH[1] + 3.9, TH[0], TH[1]), y: DAIS_Y }, BR: { x: TH[0] - 1.6, z: TH[1] + 1.6, yaw: yawTo(TH[0] - 1.6, TH[1] + 1.6, TH[0], TH[1]), y: DAIS_Y } };
 // the emperor on his throne (the arms acted on the seated body), then up on his feet from the cut into "Light it!": a fist
 // to his chest on "I am the High Emperor!" and the arm straight up on "Light it!" (as his "light it again" in clip 10)
@@ -1308,7 +1391,7 @@ function directScheme(t) {
 // reaches the torch to the beacon on the beat it catches (LIT), punches it up on "At LAST!" (POSES.cheer) and turns, the
 // head first, to look out on "...Wait. Where's the enemy?"
 const CUT_L = { climb: X('n-lit', 1.0), order: X('n-lit', 2.6) };
-const MSG_MARK = { x: LX + 2.1, z: LZ + 1.5, yaw: yawTo(LX + 2.1, LZ + 1.5, PELL_MARK.x, PELL_MARK.z), y: TOWER_Y };
+const MSG_MARK = { x: LX + 2.4, z: LZ + 1.5, /* (round 02, j2 solids 275.9-282: he stood in the iron base's corner; 0.3 m east, clear of the parapet's merlons) */ yaw: yawTo(LX + 2.4, LZ + 1.5, PELL_MARK.x, PELL_MARK.z), y: TOWER_Y };
 // (round 02, B2-07-01, stalled twice: the climb was staged up the stair beside the tower and through the slope's trees,
 // where no lens stood clear: a trunk over 59% of the picture, a black wall, a speck that rose a block a frame on the
 // stair) the climb on the open north-east slope below the tower, 10 m up it in the 3.6 s of the two shots (2.8 m/s,
@@ -1325,14 +1408,14 @@ const pellLight = () => actB('pellLight', () => {
   // (round 02, B2-07-04: his torch's top pointed 54 degrees under the horizon for 436 frames) the torch held upright
   // between beats: the forearm forward, the torch standing in the fist (reach with the held thing's line up, CHARACTER_DESIGN
   // "the right way round")
-  const P = CA.posesFor(PE), add = CA.addPose, H = heightOf(PE), HELD = { ...P.restStand, ...CA.reach(PE, P.restStand, { toward: [.3, -.55, .75], extend: .72, blade: [.05, 1, .12] }) }, B0 = CA.idle(73, { base: HELD, kinds: ['glance', 'shiftFoot'], period: 1.8, arms: .4 });
+  const P = CA.posesFor(PE), add = CA.addPose, H = heightOf(PE), HELD = { ...P.restStand, ...CA.reach(PE, P.restStand, { toward: [.8, -.75, .15], extend: .9, blade: [.05, 1, .12] }) }, B0 = CA.idle(73, { base: HELD, kinds: ['glance', 'shiftFoot'], period: 1.8, arms: .4 });
   const START = add(HELD, { lean: -.1, headPitch: .14, hips: [0, -.02, .02] }), BENT = add(P.restStand, { lean: .3, headPitch: -.1 });
-  const TO_FIRE = { ...BENT, ...CA.reach(PE, BENT, { at: [.06, 1.45 / H, .95 / H], blade: 'arm' }) }, LOOK_OUT = add(HELD, { twist: .35, headYaw: .55, lean: .06 });
+  const TO_FIRE = { ...BENT, ...CA.reach(PE, BENT, { at: [.06, 1.45 / H, 1.25 / H], blade: 'arm' }) }, LOOK_OUT = add(HELD, { twist: .35, headYaw: .55, lean: .06 });
   return CA.act(PE, { base: B0, leads: { ...CA.LEAD, head: 2.5 }, beats: [
     { name: 'Really?!', at: onFrame(X('pell-finally', .9)), hit: START, anticipation: 4, top: 0, strike: 5, hold: 18, settle: 8, over: .03, then: B0, show: false },
     { name: 'the torch to the beacon', at: onFrame(LIT - .1), wind: add(P.restStand, { lean: .16, twist: -.1 }), hit: TO_FIRE, anticipation: 9, top: 1, strike: 7, hold: 8, settle: 6, over: .02, then: TO_FIRE, show: false },
-    { name: 'At LAST!', at: onFrame(LIT + .55), wind: P.cheerWind, hit: P.cheer, anticipation: 6, top: 0, strike: 5, hold: 30, settle: 10, over: .04, give: .15, then: B0, show: false },
-    { name: "Where's the enemy?", at: onFrame(X('pell-finally', 4.1)), wind: add(P.restStand, { headYaw: .2 }), hit: LOOK_OUT, anticipation: 4, top: 0, strike: 10, hold: 60, settle: 10, over: .02, then: CA.idle(75, { base: LOOK_OUT, kinds: ['glance'], period: 2 }), show: false }] });
+    { name: 'At LAST!', at: onFrame(LIT + .55), wind: P.cheerWind, hit: CA.pointArm(PE, P.cheer, [.1, 1, .1], { via: 'front', blade: 'arm' }), anticipation: 6, top: 0, strike: 5, hold: 30, settle: 10, over: .04, give: .15, then: B0, show: false },
+    { name: "Where's the enemy?", at: onFrame(X('pell-finally', 4.1)), wind: add(HELD, { headYaw: .2 }), hit: LOOK_OUT, anticipation: 4, top: 0, strike: 10, hold: 60, settle: 10, over: .02, then: CA.idle(75, { base: LOOK_OUT, kinds: ['glance'], period: 2 }), show: false }] });
 });
 function directLight(t) {
   if (t < CUT_L.order) { const w = walk(messenger, MSG_RUN)(t); act(messenger, w, t, { ...CA.runStyle(w, { carry: 'weapon' }), y: D.smoothGround(w.x, w.z) }); } // (the guard's spear carried at the run; round 02: the smooth ground of the slope)
@@ -1357,7 +1440,7 @@ function directLight(t) {
 // (runStyle; no `airborne`, so the motion check reads him).
 const CUT_R = { march: X('ignis-rally', 3.0), move: X('vira-rally', 4.2), wakes: X('florin-shoe', -1.4), shoe: X('florin-shoe', .25) };
 const ANSWER = [7, 11, 16, 22, 9, 13, 19].map(f => f / 30); // (frames after the order; never one delay)
-const MARKS_R = { IG: { x: QIN.x, z: -4.5, yaw: S, y: QIN.top }, VI: { x: CHU.x, z: CHU.z, yaw: yawTo(CHU.x, CHU.z, CHU.x + 6, CHU.z + 4), y: CHU.y }, AA: { x: YAN.x, z: YAN.z, yaw: S, y: YAN.y },
+const MARKS_R = { IG: { x: QIN.x, z: -4.5, yaw: S, y: QIN.top }, VI: { x: CHU.x, z: CHU.z, yaw: yawTo(CHU.x, CHU.z, CHU.x + 6, CHU.z + 4), y: CHU.y }, AA: { x: YAN.x, z: YAN.z - .35, yaw: S, y: YAN.y }, /* (round 02: his dip into the merlon at x 95) */
   TU: { x: JIN.x + 1.6, z: JIN.z, yaw: yawTo(JIN.x + 1.6, JIN.z, JIN.x - 1.7, JIN.z), y: JIN.y }, GE_H: [JIN.x - 1.7, JIN.z] }; // (TU: turned to George, whom he answers: square to the south, his look and the face script turned the head 90 degrees and the lens had the back of it at 318.4-322)
 const lordOrder = (fig, key, at, toward, o = {}) => actB(key, () => {
   const P = CA.posesFor(fig), add = CA.addPose, B0 = CA.idle(o.seed ?? 81, { base: P.heroStand, kinds: ['chinUp', 'glance'], period: 1.7 });
@@ -1419,7 +1502,7 @@ function directRealms(t) {
   // (createArcher, archer.carry: the bow standing in the bow hand, as the game's skeleton holds it), as in clips 9-12
   bogs.forEach((b, i) => { const x = CHU.x - 3 - i * 1.6, z = CHU.z + (i % 2 ? 1.2 : -1), t0 = CUT_R.move + ANSWER[i], arch = i < 3 ? BOG_ARCH[i] : null;
     if (arch) { arch.bow.visible = true; if (BOG_BOWS[i]) BOG_BOWS[i].visible = false; }
-    const q = t < t0 ? { x, z, yaw: yawTo(x, z, CHU.x + 6, CHU.z + 4), phase: 0, stride: 0 } : walk(b, [[t0, x, z], [t0 + 2.6, CHU.x + 3.8 - i * 1.1, CHU.z + 2.5, { yaw: S }]])(t);
+    const q = t < t0 ? { x, z, yaw: yawTo(x, z, CHU.x + 6, CHU.z + 4), phase: 0, stride: 0 } : walk(b, [[t0, x, z], [t0 + 2.6, CHU.x + 4.6 - i * 1.6, CHU.z + 2.3 + .5 * (i % 2), { yaw: S }]])(t);
     try { if (arch) carryC(arch, b, { ...q, y: CHU.y }, t); else act(b, q, t, { y: CHU.y }); } catch (e) { warnB('bog archer ' + i, e); if (arch) { arch.bow.visible = false; if (BOG_BOWS[i]) BOG_BOWS[i].visible = true; } act(b, q, t, { y: CHU.y }); } });
   FROGS.forEach((f, i) => still(f, CHU.x + 3 + i * 2.6, CHU.z + 5 + i, Wd + .5, t, { y: G0 - .4 }));
   BOATS.forEach((b, i) => { b.visible = true; b.position.set(CHU.x + 1 + i * 3, G0 - .45 + Math.sin(t * 1.4 + i) * .04, CHU.z + 4); b.rotation.y = .3 * i; });
@@ -1446,7 +1529,7 @@ function directRealms(t) {
       try { if (!r?.q) throw new Error('no pose'); RIDE_T = t; AA_ARCH.carry({ ...r.q, ...aaBowArm(), x: r.x, z: r.z, yaw: r.yaw, y: m.y, headRoll: clamp((r.q.headRoll ?? 0) * .2, -.06, .06) - (r.q.tilt ?? 0) }); }
       catch (e) { warnB('aaron archer', e); AA_ARCH.bow.visible = false; if (AA_GAME_BOW) AA_GAME_BOW.visible = true; playB(AA, m, perf, t); } }
     else playB(AA, MARKS_R.AA, perf, t); }
-  norths.forEach((n, i) => { if (i < 2) { torches[4 + i].visible = true; torches[4 + i].userData.light.intensity = 3; } const x = YAN.x + (i < 2 ? -4.4 - i * 1.9 : 4.4 + (i - 2) * 1.9); playB(n, { x, z: YAN.z, yaw: S, y: YAN.y }, menAnswer(n, i, X('aaron-rally', 1.4)), t); });
+  norths.forEach((n, i) => { if (i < 2) { torches[4 + i].visible = true; torches[4 + i].userData.light.intensity = 3; } const x = YAN.x + (i < 2 ? -4 - i * 2 : 4 + (i - 2) * 2); /* (round 02: between the merlons) */ playB(n, { x, z: YAN.z - .4, yaw: S, y: YAN.y }, menAnswer(n, i, X('aaron-rally', 1.4)), t); }); // (round 02, j2 solids: their arms in the outer row's merlons: 0.4 m back on the walk)
   [[WOLF_RIDES[0], 2.4], [WOLF_RIDES[1], -2.6]].forEach(([w, dx]) => { const x = YAN.x + dx, z = YAN.z + .5; if (rideBeast(w, null, [[X('aaron-rally', -3), x + .02, z], [XE('aaron-rally', 4), x, z, { stop: true }]], t)) w.visible = true; }); // (along the wall walk, z -62..-60, both heading west: the walk is narrower than a dire-wolf is long)
 
   // (08-01) George on his horse; Tusker on foot beside him, then off the other way
@@ -1533,9 +1616,17 @@ const torchArm = a => armKeys(a, 'torch', 'L', [-.3, .35, .9], .95);
 // (09-06: Tusker's golden axe stood before his face from the reins) the reins in his left fist, the axe low at his horse's shoulder
 const tuAxeLow = () => armKeys(TU, 'axeLow', 'R', [.4, -.85, .35], .97);
 // the night ride: Aaron and his three scouts at a canter, on lines north of George's and Tusker's (z -50.6 to -54)
-const AA_RIDE = [[RIDE0 - 1, 118, -44], [RIDE0 + 12, 8, -44]];
-const SCOUT_RIDE = [0, 1, 2].map(i => [[RIDE0 - 1 + .25 * i, 120.5 + 1.8 * i, -41 + 3 * (i % 2)], [RIDE0 + 12 + .25 * i, 10.5 + 1.8 * i, -41 + 3 * (i % 2)]]); // (inside the world: it ends at x 127)
+// (round 02, after the rebuild: check-film-motion and check-film-solids, the riders lurching a metre a frame where the ground steps a
+//  block, and riding up the Imperial Keep's corner towers (x 40-46, z -45..-39) and over its roof from 330.7: the route
+//  ends east of the keep, the lanes are those the solids check found clear (z -44, -41, -42.5), and the ground under
+//  them is eased as the riding kit takes it (ridePath's groundAt; IG_RIDE.ground below, the same easing). They wait at
+//  the east edge until the ride is on its way (nobody films them before "Over sea and snow")
+const EASED_GROUND = (x, z) => { let s = 0; for (let i = -4; i <= 4; i++) { let m = Infinity; for (let j = -4; j <= 4; j++) m = Math.min(m, G(x + (i + j) * .5, z)); s += m; } return s / 9; };
+const AA_RIDE = [[RIDE0 + 3, 118, -44], [RIDE0 + 12, 50, -44]];
+AA_RIDE.ground = EASED_GROUND;
+const SCOUT_RIDE = [0, 1, 2].map(i => Object.assign([[RIDE0 + 3 + .25 * i, 120.5 + 1.8 * i, i === 1 ? -42.5 : -41], [RIDE0 + 12 + .25 * i, 52.5 + 1.8 * i, i === 1 ? -42.5 : -41]], { ground: EASED_GROUND })); // (inside the world: it ends at x 127)
 const BEARER_RIDE = [[RIDE0 - 1, QIN.x - 17, -36.4], [RIDE0 + 6.2, QIN.x + 53, -36.4]];
+BEARER_RIDE.ground = EASED_GROUND;
 // (N-22, round 02: "take a look at how skeleton hold bow in Minecraft. All archers are holding the bow in the wrong way")
 // Aaron is an archer of the archery kit in clips 9-12 (createArcher: the bow in his left fist, the string at rest), and
 // he carries it between shots with archer.carry, as the game's skeleton holds its bow: up, in front, in a fist that
@@ -1595,7 +1686,7 @@ IG_RIDE.ground = (x, z) => { let s = 0; for (let i = -4; i <= 4; i++) { let m = 
 const IG_HOLD = { armR: [1.05, .32], elbowR: .4 };
 function directRide(t) {
   rideLord(IG, IG_RIDE, t, IG_HOLD);
-  pillagers.slice(0, 4).forEach((p, i) => { torches[i].visible = true; torches[i].userData.light.intensity = 3; go(p, [[RIDE0 - .6 + i * .3, QIN.x - 9 - i * 1.4, -39.6 - (i % 2) * 2.2], [RIDE0 + 10.6 + i * .3, QIN.x + 40 - i * 1.4, -39.6 - (i % 2) * 2.2]], t); }); // (round 02: a lane north of the standard-bearer's)
+  pillagers.slice(0, 4).forEach((p, i) => { torches[i].visible = true; torches[i].userData.light.intensity = 3; const w = walk(p, [[RIDE0 - .6 + i * .3, QIN.x - 9 - i * 1.4, -37.6], [RIDE0 + 10.6 + i * .3, QIN.x + 40 - i * 1.4, -37.6]])(t); act(p, w, t, { y: EASED_GROUND(w.x, w.z) }); }); // (round 02: in file on one lane north of the standard-bearer's, on the eased ground; j2's second lane, -38.6, ran into the house at x -63..-57, z -44..-39 and lurched 0.8 m (studies/world.mjs: 1.0 m a frame there, 0.11 on this lane))
   // a banner carried at speed streams behind its pole (the cloth hangs off the pole's +X, and the ravager rides east:
   // turned half round it flies back, clear of Ignis, not forward across his face: the user, 2026-11-28, clip 9)
   // (N-10, round 02) the standard in its bearer's right fist, upright, held a metre up its pole, the cloth streaming back
@@ -1948,11 +2039,45 @@ const hordeMoving = (i, t) => { const r = hordeRoute(i); return t > r.arrive - 3
 function hordeGait(i, t) {
   try { return hordeGait0(i, t); } catch (e) { warnC('the horde', e); return { x: hordeX(i), z: 100, phase: 0, stride: 0, lean: 0, attack: 0 }; }
 }
+// (round 02, for the lead's final rebuild: N-30 reopened for clip 13, builder D and the Gemini critic G13-08: after the gate
+//  burst the horde beyond it stood in its rows) from the burst each runner goes on, on a route of his own (cineGait route):
+//  the ranks close up in a wedge on the moat's bank, the lanes before the bridge onto it, two each side of the ram (its
+//  frame is 2 m wide on the bridge till N_ + 12), pressing there, treading and striking, while Bram holds the gate; from a
+//  second after he falls (NBF) they stream in through the gate, front first, left and right of the middle where he lies,
+//  and on up the avenue between its lamp posts. Each his own start, speed and phase (studies/horde-pour.mjs).
+const HORDE_POUR = new Map(), STREAM0 = NBF + 1.0, RAM_HALF = 1.0;
+const hordeHash = (i, k) => ((Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1 + 1) % 1;
+/** a runner pressing where he stands (cx, cz) since ta: treading, the rank surging on and back, a third striking */
+const hordePress = (i, t, cx, cz, ta, sw = 0) => { const k = clamp((t - ta) / .6), ph = i * 1.37; return { x: cx, z: cz - .35 * k * (.5 + .5 * Math.sin(t * .9 + ph)), phase: t * 4.2 + ph, stride: .3 * k + sw * (1 - k), lean: .22, attack: i % 3 === 0 ? k * (.5 + .5 * Math.sin(t * 2.6 + ph)) : 0 }; };
+function hordePour(i) {
+  let p = HORDE_POUR.get(i); if (p) return p;
+  const r = hordeRoute(i), row = Math.floor(i / 24), end = r.f(r.arrive + 5), dx = end.x - GX, side = Math.sign(dx) || 1;
+  // the wedge: the lanes closed up toward the bridge; those within 3.3 m of its middle go onto it, two lanes each side of the ram
+  const lane = Math.abs(hordeLane(i)), bridge = lane <= 2, xw = GX + side * (3.4 + Math.max(0, Math.abs(dx) - 5.85) * .62) + (hordeHash(i, 1) - .5) * .2;
+  const xa = bridge ? GX + side * (lane === 1 ? 1.7 : 2.65) + (hordeHash(i, 1) - .5) * .12 : xw;
+  const za = bridge ? 80.2 + row * 1.3 + hordeHash(i, 2) * .25 : 84.2 + row * 1.45 + Math.abs(xa - GX) * .04 + hordeHash(i, 2) * .3;
+  const a0 = BURST + .15 + row * .12 + hordeHash(i, 3) * .5, from = hordePress(i, a0, end.x, end.z, r.arrive);
+  const aEnd = a0 + Math.max(.4, Math.hypot(xa - from.x, za - from.z) / (2.4 + 1.2 * hordeHash(i, 4)));
+  const routeA = route([[a0 - 1, from.x, from.z], [a0, from.x, from.z], [aEnd, xa, za]], { leg: HORDE_LEG, accel: .6 });
+  // the stream: to the bridge's foot if he is on the bank, across it beside the ram, through the gate, up the avenue
+  const xb = bridge ? xa : GX + side * (lane % 2 ? 2.0 : 2.85), xc = GX + side * (1.4 + 2.4 * hordeHash(i, 5));
+  const b0 = Math.max(aEnd + .3, STREAM0 + (za - 80.2) / 3.0 + (bridge ? 0 : 1.0 + (Math.abs(xa - GX) - 3.4) * .6) + hordeHash(i, 6) * .2), spB = 4.6 + 1.0 * hordeHash(i, 7);
+  const keysB = [[b0 - 1, xa, za], [b0, xa, za]]; let tt = b0, px = xa, pz = za;
+  const hop = (x, z) => { tt += Math.hypot(x - px, z - pz) / spB; keysB.push([tt, x, z]); px = x; pz = z; };
+  if (!bridge) hop(xb, 84.6);
+  hop(xb, 76.0); hop(xc, 60.0 - (b0 - STREAM0) * 2.2);
+  HORDE_POUR.set(i, p = { a0, aEnd, routeA, xa, za, b0, bEnd: tt, xe: xc, ze: pz, routeB: route(keysB, { leg: HORDE_LEG, accel: .6 }), bridge });
+  return p;
+}
 function hordeGait0(i, t) {
-  const r = hordeRoute(i), w = r.f(t);
-  if (t < r.arrive) return { x: w.x, z: w.z, phase: w.phase, stride: w.stride, lean: .32 * clamp(w.run ?? (w.stride > .8 ? 1 : 0)), attack: 0 };
-  const u = t - r.arrive, k = clamp(u / .6), ph = i * 1.37;
-  return { x: w.x, z: w.z - .35 * k * (.5 + .5 * Math.sin(t * .9 + ph)), phase: t * 4.2 + ph, stride: .3 * k + w.stride * (1 - k), lean: .22, attack: i % 3 === 0 ? k * (.5 + .5 * Math.sin(t * 2.6 + ph)) : 0 };
+  const r = hordeRoute(i);
+  if (t < r.arrive) { const w = r.f(t); return { x: w.x, z: w.z, phase: w.phase, stride: w.stride, lean: .32 * clamp(w.run ?? (w.stride > .8 ? 1 : 0)), attack: 0 }; }
+  const P = t >= BURST ? hordePour(i) : null;
+  if (!P || t < P.a0) { const w = r.f(t); return hordePress(i, t, w.x, w.z, r.arrive, w.stride); }
+  if (t < P.aEnd) { const w = P.routeA(t); return { x: w.x, z: w.z, yaw: w.yaw, phase: w.phase, stride: w.stride, lean: .26, attack: 0 }; }
+  if (t < P.b0) return hordePress(i, t, P.xa, P.za, P.aEnd, P.routeA(P.aEnd - .02).stride);
+  if (t >= P.bEnd) return { ...hordePress(i, t, P.xe, P.ze, P.bEnd, P.routeB(P.bEnd - .02).stride), attack: 0 }; // (in, up the avenue: treading where he is, as the shots move on)
+  const w = P.routeB(t); return { x: w.x, z: w.z, yaw: w.yaw, phase: w.phase, stride: w.stride, lean: .32 * clamp(w.run ?? (w.stride > .8 ? 1 : 0)), attack: 0 };
 }
 
 // the volleys: from the archers on the wall, rippled release, flights of 1.6-2.1 s; about a third find a body
@@ -2208,7 +2333,11 @@ const kitOwns = (a, t) => !!(GD?.owns(a, t) || GP?.owns(a, t) || WP?.owns(a, t))
 // (round 01, check-film-camera 15:43: the kit's kills held their contact 1 frame) a blade in a body that is not the blow
 // that decides holds the two bodies 2-3 frames and catches up (CAMERA_SHOTS.md, fightTier: "as impactTier"); steel, a
 // board, a dodge, the kick and the finisher do not stop. One clock for each module, so a duel's stop does not hold the pairs.
-const kitStop = list => { try { return hitStop((list ?? []).filter(i => i.res === 'kill' && !i.finisher), { tier: fightTier }); } catch (e) { console.error('[clips 13-16] the kit’s hit-stop:', e); return t => t; } };
+// (build-critic round 02, 13-B: checkBlows measured all four kills "held-in-body", 30-42 degrees on in 4 frames where a cut
+// goes through 90-180: the 2-3 frame stop froze each blade in the body, and the catch-up carried it on late. As played
+// with no stop they go on 127-133 degrees (tools/study.mjs). SWORD_FIGHT.md R5 and R10: a cut on a body goes through, no
+// frozen frame, the blow that decides in slow motion.) No stop on the kit's kills: the clocks stay for a declared stop.
+const kitStop = list => { try { return hitStop((list ?? []).filter(i => i.res === 'kill' && !i.finisher && i.stop > 0), { tier: fightTier }); } catch (e) { console.error('[clips 13-16] the kit’s hit-stop:', e); return t => t; } };
 const GD_STOP = kitStop(GD?.impacts), GP_STOP = kitStop(GP?.impacts);
 
 // each fighter's plan: segments in time order. hold: stand and fight at `at` (facing `foe`, an actor or a point);
@@ -2228,6 +2357,11 @@ const VL_IN = M_ + 4.4;
 // its voices are unchanged). Everything in the siege is posed by this clock; the lens and the cut list stay on the film's.
 const SLOW0 = N_ + 5.8 + 1 / 30, SLOW1 = SLOW0 + 15 / 30;
 const SLOW = timeRamp([{ t: SLOW0, rate: 1 / 5, cut: true }, { t: SLOW1, rate: 1, cut: true, back: -(SLOW1 - SLOW0) * (1 - 1 / 5) }]);
+// (build-critic round 02, 14-D: the emperor's death, the blow that ends the Old Court, played at full speed) in slow motion as the
+// siege's finisher is (CAMERA_SHOTS S17, finisherSlowMo's numbers: from the frame after the contact, 15 film frames at a
+// fifth), the clock given back at the cut to "The Old Court dies"
+const KSLOW0 = CROWN_FALL + 1 / 30, KSLOW1 = KSLOW0 + 15 / 30;
+const KSLOW = timeRamp([{ t: KSLOW0, rate: 1 / 5, cut: true }, { t: KSLOW1, rate: 1, cut: true, back: -(KSLOW1 - KSLOW0) * (1 - 1 / 5) }]);
 const PLAN = {
   [g0.name]: [hold(-1e9, SW.g0, GATE, { brace: true }), hold(B_ + .3, SW.g0, EW[0]), hold(B_ + 5.6, 'rest', GATE),
     move(M_ + 4.1, [[M_ + 4.1, 'rest'], [M_ + 5.6, GX - 1.15, 74.7]], { run: true }), hold(M_ + 5.6, [GX - 1.15, 74.7], VL)],
@@ -2418,6 +2552,15 @@ function rigBattlePose(a, q, st, tb) {
   return out;
 }
 
+// (build-critic round 02, 13-F / G13-05: the battle table's dead in the gate lay on their backs with both arms, swords and
+// shields straight up at the sky) a body that a blade put down lies as body-acting's collapse lays one on its back
+// (cineActing.js collapse BACK): the arms out on the ground, the sword and the board with them
+const DEAD_FLAT = { armL: [-.25, -.9], elbowL: .35, armR: [-.2, .8], elbowR: .5, legL: .08, legR: -.05, kneeL: .12, kneeR: .3, headPitch: .12 };
+// (build-critic round 02, 13-G: the ram's crew walked beside the beam with one hand on it and the other arm straight out in the
+// air, "like sleepwalkers") a second hold on the log for each man, 0.45 m further back along it, for his other hand (the
+// set's grips are one a man, RIG_ANIMATION.md section 4; these are added beside them on the swinging log)
+let RAM_G2 = null;
+const RAM_GRIPS2 = () => RAM_G2 ??= (RAM.userData.grips ?? []).map(g => { const o = new T.Object3D(); o.position.set(g.position.x, g.position.y, g.position.z + .45); g.parent.add(o); return o; });
 /** Pose every fighter of the siege at time t (tf: the time the bodies are frozen at, for the hit-stop). */
 function directMelee(t, tf) {
   const ramCrewIdx = Object.fromEntries(EW.slice(0, 6).map((e, i) => [e.name, i]));
@@ -2434,7 +2577,8 @@ function directMelee(t, tf) {
       if (t < RAM0 - .4) { go(a, [[RAM0 - 4, x, 97 + s.ram[1]], [RAM0 - .4, x, 81.05 + s.ram[1]]], t, { armL: [1.4, .1], armR: [1.4, -.1], elbowL: .6, elbowR: .6, lean: .3 }); continue; }
       const idx = ramCrewIdx[name];
       const grip = RIG_V2 && RAM.userData.grips?.[idx];
-      const ik = grip ? (s.ram[0] < 0 ? { ikR: grip, poleR: [.35, -.35, .85], wristR: [-.35, 0, .15], shrugR: .05 * Math.max(0, -sw) } : { ikL: grip, poleL: [-.35, -.35, .85], wristL: [-.35, 0, -.15], shrugL: .05 * Math.max(0, -sw) }) : {};
+      const grip2 = RIG_V2 && RAM_GRIPS2()?.[idx];
+      const ik = grip ? (s.ram[0] < 0 ? { ikR: grip, poleR: [.35, -.35, .85], wristR: [-.35, 0, .15], shrugR: .05 * Math.max(0, -sw), ...(grip2 ? { ikL: grip2, poleL: [-.35, -.35, .85], wristL: [-.35, 0, -.15] } : {}) } : { ikL: grip, poleL: [-.35, -.35, .85], wristL: [-.35, 0, -.15], shrugL: .05 * Math.max(0, -sw), ...(grip2 ? { ikR: grip2, poleR: [.35, -.35, .85], wristR: [-.35, 0, .15] } : {}) }) : {};
       still(a, x, z - sw * .45, N, t, { armL: [1.45, .05], armR: [1.45, -.05], elbowL: .5 - sw * .3, elbowR: .5 - sw * .3, lean: heave ? .25 - sw * .45 : .25, legL: .45, kneeL: .4, legR: -.4, crouch: .12, shuffle: true, autoShrug: RIG_V2, ...ik });
       continue;
     }
@@ -2444,7 +2588,7 @@ function directMelee(t, tf) {
     let q = rigBattlePose(a, { ...P.st.pose, shuffle: true }, P.st, tb);
     const fate = BAT.fatePose(P.st.fate, { crumple: name.startsWith('ender') });
     if (P.L?.wall) q = P.q;
-    else if (fate) q = { ...q, ...fate };
+    else if (fate) q = { ...q, ...fate, ...(P.st.fate.kind === 'dead' && fate.lie === 'back' && t > B_ ? DEAD_FLAT : {}) }; // (round 02, 13-F / G13-05: the gate's dead lay with both arms and swords straight up)
     if (s.brace && t < B_ + .3) {
       q = { ...q, ...(RIG_V2 ? { armL: [1.30, -.30], elbowL: 1.05, wristL: [-.78, .20, -.15], wristR: [-1.42, .08, -.12], shrugL: .05 } : { armL: [1.6, -.08], elbowL: 1.35 }), crouch: .26, lean: .28, legL: .55, kneeL: .5, legR: -.5, kneeR: .2, headPitch: .1 };
     }
@@ -2576,10 +2720,10 @@ function directRealmsNo(t) {
   // in and out), and the quilt comes up to his chin
   const up = ease(clamp((t - X('florin-bed', -1.4)) / .35)), down = ease(clamp((t - XE('florin-bed', -.75)) / (10 / 30)));
   // (round 01's frames: lying from VZ - 1.3 his head was past the headboard; 0.6 m toward the foot it is on the pillow)
-  still(FL, BED_LIE.x, BED_LIE.z, S, t, { lie: 'back', y: G0 + .55, headPitch: -.42 * up * (1 - down), headYaw: .38 * down, armL: [0, -.2], armR: [0, .2] }); // (12-04: on "goodnight" his head turns on the pillow to the lens beside the bed)
+  still(FL, BED_LIE.x, BED_LIE.z, S, t, { lie: 'back', y: G0 + .55, headPitch: -.42 * up * (1 - down), headYaw: 0, armL: [0, -.2], armR: [0, .2] }); // (12-04: on "goodnight" he lies back, his face up the pillow to the lens over his knees)
   BED.userData.quilt.position.y = .5 + .04 * down; BED.userData.quilt.rotation.x = 0;
   if (t < X('aaron-no', 1)) { const m = { x: YAN.x, z: YAN.z, yaw: yawTo(YAN.x, YAN.z, LX, LZ), y: YAN.y }, r = CA.resolve(AA, m, realmIdle(AA, 29)(t)), q = { ...r.q, y: YAN.y, headRoll: clamp((r.q.headRoll ?? 0) * .2, -.06, .06) - (r.q.tilt ?? 0), headYaw: 0 }; // (12-07: the head square to the lens, not turned into the hood by a gesture)
-    if (AA_ARCH) { RIDE_T = t; AA_ARCH.carry({ ...q, ...aaBowArm(), x: r.x, z: r.z, yaw: r.yaw }); } else act(AA, r, t, q); } // (N-22, round 02: the bow carried by the archery kit)
+    if (AA_ARCH) { RIDE_T = t; AA_ARCH.carry({ ...q, ...armKeys(AA, 'bowSide', 'L', [-.55, -.8, .1], .97), x: r.x, z: r.z, yaw: r.yaw }); } else act(AA, r, t, q); } // (N-22, round 02: the bow carried by the archery kit; after the rebuild, at his side: held before him its top limb crossed his face in the close-up)
   else if (AA_ARCH) { RIDE_T = t; AA_ARCH.carry({ ...walk(AA, [[X('aaron-no', 1), YAN.x, YAN.z], [X('aaron-no', 4), YAN.x + 5, YAN.z]])(t), y: YAN.y }); }
   else go(AA, [[X('aaron-no', 1), YAN.x, YAN.z], [X('aaron-no', 4), YAN.x + 5, YAN.z]], t, { y: YAN.y });
   // (13-03, build-critic round 01: clip 13's Jin and Chu lines) no arm typed by hand: each body from the body-acting
@@ -2595,7 +2739,9 @@ let JIN_ACTS = null, PELL_IDLE = null, IL_ORDER = null;
 /** Ilian's "Send the imperial seal!": the arm drawn back, then straight out and up toward the door (15-03) */
 const ilianOrder = () => IL_ORDER ??= (() => {
   const P0 = CA.POSES.ready, arm = (toward, extend) => ({ ...P0, ...CA.reach(IL, P0, { side: 'R', toward, extend, blade: null }) });
-  const rest = arm([.2, -.9, .45], .75), up = arm([.25, .5, 1], .99), wind = arm([.4, -.1, .1], .55);
+  // (build-critic round 02, 15-C / G15-02: straight at the lens his forearm and fist lay across half his face, 641-643) out to
+  // his right and up toward the hall's south door, across the lens's line, the lens on his other side
+  const rest = arm([.2, -.9, .45], .75), up = arm([.85, .45, .45], .99), wind = arm([.4, -.1, .1], .55);
   return CA.act(IL, { base: rest, beats: [{ name: 'send the seal', at: onFrame(X('ilian-summon', .3)), wind, hit: up, anticipation: 9, top: 1, strike: 4, hold: 75, settle: 14, over: .04, give: .2, then: rest, show: false }] });
 })();
 const pellIdle = t => (PELL_IDLE ??= CA.idle(34, { base: CA.posesFor(PE).restStand, kinds: ['glance', 'shiftFoot'], period: 2.1 }))(t);
@@ -2632,13 +2778,40 @@ function climbY(fig, kk, t, r) {
   const now = wt(t);
   return Math.max(hiGround(now.x, now.z, r), m / 7);
 }
+// (build-critic round 02, 14-A: "fled" was 15 m in 6.7 s, a hurried walk past a pine 0.9 m off) a run: 20 m up the steps
+// in 6.7 s, clear of the peak's pines (round-02/builder-13-16/tools/peak.mjs: 2.4 m and more from every trunk), the boy
+// a step behind and to his father's left; the emperor's torch held up ahead of him (FLEE_TORCH, CINEMATIC_LOOK N5)
+const FLEE_T0 = X('n-peak', -2.5), FLEE_T1 = X('n-peak', 4.2);
+const FLEE_K = [[FLEE_T0, LX + 18.0, LZ + 24.4], [FLEE_T1, LX + 6.5, LZ + 8, { yaw: yawTo(LX + 6.5, LZ + 8, LX, LZ) }]];
+const FLEE_VA = [[FLEE_T0 + .2, LX + 17.26, LZ + 24.92], [FLEE_T1, LX + 5.6, LZ + 8.6, { yaw: yawTo(LX + 5.6, LZ + 8.6, LX, LZ) }]];
+let FLEE_ARM = null; // (after j1: the torch held before his chest burned his robe white: out to his right side and up)
+const fleeArm = () => FLEE_ARM ??= (() => { try { const r = CA.reach(K, CA.posesFor(K).restStand, { side: 'R', toward: [.75, .6, .3], extend: .85, blade: null }); return Object.fromEntries(Object.entries(r).filter(([k]) => /R$/.test(k))); } catch (e) { warnC('the torch arm', e); return {}; } })();
+/** (round 02, 14-A) CAMERA_SHOTS S9, a run at the lens, on ground that climbs: ahead of `a` on his straight route by
+ *  `ahead` m, closing to `ahead1` by `until` (they gain on it and grow), `side` m to his right, `low` m over the steps it
+ *  stands over (their mean over 0.6 s, so it rises with the steps and never jumps a block), looking at the two faces
+ *  coming up at it. travelCam takes one ground height; the peak climbs 16 m under this run (fleeCam rode inside the hut). */
+const runAtLens = (a, b, kk, { ahead = 4.2, ahead1 = 2.6, side = 1.4, low = .7, fov = 42, from = kk[0][0], until = kk.at(-1)[0] } = {}) => {
+  const [, x0, z0] = kk[0], [, x1, z1] = kk.at(-1), n = Math.hypot(x1 - x0, z1 - z0) || 1, d = [(x1 - x0) / n, (z1 - z0) / n], r = [-d[1], d[0]], w = walk(a, kk);
+  const xz = t => { const p = w(t), ah = lerp(ahead, ahead1, clamp((t - from) / Math.max(.1, until - from))); return [p.x + d[0] * ah + r[0] * side, p.z + d[1] * ah + r[1] * side]; };
+  return t => { const [x, z] = xz(t); let g = 0; for (let k = -3; k <= 3; k++) { const [qx, qz] = xz(t + k * .1); g += hiGround(qx, qz, .6); }
+    const ha = headPos(a, v()), hb = headPos(b, v()); return { pos: v(x, g / 7 + low, z), look: ha.clone().lerp(hb, .4).add(v(0, -.2, 0)), fov }; };
+};
+/** (round 02, 14-A, "to the Great Beacon": the words' destination on screen) from below and behind them on the steps,
+ *  looking up past the two climbing with the torch to the lit beacon over them; a slow push */
+const toBeacon = (t0, t1) => { const w = walk(K, FLEE_K), p = w(t0), q = w(Math.min(t1, t0 + 1.5)), [, x0, z0] = FLEE_K[0], [, x1, z1] = FLEE_K[1], n = Math.hypot(x1 - x0, z1 - z0), d = [(x1 - x0) / n, (z1 - z0) / n], r = [-d[1], d[0]];
+  const px = p.x - d[0] * 3.4 + r[0] * 1.6, pz = p.z - d[1] * 3.4 + r[1] * 1.6, py = hiGround(px, pz, .6) + 1.3, head = v(q.x, climbY(K, FLEE_K, t0 + 1.5, .45) + 1.9, q.z), look = head.lerp(v(LX, TOWER_Y + 2.5, LZ), .3);
+  return mv([px, py, pz], [px + d[0] * .9, py + .25, pz + d[1] * .9], look.toArray(), look.toArray(), 50, 48); };
+let BEACON_L5;
+const BEACON_LINE = () => (BEACON_L5 === undefined ? (BEACON_L5 = (() => { try { return CA.lineup(5, 61); } catch (e) { console.error('[clips 13-16] the beacon line-up:', e); return null; } })()) : BEACON_L5);
 function directFall(t) {
   const f0 = X('n-peak', -2.5), top = X('n-peak', 4.2), dieT = X('n-king-dies', .1), killU = clamp((t - dieT) / .45);
   const KF = t >= top ? kingFalls() : null;
   if (t < top) {
-    // (14-04) they hurry up to the beacon (15 m in 6.7 s, the old man's pace), the arms the gait's own, not typed and held
-    { const kk = [[f0, LX + 17.5, LZ + 19.7], [top, LX + 6.5, LZ + 8, { yaw: yawTo(LX + 6.5, LZ + 8, LX, LZ) }]]; go(K, kk, t, { lean: .2, y: climbY(K, kk, t, .45) }); }
-    { const kk = [[f0 + .2, LX + 16.7, LZ + 20.5], [top, LX + 5.6, LZ + 8.6, { yaw: yawTo(LX + 5.6, LZ + 8.6, LX, LZ) }]]; go(VA, kk, t, { y: climbY(VA, kk, t, .35) }); }
+    // (round 02, 14-A) the run up the steps with the emperor's torch (the routes above; round 01's walk was 15 m from
+    // LX+17.5, LZ+19.7 at the old man's pace)
+    FLEE_TORCH.visible = true; FLEE_TORCH.userData.light.intensity = 4;
+    go(K, FLEE_K, t, { lean: .26, ...fleeArm(), y: climbY(K, FLEE_K, t, .45) });
+    go(VA, FLEE_VA, t, { lean: .2, y: climbY(VA, FLEE_VA, t, .35) });
   } else if (KF) {
     // (posed by the kit below)
   } else if (t < dieT) {
@@ -2651,10 +2824,16 @@ function directFall(t) {
   }
   // (14-02, 14-06) Pell from the body-acting poses with an idle that lives, not one arm held up at one angle for 14 s
   if (KF) standActing(PE, LX - 2, LZ + 2, LX + 2, LZ + 2, TOWER_Y, pellIdle(t), t); else at(PE, LX - 2, LZ + 2, LX + 2, LZ + 2, t, { y: TOWER_Y, armR: [.9, .2], elbowR: 1.2 });
-  const ring = [[LX - 2, LZ - 2, TOWER_Y], [LX, LZ - 2.05, TOWER_Y], [LX - 2, LZ, TOWER_Y], [LX + 5.5, LZ - 4], [LX - 5, LZ + 5]].map(([x, z, y]) => [x, z, y ?? G(x, z)]);
+  // (round 02, solids of round 01: two of them stood half inside the beacon's iron base) a metre clear of it, between the merlons
+  // (after j1, solids: at a metre from the base they stood in the parapet's merlons; round 01's places for the two that were
+  // clear, the third between the base and a merlon, the one on the slope on its highest neighbour. FOR THE LEAD'S FINAL REBUILD)
+  const ring = [[LX - 2, LZ - 2, TOWER_Y], [LX + 1.0, LZ - 2.0, TOWER_Y], [LX - 2, LZ, TOWER_Y], [LX + 5.5, LZ - 4], [LX - 5, LZ + 5]].map(([x, z, y]) => [x, z, y ?? hiGround(x, z, .5)]);
   enders.slice(0, 5).forEach((e, i) => {
     const tb = X('n-peak', 4.8) + i * .7;
-    if (t > tb - .3) blinker(e, [[tb - .3, ring[i][0], ring[i][1], ring[i][2], yawTo(ring[i][0], ring[i][1], LX + 2, LZ + 2)], [tb, ring[i][0], ring[i][1], ring[i][2], yawTo(ring[i][0], ring[i][1], LX + 2, LZ + 2)]], t);
+    // (build-critic round 02, 14-F: the five stood in one pose) once each has blinked in he stands in a stance of his own with an
+    // idle that lives (BODY_ACTING S1, CA.lineup: five stances, each his own timing), turned to the emperor
+    if (t > tb + .35 && BEACON_LINE()) standActing(e, ring[i][0], ring[i][1], LX + 2, LZ + 2, ring[i][2], BEACON_LINE()[i](t), t);
+    else if (t > tb - .3) blinker(e, [[tb - .3, ring[i][0], ring[i][1], ring[i][2], yawTo(ring[i][0], ring[i][1], LX + 2, LZ + 2)], [tb, ring[i][0], ring[i][1], ring[i][2], yawTo(ring[i][0], ring[i][1], LX + 2, LZ + 2)]], t);
   });
   if (KF) { KF.direct(t, { look: true }); if (Math.abs(t - X('k-why', -1.4)) < .2) VL.userData.poof = true; }
   else if (t > X('k-why', -1.4)) {
@@ -2675,16 +2854,53 @@ function directFall(t) {
   }
 }
 
+// (build-critic round 02, clips 14-16, pattern 1, the user's N-19 kind: the coronation's cheers by |sin|, Mordrek's arms by
+// lerp, Ilian's idle on the throne, Florin's "counting" and George's and Tusker's arms at Jin by sines, Ignis's fist switched
+// up on one frame and held) each a body-acting beat (CA.act: anticipation, strike, a hold that lives, a settle) on an idle
+// that lives, as jinActs and ilianOrder are made; made on first use
+let ASHES_ACTS = null;
+const ashesActs = () => ASHES_ACTS ??= (() => {
+  const P = a => CA.posesFor(a), add = CA.addPose, C0 = X('n-ilian-crowned');
+  const both = (a, base, toward, extend = .95) => ({ ...base, ...CA.reach(a, base, { side: 'L', toward: [-toward[0], toward[1], toward[2]], extend, blade: null }), ...CA.reach(a, base, { side: 'R', toward, extend, blade: null }) });
+  // Mordrek lifts both hands over the kneeling prince (BODY_ACTING S10, the two-handed overhead lift) and brings them down
+  // onto his head on "crowned" (the second half of the line, C0 + 5.3), then steps back into his stance
+  const MB = P(MO).restStand, UP = both(MO, add(MB, { lean: -.05 }), [.15, 1, .35]), SET = both(MO, add(MB, { lean: .22 }), [.1, -.2, 1], .9);
+  const MO_ACT = CA.act(MO, { base: CA.idle(51, { base: MB, kinds: ['glance'], period: 2.2 }), beats: [
+    { name: 'the hands raised', at: onFrame(C0 + .6), wind: add(MB, { lean: .06 }), hit: UP, anticipation: 9, top: 1, strike: 6, hold: 119, settle: 0, over: .03, give: .15, then: UP, show: false },
+    { name: 'crowned', at: onFrame(C0 + 5.3), wind: UP, hit: SET, anticipation: 4, top: 1, strike: 6, hold: 24, settle: 14, over: .03, give: .15, then: MB, show: false }] });
+  // the lords answer each at his own time (BODY_ACTING S3, the staggered answer): a fist straight up; Maren's hands to her chest
+  const raise = (a, seed, at) => { const B = P(a).heroStand, UPA = CA.pointArm(a, add(B, { lean: -.06, headPitch: -.1 }), [.15, 1, .2], { side: 'R' }); return CA.act(a, { base: CA.idle(seed, { base: B, kinds: ['glance', 'chinUp'], period: 1.9 }), beats: [{ name: 'cheer', at: onFrame(at), wind: add(B, { lean: .08 }), hit: UPA, anticipation: 7, top: 1, strike: 4, hold: 40, settle: 12, over: .05, give: .2, then: B, show: false }] }); };
+  const MA_B = P(MA).restStand, HEART = both(MA, MA_B, [.25, .25, .6], .45);
+  const MA_ACT = CA.act(MA, { base: CA.idle(52, { base: MA_B, kinds: ['glance', 'shiftFoot'], period: 2.4 }), beats: [{ name: 'her son crowned', at: onFrame(C0 + 5.7), wind: add(MA_B, { lean: -.04 }), hit: add(HEART, { lean: .06, headPitch: .06 }), anticipation: 6, top: 0, strike: 7, hold: 70, settle: 16, over: .03, give: .15, then: MA_B, show: false }] });
+  // Florin on the quay: the seal's scroll thrown away over his shoulder (a reach out and back, an act beat), then an idle
+  const FB = P(FL).restStand, FT = add(FB, { twist: -.25 }), TOSS = CA.reach(FL, FT, { side: 'R', toward: [.6, .7, -.4], extend: .95, blade: null });
+  const FL_ACT = CA.act(FL, { base: CA.idle(54, { base: FB, kinds: ['glance', 'adjust'], period: 1.7 }), beats: [{ name: 'thrown away', at: onFrame(X('n-no-listen', 1.4)), wind: add(FB, { twist: .15, lean: .05 }), hit: { ...FT, ...TOSS }, anticipation: 8, top: 1, strike: 4, hold: 10, settle: 14, over: .05, give: .2, then: FB, show: false }] });
+  // Ignis on Qin's wall, "the strongest makes the rules": the fist straight up (pointArm, BODY_ACTING S7), held, then down
+  const IB = P(IG).heroStand, FIST = CA.pointArm(IG, add(IB, { lean: -.05, headPitch: -.08 }), [.1, 1, .15], { side: 'R' });
+  const IG_ACT = CA.act(IG, { base: CA.idle(55, { base: IB, kinds: ['chinUp', 'glance'], period: 1.8 }), beats: [{ name: 'the strongest', at: onFrame(X('ignis-strongest', 1.5)), wind: add(IB, { lean: .1, hips: [0, 0, .04] }), hit: FIST, anticipation: 9, top: 1, strike: 4, hold: 75, settle: 14, over: .05, give: .2, then: IB, show: false }] });
+  return { MO: MO_ACT, MA: MA_ACT, IG_C: raise(IG, 56, C0 + 6.0), GE_C: raise(GE, 57, C0 + 6.35), FL: FL_ACT, IG: IG_ACT,
+    IL_SEAT: CA.idle(53, { base: { armL: [.5, -.15], elbowL: .9, armR: [.6, .15], elbowR: .9 }, kinds: ['glance', 'chinUp'], period: 2.3, energy: .6 }),
+    GE_J: CA.idle(58, { base: P(GE).heroStand, kinds: ['glance', 'shiftFoot'], period: 1.6 }), TU_J: CA.idle(59, { base: add(P(TU).restStand, { lean: -.06 }), kinds: ['chinUp', 'shiftFoot'], period: 1.9, carry: 'R' }) };
+})();
+/** A body on a mark from a body-acting pose, its height the director's own (walkY), the head kept level */
+const standHere = (a, x, z, tx, tz, pose, t, extra = {}) => { const r = CA.resolve(a, { x, z, yaw: yawTo(x, z, tx, tz) }, pose); act(a, r, t, { ...r.q, headRoll: clamp((r.q.headRoll ?? 0) * .2, -.06, .06) - (r.q.tilt ?? 0), ...extra }); };
+let ASHES_BAD = false;
+const ashesOK = () => { if (ASHES_BAD) return false; try { return !!ashesActs(); } catch (e) { ASHES_BAD = true; console.error('[clips 13-16] the ashes acts could not be built; the old posing plays:', e); return false; } };
 function directAshes(t) {
   const crownT = X('n-ilian-crowned', -.6), moveT = X('n-move-east', -.5), smallT = X('n-small-palace', -.4), listenT = X('n-no-listen', -.4), igT = X('ignis-strongest', -.6);
   if (t >= crownT && t < moveT) {
-    const kneelAmt = 1 - ease(clamp((t - X('n-ilian-crowned', 1.4)) / 1.0));
+    const kneelAmt = 1 - ease(clamp((t - X('n-ilian-crowned', 6.0)) / 1.0)); // (round 02, 14-G: he kneels to be crowned, and rises crowned; he rose at +1.4, before it)
     at(IL, TH[0], STEP_Z + 1.4, TH[0], STEP_Z + 8, t, { kneel: kneelAmt, armL: [.4, -.1], armR: [.4, .1] });
+    if (ashesOK()) { const A = ashesActs();
+      standHere(MO, TH[0] - 1.5, STEP_Z + .7, TH[0], STEP_Z + 1.4, A.MO(t), t); standHere(MA, TH[0] - 2.6, STEP_Z + 1.8, TH[0], STEP_Z + 1.4, A.MA(t), t);
+      standHere(IG, TH[0] + 1.8, STEP_Z + .8, TH[0], STEP_Z + 1.4, A.IG_C(t), t); standHere(GE, TH[0] + 3.0, STEP_Z + 1.8, TH[0], STEP_Z + 1.4, A.GE_C(t), t);
+    } else {
     const lower = ease(clamp((t - X('n-ilian-crowned', -.4)) / 1.6)), cheer = t > X('n-ilian-crowned', 3.2) ? Math.abs(Math.sin((t - X('n-ilian-crowned', 3.2)) * 2.2)) : 0;
     at(MO, TH[0] - 1.5, STEP_Z + .7, TH[0], STEP_Z + 1.4, t, t < X('n-ilian-crowned', 2.6) ? { armR: [lerp(2.8, 1.6, lower), .3], armL: [lerp(2.8, 1.6, lower), -.3], elbowR: .3, elbowL: .3, lean: .15 * lower } : { armR: [2.4 * cheer + .6, .2], elbowR: .3, headPitch: -.15 * cheer });
     at(MA, TH[0] - 2.6, STEP_Z + 1.8, TH[0], STEP_Z + 1.4, t, { armL: [1.2, -.1 - .2 * cheer], armR: [1.2, .1 + .2 * cheer], elbowL: .9, elbowR: .9 });
     at(IG, TH[0] + 1.8, STEP_Z + .8, TH[0], STEP_Z + 1.4, t, { armR: [1.8 + 1.0 * cheer, .2], elbowR: .3, headPitch: -.2 * cheer });
     at(GE, TH[0] + 3.0, STEP_Z + 1.8, TH[0], STEP_Z + 1.4, t, { armR: [.8 + 1.8 * Math.abs(Math.sin((t - X('n-ilian-crowned', 3.6)) * 2.0)) * (t > X('n-ilian-crowned', 3.6) ? 1 : 0), .3], elbowR: .4 });
+    }
   } else if (t >= moveT && t < smallT) {
     const u = clamp((t - moveT) / Math.max(1, smallT - moveT));
     WAGON.visible = true;
@@ -2698,22 +2914,26 @@ function directAshes(t) {
     const summon = t >= X('ilian-summon', -.3);
     // (15-03) the order on a straight arm, an act() beat on reach (a wind-up of 9 frames, a hold, the settle), not one bent angle
     const ord = summon ? Object.fromEntries(Object.entries(ilianOrder()(t)).filter(([k]) => /^(arm|elbow|wrist)R$/.test(k))) : null;
-    still(IL, EAST.x, EAST.z + 1.4, S, t, { sit: true, seat: seatE, ...(ord ?? { armR: [.6 + .5 * Math.max(0, Math.sin(t * 1.3)), .15], elbowR: .9 }), armL: [.5, -.15], elbowL: .9, headYaw: summon ? 0 : .6 * Math.sin(t * .9), headPitch: summon ? 0 : .2 * Math.sin(t * .7), lean: summon ? 0 : .08 * Math.sin(t * 1.6) });
+    still(IL, EAST.x, EAST.z + 1.4, S, t, { sit: true, seat: seatE, ...(ashesOK() ? Object.fromEntries(Object.entries(ashesActs().IL_SEAT(t)).filter(([k]) => /^(arm|elbow|wrist|shrug)[LR]$|^head(Yaw|Pitch)$|^(lean|spine)$/.test(k))) : {}), ...(ord ?? {}) }); // (round 02, 15-B: a seated idle that lives, not three sines)
     if (summon) at(MA, EAST.x + 2.3, EAST.z + 2.4, EAST.x, EAST.z + 1.4, t);
     else go(MA, [[smallT, EAST.x + 2.3, EAST.z + 2.4], [smallT + 2.6, EAST.x + 3.9, EAST.z + 1.3], [smallT + 3.2, EAST.x + 3.9, EAST.z + 1.3], [smallT + 5.8, EAST.x + 2.3, EAST.z + 2.4, { yaw: yawTo(EAST.x + 2.3, EAST.z + 2.4, EAST.x, EAST.z + 1.4) }]], t, { headYaw: .4 * Math.sin(t * 1.2) });
     at(guards[0], EAST.x - 2.4, EAST.z + 2.8, EAST.x, EAST.z + 8, t, { armR: [.8, .1], elbowR: .5 });
   } else if (t >= listenT && t < igT) {
     const count = Math.sin(t * 6), toss = clamp((t - X('n-no-listen', 1.2)) / .5);
-    at(FL, 100.5, 33, 108, 34, t, t < X('n-no-listen', 1.9) ? { armR: [lerp(1.0, 2.4, toss), -.35 + .8 * toss], elbowR: lerp(1.4, .3, toss), armL: [1.0, .35], elbowL: 1.4, headYaw: -.5 * toss } : { armL: [1.0 + .25 * count, .35], elbowL: 1.4 + .3 * count, armR: [1.0 - .25 * count, -.35], elbowR: 1.4 - .3 * count, lean: .25, headPitch: .3 });
+    FL_SCROLL.visible = t < X('n-no-listen', 1.4 + 2 / 30);
+    if (ashesOK()) standHere(FL, 100.5, 33, 108, 34, ashesActs().FL(t), t); // (round 02, 15-D: the toss an act beat, then an idle; no counting by sin)
+    else at(FL, 100.5, 33, 108, 34, t, t < X('n-no-listen', 1.9) ? { armR: [lerp(1.0, 2.4, toss), -.35 + .8 * toss], elbowR: lerp(1.4, .3, toss), armL: [1.0, .35], elbowL: 1.4, headYaw: -.5 * toss } : { armL: [1.0 + .25 * count, .35], elbowL: 1.4 + .3 * count, armR: [1.0 - .25 * count, -.35], elbowR: 1.4 - .3 * count, lean: .25, headPitch: .3 });
     GOLD.visible = true; GOLD.position.set(101.8, G0, 33.4); GOLD.rotation.y = .6;
     const jt = X('n-no-listen', 4.9), turned = t > jt + 1.2;
-    if (t < jt + 1.2) { at(GE, JIN.x - 2.2, -73.0, JIN.x - 4, -62, t, { y: JIN.y, armR: [1.6 + .5 * Math.sin(t * 3), .3], elbowR: .4, look: TU, lookAmt: .4 }); at(TU, JIN.x + 2.2, -73.0, JIN.x + 4, -62, t, { y: JIN.y, armR: [1.2, .2], elbowR: .5, look: GE, lookAmt: .4 }); }
-    else { go(GE, [[jt + 1.2, JIN.x - 2.2, -73.0], [jt + 4.2, JIN.x - 2.6, -75.4, { yaw: N }]], t, { y: JIN.y, armR: [.5, .2] }); go(TU, [[jt + 1.4, JIN.x + 2.2, -73.0], [jt + 4.4, JIN.x + 2.6, -75.4, { yaw: N }]], t, { y: JIN.y, armR: [.4 + .8 * Math.abs(Math.sin(t * 2.4)), .2] }); }
+    if (t < jt + 1.2 && ashesOK()) { standActing(GE, JIN.x - 2.2, -73.0, JIN.x - 4, -62, JIN.y, ashesActs().GE_J(t), t); standActing(TU, JIN.x + 2.2, -73.0, JIN.x + 4, -62, JIN.y, ashesActs().TU_J(t), t); } // (round 02, 15-E: idles, not arms by sines)
+    else if (t < jt + 1.2) { at(GE, JIN.x - 2.2, -73.0, JIN.x - 4, -62, t, { y: JIN.y, armR: [1.6 + .5 * Math.sin(t * 3), .3], elbowR: .4, look: TU, lookAmt: .4 }); at(TU, JIN.x + 2.2, -73.0, JIN.x + 4, -62, t, { y: JIN.y, armR: [1.2, .2], elbowR: .5, look: GE, lookAmt: .4 }); }
+    else { go(GE, [[jt + 1.2, JIN.x - 2.2, -73.0], [jt + 4.2, JIN.x - 2.6, -75.4, { yaw: N }]], t, { y: JIN.y, armR: [.5, .2] }); go(TU, [[jt + 1.4, JIN.x + 2.2, -73.0], [jt + 4.4, JIN.x + 2.6, -75.4, { yaw: N }]], t, { y: JIN.y }); }
     at(JZ, JIN.x - 4.0, -72.0, JIN.x - 6, -62, t, { y: JIN.y });
     at(JW, JIN.x, -72.2, JIN.x, -62, t, { y: JIN.y });
     at(JH, JIN.x + 4.0, -72.0, JIN.x + 6, -62, t, { y: JIN.y });
   } else if (t >= igT) {
-    at(IG, QIN.x, -4.5, QIN.x + 20, 30, t, { y: QIN.top, armR: t > X('ignis-strongest', 1.2) ? [1.95, .38] : undefined, elbowR: .25 });
+    if (ashesOK()) standActing(IG, QIN.x, -4.5, QIN.x + 20, 30, QIN.top, ashesActs().IG(t), t); // (round 02, 16-A: the fist an act beat on a straight arm)
+    else at(IG, QIN.x, -4.5, QIN.x + 20, 30, t, { y: QIN.top, armR: t > X('ignis-strongest', 1.2) ? [1.95, .38] : undefined, elbowR: .25 });
   }
 }
 
@@ -2813,7 +3033,16 @@ const pov = (a, side = 1, fov = 26) => () => ({ pos: v(TH[0] + side * 1.6, DAIS_
  *  picture and the lens inside him on its first frame; the method changed) a lens set from the picture: beside the lord's
  *  bed on its open side, 0.9 m over the mattress, square to the face he turns to it on the pillow, the candle low behind
  *  his head; it moves in 7% over the shot. Typed: frameFor sizes standing figures only (CAMERA_SHOTS.md limits). */
-const bedSide = (t, k = 0) => { const h = headPos(FL, v()); return { pos: v(BED_LIE.x + 2.05 - .14 * k, G0 + 1.5 - .05 * k, h.z + .6 - .04 * k), look: h.clone().add(v(0, -.04, 0)), fov: 34 }; };
+// (round 02, after the rebuild: from beside the bed the face was in profile under the quilt's fold, rolled 50 degrees in
+//  the picture with the candle's glare over it, heads12.json faceToLens 0.1; now from over his knees, 1.5 m down the bed
+//  and 1 m over his face, square to the face lying up the pillow, the candle out of the picture to the left)
+// (round 02, for the lead's final rebuild: j2 had his face in the picture but rolled 25-30 degrees, the quilt's fold over
+//  his chin and, on the first frame, the lens inside him: it read his head before he was laid in the bed on that frame)
+//  The lens is set from the bed, not from the figure: his head lies 1.51 m up the bed from BED_LIE and 0.70 m over the
+//  floor (studies/goodnight.mjs, the film's florin() laid as the film lays him); 1.0 m toward his feet and 1.6 m up,
+//  square to the face, looking at the face (0.22 m toward the crown from the neck), no side offset (16 degrees of roll)
+const BED_HEAD = v(BED_LIE.x, G0 + .70, BED_LIE.z - 1.51), BED_FEET = v(0, 0, 1);
+const bedSide = (t, k = 0) => ({ pos: BED_HEAD.clone().addScaledVector(BED_FEET, 1.0 - .1 * k).add(v(0, 1.6 - .05 * k, 0)), look: BED_HEAD.clone().addScaledVector(BED_FEET, -.22).add(v(0, .22, 0)), fov: 32 });
 const overFace = (a, { up = 1.25, toFeet = .85, side = .35, fov = 34 } = {}) => () => {
   const h = headPos(a, v()), f = (a.hips ?? a).getWorldPosition(v()).sub(h).setY(0).normalize(), r = v(-f.z, 0, f.x);
   return { pos: h.clone().addScaledVector(f, toFeet).addScaledVector(r, side).add(v(0, up, 0)), look: h.clone().addScaledVector(f, .12), fov };
@@ -2863,8 +3092,11 @@ const MLENS = {}; // the melee's lenses, by shot
   MLENS.board = atMark([GX + 1.4, G0 + 4.4, 78.6], GM.bram, { up: 1.55, fov: 38, A: BR, B: EW[4], drift: [-.15, -.05, -.1], t0: T_BOARD - 6 * F1 });
   MLENS.steel = pairCam(BR, EW[4], GM.bram, GM.e4, { side: 1, az: -14, d: 4.7, h: .62, up: 1.45, fov: 40, turn: 5, push: .3, t0: T_STEEL - 6 * F1 });
   MLENS.kick = fightWhip(pairCam(g6, EW[5], GM.g6, GM.e5, { side: 1, az: -10, d: 6.2, h: .5, up: 1.25, fov: 42, push: -.4, bias: -.2, t0: T_RUN0 }), { at: T_RUN0, from: MLENS.steel });
-  MLENS.run = faceHead(BR, GM.bram, { side: 60, dist: 3.6, dh: .08, fov: 30, push: .2, t0: X('b-go', .3) }); // (round 01: his head in a crouch was below the lens's aim, the mouth under the subtitle)
-  MLENS.king = t => { const dt = t - X('b-go', 1.2), h = K.head ? K.head.getWorldPosition(v()) : v(GX - 1.5, WALL_TOP + 2.2, BAL_Z); return { pos: v(GX + .4 - .3 * dt, G0 + 6.4 + .1 * dt, 72.2), look: h.add(v(0, -.25, 0)), fov: 34 }; }; // (from the courtyard up at the balcony: he turns and runs)
+  // (build-critic round 02, 13-A/13-R: at 60 degrees round his face was 64-95 degrees off the lens, the cheek guard to it)
+  // he turns to the emperor for the line and E4 circles out to his left (brokenGateDuel.js); from 20 degrees off his front,
+  // a little under his eyes: his face within 30 degrees of the lens on every frame, nothing between (tools/run-lens.mjs)
+  MLENS.run = faceHead(BR, GM.bram, { side: 20, dist: 3.2, dh: -.15, fov: 30, push: .2, t0: X('b-go', .3) }); // (round 01: his head in a crouch was below the lens's aim, the mouth under the subtitle)
+  MLENS.king = t => { const dt = t - X('b-go', 1.2), h = K.head ? K.head.getWorldPosition(v()) : v(GX - 1.5, WALL_TOP + 2.2, BAL_Z); return { pos: v(GX + .4 - .3 * dt, G0 + 9.0 + .1 * dt, 72.2), look: h.add(v(0, -.35, 0)), fov: 34 }; }; // (round 02, 13-H / G13-13: from 6.4 m up the parapet filled 60 % of the frame; from 9 m it clears the wall's top 1.2 m under the line to him: waist up) // (from the courtyard up at the balcony: he turns and runs)
   MLENS.bind = pairCam(g3, EW[3], GM.g3, GM.e3, { side: -1, az: -20, d: 5.4, h: .8, up: 1.75, fov: 42, turn: -5, push: .3, t0: PT.c4 - 10 * F1 }); // (round 01, check-film-camera: the overhead on the high blade, 2.6 m up, landed out of the picture at d 4.6; check-film-crowdcam: the tower's face within 2.2 m at az -4)
   // (round 01, seen at 547.0-547.3: from behind End-Walker 3 his back hid the cut and the guard) the clash's side, a little toward the End-Walker's end and higher: the guard's front as the rising cut goes through and he goes down on his side, toward the lens's right
   MLENS.g3down = pairCam(g3, EW[3], GM.g3, GM.e3, { side: -1, az: -10, d: 5.4, h: 2.4, up: 1.1, fov: 44, push: .2, t0: PT.c5 - 12 * F1 }); // (high, onto the fall: not a repeat of "Borne down" at knee height; clear of the tower)
@@ -2877,10 +3109,13 @@ const MLENS = {}; // the melee's lenses, by shot
   const GV = t => GD?.marks.vl(t) ?? { x: GX, z: 76.4 };
   MLENS.alone = atMark([GX + 2.2, G0 + 5.2, 78.6], GM.bram, { up: 1.35, fov: 38, A: BR, B: VL, drift: [-.1, -.05, -.1], t0: M_ + 7.0 }); // (round 01, seen at 555.15-555.4: at 3.3 m up his sword arm crossed the line to the board, a dark slab over it; now over his shoulder, still in the arch)
   MLENS.sparks = pairCam(BR, VL, GM.bram, GV, { side: 1, az: -30, d: 4.4, h: .7, up: 1.75, fov: 42, turn: 4, push: .2, t0: M_ + 8.4 });
-  MLENS.thrown = pairCam(BR, VL, GM.bram, GV, { side: 1, az: -40, d: 6.0, h: .6, up: 1.4, fov: 44, push: -.3, bias: -.3, t0: M_ + 9.5 });
+  // (build-critic round 02, 13-F / G13-06: from 0.6 m up a dead guard's raised sword arm, 1-2 m off, filled 60 % of the frame
+  //  at 557.8; the dead now lie flat, DEAD_FLAT) over the dead, 1.25 m up
+  MLENS.thrown = pairCam(BR, VL, GM.bram, GV, { side: 1, az: -34, d: 6.0, h: 1.25, up: 1.4, fov: 44, push: -.3, bias: -.3, t0: M_ + 9.5 });
   MLENS.charge = pairCam(BR, VL, GM.bram, GV, { side: 1, az: -30, d: 5.6, h: .6, up: 1.5, fov: 44, turn: 4, push: .2, t0: N_ - .2 }); // (13-14, round 01, seen at 559.9-562.65: at az -35 Bram was half out of the left edge while he was 6 m from Vex-Ahl)
   MLENS.steel2 = pairCam(BR, VL, GM.bram, GV, { side: 1, az: -26, d: 4.4, h: .7, up: 1.7, fov: 40, turn: 5, push: .25, t0: N_ + 3.0 });
   MLENS.bind2 = pairCam(VL, BR, GV, GM.bram, { side: -1, az: 22, d: 4.6, h: .55, up: 1.6, fov: 40, turn: -5, push: .25, t0: N_ + 4.15 });
+  MLENS.final = pairCam(BR, VL, GM.bram, GV, { side: 1, az: -6, d: 5.6, h: .95, up: 1.3, fov: 42, push: .15, t0: N_ + 5.25 }); // (round 02, 13-E)
   MLENS.times = { T_BOARD, T_STEEL, T_RUN0 };
 }
 
@@ -2889,54 +3124,70 @@ const shots = [
   shot(0, 'oath', 'The Hallowed Citadel', mv([GX + 60, G0 + 46, 150], [GX + 20, G0 + 34, 112], [GX, G0 + 8, 26], [GX, G0 + 16, -6], 42, 40)),
   shot(X('n-open', 3.4), 'oath', 'The throne', mv([GX + 12, G0 + 8, 22], [GX + 8, G0 + 6, 16], [TH[0], G0 + 6, 0], [TH[0], G0 + 5, 0], 40)),
   // (02-01: the throne's 9.5 s on one lens cut in three: the hall, the emperor's lazy wave (act beats on an idle), the court round the dais)
-  shot(CUT_A.hall2, 'oath', 'Aurelian', framedA(K, CUT_A.hall2 + .8, kindA('closeUp', { size: 1.5, side: -25 })), { focus: K }),
+  shot(CUT_A.hall2, 'oath', 'Aurelian', framedA(K, CUT_A.hall2 + .8, kingCU(-25)), { focus: K }),
   shot(CUT_A.dais, 'oath', 'The dais', framedA([K, VE, BR, MA], CUT_A.dais + 1, { size: .55, side: 8, height: 'knee', fov: 40 }), { focus: K }),
   shot(X('n-five', -.3), 'oath', 'Five great realms', mv([GX + 26, G0 + 64, 120], [GX + 10, G0 + 72, 104], [GX - 30, G0, -6], [GX - 46, G0, -16], 58, 62)),
   // (clips 2-3, build-critic round 01, group A: the realms' lenses found by frameFor through framedShot, 3-4.5 s a place)
+  // (round 02, G02-03: the raised crossbow off the top: headroom .26 at size 1.0 put the lens against his body, a black frame (builder-01-04/frames/c2/t36100.jpg): back to round 01's lens for the lead's rebuild)
   shot(X('n-five-qin', -.3), 'qin', 'Warlord Ignis', framedR('qin', IG, X('n-five-qin', 1.4), kindA('lowHero', { size: 1.2, side: -30, also: [IG.props.crossbow] })), { focus: IG }),
-  shot(X('n-five-qin', 2.6), 'qin', 'The Redstone Legion', framedR('qin', pillagers.slice(1, 5), X('n-five-qin', 3.4), kindA('lineUp', { size: .6, side: 70 }), [{ t: X('n-five-qin', 5.6) }], false)),
+  // (build-critic round 02, A2-08, G02-01, stalled: the declared dusk did not light it, 0.04 then 0.06, 62% black: from side
+  //  70, south of the file, the lens looked north into the blackstone wall 9 m tall behind them) the method changed: the lens
+  //  is ahead of the file and to its south, at the shin (CAMERA_SHOTS S2), looking back along it to the west, where the
+  //  sky, the terracotta mesas and the lava pools are; the wall is a band at the edge, not the ground of the picture (seen:
+  //  0.11-0.12, the dusk sky behind the file; its second key travelled into a red wall, 0.05: one key, the film's push)
+  shot(X('n-five-qin', 2.6), 'qin', 'The Redstone Legion', framedR('qin', pillagers.slice(1, 5), X('n-five-qin', 3.4), kindA('lineUp', { size: .6, side: 30 }))),
   shot(X('n-five-chu', -.3), 'chu', 'The Bog-Benders', framedR('chu', [VI, BA, ...bogs.slice(0, 2)], X('n-five-chu', 1.5), kindA('lineUp', { size: .62, side: 15 })), { focus: VI }),
-  shot(X('n-five-chu', 3.4), 'chu', 'Spymaster Vira', framedR('chu', VI, X('n-five-chu', 4.4), kindA('closeUp', { size: 1.6, side: -25 })), { focus: VI }),
-  shot(X('n-five-qi', -.3), 'qi', 'The Merchant Lords', framedR('qi', [FL, QS, ...mariners.slice(0, 2)], X('n-five-qi', 1.7), { size: .6, side: 20, height: 'knee', fov: 40 }), { focus: FL }),
-  shot(X('n-five-yan', -.3), 'yan', 'The Frost-Iron Vigil', framedR('yan', AA, X('n-five-yan', 1.4), kindA('twoShot', { size: 1.2, side: -25, height: 'chest', also: norths.slice(0, 2) })), { focus: AA }),
-  shot(X('n-five-jin', -.3), 'jin', 'Jin, the Grand Citadel', framedR('jin', [...wardens, ...piglins], X('n-five-jin', 2.6), { size: .62, side: 0, height: 'chest', fov: 44, also: [JIN_BANNER] }), { focus: JW }), // (03-02: villager and piglin beneath one banner, the line's claim) (round 01, second builder: from the knee the lens stood in the yard's tall grass, 99% of the frame, and the claim was not seen: from the chest, over it)
-  shot(X('n-five-jin', 4.4), 'jin', 'George and Tusker', faceR('jin', [GE, TU], X('n-five-jin', 5.6), kindA('twoShot', { size: 1.3, height: 'chest' }), [X('n-five-jin', 4.4), X('n-oath', -.8)]), { focus: GE }), // (round 01, second builder: George cut by the frame's edge, Tusker in profile; the side is bestSide's)
+  // (round 02, A2-09, G02-05: a close-up of her hat, her face under the subtitles; the close-up's Dutch tilt) her hat counted
+  // in her head's height (it is in its corners), the face above the subtitle band, the lens travelling round her
+  shot(X('n-five-chu', 3.4), 'chu', 'Spymaster Vira', framedR('chu', VI, X('n-five-chu', 4.4), kindA('closeUp', { size: 1.1, side: -25, tilt: 4, headroom: .05 }), [{ t: X('n-five-chu', 6.8), side: -10 }]), { focus: VI }),
+  // (round 02, A2-10, G02-02: from the knee the lens stood behind the quay's sandstone parapet, half the frame, Florin cut
+  //  by the edge) Florin is the subject, the scholar and two mariners kept in the picture (also), from the chest over the
+  //  parapet, travelling round him through the 5 s of the line
+  shot(X('n-five-qi', -.3), 'qi', 'The Merchant Lords', framedR('qi', FL, X('n-five-qi', 1.7), { size: .72, side: 18, height: 'chest', fov: 40, also: [QS, mariners[0], mariners[1]] }, [{ t: X('n-five-qi', 4.4), side: 34 }]), { focus: FL }),
+  shot(X('n-five-yan', -.3), 'yan', 'The Frost-Iron Vigil', framedR('yan', AA, X('n-five-yan', 1.4), kindA('twoShot', { size: 1.05, side: -25, height: 'chest', headroom: .2, also: norths.slice(0, 2) }), [{ t: X('n-five-yan', 4.6), side: -12 }]), { focus: AA }),
+  // (build-critic round 02, A2-12, G03-01, stalled twice: "where villager and piglin stood beneath one banner" was said
+  //  over George and Tusker, 0.3 s after the people's shot ended (check-film-story: MISSING n-five-jin, seen 0 s), and the
+  //  banner was poles at the top edge seen through the gate's pillars) the method changed: the order follows the words.
+  //  The lords of Jin first, on "the stout citadel of Jin"; then, from inside the gate at the shin, the people standing
+  //  side by side under the banner, its cloth and top inside the picture (also), held through the words and on
+  shot(X('n-five-jin', -.3), 'jin', 'George and Tusker', faceR('jin', [GE, TU], X('n-five-jin', 1.4), kindA('twoShot', { size: 1.3, height: 'chest' }), [X('n-five-jin', -.3), X('n-five-jin', 3.6)], [...wardens, ...piglins, JZ, JH]), { focus: GE }),
+  shot(X('n-five-jin', 3.6), 'jin', 'Jin, the Grand Citadel', framedR('jin', [...wardens, ...piglins], X('n-five-jin', 4.6), { size: .42, side: 0, height: 'shin', fov: 56, headroom: .02, also: [JIN_BANNER, v(JIN.x, G0 + 11.3, -76.5)] }, [{ t: X('n-five-jin', 7.8), size: .46 }], false), { focus: JW }),
   // (clips 2-4, build-critic round 01, group A: lenses found by frameFor through framedShot as directOath poses the court,
   //  from the floor at three-quarters, each listener's reaction cut in on its face-script time; no single face past 3 s.
   //  A lord at the step is filmed from 55-75 degrees round: nearer his front the lens stood in the dais's bottom steps)
   shot(X('n-oath', -.8), 'oath', 'The lords climb the avenue', framedA([IG, VI, FL], X('n-oath', -.4), { size: .55, side: 0, height: 'chest', fov: 38, headroom: .1 }, [1.2, 2.4, 3.6].map(d => ({ t: X('n-oath', -.4 + d) })), false), { focus: IG }), // (round 01, second builder: from their side at the shin the travelling lens went through the avenue's trees and pillars, 100% of the frame at 1:09.3: ahead of them on the avenue's middle, their faces to it)
   shot(X('n-oath', 3.5), 'oath', 'The court', mv([GX + 3, G0 + 4.2, 20], [GX + 2.6, G0 + 3.8, 17.5], [TH[0], DAIS_Y + 1.6, TH[1]], [TH[0], DAIS_Y + 1.5, TH[1]], 42), { focus: K }),
-  shot(X('h-ignis', -.2), 'oath', 'The herald calls Ignis', framedA(HE, X('h-ignis', 1.0), { size: 1.25, height: 'knee', side: -30, tilt: 4, fov: 38, also: [HE.handR] }), { focus: HE }),
+  shot(X('h-ignis', -.2), 'oath', 'The herald calls Ignis', framedA(HE, X('h-ignis', 1.0), { size: 1.25, height: 'knee', side: -30, tilt: 0, fov: 38, also: [HE.handR] }), { focus: HE }), // (round 02, G03-04: the 4 degrees of tilt rolled his head in the frame)
   // (round 01, second builder) every lord's shot takes its side from bestSide (faceA, above), not a typed one: the
   // typed sides of 55-75 degrees showed Ignis's and George's backs, Aaron's hood and Vira's staff across her face; and a
   // court is filmed level (tilt 0: closeUp's 10 degrees of Dutch tilt rolled every head in the frame)
   shot(CUT_A.igShow, 'oath', 'Ignis', faceA(IG, X('ignis-gift', 1.0), kindA('twoShot', { size: 1.3, height: 'chest', also: [IG.props.crossbow] }), [CUT_A.igShow, CUT_A.igSmile]), { focus: IG }),
-  shot(CUT_A.igSmile, 'oath', 'The emperor is pleased', framedA(K, CUT_A.igSmile + .5, kindA('closeUp', { size: 1.7, side: 20, tilt: 0 })), { focus: K }),
+  shot(CUT_A.igSmile, 'oath', 'The emperor is pleased', framedA(K, CUT_A.igSmile + .5, kingCU(20)), { focus: K }),
   shot(CUT_A.igFire, 'oath', 'Fireproof', faceA(IG, CUT_A.igFire + .8, kindA('closeUp', { size: 1.8, tilt: 0, also: [IG.props.crossbow] }), [CUT_A.igFire, CUT_A.igMostly]), { focus: IG }),
-  shot(CUT_A.igMostly, 'oath', '...Mostly', framedA(K, CUT_A.igMostly + .5, kindA('closeUp', { size: 1.9, side: -18, tilt: 0 })), { focus: K }),
+  shot(CUT_A.igMostly, 'oath', '...Mostly', framedA(K, CUT_A.igMostly + .5, kingCU(-18)), { focus: K }),
   shot(CUT_A.heVira, 'oath', 'The herald', faceA(HE, X('h-vira', 1.0), kindA('closeUp', { size: 1.8, tilt: 0, also: [HE.handR] }), [CUT_A.heVira, CUT_A.vira]), { focus: HE }),
   shot(CUT_A.vira, 'oath', 'A potion of friendship', faceA(VI, X('vira-gift', .6), kindA('twoShot', { size: 1.25, height: 'chest', also: [VI.props.potion] }), [CUT_A.vira, CUT_A.kSmile], [BA]), { focus: VI }),
-  shot(CUT_A.kSmile, 'oath', 'The emperor smiles', framedA(K, CUT_A.kSmile + .5, kindA('closeUp', { size: 1.8, side: 15, tilt: 0 })), { focus: K }),
+  shot(CUT_A.kSmile, 'oath', 'The emperor smiles', framedA(K, CUT_A.kSmile + .5, kingCU(15)), { focus: K }),
   shot(CUT_A.insists, 'oath', 'My assassin insists', faceA([VI, BA], CUT_A.insists + .9, kindA('twoShot', { size: 1.2, height: 'chest', fov: 42, also: [VI.props.potion] }), [CUT_A.insists, CUT_A.tryIt]), { focus: BA }),
   shot(CUT_A.tryIt, 'oath', 'Try it', framedA([K, VE], CUT_A.tryIt + .5, kindA('twoShot', { size: 1.15, side: -10 })), { focus: K }),
   shot(CUT_A.back, 'oath', 'The court steps back', framedA(courtiers.slice(0, 3), CUT_A.back + .7, { size: .7, side: 20, height: 'chest', fov: 40 })), // (round 01, second builder: from the waist the yard's grass covered 38% of the frame, check-film-crowdcam)
   shot(X('h-florin', -.2), 'oath', 'The herald calls Florin', faceA(HE, X('h-florin', 1.0), { size: .75, height: 'shin', fov: 40, also: [HE.handR] }, [X('h-florin', -.2), CUT_A.florin]), { focus: HE }),
   shot(CUT_A.florin, 'oath', 'Lord Florin', faceA(FL, X('florin-gift', .3), { size: 1.0, height: 'chest', fov: 38, also: [mariners[0], mariners[1], GOLD] }, [CUT_A.florin, CUT_A.kJoy], [mariners[0], mariners[1]]), { focus: FL }),
-  shot(CUT_A.kJoy, 'oath', 'The emperor delights', framedA(K, CUT_A.kJoy + .5, kindA('closeUp', { size: 1.8, side: -15, tilt: 0 })), { focus: K }),
+  shot(CUT_A.kJoy, 'oath', 'The emperor delights', framedA(K, CUT_A.kJoy + .5, kingCU(-15)), { focus: K }),
   shot(CUT_A.heavy, 'oath', 'The heaviest', faceA(FL, CHEST_SAG + .2, kindA('twoShot', { size: 1.1, height: 'chest', also: [GOLD] }), [CUT_A.heavy, CUT_A.aaron]), { focus: FL }),
   shot(CUT_A.aaron, 'oath', 'Ice from the top of the world', faceA(AA, X('aaron-gift', .4), { size: .95, height: 'chest', fov: 36, also: [GAME_ICE] }, [CUT_A.aaron, CUT_A.kSurprise], [], AA, [{ t: X('aaron-gift', 1.4) }], false), { focus: AA }),
-  shot(CUT_A.kSurprise, 'oath', 'The emperor, surprised', framedA(K, CUT_A.kSurprise + .5, kindA('closeUp', { size: 1.9, side: 20, tilt: 0 })), { focus: K }),
+  shot(CUT_A.kSurprise, 'oath', 'The emperor, surprised', framedA(K, CUT_A.kSurprise + .5, kingCU(20)), { focus: K }),
   shot(CUT_A.bigger, 'oath', 'It was bigger', faceA(AA, X('aaron-gift', 3.6), kindA('closeUp', { size: 1.8, tilt: 0, also: [GAME_ICE] }), [CUT_A.bigger, CUT_A.kDoubt]), { focus: AA }),
-  shot(CUT_A.kDoubt, 'oath', 'On Tuesday', framedA(K, CUT_A.kDoubt + .5, kindA('closeUp', { size: 1.8, side: -20, tilt: 0 })), { focus: K }),
+  shot(CUT_A.kDoubt, 'oath', 'On Tuesday', framedA(K, CUT_A.kDoubt + .5, kingCU(-20)), { focus: K }),
   shot(CUT_A.george, 'oath', 'Old George', faceA([GE, TU], X('george-gift', 2.3), { size: .9, height: 'chest', fov: 42, also: [TU, GIFTCROWN] }, [CUT_A.george, CUT_A.kBeams]), { focus: GE }),
-  shot(CUT_A.kBeams, 'oath', 'The emperor beams', framedA(K, CUT_A.kBeams + .5, kindA('closeUp', { size: 1.8, side: 10, tilt: 0 })), { focus: K }),
+  shot(CUT_A.kBeams, 'oath', 'The emperor beams', framedA(K, CUT_A.kBeams + .5, kingCU(10)), { focus: K }),
   shot(CUT_A.eats, 'oath', 'Tusker eats it', faceA([TU, GE], CROWN_GRAB, kindA('twoShot', { size: 1.25, height: 'chest', also: [GIFTCROWN] }), [CUT_A.eats, CUT_A.tribute], [], [GE, TU]), { focus: TU }),
   shot(CUT_A.tribute, 'oath', 'Did you eat the tribute?', faceA([GE, TU], X('george-ate', 1.0), kindA('twoShot', { size: 1.35, height: 'chest', fov: 42 }), [CUT_A.tribute, CUT_A.again]), { focus: GE }),
   shot(CUT_A.again, 'oath', 'Again?!', faceA(GE, CUT_A.again + .6, kindA('closeUp', { size: 1.9, tilt: 0 }), [CUT_A.again, CUT_A.shiny], [TU]), { focus: GE }),
   shot(CUT_A.shiny, 'oath', 'Tusker', faceA(TU, X('tusker-shiny', .6), kindA('closeUp', { size: 1.9, tilt: 0 }), [CUT_A.shiny, CUT_A.gDoubt], [GE]), { focus: TU }),
   shot(CUT_A.gDoubt, 'oath', 'George', faceA(GE, CUT_A.gDoubt + .5, kindA('closeUp', { size: 1.9, tilt: 0 }), [CUT_A.gDoubt, CUT_A.oath], [TU]), { focus: GE }),
-  shot(CUT_A.oath, 'oath', 'Five banners, one oath', framedA(K, X('k-oath', 1.0), kindA('lowHero', { size: 1.15, side: -20, also: [K.props.sceptre] })), { focus: K }),
-  shot(CUT_A.beacon, 'oath', 'When the Great Beacon burns', framedA(K, X('k-oath', 3.1), kindA('closeUp', { size: 1.6, side: 30, tilt: 0 })), { focus: K }),
+  shot(CUT_A.oath, 'oath', 'Five banners, one oath', framedA(K, X('k-oath', 1.0), kindA('lowHero', { size: 1.0, side: -20, headroom: .22, also: [K.props.sceptre] })), { focus: K }), // (G04-04: the raised arm and the crown cut by the top: room above the head for the raise)
+  shot(CUT_A.beacon, 'oath', 'When the Great Beacon burns', framedA(K, X('k-oath', 3.1), kingCU(30)), { focus: K }),
   shot(CUT_A.answer, 'oath', 'The lords answer', framedA([AA, GE, TU], X('k-oath', 4.5), { size: .95, side: 0, height: 'chest', fov: 38 }), { focus: GE }),
   shot(CUT_A.ignis, 'oath', 'Ignis answers', framedA([IG, VI], X('k-oath', 6.0), { size: 1.2, side: 10, height: 'chest', fov: 36 }), { focus: IG }),
   // (round 01, second builder: from the east at eye height the herald's dark coat filled the left 40% of the frame) the
@@ -2979,14 +3230,14 @@ const shots = [
   shot(CUT_B.cast, 'disinherit', 'Cast aside', mv([TH[0] - 2.6, DAIS_Y + 1.5, STEP_Z + 6.8], [TH[0] - 2.2, DAIS_Y + 1.45, STEP_Z + 6.2], [TH[0], DAIS_Y + 1.2, TH[1] + 2.0], [TH[0], DAIS_Y + 1.1, TH[1] + 2.0], 46), { focus: K }),
   // (round 02, B2-06-05: the decree's point on faces 5 px wide for 4.4 s) after 2 s of the hall, his point at them in a
   // medium over the cast-out queen and prince (camera-shots 3 and 11)
-  shot(X('n-cast-aside', 1.2), 'disinherit', 'Cast out', framedB(directGarden, K, X('n-cast-aside', 2.3), { size: .6, side: 'frontLeft', height: 'chest', fov: 36, also: [MA, IL] }), { focus: K }),
+  shot(X('n-cast-aside', 1.2), 'disinherit', 'Cast out', framedB(directGarden, K, X('n-cast-aside', 2.3), { size: .75, side: 'frontLeft', height: 'chest', fov: 34 }), { focus: K }),
   shot(CUT_B.maren, 'disinherit', 'Maren and Ilian', framedB(directGarden, [MA, IL], CUT_B.maren + 1.2, { size: .95, side: 'frontLeft', height: 'eye', fov: 34 }) /* (4.4 m over the floor showed the tops of their heads at 201-204: now level with their eyes, below the dais's lip) */, { focus: MA }),
   shot(CUT_B.court, 'disinherit', 'The new Empress', framedB(directGarden, [K, SE, VA], CUT_B.court + 1.0, { size: .5, side: 'front', height: 'waist', fov: 38 }), { focus: K }),
   shot(CUT_B.heir, 'disinherit', 'The new heir', framedB(directGarden, K, X('k-new-heir', .6), { size: 1.0, side: 'front', height: 'chest', fov: 30, x: .2 }), { focus: K }),
   shot(CUT_B.grief, 'disinherit', "Maren's grief", framedB(directGarden, [MA, IL], X('k-new-heir', 1.4), { size: 1.1, side: 'frontRight', height: 'eye', fov: 30 }), { focus: MA }),
   // (round 02, B2-06-02: "cast out his lawful Queen Maren" and nobody was seen to go) Maren and Ilian led out between the
   // guards, the lens travelling with them on their faces' side, her look back at the emperor
-  shot(CUT_B.led, 'disinherit', 'Led out', framedB(directGarden, [MA, IL], CUT_B.led + .4, { size: .55, side: 'frontLeft', height: 'chest', fov: 36, ease: false }, [1.0, 1.7].map(d => ({ t: CUT_B.led + .4 + d }))), { focus: MA }),
+  shot(CUT_B.led, 'disinherit', 'Led out', framedB(directGarden, [MA, IL], CUT_B.led + .7, { size: .5, side: 'front', height: 'chest', fov: 38, ease: false, clear: false }, [.7, 1.4].map(d => ({ t: CUT_B.led + .7 + d }))), { focus: MA }),
   shot(CUT_B.laurel, 'disinherit', 'Valen shall wear the laurel', framedB(directGarden, [K, VA], X('k-new-heir', 5.0), { size: .7, side: -25, height: 'chest', fov: 34 }), { focus: K }),
   // 06-03: to the court, his face to the lens, the arm at the chest; her doubt on its time
   shot(CUT_B.thousand, 'garden', 'A thousand emeralds', framedB(directGarden, K, X('k-thousand', 2.4), { size: .45, side: 'front', height: 'waist', fov: 38, also: [EMERALDS, [EMERALDS.position.x, EMERALDS.position.y + .9, EMERALDS.position.z]] }) /* (round 02, B2-06-03: the chest was out of the frame: wider, and the open chest's top asked for too) */, { focus: K }),
@@ -3004,7 +3255,7 @@ const shots = [
   shot(CUT_S.whisper, 'scheme', 'The whisper', framedB(directScheme, VE, X('g-light', .9), { size: 1.1, side: 'frontLeft', height: 'chest', fov: 30 }), { focus: VE }),
   shot(CUT_S.hears, 'scheme', 'Bram hears', framedB(directScheme, BR, X('g-light', 4.6), { size: 1.0, side: 'frontRight', height: 'chest', fov: 30 }), { focus: BR }),
   shot(CUT_S.joy, 'scheme', 'Joy', framedB(directScheme, K, X('g-light', 6.8), { size: 1.2, side: 'front', height: 'chest', fov: 28 }), { focus: K }),
-  shot(CUT_S.stride, 'scheme', 'Bram strides in', framedB(directScheme, BR, CUT_S.stride + .15, { size: .75, side: 'frontLeft', height: 'chest', fov: 34, ease: false }, [.65, 1.25].map(d => ({ t: CUT_S.stride + .15 + d }))), { focus: BR }),
+  shot(CUT_S.stride, 'scheme', 'Bram strides in', framedB(directScheme, BR, CUT_S.stride + .9, { size: .62, side: 'frontLeft', height: 'chest', fov: 34 }), { focus: BR }),
   shot(CUT_S.no, 'scheme', 'No!', framedB(directScheme, BR, X('b-no', .6), { size: .9, side: 'frontLeft', height: 'chest', fov: 32 }), { focus: BR }),
   shot(CUT_S.vdoubt, 'scheme', 'Vesper doubts', framedB(directScheme, VE, X('b-no', 2.3), { size: 1.1, side: 'frontLeft', height: 'chest', fov: 30 }), { focus: VE }),
   shot(CUT_S.contempt, 'scheme', 'Contempt', framedB(directScheme, K, X('b-no', 4.4), { size: 1.2, side: 'front', height: 'chest', fov: 28 }), { focus: K }),
@@ -3022,7 +3273,7 @@ const shots = [
   shot(CUT_L.order, 'light', 'The order', framedB(directLight, [messenger, PE], CUT_L.order + 1.0, { size: .55, side: 'front', facing: -.43, height: 2.2, fov: 36 }), { focus: messenger }),
   // (round 02, B2-07-04: he lit it as a speck in the wide) a medium with the beacon in it, held through the torch's reach
   // to the fire (the beat at LIT); the column rises in the wide after it; the cheer with room over his raised fist
-  shot(X('pell-finally', -.4), 'light', 'At last!', framedB(directLight, PE, X('pell-finally', 1.0), { size: .62, side: 'frontRight', height: 'chest', fov: 34, headroom: .16, also: [BEACON_TOP] }), { focus: PE }),
+  shot(X('pell-finally', -.4), 'light', 'At last!', framedB(directLight, PE, X('pell-finally', 1.0), { size: .62, side: 'frontLeft', height: 'chest', fov: 34, headroom: .16, also: [BEACON_TOP] }), { focus: PE }),
   shot(LIT + .15, 'light', 'The beam', mv([LX + 6, PY + 2.4, LZ + 6], [LX + 7, PY + 2.8, LZ + 7], [LX - 1.4, PY + 1.8, LZ], [LX - .8, PY + 2.6, LZ], 54, 56)),
   shot(X('pell-finally', 3.4), 'light', 'Where is the enemy?', framedB(directLight, PE, X('pell-finally', 4.8), { size: .75, side: 'frontLeft', height: 'chest', fov: 30, headroom: .22 }), { focus: PE }),
   // (round 02, B2-07-05, story-consistency "a list is a montage") "Beam after beam ... from tower to tower": Jin's tower
@@ -3040,7 +3291,7 @@ const shots = [
   // with her arm at them, then her men going down to them with the boats in the picture
   shot(X('vira-rally', 1.7), 'rchu', 'Boats and frogs', mv([CHU.x + 5.5, G0 + 2.2, CHU.z + 11.5], [CHU.x + 5.1, G0 + 2.1, CHU.z + 10.9], [CHU.x + 2.8, G0 - .2, CHU.z + 4.6], [CHU.x + 2.6, G0 - .2, CHU.z + 4.6], 40)), /* (placed over the water south-south-east of them and scored against the blocks: none on the picture, the two boats and both frogs inside it, builder-05-08/tools/boats.mjs) */
   shot(X('vira-rally', 3.23), 'rchu', 'Move.', framedB(directRealms, VI, CUT_R.move - .1, { size: .75, side: 'frontLeft', height: 'chest', fov: 34 }), { focus: VI }),
-  shot(CUT_R.move, 'rchu', 'To the boats', framedB(directRealms, bogs.slice(0, 3), CUT_R.move + .9, { size: .4, side: 'frontRight', height: 'chest', fov: 40, also: [BOATS[0]] })),
+  shot(CUT_R.move, 'rchu', 'To the boats', mv([CHU.x + 1.5, G0 + 7.5, CHU.z + 10.0], [CHU.x + 1.3, G0 + 7.2, CHU.z + 9.4], [CHU.x + .6, G0 + 3.4, CHU.z + 1.6], [CHU.x + .6, G0 + 3.4, CHU.z + 1.6], 40)), /* (round 02: the dock's side covered half of the framed lens; placed over the water, builder-05-08/tools/toboats.mjs. After j2, for the lead's final rebuild, not seen: the men were cut at the top, so the lens looks up to them) */
   shot(CUT_R.wakes, 'rqi', 'Florin wakes', overFace(FL), { focus: FL }),
   shot(CUT_R.shoe, 'rqi', 'My other shoe!', C.follow([VX + 3.6, G0 + 1.7, VZ + 3.6], [VX + 3.2, G0 + 1.6, VZ + 3.2], FL, [0, -.45, 0], 42), { focus: FL }),
   // (round 02, B2-08-05: his back to the lens through "WHERE IS MY OTHER SHOE?!" as he turned back across the room, then a
@@ -3049,7 +3300,7 @@ const shots = [
   shot(CUT_R.shoe + 2.35, 'rqi', 'Where is it?', C.follow([VX - 4.0, G0 + 1.8, VZ + 2.5], [VX - 3.9, G0 + 1.7, VZ + 2.7], FL, [0, -.45, 0], 46), { focus: FL }),
   shot(X('aaron-rally', -.6), 'ryan', 'Through the storm', framedB(directRealms, AA, X('aaron-rally', 2.0), { size: .7, side: 'frontRight', height: 'chest', fov: 34, headroom: .14, also: [WOLF_RIDES[1]] }), { focus: AA }),
   shot(X('george-ride', -.5), 'rjin', 'Jin rides!', safeLensB('jin rear', jinRear, () => framedB(directRealms, [GE, HORSE], X('george-ride', .7), { size: .55, side: -25, height: 2.6, fov: 38 })), { focus: GE }),
-  shot(X('tusker-you', -.2), 'rjin', 'No, you follow me', framedB(directRealms, TU, X('tusker-you', 1.0), { size: .9, side: 'frontLeft', height: 'chest', fov: 36 }), { focus: TU }),
+  shot(X('tusker-you', -.2), 'rjin', 'No, you follow me', framedB(directRealms, TU, X('tusker-you', 1.0), { size: .72, side: 'frontLeft', height: 'chest', fov: 36, headroom: .16 }) /* (round 02, j2: at .9 the piglin's head was over the top of the frame) */, { focus: TU }),
 
   // (09-03) beside the canter at the horse's back, travelling with it (camera-shots travelCam, HORSE_RIDING.md 8: the
   // ground streams past; a lens tied to the rider's head held him still in a still field for 4.4 s)
@@ -3059,16 +3310,16 @@ const shots = [
   //  horse of 1.68 and its rider whole
   shot(X('n-ride', -3.0), 'ride', 'Through fire', travelCam(t => ridePathOf(LORD_HORSES.get(IG), IG_RIDE).sample(t), { side: 1, dist: 7, height: 1.5, ground: G(QIN.x, -34), lookUp: 2.1, fov: 42, from: RIDE0, gain: 0 }), { focus: IG }),
   // (round 02, 09-02: a list in a line is a montage, each word on screen as it is said, timed to the narration's pauses)
-  shot(X('n-ride', .7), 'ride', 'Across lava', travelCam(t => ridePathOf(LORD_HORSES.get(IG), IG_RIDE).sample(t), { side: 1, dist: 5.4, height: .85, ground: G(QIN.x, -34), lookUp: 1.85, fov: 46, from: X('n-ride', .7), gain: 0 }), { focus: IG }),
+  shot(X('n-ride', .7), 'ride', 'Across lava', travelCam(t => ridePathOf(LORD_HORSES.get(IG), IG_RIDE).sample(t), { side: 1, dist: 6.0, height: 1.45, ground: G(QIN.x, -34), lookUp: 1.75, fov: 46, from: X('n-ride', .7), gain: 0 }), { focus: IG }),
   shot(X('n-ride', 4.35), 'ride', 'And swamp', fx([CHU.x + 16, G0 + 1.6, CHU.z + 16], [CHU.x + 6, G0 + .4, CHU.z + 8], 40)),
   shot(X('n-ride', 5.1), 'ride', 'Over sea', track(FL, [-4.5, .9, -4.2], [0, -.45, 0], 40), { focus: FL }), // (round 02, 09-02: "sea" on screen: Qi's ship under sail, Florin at its bow)
-  shot(X('n-ride', 6.0), 'ride', 'Over sea and snow', track(AA, [-2.4, 1.0, 7.5], [0, -.6, 0], 40), { focus: AA }),
+  shot(X('n-ride', 6.0), 'ride', 'Over sea and snow', track(AA, [-2.4, 1.0, -5.5], [0, -.6, 0], 40), { focus: AA }), // (round 02, for the lead's final rebuild: from the wolves' north side, clear of every block (studies/world.mjs lensCheck); from the south it went through a house and a tree, 332.3-334.3)
   shot(X('n-dawn', -.6), 'prank', 'Dawn at the Citadel', mv([GX + 30, G0 + 12, 126], [GX + 22, G0 + 10, 120], [GX, G0 + 4, 96], [GX, G0 + 6, 84], 44)),
   // (09-10) two shots of about 4 s, not one of 8.6: doubled over (a medium that shows the body), then up to the king
   shot(X('florin-where', -.6), 'prank', 'Where is the enemy?', push([GX + 1.75, G0 + 1.55, 85.0], [GX + 1.6, G0 + 1.3, 88], 38, .3), { focus: FL }), // (round 02, 09-05: the method changed, the lens square to his bowed head from in front, not from below and to the side)
   shot(X('florin-where', 2.9), 'prank', 'We came to save you!', fr(FL, 3.0, -.3, 1.25, 30), { focus: FL }), // (round 02, 09-05: up where his upturned face points, toward the king, so his head reads level in the picture)
   shot(X('n-nobody', -.3), 'prank', 'Cocoa on the gatehouse', fr(K, 3.6, 1.6, .2, 36), { focus: K }),
-  shot(X('n-nobody', 3.9), 'prank', 'Selene sips', fr(SE, 3.2, -1.2, .15, 34), { focus: SE }), // (round 02, 09-12: the 8.4 s on one lens cut in two, her own sip in the second)
+  shot(X('n-nobody', 3.9), 'prank', 'Selene sips', track(SE, [.9, -.05, 2.7], [0, -.2, 0], 34), { focus: SE }), // (round 02, 09-12: the 8.4 s on one lens cut in two, her own sip in the second)
   shot(X('k-joke', -.3), 'prank', 'Surprise!', fr(K, 3.1, .5, .12, 30), { focus: K }), // (round 02, 09-13: his face 60% of the frame and the crown cut: a close-up's 35-45%)
   // (round 02, 10-06: the lords' answers to "Surprise!" were written in the face script and never filmed) Ignis's fury, Vira's
   // contempt, each on its own beat, then back to the laughing king
@@ -3078,7 +3329,7 @@ const shots = [
   shot(X('n-chaos', -.4), 'prank', 'Chaos', mv([GX + 6, G0 + 7.5, 117], [GX + 2.5, G0 + 2.8, 107], [GX + 1, G0 + .8, 99], [GX - 2, G0 + 1.1, 97], 48)), // (round 02, 09-09: a crane down into the camps, not a held wide of seventy)
   shot(X('n-chaos', 3.0), 'prank', 'Wolves chase piglins', fx([CAMPS.jin[0] + 6.5, G0 + 2.6, CAMPS.jin[1] - 8], [CAMPS.jin[0] - 2, G0 + .6, CAMPS.jin[1] + 1.5], 46)),
   shot(X('n-chaos', 4.6), 'prank', 'The frog', fx([FROG_AT[0] + 7.5, G0 + 1.8, FROG_AT[1] - 5], [FROG_AT[0] - 3, G0 + 1, FROG_AT[1] + 2], 50), { focus: FROGS[0] }),
-  shot(X('n-chaos', 7.8), 'prank', 'Into the moat', fx([GX - 11.2, G0 + 1.9, MOAT_Z + .4], [GX - 4.5, G0 + .9, MOAT_Z + 4.2], 40), { focus: FL }), // (round 02, 09-08: from ahead of him, over the moat's water, not behind his back)
+  shot(X('n-chaos', 7.8), 'prank', 'Into the moat', mv([GX - 11.7, G0 + 1.5, MOAT_Z + 1.5], [GX - 11.2, G0 + 1.35, MOAT_Z + 1.2], [GX - 5.5, G0 + .6, MOAT_Z + 1.9], [GX - 6.6, G0 + .3, MOAT_Z + .7], 40), { focus: FL }), // (round 02, 09-08, after the rebuild: from along the moat, his run from the right and the dive into the water in the picture; the lens before lost him off its left edge as he went over)
   shot(X('s-laugh', -.3), 'prank', 'She laughs', fr(SE, 2.4, .35, -.15, 30), { focus: SE }),
   shot(X('k-laughed', -.2), 'prank', 'She laughed!', fr(K, 2.6, -.6, -.1, 34), { focus: K }),
   shot(X('ignis-cold', -.4), 'prank', 'For a joke', fr(IG, 3.8, .9, .3, 26), { focus: IG }),
@@ -3128,9 +3379,18 @@ const shots = [
   shot(X('aaron-no', -.6), 'nyan', 'No', fr(AA, 2.2, -2.4, -.06, 24), { focus: AA }),
   // (13-03, 13-05) shot and reverse shot, each face within 50 degrees of the lens on its own line, past the other's shoulder
   shot(X('george-go', -.4), 'njin', 'Should Jin ride?', follow(GE, [3.6, .1, 1.9], [0, -.12, 0], 28), { focus: GE }), // (round 01, seen at 517.2-518.2: along the line to Tusker his gold pauldron covered half the frame, then all of it; now 28 degrees off it, his shoulder at the edge)
-  shot(X('tusker-decide', -.35), 'njin', 'You decide', follow(TU, [-3.7, 0, .8], [0, -.15, 0], 28), { focus: TU }),
-  shot(X('vira-remembered', -.4), 'nchu', 'I remembered', fr(VI, 2.9, .3, .14, 28), { focus: VI }), // (13-05) wider and higher: her hat inside the picture
+  // (build-critic round 02, 13-Q / G13-01: past George's shoulder his head, soft at 0.65 m, covered 25-46 % of the frame
+  //  and half of Tusker's face) a single on Tusker 40 degrees off the line to George: George 54 degrees off the axis and
+  //  2.4 m from the lens, out of the picture
+  shot(X('tusker-decide', -.35), 'njin', 'You decide', follow(TU, [-2.8, 0, 2.4], [0, -.15, 0], 28), { focus: TU }),
+  // (build-critic round 02, G13-13 / 13-J, stalled: typed wider and higher in round 01, the hat's top still cut on every frame)
+  // the lens found by frameFor as directRealmsNo poses her (framedB), her head with room above it for the hat
+  shot(X('vira-remembered', -.4), 'nchu', 'I remembered', framedB(directRealmsNo, VI, X('vira-remembered', .5), { size: .85, height: 'chest', headroom: .3, fov: 30 }), { focus: VI }),
   shot(X('n-no-help', -.4), 'sbeacon', 'Not one banner', mv([LX + 22, PY - 6, LZ + 24], [LX + 20, PY - 5, LZ + 22], [LX, PY, LZ], [LX, PY + 14, LZ], 40)),
+  // (build-critic round 02, 13-K / G13-13: 5.7 s of two beams on black, nothing of "not a single banner answered") then the
+  // old steward by the fire, waiting, looking out over the dark land for riders that do not come; the beacon 37 degrees
+  // off the lens, out of the picture, its fire his light
+  shot(X('n-no-help', 2.9), 'sbeacon', 'Pell waits', follow(PE, [-.59, -.25, 2.52], [0, -.08, 0], 30), { focus: PE }),
 
   // the siege: the prologue on the wall, the volleys, the battlements
   shot(CHARGE, 'siege', 'The shadow horde', mv([GX - 18, WALL_TOP + 4.4, 72.6], [GX - 17.5, WALL_TOP + 4.0, 73.6], [GX - 12, G0 + 2, 124], [GX - 11, G0 + 2.6, 120], 30)),
@@ -3183,7 +3443,9 @@ const shots = [
   shot(PT.p3 - 8 / 30, 'siege', 'The second guard falls', MLENS.g6down),
   shot(M_ + 2.0333 - 10 / 30, 'siege', 'Bram strikes', MLENS.e1),
   shot(M_ + 2.6, 'siege', 'The fallen', mv([GX - 3.6, G0 + 3.0, 63.6], [GX - 3.2, G0 + 3.2, 63.9], [GX + 1.2, G0 + .8, 70.5], [GX + 1.0, G0 + 1.0, 70.8], 50)), // (13-08: the two guards the kit put down where they stood)
-  shot(VL_IN - .2, 'siege', 'The Harbinger', mv([GX - .1, G0 + 3.8, 70.2], [GX, G0 + 3.6, 70.4], [29.4, G0 + 2.8, 77], [29.5, G0 + 2.9, 76.2], 46), { focus: VL }),
+  // (build-critic round 02, G13-12 / 13-C: straight behind Bram his helmet and plume stood over Vex-Ahl's chest as he came)
+  // past Bram's left shoulder from 2.4 m to his side: the giant whole in the arch beside him
+  shot(VL_IN - .2, 'siege', 'The Harbinger', mv([GX + 2.4, G0 + 2.4, 70.4], [GX + 2.2, G0 + 2.3, 70.7], [GX - .2, G0 + 2.8, 77], [GX - .1, G0 + 2.9, 76.4], 46), { focus: VL }),
   shot(M_ + 5.6, 'siege', 'The sweep', fx([24.5, G0 + 2.0, 72.8], [29.5, G0 + 1.8, 74.5], 46)),
   // (13-07) the board from the attacker's end: past Vex-Ahl's sword shoulder, the board's face and its pieces in the picture
   shot(M_ + 7.0, 'siege', 'Alone', MLENS.alone),
@@ -3199,13 +3461,25 @@ const shots = [
   shot(N_ + 4.15, 'siege', 'Bind', MLENS.bind2), // (13-06: each bind in its own shot)
   // (13-15) the blow that decides from in front of the man who gives it, at his knees on his sword side, the struck man's
   // back in the near corner (SWORD_FIGHT.md section 6); both sharp
-  shot(N_ + 5.25, 'siege', 'The final blow', twoSharp(mv([GX + 2.4, G0 + .6, 72.8], [GX + 2.2, G0 + .62, 73.1], [GX + .1, G0 + 2.0, 76.0], [GX + .1, G0 + 1.85, 75.8], 40), BR, VL), { focus: BR }),
+  // (build-critic round 02, 13-E / G13-12: from in front of Vex-Ahl Bram's back and plume filled the right half and the
+  //  point in him was on no frame; in the slow motion he folded under the subtitles) broadside to the line of the thrust,
+  //  both whole and sharp (SWORD_FIGHT.md section 6, CAMERA_SHOTS S15), aimed low enough to keep his fold in the picture
+  // (round 02, after j1: broadside at 5.6 m the lens stood inside the east gate tower, the whole shot a wall) from the
+  // courtyard 47 degrees off the line of the thrust, 4.4 m from the pair, the line to them inside the passage (FOR THE LEAD'S FINAL REBUILD)
+  shot(N_ + 5.25, 'siege', 'The final blow', twoSharp(mv([GX + 3.4, G0 + 1.1, 71.9], [GX + 3.2, G0 + 1.1, 72.1], [GX + .05, G0 + 1.5, 75.0], [GX + .05, G0 + 1.3, 75.0], 46), BR, VL), { focus: BR }),
   shot(SLOW1, 'siege', 'He fell', mv([GX + 2.6, G0 + 2.6, 72.0], [GX + 3.4, G0 + 4.8, 69.4], [GX, G0 + .4, 74.0], [GX, G0 + 1.0, 75.6], 38, 46), { focus: BR }),
 
   // Fall
-  shot(X('n-peak', -2.5), 'fall', 'Flight', fleeCam(K, VA, [-11 / 16.06, -11.7 / 16.06], { ahead: 3.0, side: 2.5, over: 1.9, fov: 40 }) /* (job 3: at 4.4 ahead the lens went into the beacon's tower for the last 1.5 s, crowdcam 55%) */, { focus: K }), // (round 01: the lens rides over the steps, not inside them) (14-04) ahead of them, their faces to the lens (was the backs of their heads)
+  // (build-critic round 02, 14-A, stalled twice: fleeCam's lens rode over the steps into the keeper's hut, 575.2-577.0
+  //  black) the run at the lens (CAMERA_SHOTS S9) for the first 3.7 s, low over the steps ahead of them, their faces and
+  //  the torch coming up at it; then from below them up to the lit beacon they run to ("to the Great Beacon")
+  shot(FLEE_T0, 'fall', 'Flight', runAtLens(K, VA, FLEE_K, { ahead: 4.2, ahead1: 2.6, side: 1.4, low: .7, fov: 42, until: FLEE_T0 + 3.7 }), { focus: K }),
+  shot(FLEE_T0 + 3.7, 'fall', 'To the beacon', toBeacon(FLEE_T0 + 3.7, FLEE_T1), { focus: K }),
   // (14-05) the lens moved so that the beacon's core is 17 degrees off the king, not a white disc behind his head
-  shot(X('n-peak', 4.2), 'fall', 'They come', mv([LX + 7.5, PY + 2.4, LZ - 3.0], [LX + 7.0, PY + 2.2, LZ - 2.6], [LX + 1.4, PY + 1.3, LZ + 1.6], [LX + 1.2, PY + 1.3, LZ + 1.4], 40)),
+  // (build-critic round 02, 14-K, stalled: at 17 degrees off the king the beacon's core was a white disc beside his head for
+  //  3.6 s) from over the stair's head, 60 degrees round from where he kneels facing: the beacon 35 degrees off the lens's
+  //  axis, outside a 34-degree lens; its light kept as the shot's declared source
+  shot(X('n-peak', 4.2), 'fall', 'They come', mv([LX + 4.5, PY + 1.95, LZ - .8], [LX + 4.25, PY + 1.85, LZ - .55], [LX + 1.5, PY + 1.15, LZ + 1.85], [LX + 1.45, PY + 1.15, LZ + 1.85], 34)),
   // (round 01, seen at 581.4-584.4: his kneeling, leaning head was nearer than the lens's fixed aim and filled the frame) from his head's own place, 20 degrees off his face as before, 2.8 m off
   shot(X('k-why', -.6), 'fall', 'Why did no one come', faceHead(K, () => ({ yaw: yawTo(LX + 1.6, LZ + 1.8, LX + 14, LZ + 6) }), { side: 20, dist: 3.6, dh: -.15, aim: -.14, fov: 30, push: .1, t0: X('k-why', -.6) } /* (job 3: at 2.8 m over his eyes the bowed, crowned head filled the frame with the crown; now 3.6 m and under the eyes, at the face) */), { focus: K }), // (14-03) at his eyes, 20 degrees off his face, the crown inside the picture (was from above: a crown for a face)
   // (14-02) Pell's line on his face (three-quarter from his front, the beacon off to the side, not behind his head)
@@ -3213,15 +3487,21 @@ const shots = [
   // (14-01) the blow: from beside the tower top at the height of the king's chest, Vex-Ahl whole with the king near and the boy
   // beyond (both sharp); then the wide of the two lying (3 s, not 9.4), then the steward who watched it
   shot(CROWN_FALL - 16 / 30, 'fall', 'The blow', twoSharp(mv([LX + .2, PY + 2.1, LZ + 5.2], [LX + .35, PY + 2.05, LZ + 4.9], [LX + 1.84, PY + 1.15, LZ + .69], [LX + 1.84, PY + 1.05, LZ + .75], 40), VL, K) /* (job 3: at 1.1 m a merlon of the parapet hid the lower third and the fall; over it) */), // (round 01, the builder that took over: from the east the king was a soft head in the near corner with Pell and the boy behind him, check-film-faces 589.97; now from in front of Vex-Ahl, his face 6 degrees from the lens, the king's back near, nothing within 2.2 m: tools/lens-king.mjs)
-  shot(CROWN_FALL + 26 / 30, 'fall', 'The Old Court dies', fx([LX + 4.4, TOWER_Y + 4.8, LZ + 5.2], [LX + 1.2, TOWER_Y + .5, LZ + 1.8], 40)),
+  // (build-critic round 02, 14-E / G14-03: a high wide where the dead were specks) low off the tower's corner, 3.7 m from
+  // them, over the corner merlon: the emperor and the boy where they fell, the crown on the stones
+  shot(KSLOW1, 'fall', 'The Old Court dies', mv([LX + 3.8, TOWER_Y + 3.0, LZ + 4.6], [LX + 3.6, TOWER_Y + 3.0, LZ + 4.4], [LX + 1.0, TOWER_Y + .35, LZ + 1.9], [LX + 1.0, TOWER_Y + .4, LZ + 1.9], 40)), // (round 02, after j1: at 1.6 m up the corner merlon filled the frame; 3 m up the line clears it by 1.2 m. FOR THE LEAD'S FINAL REBUILD)
   shot(CROWN_FALL + 4.0, 'fall', 'Pell', mv([LX + .9, PY + 1.8, LZ + 3.3], [LX + .5, PY + 1.75, LZ + 3.0], [LX - 2, PY + 1.8, LZ + 2], [LX - 2, PY + 1.78, LZ + 2], 30), { focus: PE }),
 
   // VIII · Move East & Ashes of the Oath
   shot(X('n-ruins', -2.2), 'ashes', 'The Citadel in ruins', mv([GX + 2.2, G0 + 5.0, 44], [GX + 1.4, G0 + 4.2, 30], [TH[0], G0 + 4.8, -2], [TH[0], G0 + 4.4, -2], 50)),
   shot(X('n-ilian-crowned', -.6), 'ashes', 'Ilian crowned', fx([TH[0] + 2.0, G0 + 2.2, STEP_Z + 7.4], [TH[0], G0 + 1.4, STEP_Z + 1.2], 42), { focus: IL }),
+  // (build-critic round 02, 14-G / G14-05: one lens for 11.9 s) the crown set on his head, close, from his front toward Mordrek;
+  // then the lords answering it, each at his own time
+  shot(X('n-ilian-crowned', 4.5), 'ashes', 'Crowned', follow(IL, [-.9, .25, 2.7], [-.3, .3, 0], 34), { focus: IL }),
+  shot(X('n-ilian-crowned', 7.4), 'ashes', 'The lords cheer', follow(IL, [1.5, .35, 5.2], [1.1, .1, -.6], 44), { focus: IL }),
   shot(X('n-move-east', -.5), 'emove', 'The move east', mv([65, G0 + 3.8, -30], [67, G0 + 3.6, -28], [46, G0 + 2.4, -15], [52, G0 + 2.0, -22], 46)),
   shot(X('n-small-palace', -.4), 'east', 'A smaller palace', mv([EAST.x + 6.2, G0 + 2.8, EAST.z + 10.6], [EAST.x + 5.4, G0 + 2.4, EAST.z + 9.2], [EAST.x, G0 + 1.8, EAST.z - 1.5], [EAST.x, G0 + 1.6, EAST.z], 46), { focus: IL }),
-  shot(X('ilian-summon', -.3), 'east', 'Summon the realms', fx([EAST.x - 1.2, G0 + 1.8, EAST.z + 4.6], [EAST.x, G0 + 1.1, EAST.z + 1.4], 34), { focus: IL }),
+  shot(X('ilian-summon', -.3), 'east', 'Summon the realms', fx([EAST.x + 1.6, G0 + 1.75, EAST.z + 4.4], [EAST.x - .2, G0 + 1.2, EAST.z + 1.4], 34), { focus: IL }), // (round 02, 15-C: on his left, the order goes out to his right)
   shot(X('n-no-listen', -.4), 'nqi', 'Qi ignores the seal', fx([112, G0 + 3.2, 36], [100, G0 + 1.6, 33], 44)),
   shot(X('n-no-listen', 4.9), 'jin', 'United Jin stands apart', fx([JIN.x, G0 + 2.8, -68.2], [JIN.x, G0 + 4.2, -76.5], 58)),
   shot(X('ignis-strongest', -.6), 'aqin', 'The strongest makes the rules', fx([QIN.x + 3.0, QIN.top + 2.0, -1.0], [QIN.x, QIN.top + 1.75, -4.5], 26), { focus: IG }), // (16-01) the lens on his head, 4.6 m off so the face push does not crop it
@@ -3239,7 +3519,7 @@ if (CAM_V2) {
   // (N-28, round 02) the burning sky: from the wall walk behind the rank, up over the horde, as the sixth volley's fire
   // arrows climb and fall (LOOSE[5]: the archery kit's arrows, drawArrows); it framed the ballista before
   const sky = shots.find(x => x.name === 'The burning sky');
-  if (sky) sky.cam = mv([GX - 9.5, WALL_TOP + 1.9, 73.4], [GX - 8.6, WALL_TOP + 2.0, 73.9], [GX + 1.5, WALL_TOP + 7.5, 97], [GX + 2.5, WALL_TOP + 5.5, 101], 52);
+  if (sky) sky.cam = mv([GX - 14, WALL_TOP + 1.9, 75.0], [GX - 13.2, WALL_TOP + 2.0, 75.4], [GX + 1.5, WALL_TOP + 7.5, 97], [GX + 2.5, WALL_TOP + 5.5, 101], 52);
   // SWORD_FIGHT.md Case 3 Stage 4: low Dutch-tilt close-up on Bram rising from the dirt scar while Vex-Ahl looms behind
   const rises = shots.find(x => x.name === 'He rises');
   if (rises) {
@@ -3266,12 +3546,23 @@ if (CAM_V2) {
 //  before the title is half a second. What was chosen is in window.__coldOpenA for the probe.
 if (story.coldOpen?.clips?.length >= 6 && heroOK()) {
   const byName = n => shots.find(s => s.name === n), endOf = s => shots[shots.indexOf(s) + 1]?.at ?? s.at + 2;
-  const gate = byName('The gate bursts'), rises = byName('He rises');
-  const keep = story.coldOpen.clips.slice(3).map(({ from, to, subs }) => ({ from, to, ...(subs ? { subs } : {}) }));
-  if (rises && keep.length === 3) keep[2].to = Math.max(keep[2].to, Math.min(endOf(rises) - .05, rises.at + 1.6));
-  const parts = [{ from: gate ? gate.at + 1 / 30 : BURST - .25, to: (gate ? gate.at : BURST - .25) + 1.6 }, { from: HERO_TM.anchor - .35, to: HERO_TM.cut + .5 }, { from: HERO_TM.cutToHit, to: Math.min(HERO_TM.end, HERO_TM.cutToHit + .55) }, ...keep];
+  // (build-critic round 02, the method changed after two rounds of choosing stretches by time and then by name, A2-01..06,
+  //  G01-01..04: "Save me!" stayed the king 65 degrees off the lens with his crown cut, "Lit again" Pell's back, the arrow
+  //  still in the air at its cut, two frames of "Clash" inside the burst, 1.2-1.3 s of black before the title) the stretches
+  //  are chosen by what they show: each ends a frame before the next shot's cut (no sliver of another shot); the ram's
+  //  heave, lit by the gate's fires (N-13's shots), opens it; the arrow is run on to its hit and 0.4 s past it, so the
+  //  struck walker is seen; the king's line is left out while its lens shows his profile and Pell's back (group C's shots:
+  //  put back when "Save me!" faces the lens, COLD_LINE_A); and the duel runs on to fill the cold open to 0.35 s before
+  //  the title (it gave way first before)
+  const COLD_LINE_A = false;
+  const gate = byName('The gate bursts'), rises = byName('He rises'), heave = byName('Heave');
+  const keep = story.coldOpen.clips.slice(3).map(({ from, to, subs }) => ({ from, to, ...(subs ? { subs } : {}) })).filter((c, i) => COLD_LINE_A || i !== 0);
+  const upTo = (s, len) => Math.min(s.at + len, endOf(s) - 1 / 30);
+  const parts = [...(heave ? [{ from: heave.at + 1 / 30, to: upTo(heave, 1.3) }] : []), { from: gate ? gate.at + 1 / 30 : BURST - .25, to: gate ? upTo(gate, 1.6) : BURST + 1.35 }, { from: HERO_TM.anchor - .35, to: HERO_TM.cut + .5 }, { from: HERO_TM.cutToHit, to: Math.min(HERO_TM.end, HERO_TM.hit + .4) }, ...keep];
   let at0 = 0; const clips = parts.map(p => { const c = { at: +at0.toFixed(3), ...p }; at0 += p.to - p.from; return c; });
-  if (at0 > story.coldOpen.length - .3) { const cut = at0 - (story.coldOpen.length - .3); clips.at(-1).to -= cut; at0 -= cut; } // (the duel's tail gives way first)
+  const room = story.coldOpen.length - .35;
+  if (at0 < room && rises) { const add = room - at0; clips.at(-1).to += add; at0 += add; } // (the duel runs on past "He rises" to fill it)
+  if (at0 > room) { const cut = at0 - room; clips.at(-1).to -= cut; at0 -= cut; } // (the duel's tail gives way first)
   story.coldOpen.clips = clips;
   window.__coldOpenA = clips.map(c => ({ ...c, shots: shots.filter(s => s.at < c.to && endOf(s) > c.from).map(s => s.name) }));
 }
@@ -3368,7 +3659,10 @@ for (const sh of shots) {
   const SETTING_A = { qin: 'dusk', chu: 'overcast' };
   const legion = shots.find(s => s.scene === 'qin' && s.name === 'The Redstone Legion');
   if (legion && !legion.look) legion.look = { name: 'natural', subject: pillagers[2] };
-  for (const s of shots) if (SETTING_A[s.scene] && s.look?.name === 'natural') s.look = { ...s.look, time: SETTING_A[s.scene] };
+  // (round 02, A2-08, G02-01: Qin's lava declared as the scene's own fires, CINEMATIC_LOOK.md, as N-13 was closed: the
+  //  three pools of the set, brokenSetsGemini4.js section IV)
+  const SOURCES_A = { qin: [[-72.5, -29], [-95, 9.5], [-61, -19]].map(([x, z]) => ({ at: [x, G0 - .2, z], kind: 'fire', color: '#ff7a2a', intensity: 2.2 })) };
+  for (const s of shots) if (SETTING_A[s.scene] && s.look?.name === 'natural') s.look = { ...s.look, time: SETTING_A[s.scene], ...(SOURCES_A[s.scene] ? { sources: [...(s.look.sources ?? []), ...SOURCES_A[s.scene]] } : {}) };
 }
 // clips 9-12 (build-critic round 01): what the critic found in the light of these clips, with the look skill's own keys
 {
@@ -3387,7 +3681,7 @@ for (const sh of shots) {
   // declared where they are on each frame: blueNight ("any night scene"; one lamp lights about 6 blocks, limit 8)
   const torchLights = list => () => list.map(i => ({ at: torches[i].getWorldPosition(v()).toArray(), kind: 'fire', color: '#ffa860', intensity: 16 }));
   for (const [name, subject, list] of [['Through fire', IG, [0, 1, 2, 3]], ['Across lava', IG, [0, 1, 2, 3]], ['Over sea and snow', AA, [4, 5]]])
-    for (const s of named(name, 'ride')) { const src = torchLights(list); delete s.lens; s.look = () => ({ name: 'blueNight', subject, side: 'face', bounce: BOUNCE, sources: [...src(), ...(name === 'Through fire' || name === 'Across lava' ? [{ at: [LORD_HORSES.get(IG).position.x + 1.5, G0 - .2, -29.5], kind: 'fire', color: '#ff8a30', intensity: 28 }] : [])] }); }
+    for (const s of named(name, 'ride')) { const src = torchLights(list); delete s.lens; s.look = () => ({ name: 'blueNight', subject, side: 'face', bounce: BOUNCE, sources: [...src(), ...(name === 'Through fire' || name === 'Across lava' ? [{ at: [LORD_HORSES.get(IG).position.x + 1.5, G0 - .2, -41.5], kind: 'fire', color: '#ff8a30', intensity: 28 }] : [])] }); }
   // (round 02, 09-02) "sea": Qi's ship at night under the moon (natural: no lamp on the ship, so the setting is declared)
   for (const s of named('And swamp', 'ride')) s.look = { name: 'natural', time: 'night', bounce: BOUNCE, sources: [{ kind: 'moon', dir: [-.4, .7, -.5] }] }; // (09-01: the marsh at 0.07: its setting declared)
   for (const s of named('Over sea', 'ride')) s.look = { name: 'natural', subject: FL, side: 'face', bounce: BOUNCE, time: 'night', sources: [{ kind: 'moon', dir: [-.4, .7, -.5] }] };
@@ -3436,9 +3730,12 @@ for (const sh of shots) {
   // as its key (high in the east, over the lenses' shoulder), and the lights the place really has: Pell's torch on the
   // tower over the slope; the lanterns of the Chu dock and of Jin's yard (the set's own lantern blocks, lampsOf), warm
   // against the cool moon; each face exposed for (expose)
-  const MOON_B = [.55, .8, .1];
   const lampsNear = (x, z, r) => lampsOf(x - r, z - r, x + r, z + r).slice(0, 4).map(l => ({ at: l.position.toArray(), kind: 'lamp', color: '#ffb46a', intensity: 10 }));
   for (const s of ofB) {
+    // (measured without the letterbox, round 02: natural at night with the moon read 0.07-0.15 here (j1); blueNight with the
+    //  places' real lights read darker still, 0.04-0.14 (j2), so the moon is kept: the better of the two seen. Neither
+    //  reaches the bar of 0.16 on these wide, dark slopes and waters: see the delivery, 'Still short')
+    const MOON_B = [.55, .8, .1];
     if (s.scene === 'light' && (s.name === 'The peak at night' || s.name === 'He climbs')) s.look = () => ({ name: 'natural', subject: messenger, time: 'night', expose: true, bounce: BOUNCE, sources: [{ kind: 'moon', dir: MOON_B }, ...fireAt()] });
     if (s.scene === 'rchu' && s.name === 'Boats and frogs') s.look = { name: 'natural', time: 'night', bounce: BOUNCE, sources: [{ kind: 'moon', dir: MOON_B }, ...lampsNear(CHU.x, CHU.z, 14)] };
     if (s.scene === 'rchu' && s.name === 'To the boats') s.look = { name: 'natural', subject: bogs[0], time: 'night', expose: true, bounce: BOUNCE, sources: [{ kind: 'moon', dir: MOON_B }, ...lampsNear(CHU.x, CHU.z, 14)] };
@@ -3452,6 +3749,11 @@ for (const sh of shots) {
   // 13-05: the realms' faces in clip 13 (George, Tusker, Vira) under blueNight with the lamp behind them, keyed from the side
   // the face is turned to, a warm bounce from low beside the lens, the face exposed for
   for (const s of ofD) if (NIGHT_REALMS.has(s.scene) && s.look?.subject) s.look = { ...s.look, side: 'face', bounce: BOUNCE, expose: true };
+  // (build-critic round 02, the user's N-12, stalled at 0.11-0.15 under blueNight with a lamp no one could see) the change of
+  // method that closed N-13: the scene's own fire, the braziers in Jin's yard and on Chu's dock (REALM_FIRES), declared as
+  // the shot's sources under natural at night (CINEMATIC_LOOK N5, a night with one local source)
+  const fireOf = b => { const p = b.userData.fire.position; return { at: [p.x, p.y + .6, p.z], kind: 'fire', color: '#ffa860', intensity: 16 }; };
+  for (const s of ofD) if ((s.scene === 'njin' || s.scene === 'nchu') && s.at < X('n-no-help', -.5)) s.look = { name: 'natural', subject: s.look?.subject ?? (s.scene === 'nchu' ? VI : GE), time: 'night', side: 'face', sources: REALM_FIRES[s.scene === 'nchu' ? 'chu' : 'jin'].map(fireOf) };
   // 13-04: the ram against the gate's own light (the user, 8:56: "too dark"): the lanterns on the two gatehouse towers'
   // outer faces (brokenSetsGemini4.js: a LANTERN at G0 + 6 and G0 + 10 on each) and the city burning over the wall stand
   // behind the crew from these lenses: blueNight's own staging ("a night with a warm light low behind the figures"), the
@@ -3468,13 +3770,20 @@ for (const sh of shots) {
   // 14-05: the beacon's night (clip 14): blueNight with the beacon's fire declared behind them, as 12-06 lights Pell at the
   // same fire; the close shots keyed from the side the face is turned to
   const BEACON = [{ at: [LX, PY + 2.2, LZ], kind: 'fire', color: '#ffb070', intensity: 24 }];
+  for (const s of ofD) if (s.name === 'Pell waits') s.look = { name: 'natural', subject: PE, time: 'night', side: 'face', sources: BEACON }; // (round 02, 13-K)
   const FALL_SUBJECT = { 'Flight': K, 'They come': K, 'Why did no one come': K, 'You taught them': PE, 'The blow': VL, 'The Old Court dies': K, 'Pell': PE };
   for (const s of ofD) if (s.scene === 'fall' && FALL_SUBJECT[s.name]) { const close = ['Why did no one come', 'You taught them', 'Pell'].includes(s.name); if (s.lens && Object.keys(s.lens).length === 1) delete s.lens; s.look = { name: 'blueNight', subject: FALL_SUBJECT[s.name], ...(close ? { side: 'face', bounce: BOUNCE } : {}), sources: BEACON }; }
   // (14-04, round 01: the method changed after job 3 measured the flight at mean 0.04 with 65% black under blueNight: that look
   // assumes a warm light low behind the figures, which the path up the peak does not have; the beacon is far ahead and up.
   // CINEMATIC_LOOK.md: a scene with no light of its own declares its setting: natural at night, with the moon, here ahead of
   // them and high, so the faces turned to the lens take it; the beacon stays a source)
-  for (const s of ofD) if (s.scene === 'fall' && s.name === 'Flight') s.look = { name: 'natural', subject: K, time: 'night', side: 'face', sources: [{ kind: 'moon', dir: [-.52, .64, -.56] }, ...BEACON] };
+  // (build-critic round 02, 14-A: natural with the moon measured 0.02-0.05, the method failed twice) CINEMATIC_LOOK N5,
+  // a night with one local source: the torch the emperor carries, declared where it is on each frame, and the beacon
+  // (after j1: "Flight" measured 0.19-0.26 with the torch under natural; "To the beacon" 0.05-0.09, 62-82 % black: from below,
+  // the torch and the beacon are both beyond the climbers, blueNight's own staging, the look "He climbs" takes on this
+  // mountain at 0.21-0.25. FOR THE LEAD'S FINAL REBUILD)
+  for (const s of ofD) if (s.scene === 'fall' && s.name === 'To the beacon') s.look = () => ({ name: 'blueNight', subject: [K, VA], sources: [{ at: FLEE_TORCH.getWorldPosition(v()).toArray(), kind: 'fire', color: '#ffa860', intensity: 14 }, ...BEACON] });
+  for (const s of ofD) if (s.scene === 'fall' && s.name === 'Flight') s.look = () => ({ name: 'natural', subject: [K, VA], time: 'night', side: 'face', sources: [{ at: FLEE_TORCH.getWorldPosition(v()).toArray(), kind: 'fire', color: '#ffa860', intensity: 14 }, { kind: 'moon', dir: [-.52, .64, -.56] }, ...BEACON] });
   // Bram's "Run!" and the emperor turning to it: faces, keyed from the side each face is turned to
   for (const s of ofD) if (s.scene === 'siege' && ['Run!', 'The emperor runs'].includes(s.name) && s.look) s.look = { ...s.look, side: 'face', bounce: BOUNCE };
   // 15-02, 15-03, 16-01: the faces of clips 15-16 keyed from the side each is turned to, with the warm bounce; Ignis at
@@ -3544,8 +3853,10 @@ const makeStuckArrowMesh = () => {
 const STUCK_ARROWS = CAM_V2 ? [
   // Arrows bristling in Praetorian shields (on handL's -Y front plank face!)
   G7.props.shield && attachStuckArrow(G7.props.shield, makeStuckArrowMesh(), { at: [.08, -.28, -.12], rot: [-Math.PI / 2 + .18, .12, 0], tHit: W0 + 3.8, until: W0 + 18 }),
-  g0.props.shield && attachStuckArrow(g0.props.shield, makeStuckArrowMesh(), { at: [-.10, -.28, .06], rot: [-Math.PI / 2 - .14, -.1, 0], tHit: B_ + 1.4, until: N_ + 20 }),
-  BR.props.shield && attachStuckArrow(BR.props.shield, makeStuckArrowMesh(), { at: [.11, -.28, -.08], rot: [-Math.PI / 2 + .15, .08, 0], tHit: B_ + 2.8, until: M_ + 7.6 }),
+  // (build-critic round 02, G13-11: centred 0.28 m out, the 0.96 m arrow went through the board into the fist behind it) its
+  // point 3.5 cm into the board's face (y -0.185), the shaft standing out in front: centred 0.62 m out (the gate's two)
+  g0.props.shield && attachStuckArrow(g0.props.shield, makeStuckArrowMesh(), { at: [-.10, -.62, .06], rot: [-Math.PI / 2 - .14, -.1, 0], tHit: B_ + 1.4, until: N_ + 20 }),
+  BR.props.shield && attachStuckArrow(BR.props.shield, makeStuckArrowMesh(), { at: [.11, -.62, -.08], rot: [-Math.PI / 2 + .15, .08, 0], tHit: B_ + 2.8, until: M_ + 7.6 }),
   // Vex-Ahl stalks unflinchingly through archer fire with two arrows bristling from his chest (ARCHERY.md §4b)
   attachStuckArrow(VL.chest, makeStuckArrowMesh(), { at: [-.14, .22, -.34], rot: [.16, .12, 0], tHit: VL_IN + .55, until: N_ + 30 }),
   attachStuckArrow(VL.chest, makeStuckArrowMesh(), { at: [.16, .34, -.35], rot: [-.12, -.18, 0], tHit: M_ + 5.2, until: N_ + 30 }),
@@ -3564,18 +3875,37 @@ const praetorianArcher = () => { const f = citadelGuard(2, 'sword'); f.props.swo
 const ENDER_H = 2.3, enderScale = (() => { const f = endWalker(99); f.updateMatrixWorld(true); const h = new T.Box3().setFromObject(f).getSize(new T.Vector3()).y; f.traverse(o => { o.geometry?.dispose?.(); }); return ENDER_H / h; })();
 const HORDE = !inClip('siege') ? NO_ARMY() : modelArmy({ n: HORDE_N, figure: () => endWalker(7), weapon: 'none', scale: enderScale });
 const WALL_ARCHERS = !inClip('siege') ? NO_ARMY() : modelArmy({ n: ARCHER_X.length, figure: praetorianArcher, weapon: 'bow' });
+// (round 02, after the rebuild: check-film-crowdcam, "The first arrow: camera inside a foot at 483.37 s"; on their own routes
+//  some runners ran through the arrival's lens, a head filling the picture at 483.0) the runners whose route comes within
+//  1.8 m of that lens while it is on are not in the charge for the shot's seconds (the scene's clock), so none appears or
+//  goes in the picture
+let HIT_CLEAR = null;
+const hitClear = () => HIT_CLEAR ??= (() => {
+  const out = { set: new Set(), s0: Infinity, s1: -Infinity };
+  try {
+    if (!heroOK()) return out;
+    const h = heroSeq().shots.find(q => q.id === 'hit'); if (!h) return out;
+    const end = h.end ?? h.at + h.frames / 30, cams = [];
+    for (let k = 0; k <= 10; k++) { const p = h.cam(h.at + (end - h.at) * k / 10, k / 10).pos; cams.push([p.x ?? p[0], p.z ?? p[2]]); }
+    out.s0 = heroClock(h.at) - .05; out.s1 = heroClock(end - 1e-3) + .05;
+    for (let i = 0; i < HORDE_N; i++) for (let k = 0; k <= 16 && !out.set.has(i); k++) { const g = hordeGait(i, out.s0 + (out.s1 - out.s0) * k / 16); if (cams.some(([cx, cz]) => Math.hypot(g.x - cx, g.z - cz) < 1.8)) out.set.add(i); }
+  } catch (e) { warnC('the arrival lens clear of the horde', e); }
+  return out;
+})();
 function drawSiegeCrowds(t, sceneName) {
   HORDE.hide(); WALL_ARCHERS.hide();
   if (sceneName !== 'siege') return;
-  const horde = [];
+  const horde = [], HC = hitClear(), clearing = t >= HC.s0 && t <= HC.s1;
   for (let i = 0; i < HORDE_N; i++) {
     if (i < 24 && Object.values(HERO_LANES).includes(hordeLane(i))) continue;
+    if (clearing && HC.set.has(i)) continue;
     const dt = HORDE_DEAD.get(i) ?? Infinity, u = t - dt;
     if (u > 1.4) continue; // dissolved into smoke
     const g = hordeGait(i, u > 0 ? dt : t), x = g.x, z = g.z + (u > 0 ? .3 * clamp(u * 4) : 0);
     const fall = u > 0 ? ease(clamp((u - .1) / .45)) : 0;
     // (N-30, round 02) the charge on each runner's route without a stop, then the ranks pressing on the walls (hordeGait)
-    horde.push({ x, y: G(x, z), z, yaw: N, phase: g.phase, stride: u > 0 ? 0 : g.stride, lean: u > 0 ? 0 : g.lean, dead: fall, fallDir: 1, attack: u > 0 ? 0 : g.attack });
+    const gy = G(x, z), land = G0 + landHeight(Math.floor(x), Math.floor(z)); // (round 02, G13-08: two runners stood 3 m up on the highway's lamp posts: a post is not ground)
+    horde.push({ x, y: gy - land > 1.5 ? land : gy, z, yaw: g.yaw ?? N, phase: g.phase, stride: u > 0 ? 0 : g.stride, lean: u > 0 ? 0 : g.lean, dead: fall, fallDir: 1, attack: u > 0 ? 0 : g.attack });
   }
   HORDE.draw(horde);
   if (t < BRAM_DOWN + 30) {
@@ -3757,7 +4087,7 @@ const wrapped = Object.fromEntries(Object.entries(directors).map(([name, fn]) =>
   // the siege's own clock: the archer's shot's slow motion (heroClock, given back at its last cut; the identity outside
   // HERO_TM.at..end) and the finisher's (SLOW above)
   FILM_T = t0;
-  const t = name === 'siege' ? SLOW(heroClock(t0)) : t0;
+  const t = name === 'siege' ? SLOW(heroClock(t0)) : name === 'fall' ? KSLOW(t0) : t0;
   HEADS_T = t;
   // (the heads are held upright by headsLast, below, after the director's looks and faces: build-critic round 02, N-15.
   //  Round 01, group C: a comment had been put mid-line here and switched off drawArrows, drawCrowd, drawSiegeCrowds,
@@ -3782,6 +4112,18 @@ const wrapped = Object.fromEntries(Object.entries(directors).map(([name, fn]) =>
 // aimed again (the face script's eyesOnly) where a head was turned more than 2 degrees.
 let HEADS_T = 0;
 const HEAD_FREE = [];
+// (build-critic round 02, clips 13-16, 13-A, the user’s N-15: Bram’s head read tilted where uprightHead left it alone, his trunk
+// over 43 degrees: out of the duck into his rising cut, 548.0-548.7, and getting up from the kick, 558.0-559.8) his head held
+// up there too, over a trunk up to 66 degrees off upright, and upright in the picture (picture: true)
+// (after j1, heads13.json: his nod sat at uprightHead's 15 degrees up through the melee, looking up at 2.9-3.4 m giants, and
+// from the side a nod reads as a tilt: 12-15 degrees in the picture in "Out of the duck", "Bram strikes", "The second guard
+// falls") through the melee his nod up is held to 7 degrees, the eyes take the rest. FOR THE LEAD'S FINAL REBUILD
+HEAD_FREE.push([[BR], B_ + 7.9667 - 7 / 30, B_ + 7.9667 + 16 / 30, { trunk: 1.15, over: .05, up: .12, picture: true }], [[BR], M_ + 10.2, N_ - .2, { trunk: 1.15, over: .05, up: .12, picture: true }], [[BR], B_ + 1, N_ + 5.8, { up: .12, picture: true }]);
+// (build-critic round 02, clips 1-4, A2-20, the user's N-15: Florin's head rolled about 19 degrees in the picture as he set
+// the chest down, 109.0-109.6: his trunk 45 degrees over, which uprightHead leaves alone, studied in builder-01-04/tools/
+// study-kit.mjs) his head held up over the bend as Bram's is, looking down at the chest no more than 20 degrees, and upright
+// in the picture
+HEAD_FREE.push([[FL], CHEST_SAG - .1, LUMBAR + .6, { trunk: 1.15, over: .05, down: .35, picture: true }]);
 let HEADS_WARNED = false;
 function headsLast() {
   const moved = [];
@@ -3789,12 +4131,17 @@ function headsLast() {
     if (!a?.head || !a.visible || !a.parent || a.userData.airborne || a.userData.poof) continue;
     const g = a.userData.gait; if (g?.lie || g?.fly) continue;
     const free = HEAD_FREE.find(([who, t0, t1]) => HEADS_T >= t0 && HEADS_T < t1 && who.includes(a)); if (free?.[3] === 'free') continue;
-    try { const r = CA.uprightHead(a, free?.[3]); if (r && r.moved > .035) moved.push(a.name); }
+    try { const r = CA.uprightHead(a, free?.[3]); const pic = r && (free?.[3] === undefined || free[3].picture) ? CA.uprightInPicture(a, stage.camera) : 0; if (r && (r.moved > .035 || pic > .035)) moved.push(a.name); }
     catch (e) { if (!HEADS_WARNED) { HEADS_WARNED = true; console.warn('headsLast:', e); } }
   }
   if (moved.length && FACES) { try { const known = new Set(FACES.names ?? []); const only = moved.filter(n => known.has(n)); if (only.length) FACES.apply(HEADS_T, only, { eyesOnly: true }); } catch (e) { if (!HEADS_WARNED) { HEADS_WARNED = true; console.warn('headsLast (eyes):', e); } } }
 }
 { const before = stage.onFrame; stage.onFrame = (t, shot, cam) => { headsLast(); before?.(t, shot, cam); }; }
+// (clips 9-12, round 02, for the lead's final rebuild: in "Goodnight" his head was turned 45-80 degrees on the pillow by
+//  something after the pose, j2's probe: yawOffBody -45..-81, the face rolled 25-30 in the picture; headsLast leaves a body
+//  that lies alone) a sleeper's head lies straight up the pillow, face up: its turn and roll are taken out, its lift kept
+const SLEEP = [X('florin-bed', -2), X('n-no-help')];
+{ const before = stage.onFrame; stage.onFrame = (t, shot, cam) => { before?.(t, shot, cam); if (t >= SLEEP[0] && t < SLEEP[1] && FL.visible && FL.userData.gait?.lie && FL.head) { FL.head.rotation.y = 0; FL.head.rotation.z = 0; FL.head.updateMatrixWorld(true); } }; }
 window.__headsLast = headsLast;
 
 let physics = null;
@@ -4382,6 +4729,9 @@ if (FACES_ON) {
     { t: CROWN_FALL - .5, who: K.name, emotion: 'fear' }, { t: CROWN_FALL - .35, who: VL.name, emotion: 'fury', amount: .9 },
     { t: CROWN_FALL + .04, who: K.name, emotion: 'pain' }, { t: CROWN_FALL + .14, who: VA.name, emotion: 'pain' },
     { t: CROWN_FALL + .2, who: PE.name, emotion: 'grief' }, { t: CROWN_FALL + 1.15, who: VL.name, emotion: 'shout' },
+    // (build-critic round 02, 14-C / G14-02: Pell calm while Vex-Ahl wound up behind his emperor) alarm as the sword goes up,
+    // fear on the blow (FACIAL_ACTING S1: the eyes first, then alarm); Bram's rise and charge from the kick
+    { t: CROWN_FALL - 1.0, who: PE.name, emotion: 'alarm', amount: .9 }, { t: CROWN_FALL - .12, who: PE.name, emotion: 'fear' },
   ]) if (actors[b.who] && !ownLines(b.who).some(([a, c]) => b.t > a && b.t < c)) beats.push(b);
   // the fight (FACIAL_ACTING.md section 5, "Battles"): fury on the strike, resolve behind a parry or a shield, a flinch
   // out of the way of a dodged blow, pain on the cut that drops him, fear when he is thrown; then resolve again
@@ -4394,6 +4744,7 @@ if (FACES_ON) {
     else if (b.res === 'dodge') fightBeat(b.to, b.t - .2, 'alarm', .7);
     else if (b.res === 'parry' || b.res === 'block' || b.res === 'shatter' || b.res === 'hit') fightBeat(b.to, b.t - .22, b.res === 'shatter' || b.res === 'hit' ? 'pain' : 'resolve', b.res === 'shatter' ? .8 : undefined);
     if (b.res === 'launch' && b.rise) fightBeat(b.to, b.t + flightTime(b.kb ?? 3, b.h ?? 1.4) + b.rise + .4, 'resolve');
+    if (b.res === 'kill' && b.t > B_ && !String(b.to).startsWith('ender')) fightBeat(b.to, b.t + 1.2, 'asleep'); // (round 02, 13-F: the gate's dead lay with their eyes open and calm; once down, the eyes shut)
   }
   // (build-critic round 02, the user's N-27, 2026-11-28, of the archer drawing on the wall: "the guard's facial expression is
   // too calm. In this scene he needs to look much more intense, like shout or alarm") the faces seen close in clips 9-12
