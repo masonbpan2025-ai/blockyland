@@ -219,7 +219,9 @@ export function isPackApplied(name) {
  * Apply a resolved pack stack to the running game.
  *
  * @param {{byType:object}} resolved from `mergePacks`
- * @param {{name?:string, recipeLimit?:number, onWarn?:(message:string)=>void}} [options]
+ * @param {{name?:string, recipeLimit?:number, nativeLoot?:boolean, onWarn?:(message:string)=>void}} [options]
+ *   `nativeLoot`: the pack's loot tables are vanilla's, which the game's own drops already implement; they are
+ *   listed in `loot.native` and not written over those drops.
  * @returns {object} a record of everything that changed, for `revertDataPack` and for a report
  */
 export function applyDataPack(resolved, options = {}) {
@@ -234,7 +236,7 @@ export function applyDataPack(resolved, options = {}) {
     spawns: [],
     recipes: [],
     smelting: { added: [], overwritten: [] },
-    loot: { overrides: [], counts: [] },
+    loot: { overrides: [], counts: [], native: [] },
     tags: { item_tag: [], block_tag: [] },
     dimensions: [],
     features: [],
@@ -345,8 +347,13 @@ export function applyDataPack(resolved, options = {}) {
   }
 
   // --- loot tables --------------------------------------------------------------------------------
-  const { baseBlockDrop } = {};   // not needed: the key is derived from the block name
+  //
+  // `nativeLoot`: the pack's tables are vanilla's own, which the game's drop tables already implement in full
+  // (blockDrops.js). Translating them into the one-base-drop model below can only lose detail -- a table whose
+  // every branch carries a condition came out as "drops nothing", which is how stone stopped giving
+  // cobblestone -- so they are counted and left to the game.
   for (const [id, entry] of byType.loot_table ?? new Map()) {
+    if (options.nativeLoot === true) { applied.loot.native.push(id); continue; }
     const adapted = adaptLootTable(entry.json);
     if (!adapted) { applied.unresolved.push({ type: 'loot_table', id, reason: 'no pools' }); continue; }
     // A loot table for a BLOCK applies to that block. `loot_table/blocks/oak_log` is the vanilla path, and
@@ -589,6 +596,7 @@ export function describeApplied(applied) {
     bits.push(`${applied.smelting.added.length + applied.smelting.overwritten.length} smelting recipe(s)`);
   }
   if (applied.loot.overrides.length) bits.push(`${applied.loot.overrides.length} loot table(s)`);
+  if (applied.loot.native?.length) bits.push(`${applied.loot.native.length} loot table(s) left to the game's own drops`);
   const tags = applied.tags.item_tag.length + applied.tags.block_tag.length;
   if (tags) bits.push(`${tags} tag(s)`);
   if (applied.dimensions.length) bits.push(`${applied.dimensions.length} dimension type(s)`);

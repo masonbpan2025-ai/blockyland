@@ -43,7 +43,11 @@ export function applyStore(store) {
       });
       continue;
     }
-    const record = applyDataPack(mergePacks([built]), { name: pack.name });
+    // The bundled vanilla pack's loot tables say what the game's own drop tables already do, natively and in
+    // full (blockDrops.js: silk touch, shears, Fortune, chances). The one-drop translation of them is lossy --
+    // stone dropped nothing and every leaf gave two sticks -- so the bundle's tables are left to the game.
+    // A player's pack still overrides any drop it names.
+    const record = applyDataPack(mergePacks([built]), { name: pack.name, nativeLoot: pack.source === PACK_SOURCES.BUNDLED });
     records.push(record);
     applied.push({ pack, built, record });
   }

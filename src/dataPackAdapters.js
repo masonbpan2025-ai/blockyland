@@ -366,12 +366,18 @@ export function adaptLootTable(json) {
  * its first alternative is `diamond_ore` **gated on silk touch** and its second is `diamond`, so taking the
  * first child unconditionally reports that diamond ore drops diamond ore -- which is only true with a
  * silk-touch pickaxe. With all branches conditional, the first is taken and it is recorded as conditional.
+ *
+ * `survives_explosion` does not make a branch conditional: a block that is mined always survives, so for a
+ * player's break the branch is the unconditional one. Stone is the case: `stone` gated on silk touch, then
+ * `cobblestone` gated only on `survives_explosion`. Counting that as a gate left no unconditional branch, so
+ * stone was recorded as dropping nothing.
  */
 function firstItemEntry(entry) {
   if (!entry || typeof entry !== 'object') return null;
   const type = typeof entry.type === 'string' ? entry.type.replace(/^minecraft:/, '') : '';
   if (type === 'alternatives' && Array.isArray(entry.children) && entry.children.length > 0) {
-    const unconditional = entry.children.find(child => !Array.isArray(child?.conditions) || child.conditions.length === 0);
+    const unconditional = entry.children.find(child => !Array.isArray(child?.conditions)
+      || child.conditions.every(c => typeof c?.condition === 'string' && /(^|:)survives_explosion$/.test(c.condition)));
     const picked = unconditional ?? entry.children[0];
     const resolved = firstItemEntry(picked);
     if (resolved && !unconditional) return { ...resolved, conditional: true };

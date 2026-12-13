@@ -27,7 +27,7 @@ function fixture() {
  */
 const KNOWN_ALIASES = {
   octopus: 'squid',
-  zombie_pigman: 'zombified_piglin',
+  // (No `zombie_pigman`: its egg is gone, as the mob is the zombified piglin under its pre-1.16 name.)
   // Wiki: The Killer Bunny "can only be spawned using commands", so it is a named entry that maps onto the
   // rabbit spawner's killer flag rather than a separate mob. Declared rather than silently tolerated,
   // because the alias is a design choice: it keeps the hunt, armour and coat in one place.

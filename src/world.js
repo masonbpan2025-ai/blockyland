@@ -8,6 +8,7 @@ import { FallingBlocks } from './fallingBlocks.js';
 import { LeafDecay } from './leafDecay.js';
 import { WaterSimulation } from './waterSimulation.js';
 import { BIOMES, getBiomeDef } from './biomes.js';
+import { allowsShowcasePopulation } from './sessionSettings.js';
 import { LightEngine } from './spawning/lightEngine.js';
 import { JavaRandom } from './spawning/spawnRandom.js';
 import { createWorldStructures, enabledStructureIds, withEndFixtures, GENERATION_COUNTS } from './worldStructures.js';
@@ -1497,14 +1498,17 @@ export class World {
     // --- 5.5 CORAL REEFS IN WARM OCEANS ---
     this.generateCoralReefsForChunk(chunk, cx, cz);
 
-    // --- 6. VILLAGE GENERATION IN CHUNK (0, 0) ---
-    // Civilised Overworld biomes get a starting village
+    // --- 6. THE SHOWCASE COTTAGE IN CHUNK (0, 0) ---
+    // A hand-built house at spawn is scripted demo content, like the villagers and the patrol that
+    // `spawnVillageMobs` puts round it, so it belongs to the showcase preset only. Vanilla has no house at
+    // spawn: an ordinary world (the default, on the bundled vanilla pack) starts in open country, and its
+    // villages come from the structure engine below like any other structure.
     const allowsVillage = centerDef.dimension === 'overworld' &&
       !centerDef.isCavern &&
       !centerDef.isVoid &&
       centerDef.category !== 'offshore';
 
-    if (cx === 0 && cz === 0 && allowsVillage) {
+    if (cx === 0 && cz === 0 && allowsVillage && this.wantsStartingHouse()) {
       this.generateVillage(chunk);
     }
 
@@ -1964,6 +1968,11 @@ export class World {
     for (let y = 0; y < h; y++) {
       if (baseY + y < CHUNK_HEIGHT) chunk.setVoxel(lx, baseY + y, lz, BLOCKS.BASALT);
     }
+  }
+
+  /** Does this world get the showcase cottage at spawn? Only a showcase world does (sessionSettings.js). */
+  wantsStartingHouse() {
+    return allowsShowcasePopulation(this.game?.settings);
   }
 
   generateVillage(chunk) {

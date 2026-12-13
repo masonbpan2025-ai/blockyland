@@ -58,9 +58,18 @@ export function normaliseSlots(list, size) {
     const item = list[i];
     // A saved stack is copied, so the loaded world does not alias the parsed JSON.
     out[i] = item && typeof item === 'object' ? { ...item } : null;
+    if (out[i] && Object.prototype.hasOwnProperty.call(RENAMED_ITEM_IDS, out[i].id)) out[i].id = RENAMED_ITEM_IDS[out[i].id];
   }
   return out;
 }
+
+/**
+ * Item ids the game no longer has, and the id each became, as vanilla's data fixer renames them on load.
+ * `zombie_pigman_spawn_egg`: the zombie pigman was renamed the zombified piglin in Java 1.16 (20w09a).
+ */
+export const RENAMED_ITEM_IDS = Object.freeze({
+  zombie_pigman_spawn_egg: 'zombified_piglin_spawn_egg',
+});
 
 /** The armour object, with every slot present and nothing invented. */
 function normaliseArmour(armor) {

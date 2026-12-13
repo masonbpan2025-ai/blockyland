@@ -2749,8 +2749,9 @@ export const ITEMS = {
   blaze_spawn_egg: { name: 'Blaze Spawn Egg', icon: '/assets/items/blaze_spawn_egg.png', type: 'spawn_egg', mob: 'blaze' },
   wither_skeleton_spawn_egg: { name: 'Wither Skeleton Spawn Egg', icon: '/assets/items/wither_skeleton_spawn_egg.png', type: 'spawn_egg', mob: 'wither_skeleton' },
   piglin_spawn_egg: { name: 'Piglin Spawn Egg', icon: '/assets/items/piglin_spawn_egg.png', type: 'spawn_egg', mob: 'piglin' },
+  // The only egg for this mob: "Zombie Pigman Spawn Egg" is its pre-1.16 name (Minecraft Wiki, Zombified Piglin,
+  // 20w09a). A saved stack of the old id loads as this one (saveSchema.js, RENAMED_ITEM_IDS).
   zombified_piglin_spawn_egg: { name: 'Zombified Piglin Spawn Egg', icon: '/assets/items/zombie_pigman_spawn_egg.png', type: 'spawn_egg', mob: 'zombified_piglin' },
-  zombie_pigman_spawn_egg: { name: 'Zombie Pigman Spawn Egg', icon: '/assets/items/zombie_pigman_spawn_egg.png', type: 'spawn_egg', mob: 'zombie_pigman' },
   hoglin_spawn_egg: { name: 'Hoglin Spawn Egg', icon: '/assets/items/hoglin_spawn_egg.png', type: 'spawn_egg', mob: 'hoglin' },
   strider_spawn_egg: { name: 'Strider Spawn Egg', icon: '/assets/items/strider_spawn_egg.png', type: 'spawn_egg', mob: 'strider' },
   guardian_spawn_egg: { name: 'Guardian Spawn Egg', icon: '/assets/items/guardian_spawn_egg.png', type: 'spawn_egg', mob: 'guardian' },

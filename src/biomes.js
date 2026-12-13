@@ -1383,7 +1383,9 @@ export const BIOMES = {
     floraDensity: 0.05,
     skyColor: 0x330808,
     fogColor: 0x471010,
-    mobs: ['zombie_pigman', 'zombified_piglin', 'piglin', 'ghast', 'blaze', 'magma_cube', 'strider', 'hoglin', 'wither_skeleton']
+    // No `zombie_pigman`: that is the zombified piglin's name before Java 1.16 (Minecraft Wiki, Zombified Piglin,
+    // 20w09a), one mob, so listing both showed the same mob twice on the biome card.
+    mobs: ['zombified_piglin', 'piglin', 'ghast', 'blaze', 'magma_cube', 'strider', 'hoglin', 'wither_skeleton']
   },
   nether_wastes: {
     id: 'nether_wastes',
