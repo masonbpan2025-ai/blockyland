@@ -873,6 +873,18 @@ export class Game {
     }
   }
 
+  /**
+   * Take down a map load that threw. Its cover is hidden so the menu's own message ("Load failed: ...") can be read:
+   * a cover left at its last stage -- "Finalising world, 98%" when a mod's view failed to start -- looked like a load
+   * that never ended, with the error out of sight behind it.
+   */
+  abandonMapLoad(err) {
+    this.worldReady = false;
+    markFailed(this.lifecycle, err);
+    this.overlay?.hide();
+    console.error('[World] Map load failed:', err);
+  }
+
   /** Size the canvas, the camera and the held-item view to the window. */
   syncViewportSize() {
     if (typeof window === 'undefined') return;
@@ -1025,8 +1037,14 @@ export class Game {
     await yieldToBrowser();
 
     const onProgress = (percent, stage) => this.overlay.set(percent, stage);
-    const result = await work(onProgress);
-    await this.settleLighting(); // the loaded chunks' light, under the cover rather than over the first seconds of play
+    let result;
+    try {
+      result = await work(onProgress);
+      await this.settleLighting(); // the loaded chunks' light, under the cover rather than over the first seconds of play
+    } catch (err) {
+      this.abandonMapLoad(err);
+      throw err;
+    }
 
     this.overlay.set(100, 'Map loaded');
     // The first frame is the player's view, at the window's size (see generateNewWorld).

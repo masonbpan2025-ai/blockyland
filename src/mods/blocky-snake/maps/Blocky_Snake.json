@@ -1,0 +1,7 @@
+{
+  "format": "minecraft-web-map", "version": 2,
+  "name": "Blocky Snake", "filename": "Blocky_Snake.json",
+  "description": "Snake on a checkered grass arena inside a stone-brick wall. WASD or arrows to steer; eat the apple, grow, fill the board. An AI Agent can play for you.",
+  "worldType": "designed", "mechanism": "blocky_snake", "seed": 20261213, "generationMode": "authored", "worldTime": 6000,
+  "chunks": [], "player": {"position": {"x": 8.5, "y": 40, "z": 7.5}, "yaw": 0, "pitch": -1.5, "gamemode": "survival"}, "modState": {}
+}
