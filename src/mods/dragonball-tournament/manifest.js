@@ -3,6 +3,7 @@ export default {
   "id": "dragonball_tournament",
   "name": "Dragon Ball World Tournament",
   "version": "1.0.0",
+  "logo": "logo.svg",
   "description": "The Tenkaichi Budokai arena: an announcer host, four training grounds, Ki abilities (Kamehameha, Genki Dama, punch, dodge roll) and top-down dungeon combat.",
   "entrypoint": "./index.js",
   "mechanism": "dragonball_tournament",

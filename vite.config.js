@@ -7,6 +7,19 @@ import { loadModTable } from './src/mods/manifestFile.js';
 import { modGamesPlugin } from './server/modGames.js';
 import { studioSchematicsPlugin } from './server/studioSchematics.js';
 import { houseBotsPlugin } from './server/houseBotsVite.js';
+import { fileURLToPath } from 'url';
+import { projectWatcherPlugin, isUnwatched } from './server/projectWatcher.js';
+import { devSourcemapsPlugin } from './server/devSourcemaps.js';
+import { lightPagesPlugin } from './server/lightPages.js';
+
+const projectRoot = path.dirname(fileURLToPath(import.meta.url));
+
+// How the dev server learns that a file changed. Vite's own watcher (chokidar) sets up a watch for every file, and on
+// Windows each holds the server up while it is made: with the films' Theater bundles and the tools' browser profiles
+// (208,000 files) `npm run dev` answered nothing for minutes. On Windows and macOS one recursive watch does the same
+// work at once (server/projectWatcher.js); elsewhere Vite's own watcher runs, kept off the same folders.
+const recursiveWatch = process.platform === 'win32' || process.platform === 'darwin';
+const unwatchedFile = (file) => isUnwatched(path.relative(projectRoot, path.resolve(String(file))));
 
 export function designedWorldFiles() {
   const files = new Map();
@@ -86,7 +99,7 @@ export default defineConfig({
   cacheDir: process.env.VITE_CACHE_DIR || 'node_modules/.vite',
   // Keep Vite's dependency scanner on this game's entries.
   optimizeDeps: {
-    entries: ['index.html', 'mob-debug.html', 'item-debug.html', 'block-debug.html', 'structure-inspector.html', 'biome-inspector.html', 'weather-inspector.html']
+    entries: ['index.html', 'mob-debug.html', 'item-debug.html', 'block-debug.html', 'structure-inspector.html', 'biome-inspector.html', 'weather-inspector.html', 'player-inspector.html']
   },
   server: {
     host: '0.0.0.0',
@@ -94,9 +107,15 @@ export default defineConfig({
     open: false,
     // Generated output is never served: watching it (tens of GB of renders and runs) costs memory, and on Windows the
     // watcher's handles stop those folders from being moved or deleted.
-    watch: { ignored: ['**/outputs/**', '**/agentArena/runs/**', '**/agentArena/workspace/**', '**/replication/runs/**', '**/recordings/**', '**/test-results/**'] }
+    // The start page's 487 modules are made ready while the server starts, so the first load of the game does not
+    // wait for each in turn (3.3 s -> 1.2 s on a fresh server, 2026-12-17). The light pages (/inspector, /mod) need few.
+    warmup: { clientFiles: ['./src/main.js'] },
+    watch: recursiveWatch ? null : { ignored: [unwatchedFile, '**/outputs/**', '**/agentArena/runs/**', '**/agentArena/workspace/**', '**/replication/runs/**', '**/recordings/**', '**/test-results/**'] }
   },
   plugins: [
+    projectWatcherPlugin({ root: projectRoot }),
+    devSourcemapsPlugin(),
+    lightPagesPlugin(),
     sharePlugin(),
     agentControlPlugin(),
     modGamesPlugin(),
@@ -412,14 +431,14 @@ export default defineConfig({
         blockDebug: path.resolve('block-debug.html'),
         structureInspector: path.resolve('structure-inspector.html'),
         biomeInspector: path.resolve('biome-inspector.html'),
-        weatherInspector: path.resolve('weather-inspector.html')
+        weatherInspector: path.resolve('weather-inspector.html'),
+        playerInspector: path.resolve('player-inspector.html'),
+        // The light pages, at /inspector and /mod: the Inspector picker and the Mods window without the game.
+        inspector: path.resolve('inspector.html'),
+        mod: path.resolve('mod.html')
       }
     },
     target: 'esnext'
-  },
-  server: {
-    port: 3000,
-    host: '0.0.0.0'
   }
 });
 

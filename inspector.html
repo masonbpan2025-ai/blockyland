@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inspector · BlockyLand</title>
+  <meta name="description" content="BlockyLand's Inspectors: structures, items, blocks, mobs, biomes, weather and the player, each on a page of its own.">
+  <link rel="icon" type="image/png" href="/assets/blocks/grass_block_side.png">
+  <!-- The start screen's Inspector picker as a page of its own (/inspector): seven links, no script, nothing of the
+       game. Its look is the picker's (style.css: .map-modal-card, .mc-btn-large, .inspector-picker-note). -->
+  <style>
+    :root { --ui-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 24px 12px;
+      font-family: var(--ui-font);
+      background: linear-gradient(rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.62)), url('/assets/blocks/dirt.png') 0 0 / 64px 64px;
+      image-rendering: pixelated;
+    }
+    .card {
+      width: 560px; max-width: 100%; padding: 20px 24px; display: flex; flex-direction: column; align-items: stretch; gap: 14px;
+      background: #c6c6c6; border: 4px solid #ffffff; border-right-color: #555555; border-bottom-color: #555555;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.85); image-rendering: auto;
+    }
+    h1 { margin: 0; text-align: center; color: #ffff55; text-shadow: 2px 2px 0 #3f3f00; font-size: 24px; font-weight: normal; }
+    .subtitle { margin: -6px 0 2px; text-align: center; font-size: 12px; color: #4a4a4a; }
+    .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 6px 0 4px; }
+    .mc-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      min-height: 38px; padding: 6px 10px; text-decoration: none; text-align: center;
+      background: #8b8b8b; border: 2px solid #ffffff; border-right-color: #373737; border-bottom-color: #373737;
+      color: #e0e0e0; font-size: 16px; text-shadow: 1px 1px 0 #252525;
+      transition: transform 0.1s ease, filter 0.1s ease;
+    }
+    .mc-btn:hover, .mc-btn:focus-visible { background: #a0a0a0; color: #ffffa0; transform: translateY(-2px); filter: brightness(1.1); outline: none; }
+    .mc-btn:active { border-color: #373737 #ffffff #ffffff #373737; transform: translateY(1px); }
+    .options .mc-btn { min-height: 64px; font-size: 18px; font-weight: bold; letter-spacing: 0.5px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); }
+    .note { font-size: 11px; font-weight: normal; letter-spacing: 0; color: #e6e6e6; opacity: 0.85; }
+    .back { align-self: center; width: 280px; max-width: 100%; }
+    @media (max-width: 480px) { .options { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Inspector</h1>
+    <div class="subtitle">What would you like to inspect?</div>
+    <nav class="options" aria-label="Inspectors">
+      <a class="mc-btn" id="inspector-structure" href="/structure-inspector.html">Structure<span class="note">Plan and realize structures</span></a>
+      <a class="mc-btn" id="inspector-item" href="/item-debug.html">Item<span class="note">Stats, recipes and drops</span></a>
+      <a class="mc-btn" id="inspector-block" href="/block-debug.html">Block<span class="note">Blocks with no item form</span></a>
+      <a class="mc-btn" id="inspector-mob" href="/mob-debug.html">Mob<span class="note">Models and behaviour</span></a>
+      <a class="mc-btn" id="inspector-biome" href="/biome-inspector.html">Biome<span class="note">Terrain, spawn and portals</span></a>
+      <a class="mc-btn" id="inspector-weather" href="/weather-inspector.html">Weather<span class="note">Rain, snow, storms and lightning</span></a>
+      <a class="mc-btn" id="inspector-player" href="/player-inspector.html">Player<span class="note">Moves, poses, armour and held items</span></a>
+    </nav>
+    <a class="mc-btn back" href="/">Back to the game</a>
+  </main>
+</body>
+</html>

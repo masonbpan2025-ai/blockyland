@@ -4,6 +4,8 @@ import { BLOCK_DEFS, BLOCKS } from '../blocks.js';
 import { createPlayerModel } from '../playerModel.js';
 import { ARMOR_ORDER } from './playerLook.js';
 import { updateFlames } from '../burningFlames.js';
+import { PlayerAnimator, applyPlayerPose, armPoseFor, deathTilt as javaDeathTilt, SWING_SECONDS } from '../playerPose.js';
+import { handSlots, setHandItem, raiseShield } from '../playerHands.js';
 
 /** Java's hurt overlay: the model's colours multiplied towards red. */
 const HURT_TINT = new THREE.Color(1.0, 0.3, 0.3);
@@ -13,7 +15,7 @@ const HURT_TINT = new THREE.Color(1.0, 0.3, 0.3);
  * smoke (the "poof" particles). It stays gone until the player respawns.
  */
 export const DEATH_SECONDS = 1;
-export const deathTilt = (seconds) => Math.min(1, Math.sqrt(Math.max(0, seconds * 20 - 1) / 20 * 1.6)) * (Math.PI / 2);
+export const deathTilt = javaDeathTilt;
 
 /**
  * Creates an authentic 2D billboard canvas nametag for a player avatar.
@@ -76,15 +78,8 @@ function createPlayerAvatar(name, isHost = false, skin = null) {
   const model = createPlayerModel({ skinDataUrl: skin?.png ?? null, modelType: skin?.model ?? 'default', followEquippedSkin: false });
   model.name = `remote_player_${name}`;
 
-  // Hand item slots, at the end of each arm (forward along -Z): the held item in the right, the off hand in the left.
-  const handSlot = new THREE.Group();
-  handSlot.name = 'hand_slot';
-  handSlot.position.set(0, -0.7, -0.15);
-  model.rightArm.add(handSlot);
-  const offhandSlot = new THREE.Group();
-  offhandSlot.name = 'hand_slot';
-  offhandSlot.position.set(0, -0.7, -0.15);
-  model.leftArm.add(offhandSlot);
+  // The hands (playerHands.js): the held item in the right, the off hand's in the left, placed as Java places them.
+  const { right: handSlot, left: offhandSlot } = handSlots(model);
 
   // Floating billboard nametag, above the head (the model is 2 blocks tall to the top of its head).
   const nametag = createNametagSprite(name, isHost);
@@ -316,9 +311,9 @@ export class RemotePlayerManager {
   }
 
   /**
-   * What the other player holds, drawn in their right hand as the game draws a dropped one (itemVisuals.js): a block as
-   * a small block, an item -- a sword, a bow -- as its picture, held upright and pointing forward as in third person.
-   * Blocks travel as their numeric id, items as their name.
+   * What the other player holds in their right hand, as Java holds it in third person (playerHands.js): a block as a
+   * small tilted block, a sword pointing forward from the fist, a flat item in the palm, a shield at the side. The
+   * pictures and blocks are the game's own (itemVisuals.js). Blocks travel as their numeric id, items as their name.
    */
   updateHeldItem(peer, activeItem) {
     if (!peer?.avatar?.handSlot) return;
@@ -334,32 +329,9 @@ export class RemotePlayerManager {
     const itemId = activeItem?.id ?? (typeof activeItem === 'string' || Number.isInteger(activeItem) ? activeItem : null);
     if (peer[key] === itemId) return undefined;
     peer[key] = itemId;
-    while (handSlot.children.length > 0) {
-      const child = handSlot.children[0];
-      if (this.game?.entities?.itemVisuals?.release) this.game.entities.itemVisuals.release(child);
-      else handSlot.remove(child);
-    }
     if (handSlot === peer.avatar.handSlot) peer.heldItemMesh = null;
-    if (itemId === null || itemId === undefined) return null;
-    const isBlock = typeof itemId === 'number';
-    const visuals = this.game?.entities?.itemVisuals;
-    let itemMesh;
-    if (visuals?.create) {
-      itemMesh = visuals.create(itemId, isBlock, isBlock ? 0.3 : 0.62);
-      if (isBlock) itemMesh.rotation.set(0.3, Math.PI / 4, 0);
-      else {
-        // One picture rather than the drop's two crossed ones, edge-on to the arm, the tip forward and up.
-        if (itemMesh.children?.length > 1) itemMesh.remove(itemMesh.children[1]);
-        itemMesh.rotation.set(-Math.PI / 4, Math.PI / 2, 0);
-        itemMesh.position.set(0, 0.12, -0.12);
-      }
-    } else {
-      itemMesh = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 0.25), new THREE.MeshLambertMaterial({ color: 0x854d0e }));
-    }
-    itemMesh.name = 'held_item';
-    itemMesh.userData.itemId = itemId;
-    handSlot.add(itemMesh);
-    return itemMesh;
+    const hand = handSlot === peer.avatar.offhandSlot ? 'left' : 'right';
+    return setHandItem(peer.avatar.mesh, hand, itemId, { visuals: this.game?.entities?.itemVisuals ?? null });
   }
 
   /** The other player died: tip over, red, then gone in a puff of smoke (update), until they respawn. */
@@ -435,17 +407,6 @@ export class RemotePlayerManager {
       // 1. Smooth position interpolation (Lerp)
       const prevPos = peer.currentPos.clone();
       peer.currentPos.lerp(peer.targetPos, Math.min(1.0, dt * 14));
-      avatar.mesh.position.copy(peer.currentPos);
-
-      // Sneaking height adjustment (leaning forward along -Z)
-      if (peer.isSneaking) {
-        avatar.mesh.position.y -= 0.15;
-        avatar.torso.position.z = -0.06;
-        avatar.head.position.z = -0.08;
-      } else {
-        avatar.torso.position.z = 0;
-        avatar.head.position.z = 0;
-      }
 
       // The red hurt overlay, then each material's own colour again.
       if (peer.hurtTime > 0) {
@@ -461,53 +422,14 @@ export class RemotePlayerManager {
       while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
       while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
       peer.currentYaw += yawDiff * Math.min(1.0, dt * 14);
-      avatar.mesh.rotation.y = peer.currentYaw;
 
-      avatar.head.rotation.x = peer.targetPitch || 0;
-
-      // 3. Movement detection for limb animation
-      const horizontalSpeed = Math.hypot(
-        peer.currentPos.x - prevPos.x,
-        peer.currentPos.z - prevPos.z
-      ) / Math.max(0.0001, dt);
-
-      if (horizontalSpeed > 0.08) {
-        const animSpeed = peer.isSprinting ? 18 : 12;
-        peer.walkPhase += dt * animSpeed;
-        const swingAngle = Math.sin(peer.walkPhase) * 0.65;
-
-        avatar.leftLeg.rotation.x = swingAngle;
-        avatar.rightLeg.rotation.x = -swingAngle;
-
-        if (!peer.isSwinging) {
-          avatar.leftArm.rotation.x = -swingAngle;
-          avatar.rightArm.rotation.x = swingAngle;
-        }
-      } else {
-        // Return limbs to idle rest position
-        avatar.leftLeg.rotation.x *= Math.max(0, 1.0 - dt * 10);
-        avatar.rightLeg.rotation.x *= Math.max(0, 1.0 - dt * 10);
-        if (!peer.isSwinging) {
-          avatar.leftArm.rotation.x *= Math.max(0, 1.0 - dt * 10);
-          avatar.rightArm.rotation.x *= Math.max(0, 1.0 - dt * 10);
-        }
-      }
-
-      // 4. Punching / swinging animation
+      // 3. The body, as Java poses a player (playerPose.js): the stride at the speed it moves, sneaking, the attack
+      // swing (6 ticks), and what the hands do -- a shield raised, a bow drawn.
       if (peer.isSwinging) {
-        peer.swingProgress += dt * 6;
-        if (peer.swingProgress >= 1.0) {
-          peer.isSwinging = false;
-          peer.swingProgress = 0;
-          avatar.rightArm.rotation.x = 0;
-        } else {
-          const punchAngle = Math.sin(peer.swingProgress * Math.PI) * -1.2;
-          avatar.rightArm.rotation.x = punchAngle;
-        }
+        peer.swingProgress += dt / SWING_SECONDS;
+        if (peer.swingProgress >= 1.0) { peer.isSwinging = false; peer.swingProgress = 0; }
       }
-
-      // 5. What the player is doing with its hands: a bow drawn in both, a shield raised, food at the mouth.
-      this.poseArms(peer, dt);
+      this.poseAvatar(peer, dt, Math.hypot(peer.currentPos.x - prevPos.x, peer.currentPos.z - prevPos.z));
       peer.avatar.flames = updateFlames(avatar.mesh, peer.burning, dt) ?? peer.avatar.flames;
       if (peer.bobber && peer.bobberLine) {
         const tip = avatar.handSlot.getWorldPosition(new THREE.Vector3());
@@ -519,29 +441,33 @@ export class RemotePlayerManager {
     }
   }
 
-  /** Arms held as Java holds them while using an item, over the walk; back to the walk's own when done. */
-  poseArms(peer, dt) {
+  /**
+   * Pose the other player's body (playerPose.js) after a step of `dt` seconds in which it moved `moved` blocks. A
+   * shield raised or a bow drawn is in the hand that holds it, the main hand first as Java uses it (the off hand for a
+   * shield, the main hand for a bow, when the item has not arrived yet). Eating has no pose of its own in Java's third
+   * person: the food is held as any item.
+   * @returns {object} the pose
+   */
+  poseAvatar(peer, dt = 0, moved = 0) {
     const { avatar } = peer;
-    const pitch = peer.targetPitch || 0;
-    avatar.leftArm.rotation.y = avatar.rightArm.rotation.y = 0;
-    avatar.leftArm.rotation.z = avatar.rightArm.rotation.z = 0;
-    if (peer.using === 'bow') {
-      // Both arms out along the look, the left a little across: the bow held at full draw.
-      avatar.rightArm.rotation.x = -Math.PI / 2 + pitch;
-      avatar.leftArm.rotation.x = -Math.PI / 2 + pitch;
-      avatar.rightArm.rotation.y = -0.1;
-      avatar.leftArm.rotation.y = 0.4;
-    } else if (peer.using === 'eat') {
-      // The hand to the mouth, bobbing as it eats.
-      peer.eatTime = (peer.eatTime ?? 0) + dt;
-      avatar.rightArm.rotation.x = -1.1 + Math.sin(peer.eatTime * 20) * 0.08;
-      avatar.rightArm.rotation.y = -0.5;
-    } else if (peer.blocking) {
-      // The shield's arm across the body: the off hand's when the shield is there, else the main hand's.
-      const arm = peer.offhandItemId === 'shield' || peer.heldItemBlockId !== 'shield' ? avatar.leftArm : avatar.rightArm;
-      arm.rotation.x = -0.9;
-      arm.rotation.y = arm === avatar.leftArm ? 0.5 : -0.5;
-    }
+    peer.animator ??= new PlayerAnimator();
+    peer.animator.update(dt, { distance: moved });
+    const main = peer.heldItemBlockId ?? null, off = peer.offhandItemId ?? null;
+    const use = peer.blocking ? 'block' : peer.using === 'bow' ? 'bow' : null;
+    const item = use === 'block' ? 'shield' : 'bow';
+    const usingArm = !use ? null : main === item ? 'right' : off === item || use === 'block' ? 'left' : 'right';
+    const swinging = Boolean(peer.isSwinging);
+    const pose = peer.animator.pose({
+      pitch: peer.targetPitch || 0,
+      crouching: Boolean(peer.isSneaking),
+      attackTime: swinging ? Math.min(1, peer.swingProgress) : 0,
+      rightArmPose: usingArm === 'right' ? use : armPoseFor(main, { swinging }),
+      leftArmPose: usingArm === 'left' ? use : armPoseFor(off, { swinging }),
+      usingArm,
+    });
+    applyPlayerPose(avatar.mesh, pose, { position: peer.currentPos, yaw: peer.currentYaw });
+    raiseShield(avatar.mesh, use === 'block' ? usingArm : null);
+    return pose;
   }
 
   /**

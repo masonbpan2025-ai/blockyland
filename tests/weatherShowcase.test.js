@@ -19,7 +19,7 @@ test('the page exists, is a build input, and is opened from the Inspector picker
   for (const type of ['clear', 'rain', 'thunder']) assert.match(html, new RegExp(`data-weather="${type}"`), type);
   const vite = read('vite.config.js');
   assert.match(vite, /weatherInspector: path\.resolve\('weather-inspector\.html'\)/);
-  assert.match(vite, /'weather-inspector\.html'\]/);
+  assert.match(vite, /'weather-inspector\.html'[,\]]/, 'in the dependency scan');
   assert.match(read('index.html'), /id="btn-pick-inspector-weather">Weather</);
   const main = read('src/main.js');
   assert.match(main, /const btnPickInspectorWeather = document\.getElementById\('btn-pick-inspector-weather'\);\s*if \(btnPickInspectorWeather\) \{\s*btnPickInspectorWeather\.addEventListener\('click', \(e\) => \{ e\.stopPropagation\(\); this\.openInspector\('weather'\); \}\);/);

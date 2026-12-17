@@ -14,6 +14,8 @@ Create `src/mods/<package-directory>/mod.json`, `index.js`, `server/game.js`, `c
 
 Use a stable lower-case underscore ID, a human-readable name and a three-part version. Declare engine compatibility, protocol, capabilities, dependencies and save schema. Declare the map filename and all owned Inspector definitions. Paths stay inside the package. Copy the API manifest example and adjust the fields; do not add unexplained capability names that the engine cannot implement.
 
+Give the package a `logo` in `mod.json` (for example `"logo": "logo.svg"`): a square picture inside the package (.svg, .png, .webp or .jpg; 200x200 for an SVG, under 400 KB). The Mods window shows it as the mod's tile, with the mod's name under it; `npm run mods:generate` checks the file exists and puts its URL in the catalog. A mod without a logo gets a tile drawn from its initials (`src/modsGallery.js`).
+
 ## 3. Port rules into a factory
 
 Export `createGame(options)` with `input`, `release`, `update` and `snapshot`. Move globals inside that factory. Seed RNG explicitly. Use supplied `dt`, not `Date.now()` or independent timers, to advance gameplay. Every nondeterministic action belongs in a recorded authority command or seeded RNG call.

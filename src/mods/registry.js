@@ -258,6 +258,7 @@ export function normaliseManifest(raw) {
   }
   if (raw.requires !== undefined && (!Array.isArray(raw.requires) || raw.requires.some(v=>typeof v!=='string'))) problems.push('requires must be a list of capability names');
   if (raw.maps !== undefined && (!Array.isArray(raw.maps)||raw.maps.some(v=>typeof v!=='string'||!/^[a-zA-Z0-9_-]+\.json$/.test(v)))) problems.push('maps must be package-local JSON filenames');
+  if (raw.logo != null && (typeof raw.logo !== 'string' || !/^(?:\.\/)?[a-zA-Z0-9_./-]+\.(svg|png|webp|jpg)$/.test(raw.logo) || raw.logo.split('/').includes('..'))) problems.push('logo must be a package-local .svg, .png, .webp or .jpg file');
   if (problems.length) return { ok: false, reason: problems.join('; ') };
 
   return {
@@ -280,6 +281,8 @@ export function normaliseManifest(raw) {
       mechanism: raw.mechanism ? String(raw.mechanism) : null,
       /** The designed-world maps this mod owns. */
       maps: Array.isArray(raw.maps) ? raw.maps.map(String) : [],
+      /** The picture on its tile in the Mods window, relative to the mod directory (the catalog carries its URL). */
+      logo: raw.logo ? String(raw.logo) : null,
       /** What it says it registers, for the Inspector and for a report rather than for enforcement. */
       provides: raw.provides ?? {},
       /** The module that exports `register(api)`, relative to the mod directory. */

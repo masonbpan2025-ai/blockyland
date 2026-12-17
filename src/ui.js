@@ -38,6 +38,7 @@ import {
   loadMapFromCustomFile
 } from './mapManager.js';
 import { exportMapToMcWorld } from './io/mcworldExporter.js';
+import { galleryTiles, tileMatches } from './modsGallery.js';
 import {
   isEnchantableItem,
   calculateBookshelfCount,
@@ -373,6 +374,7 @@ export class UIManager {
     this.mapDesignedCount = document.getElementById('map-designed-count');
     this.mapDesignedFeedback = document.getElementById('map-designed-feedback');
     this.btnCloseDesignedModal = document.getElementById('btn-close-designed-modal');
+    this.modsSearchInput = document.getElementById('mods-search');
 
     // Map Manager Modal Elements (Saved Worlds)
     this.mapModal = document.getElementById('map-modal');
@@ -4407,6 +4409,7 @@ export class UIManager {
     if (!this.designedWorldsModal) return;
 
     this.designedWorldsModal.classList.remove('hidden');
+    if (this.modsSearchInput) this.modsSearchInput.value = '';
     this.refreshDesignedWorldsList();
   }
 
@@ -4490,7 +4493,7 @@ export class UIManager {
 
   async refreshDesignedWorldsList() {
     if (!this.mapDesignedList) return;
-    this.mapDesignedList.innerHTML = '<div class="map-saves-loading">Loading mods...</div>';
+    this.mapDesignedList.innerHTML = '<div class="map-saves-loading mods-arcade-empty">Loading mods...</div>';
 
     try {
       const { worlds } = await fetchDesignedWorlds();
@@ -4500,95 +4503,141 @@ export class UIManager {
 
       if (!worlds || worlds.length === 0) {
         this.mapDesignedList.innerHTML = `
-          <div class="map-saves-empty">
+          <div class="map-saves-empty mods-arcade-empty">
             No mods available.<br>
-            <span style="font-size:11px; opacity:0.8;">Check the mods folder.</span>
+            <span style="font-size:12px; opacity:0.8;">Check the mods folder.</span>
           </div>
         `;
         return;
       }
 
+      // Each mod a tile: its picture, its name under it. The whole tile is the Play button.
       this.mapDesignedList.innerHTML = '';
-      for (const world of worlds) {
-        const card = document.createElement('div');
-        card.className = 'map-save-card';
-
-        const info = document.createElement('div');
-        info.className = 'map-card-info';
-
-        const title = document.createElement('div');
-        title.className = 'map-card-title';
-        title.textContent = world.name || world.filename;
-
-        const meta = document.createElement('div');
-        meta.className = 'map-card-meta';
-
-        const modeBadge = document.createElement('span');
-        modeBadge.className = 'map-card-badge';
-        modeBadge.textContent = world.gamemode || 'survival';
-
-        const mechBadge = document.createElement('span');
-        mechBadge.className = 'map-card-mechanism';
-        mechBadge.textContent = `⚡ ${world.mechanismName || 'Custom Mechanism'}`;
-
-        meta.append(modeBadge, mechBadge);
-
-        if (world.chunkCount) {
-          const chunkSpan = document.createElement('span');
-          chunkSpan.textContent = `${world.chunkCount} Chunks`;
-          meta.appendChild(chunkSpan);
-        }
-
-        info.append(title, meta);
-
-        if (world.description) {
-          const desc = document.createElement('div');
-          desc.className = 'map-card-desc';
-          desc.textContent = world.description;
-          info.appendChild(desc);
-        }
-
-        // Actions
-        const actions = document.createElement('div');
-        actions.className = 'map-card-actions';
+      this.designedWorldTiles = [];
+      this.modsNoMatch = null;
+      for (const tile of galleryTiles(worlds)) {
+        const item = document.createElement('div');
+        item.className = `mod-tile${tile.big ? ' mod-tile-big' : ''}`;
+        item.dataset.filename = tile.filename;
 
         const btnPlay = document.createElement('button');
-        btnPlay.className = 'map-card-btn mc-btn-designed';
-        btnPlay.textContent = 'Play Mod';
-        btnPlay.onclick = async () => {
-          if (!this.game) {
-            this.showMapFeedback('designed', 'Game instance not ready', true);
-            return;
-          }
-          btnPlay.disabled = true;
-          btnPlay.textContent = 'Loading...';
-          try {
-            await this.runWorldLoad(
-              progress => loadDesignedWorld(this.game, world.filename, { progress }),
-              'Loading Mod'
-            );
-            this.playPopSound();
-            this.showMapFeedback('designed', `Mod "${world.name}" loaded!`, false);
-            this.closeAllModals();
-            if (this.startOverlay) this.startOverlay.style.display = 'none';
-            if (typeof document !== 'undefined' && document.activeElement?.blur) {
-              document.activeElement.blur();
-            }
-            this.requestGamePointerLock();
-          } catch (err) {
-            btnPlay.disabled = false;
-            btnPlay.textContent = 'Play Mod';
-            this.showMapFeedback('designed', `Load failed: ${err.message}`, true);
-          }
-        };
+        btnPlay.type = 'button';
+        btnPlay.className = 'mod-tile-btn';
+        if (tile.description) btnPlay.title = tile.description;
 
-        actions.appendChild(btnPlay);
-        card.append(info, actions);
-        this.mapDesignedList.appendChild(card);
+        const art = document.createElement('span');
+        art.className = 'mod-tile-art';
+        const img = document.createElement('img');
+        img.src = tile.logoUrl;
+        img.alt = '';
+        img.draggable = false;
+        img.decoding = 'async';
+        art.appendChild(img);
+
+        const label = document.createElement('span');
+        label.className = 'mod-tile-name';
+        const labelText = document.createElement('span');
+        labelText.textContent = tile.name;
+        label.appendChild(labelText);
+
+        btnPlay.append(art, label);
+        btnPlay.onclick = () => this.playDesignedWorldTile(tile, item, btnPlay, art);
+
+        item.appendChild(btnPlay);
+        this.mapDesignedList.appendChild(item);
+        this.designedWorldTiles.push({ tile, item });
       }
+      this.filterDesignedWorldTiles();
     } catch (err) {
-      this.mapDesignedList.innerHTML = `<div class="map-saves-empty" style="color:#ef5350;">Failed to load mods: ${err.message}</div>`;
+      this.mapDesignedList.innerHTML = '';
+      const failed = document.createElement('div');
+      failed.className = 'map-saves-empty mods-arcade-empty';
+      failed.style.color = '#c62828';
+      failed.textContent = `Failed to load mods: ${err.message}`;
+      this.mapDesignedList.appendChild(failed);
     }
+  }
+
+  /** Show only the tiles that match the search box; say so when none does. */
+  filterDesignedWorldTiles() {
+    if (!this.mapDesignedList || !this.designedWorldTiles) return;
+    const query = this.modsSearchInput?.value ?? '';
+    let shown = 0;
+    for (const { tile, item } of this.designedWorldTiles) {
+      const match = tileMatches(tile, query);
+      item.hidden = !match;
+      if (match) shown++;
+    }
+    if (!shown && query.trim()) {
+      if (!this.modsNoMatch) {
+        this.modsNoMatch = document.createElement('div');
+        this.modsNoMatch.className = 'mods-arcade-empty';
+      }
+      this.modsNoMatch.textContent = `No mod matches "${query.trim()}"`;
+      this.mapDesignedList.appendChild(this.modsNoMatch);
+    } else if (this.modsNoMatch) {
+      this.modsNoMatch.remove();
+    }
+  }
+
+  /** Load the mod a tile stands for; the tile shows a spinner meanwhile and every tile waits. */
+  async playDesignedWorldTile(tile, item, btnPlay, art) {
+    if (!this.game) {
+      this.showMapFeedback('designed', 'Game instance not ready', true);
+      return;
+    }
+    if (this.mapDesignedList?.classList.contains('mods-arcade-busy')) return;
+    this.mapDesignedList?.classList.add('mods-arcade-busy');
+    item.classList.add('mod-tile-loading');
+    btnPlay.disabled = true;
+    const spinner = document.createElement('span');
+    spinner.className = 'mod-tile-spinner';
+    spinner.setAttribute('aria-label', 'Loading');
+    art.appendChild(spinner);
+    try {
+      await this.runWorldLoad(
+        progress => loadDesignedWorld(this.game, tile.filename, { progress }),
+        'Loading Mod'
+      );
+      this.playPopSound();
+      this.showMapFeedback('designed', `Mod "${tile.name}" loaded!`, false);
+      this.closeAllModals();
+      if (this.startOverlay) this.startOverlay.style.display = 'none';
+      if (typeof document !== 'undefined' && document.activeElement?.blur) {
+        document.activeElement.blur();
+      }
+      this.requestGamePointerLock();
+    } catch (err) {
+      this.showMapFeedback('designed', `Load failed: ${err.message}`, true);
+    } finally {
+      spinner.remove();
+      item.classList.remove('mod-tile-loading');
+      btnPlay.disabled = false;
+      this.mapDesignedList?.classList.remove('mods-arcade-busy');
+    }
+  }
+
+  /**
+   * Play the mod a link names. The Mods page (mod.html, at /mod) opens the game with ?mod=<the mod's map file>, and
+   * main.js calls this once the game is ready: the mod loads as a click on its tile in the Mods window loads it. One
+   * that cannot be loaded opens the Mods window with the reason, so another can be picked.
+   * @param {string} filename
+   * @returns {Promise<boolean>} whether it loaded
+   */
+  async playModFromLink(filename) {
+    if (!this.game || !filename) return false;
+    try {
+      await this.runWorldLoad(progress => loadDesignedWorld(this.game, filename, { progress }), 'Loading Mod');
+    } catch (err) {
+      this.openDesignedWorldsModal();
+      this.showMapFeedback('designed', `Could not load the mod "${filename}": ${err.message}`, true);
+      return false;
+    }
+    this.playPopSound();
+    this.closeAllModals();
+    if (this.startOverlay) this.startOverlay.style.display = 'none';
+    this.requestGamePointerLock();
+    return true;
   }
 
   async refreshSavedMapsList() {
@@ -4768,6 +4817,9 @@ export class UIManager {
       this.btnCloseDesignedModal.onclick = () => {
         this.closeDesignedWorldsModal();
       };
+    }
+    if (this.modsSearchInput) {
+      this.modsSearchInput.oninput = () => this.filterDesignedWorldTiles();
     }
 
     if (this.tabSaveMap) {

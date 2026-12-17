@@ -4,6 +4,7 @@ export default {
   "id": "rescue_adventure",
   "name": "Rescue Adventure",
   "version": "1.0.0",
+  "logo": "logo.svg",
   "type": "game",
   "engineApi": "^1.0.0",
   "protocolVersion": 1,

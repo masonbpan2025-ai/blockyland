@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { applyHeat } from './heat.js';
+import { updatePlayerBurning } from './playerBurning.js';
 import { waterHeight, waterCurrent } from './waterGeometry.js';
 import { ItemVisuals, getBlockDrop } from './itemVisuals.js';
 import { createBlockGeometry } from './blockGeometry.js';
@@ -296,9 +296,10 @@ export class EntityManager {
     }
   }
 
+  /** The player's fire, lava and magma: catching fire, its three hearts over ten seconds, water putting it out (playerBurning.js). */
   updateHeat(dt,player) {
     if(!player?.position)return;
-    applyHeat(this.world,player,player.position,dt,(n,type)=>player.takeDamage?.(n,null,type));
+    updatePlayerBurning(this.world,player,dt);
   }
 
   spawnSmoke(pos, size = 0.5, life = 1.8) {

@@ -5,6 +5,72 @@ import { resourcePackManager } from './resourcePackManager.js';
 import { skinManager } from './skinManager.js';
 import { applyBoxUVs } from './playerModel.js';
 
+// ---- The shield, as Java draws it in first person -------------------------------------------------------------------
+// Java's shield model is a plate 12 x 22 x 1 pixels with a 2 x 6 x 6 grip behind it. In first person it is held big,
+// its face to the player: in the off hand at the lower left, in the main hand at the lower right, its top half seen and
+// its bottom below the screen. Blocking brings it up and in, toward the middle of the screen. Drawing it as the flat
+// item icon (every other tool's way) showed a small brown sticker floating at the lower right.
+//
+// The face is painted in the colours of the game's own shield item (public/assets/items/shield.png): its four plank
+// tones, the dark middle board, the iron rim (light on the top and left edges, shaded on the right and bottom) and
+// the iron boss with its highlight.
+export const SHIELD_W = 12, SHIELD_H = 22;
+/** World units for one pixel of the shield model in the held-item view. */
+export const SHIELD_PIXEL = 0.038;
+export const SHIELD_PLANKS = ['#9e6633', '#986231', '#925e2f', '#8c5a2d'];
+export const SHIELD_COLORS = { board: '#6e461e', rimLight: '#c8cdd7', rimShade: '#a0a5af', boss: '#787d87', bossLight: '#dce1eb' };
+
+/**
+ * The shield's face, top row first: SHIELD_H rows of SHIELD_W colours. Vertical boards in the icon's plank tones, a
+ * dark board down the middle, an iron rim and an iron boss in the centre.
+ * @returns {string[][]}
+ */
+export function shieldFacePixels() {
+  const rows = [];
+  const midX = SHIELD_W / 2 - 1, midY = SHIELD_H / 2 - 1; // the boss's top-left inner pixel: x 5-6, y 10-11
+  for (let y = 0; y < SHIELD_H; y++) {
+    const row = [];
+    for (let x = 0; x < SHIELD_W; x++) {
+      let color;
+      if (y === 0 || x === 0) color = SHIELD_COLORS.rimLight;
+      else if (y === SHIELD_H - 1 || x === SHIELD_W - 1) color = SHIELD_COLORS.rimShade;
+      else if (x >= midX - 1 && x <= midX + 2 && y >= midY - 1 && y <= midY + 2) {
+        const inner = x >= midX && x <= midX + 1 && y >= midY && y <= midY + 1;
+        color = inner ? SHIELD_COLORS.bossLight : SHIELD_COLORS.boss;
+      } else if (x === midX || x === midX + 1) color = SHIELD_COLORS.board;
+      else {
+        // Two boards each side of the middle one, each in its own tone, with a short streak of darker grain here and
+        // there (two pixels down, as grain runs along a board).
+        const board = x < midX ? Math.floor((x - 1) / 2) : 2 + Math.floor((x - midX - 2) / 2);
+        const streak = (yy) => (yy * 5 + x * 7 + board * 3) % 13 === 0;
+        color = SHIELD_PLANKS[streak(y) || streak(y - 1) ? 3 : board % 3];
+      }
+      row.push(color);
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+
+/**
+ * Where a held shield sits in the held-item view (the overlay camera at the origin looking down -Z), before the walk's
+ * bob. `hand` is 'off' (the left hand) or 'main' (the right); `raise` runs from 0, held at the side, to 1, blocking.
+ * Its face is to the player, turned a little inward and its top leaning away; blocking brings it up and in.
+ * @returns {{position: {x: number, y: number, z: number}, rotation: {x: number, y: number, z: number}}}
+ */
+export function shieldPose(hand, raise = 0) {
+  const side = hand === 'main' ? 1 : -1;
+  const r = Math.max(0, Math.min(1, raise));
+  const mix = (a, b) => a + (b - a) * r;
+  return {
+    position: { x: side * mix(0.6, 0.32), y: mix(-0.62, -0.37), z: mix(-0.92, -0.84) },
+    rotation: { x: mix(-0.16, -0.04), y: -side * mix(0.2, 0.1), z: side * mix(0.07, -0.03) },
+  };
+}
+
+/** Seconds the shield takes to come up to block, or to go back down. */
+const SHIELD_RAISE_TIME = 0.1;
+
 export class HeldItemRenderer {
   constructor(camera, textureManager) {
     this.camera = camera;
@@ -33,6 +99,14 @@ export class HeldItemRenderer {
 
     this.currentItem = null;
     this.currentMesh = null;
+
+    // The off hand, at the lower left. Only a shield is drawn there.
+    this.offhandContainer = new THREE.Group();
+    this.scene.add(this.offhandContainer);
+    this.offhandItem = null;
+    this.offhandMesh = null;
+    // How far each hand's shield is up, 0 at the side to 1 blocking.
+    this.shieldRaise = { main: 0, off: 0 };
 
     // Swing animation state
     this.swingProgress = 0;
@@ -80,19 +154,91 @@ export class HeldItemRenderer {
     }, 100);
   }
 
+  /** Take a held mesh out of its hand and free the geometry it made for itself. */
+  disposeHeldMesh(container, mesh) {
+    container.remove(mesh);
+    if (mesh.userData?.disposeGeo) mesh.geometry?.dispose();
+    for (const child of mesh.children) {
+      if (child.userData?.disposeGeo) child.geometry?.dispose();
+    }
+  }
+
+  /** The shield's face as a texture, made once: a data texture, so it needs no canvas or image load. */
+  shieldFaceTexture() {
+    if (this.shieldTexture) return this.shieldTexture;
+    const rows = shieldFacePixels();
+    const data = new Uint8Array(SHIELD_W * SHIELD_H * 4);
+    rows.forEach((row, y) => row.forEach((hex, x) => {
+      // A data texture's first row is the bottom of the picture. The bytes are the sRGB colours, as in a PNG.
+      const i = ((SHIELD_H - 1 - y) * SHIELD_W + x) * 4;
+      data[i] = parseInt(hex.slice(1, 3), 16);
+      data[i + 1] = parseInt(hex.slice(3, 5), 16);
+      data[i + 2] = parseInt(hex.slice(5, 7), 16);
+      data[i + 3] = 255;
+    }));
+    const tex = new THREE.DataTexture(data, SHIELD_W, SHIELD_H, THREE.RGBAFormat);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    this.shieldTexture = tex;
+    return tex;
+  }
+
+  /**
+   * A shield as Java's model has it: a plate 12 x 22 x 1 pixels, its face (+Z, to the player) painted, its back
+   * planks and its edges iron, with a 2 x 6 x 6 grip on the back. Centred on the plate.
+   */
+  createShieldMesh() {
+    const px = SHIELD_PIXEL;
+    let mats = this.cachedMaterials.get('held-shield');
+    if (!mats) {
+      const face = new THREE.MeshLambertMaterial({ map: this.shieldFaceTexture() });
+      const edge = new THREE.MeshLambertMaterial({ color: SHIELD_COLORS.rimShade });
+      const back = new THREE.MeshLambertMaterial({ color: SHIELD_PLANKS[3] });
+      const grip = new THREE.MeshLambertMaterial({ color: SHIELD_COLORS.board });
+      // BoxGeometry's faces: +X, -X, +Y, -Y, +Z (the face), -Z (the back).
+      mats = { plate: [edge, edge, edge, edge, face, back], grip };
+      this.cachedMaterials.set('held-shield', mats);
+    }
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(SHIELD_W * px, SHIELD_H * px, px), mats.plate);
+    plate.userData = { isShield: true, itemId: 'shield', disposeGeo: true };
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(2 * px, 6 * px, 6 * px), mats.grip);
+    grip.position.z = -(0.5 + 3) * px;
+    grip.userData = { disposeGeo: true };
+    plate.add(grip);
+    return plate;
+  }
+
+  /** The off hand's item. Only a shield shows there; anything else leaves the lower left empty, as before. */
+  setOffhandItem(item, force = false) {
+    const shown = item?.id === 'shield' ? item : null;
+    if (!force && this.isItemEqual(this.offhandItem, shown) && (this.offhandMesh || !shown)) return;
+    this.offhandItem = shown;
+    if (this.offhandMesh) {
+      this.disposeHeldMesh(this.offhandContainer, this.offhandMesh);
+      this.offhandMesh = null;
+    }
+    if (!shown) { this.shieldRaise.off = 0; return; }
+    this.offhandMesh = this.createShieldMesh();
+    this.offhandContainer.add(this.offhandMesh);
+  }
+
   setItem(item, force = false) {
     if (!force && this.currentMesh && this.isItemEqual(this.currentItem, item)) return;
 
     this.currentItem = item;
     if (this.currentMesh) {
-      this.container.remove(this.currentMesh);
-      if (this.currentMesh.userData?.disposeGeo) {
-        this.currentMesh.geometry?.dispose();
-      }
-      for (const child of this.currentMesh.children) {
-        if (child.userData?.disposeGeo) child.geometry?.dispose();
-      }
+      this.disposeHeldMesh(this.container, this.currentMesh);
       this.currentMesh = null;
+    }
+    if (item?.id !== 'shield') this.shieldRaise.main = 0;
+
+    if (item?.id === 'shield') {
+      this.currentMesh = this.createShieldMesh();
+      this.container.add(this.currentMesh);
+      return;
     }
 
     if (!item) {
@@ -222,7 +368,24 @@ export class HeldItemRenderer {
     return a.id === b.id && a.isBlock === b.isBlock;
   }
 
-  update(dt, playerSpeed, useElapsed = null) {
+  /**
+   * @param {number} dt
+   * @param {number} playerSpeed
+   * @param {number|null} useElapsed seconds into eating or drinking, or null
+   * @param {boolean} blocking the player is blocking: the shield in the main hand comes up, else the off hand's
+   */
+  update(dt, playerSpeed, useElapsed = null, blocking = false) {
+    // 0. A shield comes up to block and goes down again over SHIELD_RAISE_TIME.
+    const mainShield = this.currentItem?.id === 'shield';
+    const offShield = Boolean(this.offhandMesh);
+    const blockingHand = !blocking ? null : (mainShield ? 'main' : (offShield ? 'off' : null));
+    const step = dt / SHIELD_RAISE_TIME;
+    for (const hand of ['main', 'off']) {
+      const target = blockingHand === hand ? 1 : 0;
+      const now = this.shieldRaise[hand];
+      this.shieldRaise[hand] = target > now ? Math.min(target, now + step) : Math.max(target, now - step);
+    }
+
     // 1. Walking bobbing
     if (playerSpeed > 0.1) {
       this.bobTime += dt * playerSpeed * 1.5;
@@ -250,18 +413,28 @@ export class HeldItemRenderer {
     // Raise the food or drink toward the mouth as soon as use starts, then bob it with each bite.
     const using = useElapsed === null ? 0 : Math.min(1, (useElapsed + dt) * 7);
     const bite = useElapsed === null ? 0 : Math.abs(Math.sin(useElapsed * Math.PI * 5));
-    // Apply combined transforms
+    // Apply combined transforms. A shield in the main hand is held at its own place, not the tools' one.
+    const main = mainShield ? shieldPose('main', this.shieldRaise.main) : null;
+    const basePos = main ? main.position : this.basePos;
+    const baseRot = main ? main.rotation : this.baseRot;
     this.container.position.set(
-      this.basePos.x + bobX - using * 0.30,
-      this.basePos.y + bobY + using * (0.28 + bite * 0.035),
-      this.basePos.z + using * 0.08
+      basePos.x + bobX - using * 0.30,
+      basePos.y + bobY + using * (0.28 + bite * 0.035),
+      basePos.z + using * 0.08
     );
 
     this.container.rotation.set(
-      this.baseRot.x + swingRotX,
-      this.baseRot.y + swingRotY,
-      this.baseRot.z + swingRotZ + using * 0.28
+      baseRot.x + swingRotX,
+      baseRot.y + swingRotY,
+      baseRot.z + swingRotZ + using * 0.28
     );
+
+    // The off hand's shield bobs with the walk, mirrored; it does not swing with the main hand.
+    if (offShield) {
+      const off = shieldPose('off', this.shieldRaise.off);
+      this.offhandContainer.position.set(off.position.x - bobX, off.position.y + bobY, off.position.z);
+      this.offhandContainer.rotation.set(off.rotation.x, off.rotation.y, off.rotation.z);
+    }
   }
 
   render(renderer) {

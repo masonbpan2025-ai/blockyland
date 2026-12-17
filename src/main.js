@@ -1,4 +1,5 @@
 import { AdvancementTracker, advancementEvent } from './advancements.js';
+import { GameMusic } from './music/gameMusic.js';
 import { tryBuildGolem } from './golemBuilding.js';
 import { isWool } from './sculkSensor.js';
 import { updateBubbleColumns } from './bubbleColumns.js';
@@ -282,6 +283,8 @@ export class Game {
 
     // Subsystems
     this.sounds = new SoundEngine();
+    // The game's music: a calm piece now and then while a world is open, or the player's own files (music/).
+    this.music = new GameMusic(this);
     this.textures = new TextureManager();
     // The renderer, so an animated tile can be copied into the atlas on the GPU instead of re-uploading it all.
     this.textures.renderer = this.renderer;
@@ -397,6 +400,12 @@ export class Game {
     this.waterSplashes = new WaterSplashes(this.scene, this.world);
     this.shader = new LightweightShader(this);
     this.shader.bindButton(document.getElementById('btn-shader'));
+    this.music.bindButtons({
+      toggle: document.getElementById('btn-music'),
+      files: document.getElementById('btn-music-files'),
+      input: document.getElementById('music-files-input'),
+      clear: document.getElementById('btn-music-clear'),
+    });
     // Performance Mode and the render distance button (graphicsSettings.js).
     this.graphicsSettings = new GraphicsSettings(this);
     this.graphicsSettings.apply();
@@ -584,6 +593,10 @@ export class Game {
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('join')) {
       this.worldSync.joinFromLink(window.location.search);
     }
+
+    // 8c. The Mods page (/mod, mod.html) opens the game with ?mod=<a mod's map file>: that mod loads at once.
+    const modFromLink = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('mod') : null;
+    if (modFromLink) this.ui?.playModFromLink?.(modFromLink);
 
     // 9. Start Animation Loop
     this.animate();
@@ -1954,6 +1967,10 @@ export class Game {
     if (btnPickInspectorWeather) {
       btnPickInspectorWeather.addEventListener('click', (e) => { e.stopPropagation(); this.openInspector('weather'); });
     }
+    const btnPickInspectorPlayer = document.getElementById('btn-pick-inspector-player');
+    if (btnPickInspectorPlayer) {
+      btnPickInspectorPlayer.addEventListener('click', (e) => { e.stopPropagation(); this.openInspector('player'); });
+    }
   }
 
   // ------------------------------------------------------------------------------------------------
@@ -2429,6 +2446,17 @@ export class Game {
     return url;
   }
 
+  /**
+   * Open the Player Inspector: the game's own player on a small stage -- walking, sprinting, sneaking, swimming,
+   * riding, sleeping, attacking, blocking with a shield, drawing a bow, wearing each armour -- and a showcase that checks
+   * each against Minecraft Java.
+   */
+  openPlayerInspector() {
+    const url = '/player-inspector.html';
+    if (typeof window !== 'undefined') window.location.href = url;
+    return url;
+  }
+
   openMobInspector() {
     // Carry the mob the player was last examining, when one is known.
     const mob = this.mobInspectorTarget || '';
@@ -2474,6 +2502,7 @@ export class Game {
     if (kind === 'mob') return this.openMobInspector();
     if (kind === 'biome') return this.openBiomeInspector();
     if (kind === 'weather') return this.openWeatherInspector();
+    if (kind === 'player') return this.openPlayerInspector();
     if (kind === 'item' || kind === 'block') return this.openResourceInspector({ kind });
     return null;
   }
@@ -5136,6 +5165,8 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
 
   animate() {
     requestAnimationFrame(() => this.animate());
+    // Music runs on its own clock, before the gates below: it fades out on the title screen and in a mod's game.
+    this.music?.tick(performance.now());
     // An explosion's shaders, compiled once a world is up (entities.js prewarm), not in the frame a creeper goes off.
     if (this.worldReady && this.entities && !this.entities.prewarmed) this.entities.prewarm?.(this.camera);
 
@@ -5212,8 +5243,10 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
     // 2. Update Held Item in Player Hand
     const activeItem = this.inventory.getActiveItem();
     this.heldItemRenderer.setItem(activeItem);
+    // A shield in the off hand is drawn at the lower left, and comes up while the player blocks (heldItem.js).
+    this.heldItemRenderer.setOffhandItem(this.inventory.getOffhandItem());
     const speed = Math.sqrt(this.player.velocity.x ** 2 + this.player.velocity.z ** 2);
-    this.heldItemRenderer.update(dt, speed, this.eating.useElapsed);
+    this.heldItemRenderer.update(dt, speed, this.eating.useElapsed, this.player.isBlocking);
 
     // 3. Update Voxel Raycasting & Mining
     this.updateRaycast();
@@ -5455,17 +5488,17 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
    */
   captureCurrentView(options = {}) {
     const showHeldItem = this.player?.perspective === 0 && !this.player?.isDungeonMode;
-    const container = this.heldItemRenderer?.container;
+    const containers = [this.heldItemRenderer?.container, this.heldItemRenderer?.offhandContainer].filter(Boolean);
 
     try {
-      if (showHeldItem && container) container.visible = false;
+      if (showHeldItem) for (const container of containers) container.visible = false;
       this.shader.render(0);
       return encodeScreenshotDataUrl(this.renderer.domElement, options);
     } catch (err) {
       console.warn('Current-view capture failed:', err);
       return null;
     } finally {
-      if (container) container.visible = true;
+      for (const container of containers) container.visible = true;
     }
   }
 }

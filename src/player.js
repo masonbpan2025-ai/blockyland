@@ -22,6 +22,10 @@ import { collectDeathDrops, xpLossFor, resolveRespawn, resetSurvivalState } from
 import { getTotalXpForLevel } from './experience.js';
 import { consumeAnchorRespawn } from './respawnAnchor.js';
 import { createPlayerModel } from './playerModel.js';
+import { PlayerAnimator, applyPlayerPose, armPoseFor, SWING_SECONDS } from './playerPose.js';
+import { holdItems } from './playerHands.js';
+import { updateFlames } from './burningFlames.js';
+import { FireOverlay, fireView } from './fireOverlay.js';
 import { calculateThirdPersonCamera, getPlayerSightline } from './thirdPersonCamera.js';
 
 /**
@@ -1912,36 +1916,7 @@ export class Player {
         this.model.rightArm.rotation.x = 1.5;
         this.model.head.rotation.x = 0;
       } else {
-        this.model.rotation.x = 0;
-        const speed = Math.sqrt(this.velocity.x * this.velocity.x + this.velocity.z * this.velocity.z);
-        const walkTime = performance.now() * 0.008;
-        const legSwing = Math.sin(walkTime) * Math.min(1.0, speed * 0.3);
-
-        this.model.leftLeg.rotation.x = legSwing;
-        this.model.rightLeg.rotation.x = -legSwing;
-        // Punch arm forward thrust animation
-        if (this.isPunching && this.punchTimer > 0) {
-          const punchProg = Math.sin((1.0 - this.punchTimer / this.punchDuration) * Math.PI);
-          // Torso rotates into punch
-          if (this.model.torso) this.model.torso.rotation.y = -0.4 * punchProg;
-          // Right arm raises horizontally and punches forward from shoulder
-          this.model.rightArm.rotation.x = -Math.PI / 2 - 0.25 * punchProg;
-          this.model.rightArm.rotation.y = -0.25 * punchProg;
-          this.model.rightArm.position.set(0.38, 1.375, -0.6 * punchProg);
-          // Left arm raises into martial arts guard stance
-          this.model.leftArm.rotation.x = -0.8 * punchProg;
-          this.model.leftArm.position.set(-0.38, 1.375, 0.25 * punchProg);
-        } else {
-          if (this.model.torso) this.model.torso.rotation.y = 0;
-          this.model.leftArm.rotation.x = -legSwing;
-          this.model.rightArm.rotation.x = legSwing;
-          this.model.leftArm.rotation.y = 0;
-          this.model.rightArm.rotation.y = 0;
-          this.model.leftArm.position.set(-0.38, 1.375, 0);
-          this.model.rightArm.position.set(0.38, 1.375, 0);
-        }
-
-        this.model.head.rotation.x = this.isDungeonMode ? 0 : this.pitch;
+        this.poseBody(dt);
       }
     }
 
@@ -1978,5 +1953,61 @@ export class Player {
         if (crosshair) crosshair.style.display = camData.showCrosshair ? 'block' : 'none';
       }
     }
+
+    this.updateFireView(dt);
+  }
+
+  /**
+   * The body as it is seen in third person, posed as Minecraft Java poses a player (playerPose.js): the stride at the
+   * speed it moves, sneaking, swimming, riding, sleeping, the attack swing, a shield raised, a bow drawn, and what each
+   * hand holds (playerHands.js). Java uses an item from the main hand first, so a shield or bow there is the one used.
+   * @returns {object} the pose, as humanoidPose gives it
+   */
+  poseBody(dt = 0) {
+    this.bodyAnimator ??= new PlayerAnimator();
+    const swimming = Boolean(this.isSwimming);
+    const v = this.velocity ?? { x: 0, y: 0, z: 0 };
+    const step = Math.max(0, Number(dt) || 0);
+    this.bodyAnimator.update(step, { distance: (swimming ? Math.hypot(v.x, v.y, v.z) : Math.hypot(v.x, v.z)) * step, swimming });
+    const main = this.inventory?.getActiveItem?.() ?? null;
+    const off = this.inventory?.getOffhandItem?.() ?? null;
+    const usesFrom = (id) => (main?.id === id ? 'right' : off?.id === id ? 'left' : null);
+    const usingArm = this.isBlocking ? usesFrom('shield') : (this.bowDraw || 0) > 0 ? usesFrom('bow') : null;
+    // The swing is seen over Java's 6 ticks from each punch, whatever the punch's own timer (which paces the clicks).
+    if (this.isPunching && !this.bodySwingFrom) this.bodySwingAge = 0;
+    this.bodySwingFrom = Boolean(this.isPunching);
+    if (this.bodySwingAge !== null && this.bodySwingAge !== undefined) {
+      this.bodySwingAge += step;
+      if (this.bodySwingAge >= SWING_SECONDS) this.bodySwingAge = null;
+    }
+    const swinging = this.bodySwingAge !== null && this.bodySwingAge !== undefined;
+    // A dead player tips over onto its side, as Java draws one dying.
+    this.bodyDeathAge = this.isDead ? (this.bodyDeathAge ?? 0) + step : 0;
+    const pose = this.bodyAnimator.pose({
+      pitch: this.isDungeonMode ? 0 : this.pitch,
+      crouching: Boolean(this.isSneaking && !this.isFlying && !swimming),
+      riding: Boolean(this.ridingMob || this.game?.riding),
+      swimming,
+      sleeping: Boolean(this.isSleeping),
+      deathSeconds: this.isDead ? this.bodyDeathAge : 0,
+      attackTime: swinging ? Math.min(1, this.bodySwingAge / SWING_SECONDS) : 0,
+      rightArmPose: armPoseFor(main, { using: usingArm === 'right', swinging }),
+      leftArmPose: armPoseFor(off, { using: usingArm === 'left', swinging }),
+      usingArm,
+    });
+    applyPlayerPose(this.model, pose, { position: this.position, yaw: this.yaw });
+    holdItems(this.model, { right: main, left: off, blocking: this.isBlocking ? usingArm : null, visuals: this.game?.entities?.itemVisuals ?? null });
+    // What the body is doing, in words the Player Inspector shows.
+    this.bodyState = { swing: this.bodyAnimator.walk.amount(this.bodyAnimator.partial), usingArm, rightArmPose: armPoseFor(main, { using: usingArm === 'right', swinging }), leftArmPose: armPoseFor(off, { using: usingArm === 'left', swinging }), swinging };
+    return pose;
+  }
+
+  /** On fire: flames over the lower screen in first person, round the body in third person (fireOverlay.js). */
+  updateFireView(dt) {
+    const fire = fireView(this);
+    if (this.model) updateFlames(this.model, fire === 'body', dt, () => ({ width: 0.6, height: 2.0 }));
+    if (fire === 'screen' && !this.fireOverlay && typeof document !== 'undefined') this.fireOverlay = new FireOverlay(document);
+    this.fireOverlay?.update(dt, fire === 'screen');
+    return fire;
   }
 }

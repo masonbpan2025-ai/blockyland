@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Player Inspector</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111722;color:#e7edf7;font:14px system-ui}main{display:grid;grid-template-columns:340px 1fr;height:100vh}
+aside{padding:20px;overflow:auto;border-right:1px solid #344256}h1{font-size:23px;margin:0 0 4px}small{color:#94a9c2}
+label{display:block;margin:14px 0 6px;color:#b9cbe0}select,input,button{font:inherit}select{width:100%;background:#223249;color:#eef5ff;border:1px solid #425875;border-radius:7px;padding:8px}
+button{background:#223249;color:#eef5ff;border:1px solid #425875;border-radius:7px;padding:8px 10px;cursor:pointer}button:hover:not(:disabled){background:#354d6e}button:disabled{opacity:.45;cursor:default}
+button.on{background:#2f5f8f;border-color:#6aa7e0}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.row>*{flex:1}.row label.inline{display:flex;align-items:center;gap:6px;margin:0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.grid button{padding:7px 4px}
+.back{display:inline-block;margin:0 0 14px;padding:7px 12px;border:1px solid #425875;border-radius:7px;background:#223249;color:#eef5ff;text-decoration:none}
+#summary{font:12px/1.55 monospace;white-space:pre-wrap;color:#b9cbe0;background:#152030;border-radius:7px;padding:10px}
+#showcase-status{margin-top:6px;padding:8px 10px;border-radius:7px;background:#1b2739;border:1px solid #33455e;font-size:12px;line-height:1.45}
+#showcase-status.running{background:#1d2b1f;border-color:#3f6b45;color:#bfe7c6}#showcase-status.pass{background:#16301f;border-color:#2f6b45;color:#a7e9bd}#showcase-status.partial{background:#341818;border-color:#7a3434;color:#f1b9b9}#showcase-status.skipped{background:#232a33;border-color:#4a5866;color:#c3ced9}
+#showcase-results{list-style:none;padding:0;margin:8px 0}#showcase-results li{margin:0 0 8px;padding:8px 10px;border-radius:7px;background:#1b2739;border:1px solid #33455e;line-height:1.4;cursor:pointer}
+#showcase-results li.ok{border-color:#2f6b45;background:#16301f}#showcase-results li.fail{border-color:#7a3434;background:#341818}#showcase-results li.current{outline:2px solid #6aa7e0}
+#showcase-results li q{display:block;color:#a9b8ca;font-size:12px;margin-top:3px;font-style:italic}#showcase-results li pre{margin:4px 0 0;font:11px/1.45 monospace;white-space:pre-wrap;color:#c9d6e6}
+#showcase-results li.group{background:none;border:0;padding:6px 0 0;color:#8fb3d9;font-size:12px;text-transform:uppercase;letter-spacing:.06em;cursor:default}
+#view{position:relative;min-width:0}canvas{display:block;width:100%;height:100%}
+#badge{position:absolute;top:16px;left:18px;max-width:calc(100% - 36px);background:#152030d9;padding:9px 13px;border-radius:9px;pointer-events:none;line-height:1.45}
+#badge q{display:block;color:#b9cbe0;font-size:12px;font-style:italic}
+#status{margin-top:10px;color:#9fc6ea;font-size:12px;min-height:16px}
+@media(max-width:760px){main{grid-template-columns:1fr;grid-template-rows:auto 60vh;height:auto}aside{border-right:0;border-bottom:1px solid #344256}}
+</style></head><body><main><aside>
+<a class="back" href="/">&larr; Back to Main</a>
+<h1>Player Inspector</h1><small>The game's own player, posed as Minecraft Java poses it · no game started</small>
+<label>Doing</label>
+<div class="grid" id="action-buttons"></div>
+<div class="row"><div><label for="main-hand">Main hand</label><select id="main-hand"></select></div><div><label for="off-hand">Off hand</label><select id="off-hand"></select></div></div>
+<div class="row"><div><label for="armour">Armour</label><select id="armour"><option value="">None</option></select></div></div>
+<div class="row"><label class="inline"><input id="trim" type="checkbox"> Coast trim in gold</label><label class="inline"><input id="follow" type="checkbox" checked> Camera follows</label></div>
+<label for="pitch">Looking up or down</label><input id="pitch" type="range" min="-1.2" max="1.2" step="0.05" value="0" style="width:100%">
+<div id="status" aria-live="polite"></div>
+<label>Now</label><div id="summary"></div>
+<label>Showcase</label>
+<div class="row"><button id="showcase" title="Show every behaviour of the player, one at a time, each checked against Minecraft Java">▶ Run showcase</button><button id="showcase-stop" disabled>■ Stop</button></div>
+<div id="showcase-status">Idle — press Run showcase to see every behaviour of the player, each checked against Minecraft Java.</div>
+<ul id="showcase-results"></ul>
+<p><small>Drag to orbit · scroll to zoom · right-drag to pan. Click a result to see it again.</small></p>
+</aside><section id="view" aria-label="3D view of the player"><div id="badge">Loading…</div></section></main>
+<script type="module" src="/src/playerInspector.js"></script></body></html>

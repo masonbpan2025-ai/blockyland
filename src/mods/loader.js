@@ -80,6 +80,7 @@ export function discoverMods({ mods = BUILTIN_MODS, readManifest = null, fromDis
     }
     found.push({
       mapUrls: entry.mapUrls ?? {},
+      logoUrl: entry.logoUrl ?? null,
       ...raw,
       manifestPath: entry.manifestPath,
       directory: entry.manifestPath.replace(/\/[^/]+$/, ''),

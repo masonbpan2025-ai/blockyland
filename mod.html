@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mods · BlockyLand</title>
+  <meta name="description" content="Every BlockyLand mod in one place: pick one and play it.">
+  <link rel="icon" type="image/png" href="/assets/blocks/grass_block_side.png">
+  <link rel="stylesheet" href="/src/modsArcade.css">
+  <style>
+    @font-face { font-family: 'Pixelify Sans'; src: url('/assets/fonts/PixelifySans.ttf') format('truetype'); font-display: swap; }
+    :root { --ui-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif; }
+    html, body { margin: 0; height: 100%; }
+    body.mods-arcade { position: relative; }
+    a.mod-tile-btn, a.mods-arcade-close { text-decoration: none; }
+  </style>
+</head>
+<body class="mods-arcade">
+  <header class="mods-arcade-bar">
+    <span class="mods-arcade-brand">
+      <svg class="mods-arcade-cube" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 29 9.5 16 17 3 9.5Z" fill="#6cc13a"/><path d="M3 9.5 16 17v13L3 22.5Z" fill="#8b5a34"/><path d="M29 9.5 16 17v13l13-7.5Z" fill="#6e4426"/><path d="M3 9.5 16 17l13-7.5v3L16 20 3 12.5Z" fill="#4f9c28"/></svg>
+      <span class="mods-arcade-title">Mods</span>
+    </span>
+    <label class="mods-arcade-search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+      <input id="mod-search" type="search" placeholder="Search mods" autocomplete="off" spellcheck="false" aria-label="Search mods">
+    </label>
+    <span id="mod-count" class="mods-arcade-count"></span>
+    <a class="mods-arcade-close" href="/" title="Back to the game" aria-label="Back to the game">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+    </a>
+  </header>
+  <main class="mods-arcade-page">
+    <div id="mod-list" class="mods-arcade-grid"><div class="mods-arcade-empty">Loading mods...</div></div>
+  </main>
+  <script type="module" src="/src/modPage.js"></script>
+</body>
+</html>

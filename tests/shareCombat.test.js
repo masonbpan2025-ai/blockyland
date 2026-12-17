@@ -435,7 +435,12 @@ test('the host\'s armour, shield, flames, invisibility and fishing line are seen
   assert.equal(model.equippedArmorState.chest.trimKey, 'coast_gold', 'with its trim');
   assert.equal(peer.avatar.offhandSlot.children[0]?.userData.itemId, 'shield', 'the shield in its off hand');
   guest.manager.remotePlayers.update(0.05);
-  assert.ok(peer.avatar.leftArm.rotation.x < -0.5, 'the shield raised');
+  // Raised as Java raises it (playerPose.js, playerHands.js): the arm forward and in, the shield before the chest,
+  // its face out front. The avatar faces -Z in its own frame.
+  const plate = peer.avatar.offhandSlot.getObjectByName('shield_plate');
+  model.updateMatrixWorld(true);
+  const shieldAt = model.worldToLocal(plate.getWorldPosition(new THREE.Vector3()));
+  assert.ok(shieldAt.z < -0.4 && shieldAt.y > 0.6 && shieldAt.y < 1.4, `the shield raised before the chest (${shieldAt.toArray().map((v) => v.toFixed(2))})`);
   assert.equal(peer.avatar.flames?.visible, true, 'on fire');
   // Invisible: the body and the name tag go; the armour and the shield stay, as in Java.
   const kept = (c) => { for (let o = c; o && o !== model; o = o.parent) if (/^armor_|^hand_slot$|^flames$/.test(o.name)) return true; return false; };
@@ -460,19 +465,26 @@ test('the host\'s armour, shield, flames, invisibility and fishing line are seen
   assert.equal(peer.bobber, null);
 });
 
-test('a drawn bow is held out in both arms, and food at the mouth', async (t) => {
+test('a drawn bow is held out in both arms, out in front; eating holds the food as any item', async (t) => {
   const { host, guest } = await duel(t);
   host.game.bow = { drawing: true };
   await exchange(host, guest, 3);
   const peer = guest.manager.remotePlayers.remotePlayers.get('host');
   guest.manager.remotePlayers.update(0.05);
-  assert.ok(Math.abs(peer.avatar.rightArm.rotation.x + Math.PI / 2) < 0.2 && Math.abs(peer.avatar.leftArm.rotation.x + Math.PI / 2) < 0.2);
+  // Where each hand is, in the avatar's own frame (it faces -Z): both out in front at shoulder height.
+  const model = peer.avatar.mesh;
+  const hand = (arm) => { model.updateMatrixWorld(true); return model.worldToLocal(arm.localToWorld(new THREE.Vector3(0, -0.7, 0))); };
+  for (const arm of [peer.avatar.rightArm, peer.avatar.leftArm]) {
+    const at = hand(arm);
+    assert.ok(at.z < -0.5 && Math.abs(at.y - 1.375) < 0.3, `a hand out in front (${at.toArray().map((v) => v.toFixed(2))})`);
+  }
   host.game.bow = { drawing: false };
   host.game.eating = { eating: true };
   await exchange(host, guest, 3);
   guest.manager.remotePlayers.update(0.05);
   assert.equal(peer.using, 'eat');
-  assert.ok(peer.avatar.rightArm.rotation.x < -0.9);
+  // Java's third person has no eating motion (PlayerRenderer.getArmPose): the hand is not lifted to the mouth.
+  assert.ok(hand(peer.avatar.rightArm).y < 1.0, 'the hand stays down');
 });
 
 test('every throw is seen: an egg, a pearl and an Eye of Ender fly and break; potions, bottles and fireworks show where they go', async (t) => {

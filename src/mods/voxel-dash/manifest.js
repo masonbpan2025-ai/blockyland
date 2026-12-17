@@ -4,6 +4,7 @@ export default {
   "id": "voxel_dash",
   "name": "Voxel Dash • Eleven Biomes",
   "version": "2.1.0",
+  "logo": "logo.svg",
   "type": "game",
   "engineApi": "^1.0.0",
   "protocolVersion": 1,

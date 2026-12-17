@@ -1,0 +1,7 @@
+{
+  "format": "minecraft-web-map", "version": 2,
+  "name": "Blocky Tanks", "filename": "Blocky_Tanks.json",
+  "description": "A tank shooter in a stone-brick maze. WASD to drive, the mouse to aim and fire; break shapes for score, spend points on eight stats and upgrade your tank at levels 15, 30 and 45, against nineteen AI tanks.",
+  "worldType": "designed", "mechanism": "blocky_tanks", "seed": 20261216, "generationMode": "authored", "worldTime": 6000,
+  "chunks": [], "player": {"position": {"x": 56, "y": 40, "z": 56}, "yaw": 0, "pitch": -1.5, "gamemode": "survival"}, "modState": {}
+}

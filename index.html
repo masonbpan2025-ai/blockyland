@@ -6,6 +6,7 @@
   <title>BlockyLand</title>
   <meta name="description" content="Blockyland is a free voxel sandbox game that runs in your browser: explore generated worlds, mine, craft and build, meet villagers and fend off monsters, and share your world with friends. Nothing to install.">
   <link rel="stylesheet" href="/src/style.css">
+  <link rel="stylesheet" href="/src/modsArcade.css">
   <link rel="icon" type="image/png" href="/assets/blocks/grass_block_side.png">
 </head>
 <body>
@@ -589,6 +590,10 @@
       <button class="mc-btn" id="btn-gamemode">Game Mode: Creative</button>
       <button class="mc-btn" id="btn-difficulty">Difficulty: Normal</button>
       <button class="mc-btn" id="btn-shader" aria-pressed="false" title="Lightweight lighting, bloom, water and atmosphere">Lightweight Shader: OFF</button>
+      <button class="mc-btn" id="btn-music" aria-pressed="true" title="The game's own calm piano music, a piece now and then while you play">Music: ON</button>
+      <button class="mc-btn" id="btn-music-files" title="Play your own music files instead, for example the soundtrack from your own copy of Minecraft. They stay in this browser.">🎵 Add Your Own Music</button>
+      <button class="mc-btn hidden" id="btn-music-clear" title="Forget your music files and play the game's own music">Use the Game's Music</button>
+      <input type="file" id="music-files-input" accept="audio/*,.ogg,.oga,.mp3,.wav,.m4a,.aac,.flac,.opus" multiple hidden>
       <button class="mc-btn" id="btn-performance" aria-pressed="true" title="Draw at your screen's base resolution and skip edge smoothing: a faster frame on a slower graphics chip">Performance Mode: ON</button>
       <button class="mc-btn" id="btn-mob-debug" aria-pressed="false" title="Show each mob's name and current health above its head">Mob Debug Labels: OFF</button>
       <button class="mc-btn" id="btn-distance" title="How far the world is drawn. Fewer chunks is a faster frame; the fog moves in to match">Render Distance: 4 Chunks</button>
@@ -830,26 +835,30 @@
     </div>
   </div>
 
-  <!-- Dedicated Mods Modal Window -->
-  <div id="designed-worlds-modal" class="game-modal hidden">
-    <div class="map-modal-card">
-      <div class="mc-title">Mods</div>
+  <!-- Dedicated Mods Modal Window: a wall of game tiles, each mod's picture with its name under it -->
+  <div id="designed-worlds-modal" class="game-modal mods-arcade hidden">
+    <header class="mods-arcade-bar">
+      <span class="mods-arcade-brand">
+        <svg class="mods-arcade-cube" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 29 9.5 16 17 3 9.5Z" fill="#6cc13a"/><path d="M3 9.5 16 17v13L3 22.5Z" fill="#8b5a34"/><path d="M29 9.5 16 17v13l13-7.5Z" fill="#6e4426"/><path d="M3 9.5 16 17l13-7.5v3L16 20 3 12.5Z" fill="#4f9c28"/></svg>
+        <span class="mods-arcade-title">Mods</span>
+      </span>
+      <label class="mods-arcade-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+        <input id="mods-search" type="search" placeholder="Search mods" autocomplete="off" spellcheck="false" aria-label="Search mods">
+      </label>
+      <span id="map-designed-count" class="mods-arcade-count">1 mod</span>
+      <button type="button" class="mods-arcade-close" id="btn-close-designed-modal" title="Back" aria-label="Back">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      </button>
+    </header>
 
-      <div class="map-saves-header">
-        <span>Available Mods:</span>
-        <span id="map-designed-count">1 mod</span>
-      </div>
-
-      <div id="map-designed-list" class="map-saves-list" style="height: 280px;">
+    <div class="mods-arcade-page">
+      <div id="map-designed-list" class="mods-arcade-grid">
         <div class="map-saves-loading">Loading mods...</div>
       </div>
-
-      <div id="map-designed-feedback" class="map-feedback hidden"></div>
-
-      <div class="map-modal-footer">
-        <button class="mc-btn" id="btn-close-designed-modal">Back</button>
-      </div>
     </div>
+
+    <div id="map-designed-feedback" class="map-feedback mods-arcade-toast hidden"></div>
   </div>
 
   <!-- Map Manager Modal (Save & Load Worlds) -->
@@ -1232,6 +1241,7 @@
           <button class="mc-btn mc-btn-large" id="btn-pick-inspector-mob">Mob<span class="inspector-picker-note">Models and behaviour</span></button>
           <button class="mc-btn mc-btn-large" id="btn-pick-inspector-biome">Biome<span class="inspector-picker-note">Terrain, spawn and portals</span></button>
           <button class="mc-btn mc-btn-large" id="btn-pick-inspector-weather">Weather<span class="inspector-picker-note">Rain, snow, storms and lightning</span></button>
+          <button class="mc-btn mc-btn-large" id="btn-pick-inspector-player">Player<span class="inspector-picker-note">Moves, poses, armour and held items</span></button>
         </div>
         <button class="mc-btn" id="btn-close-inspector-picker">Cancel</button>
       </div>

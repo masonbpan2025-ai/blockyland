@@ -1,4 +1,4 @@
-import { discoverMods } from './mods/loader.js';
+import { CURATED_DESIGNED_WORLDS } from './mods/designedWorldList.js';
 import { captureWeatherState, restoreWeatherState } from './weatherClock.js';
 import { serializeWitherSkeleton, restoreWitherSkeleton } from './witherSkeleton.js';
 // Which designed world owns a map is decided by the mod table, not by a name written in this file.
@@ -801,31 +801,8 @@ export async function getDefaultPathInfo() {
   return 'saves/ (Local Computer Folder)';
 }
 
-export const CURATED_DESIGNED_WORLDS = discoverMods().mods.flatMap(mod => mod.maps.map(filename => ({
-  name: mod.name, filename, description: mod.description, worldType: 'designed',
-  mechanism: mod.mechanism, mechanismName: mod.name, gamemode: 'survival',
-  path: mod.mapUrls?.[filename],
-})));
-
-/**
- * List all designed maps from the designed_worlds folder.
- */
-export async function fetchDesignedWorlds() {
-  try {
-    const res = await fetch('/api/designed-worlds');
-    if (res.ok) {
-      const data = await res.json();
-      if (data.worlds && data.worlds.length > 0) {
-        return { worlds: data.worlds, defaultPath: data.defaultPath || 'designed_worlds/' };
-      }
-    }
-  } catch (e) {
-    console.warn('Backend /api/designed-worlds unreachable, using curated designed worlds fallback');
-  }
-
-  // Fallback to curated designed worlds so designed maps are always available!
-  return { worlds: CURATED_DESIGNED_WORLDS, defaultPath: 'designed_worlds/' };
-}
+// The list of mods lives in its own small module, which the Mods page (mod.html) loads without the game.
+export { CURATED_DESIGNED_WORLDS, fetchDesignedWorlds } from './mods/designedWorldList.js';
 
 /**
  * Load a designed world by filename.

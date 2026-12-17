@@ -1,0 +1,256 @@
+/* The Mods window's look: a wall of game tiles, each mod's picture with its name under it. Shared by the game's Mods
+   window (index.html, linked right after style.css, where these rules used to end it) and the Mods page (mod.html,
+   /mod), which shows the same tiles without loading the game. Uses --ui-font, which each page defines. */
+
+/* ---------- A wall of game tiles ----------
+   Each mod is a rounded picture with its name under it; the whole tile is the Play button. One tile in about nine
+   is drawn two cells wide and two high (galleryTiles in modsGallery.js picks them). */
+#designed-worlds-modal.mods-arcade,
+body.mods-arcade {
+  display: block;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(255, 255, 255, 0.35), transparent 38%),
+    radial-gradient(circle at 88% 92%, rgba(255, 255, 255, 0.22), transparent 42%),
+    linear-gradient(160deg, #74f0d9 0%, #4fd8dc 45%, #3fbfe6 100%);
+  overflow: hidden;
+  z-index: 60;
+  font-family: var(--ui-font);
+}
+
+.mods-arcade-bar {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px 10px 18px;
+  background: #ffffff;
+  border-radius: 0 0 22px 22px;
+  box-shadow: 0 10px 28px rgba(0, 60, 80, 0.18);
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+}
+
+.mods-arcade-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 14px;
+  border-right: 2px solid #e3eef3;
+}
+
+.mods-arcade-cube { width: 30px; height: 30px; }
+
+.mods-arcade-title {
+  font-family: 'Pixelify Sans', var(--ui-font);
+  font-size: 26px;
+  font-weight: 700;
+  color: #053c5e;
+  letter-spacing: 0.5px;
+}
+
+.mods-arcade-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #eef5f8;
+  border-radius: 999px;
+  padding: 0 14px;
+  height: 40px;
+  color: #3f6b80;
+}
+
+.mods-arcade-search svg { width: 18px; height: 18px; flex: none; }
+
+.mods-arcade-search input {
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: 700 15px var(--ui-font);
+  color: #053c5e;
+  width: 200px;
+  max-width: 34vw;
+}
+
+.mods-arcade-search:focus-within { box-shadow: 0 0 0 3px #3fbfe6; }
+
+.mods-arcade-count {
+  font-weight: 800;
+  font-size: 13px;
+  color: #3f6b80;
+  white-space: nowrap;
+}
+
+.mods-arcade-close {
+  appearance: none;
+  border: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #eef5f8;
+  color: #053c5e;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.15s;
+}
+
+.mods-arcade-close svg { width: 20px; height: 20px; }
+.mods-arcade-close:hover { background: #d9eaf1; transform: scale(1.08); }
+.mods-arcade-close:focus-visible { outline: 3px solid #3fbfe6; outline-offset: 2px; }
+
+.mods-arcade-page {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding: 92px 28px 48px;
+  box-sizing: border-box;
+}
+
+.mods-arcade-grid {
+  --tile: clamp(124px, 11.5vw, 184px);
+  --name: 42px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--tile));
+  grid-auto-rows: calc(var(--tile) + var(--name));
+  grid-auto-flow: dense;
+  gap: 16px 20px;
+  justify-content: center;
+  max-width: 1640px;
+  margin: 0 auto;
+}
+
+.mod-tile { position: relative; min-width: 0; min-height: 0; }
+.mod-tile[hidden] { display: none; }
+
+.mod-tile-big {
+  grid-column: span 2;
+  grid-row: span 2;
+}
+
+.mod-tile-btn {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  text-align: center;
+  outline: none;
+}
+
+.mod-tile-btn:disabled { cursor: progress; }
+.mods-arcade-busy .mod-tile:not(.mod-tile-loading) .mod-tile-btn { cursor: wait; opacity: 0.7; }
+
+.mod-tile-art {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: block;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 6px 14px rgba(0, 60, 80, 0.22);
+  transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1), box-shadow 0.2s;
+}
+
+.mod-tile-big .mod-tile-art { border-radius: 24px; }
+
+.mod-tile-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+}
+
+.mod-tile-btn:hover .mod-tile-art,
+.mod-tile-btn:focus-visible .mod-tile-art {
+  transform: translateY(-4px) scale(1.04);
+  box-shadow: 0 16px 28px rgba(0, 60, 80, 0.32);
+}
+
+.mod-tile-btn:focus-visible .mod-tile-art { box-shadow: 0 0 0 4px #ffffff, 0 16px 28px rgba(0, 60, 80, 0.32); }
+
+.mods-arcade-busy .mod-tile-btn:hover .mod-tile-art { transform: none; }
+
+.mod-tile-name {
+  flex: none;
+  height: var(--name);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+}
+
+.mod-tile-name > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font: 800 14px/1.2 'Trebuchet MS', 'Segoe UI', var(--ui-font);
+  color: #053c5e;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.mod-tile-big .mod-tile-name > span { font-size: 17px; }
+
+.mod-tile-loading .mod-tile-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 40, 60, 0.45);
+}
+
+.mod-tile-spinner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 1;
+  width: 38px;
+  height: 38px;
+  margin: -19px 0 0 -19px;
+  border-radius: 50%;
+  border: 5px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  animation: mod-tile-spin 0.8s linear infinite;
+}
+
+@keyframes mod-tile-spin { to { transform: rotate(360deg); } }
+
+.mods-arcade-empty {
+  grid-column: 1 / -1;
+  padding: 48px 10px;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 800;
+  color: #053c5e;
+}
+
+.mods-arcade-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  z-index: 3;
+  border-radius: 12px;
+  padding: 10px 18px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
+}
+
+@media (max-width: 640px) {
+  .mods-arcade-count { display: none; }
+  .mods-arcade-title { font-size: 20px; }
+  .mods-arcade-search input { width: 110px; }
+  .mods-arcade-page { padding: 84px 12px 32px; }
+  .mods-arcade-grid { --tile: calc((100vw - 24px - 2 * 12px) / 3); gap: 10px 12px; }
+}
