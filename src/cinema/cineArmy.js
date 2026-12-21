@@ -14,7 +14,7 @@ import * as T from 'three';
 import { modelCrowd } from './cineCrowd.js';
 import { horseGait } from './cineHorse.js';
 
-const _m = new T.Matrix4(), _b = new T.Matrix4(), _l = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _p = new T.Vector3(), _s = new T.Vector3(1, 1, 1), _c = new T.Color();
+const _m = new T.Matrix4(), _b = new T.Matrix4(), _l = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _ax = new T.Vector3(1, 0, 0), _ay = new T.Vector3(0, 1, 0), _p = new T.Vector3(), _s = new T.Vector3(1, 1, 1), _c = new T.Color();
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const smooth = k => k * k * (3 - 2 * k);
 const _c2 = new T.Color();
@@ -334,6 +334,8 @@ const EXPR = {
   shock: { brow: -.2, browY: .04, eye: 1.45, mouth: 1.15 },    // a start: brows up, eyes wide, the mouth dropped open
   angry: { brow: .55, browY: -.02, eye: .8, mouth: .75 },      // a snarl: brows driven down hard, teeth
   grim: { brow: .35, browY: -.012, eye: .78, mouth: .12 },     // grim resolve: brows low, the mouth shut
+  laugh: { brow: -.15, browY: .012, eye: .5, mouth: 1.25 },    // (round 04, clip 9: a cackling raider: eyes creased, the mouth wide)
+  shout: { brow: .5, browY: -.02, eye: .7, mouth: 1.35 },      // (a roar: brows down, the mouth wide)
   pain: { brow: -.5, browY: .02, eye: .25, mouth: 1.0 },       // struck: eyes squeezed, brows up in the middle, the mouth open
 };
 /** The face for a soldier in the moment: f.expr if the film sets one, else from what he is doing. */
@@ -530,6 +532,8 @@ export function createModelArmy(scene, { n, kind = 'foot', figure, horses = [], 
         if (mounted && !seatedOnly) {
           const k = coatOf(f, i, herd.length), H = herd[k], g = horseGait(ph, Math.max(st, clamp(f.gallop ?? 0)) * (f.gallop ? .9 : .5), clamp(f.gallop ?? 0));
           _e.set(-dead * Math.PI / 2 * (f.fallDir ?? 1), f.yaw, 0, 'YXZ'); _q.setFromEuler(_e); _p.set(f.x, (f.y ?? 0) + g.lift * H.scale, f.z); _s.set(H.scale * S, H.scale * S, H.scale * S);
+          // (f.rear: opt-in, radians: the horse sits back on its haunches or rears, nose up, pivoting on the hind hooves (a sliding stop, a rear against a wall); 0 leaves every film as it was)
+          if (f.rear) { const Lh = H.scale * S, c_ = Math.cos(f.rear), s_ = Math.sin(f.rear); _dp.set(0, Lh * s_, Lh * (1 - c_)).applyQuaternion(_q); _p.add(_dp); _dq.setFromAxisAngle(_ax, f.rear); _q.multiply(_dq); }
           lists[k].push({ root: new T.Matrix4().compose(_p, _q, _s), seg: { legFL: [g.legs[0]], legFR: [g.legs[1]], legBL: [g.legs[2]], legBR: [g.legs[3]], head: [g.nod + .1], tail: [-.35 - .85 * g.gallop] } });
           if (!riderOn) return;
         }
@@ -539,8 +543,10 @@ export function createModelArmy(scene, { n, kind = 'foot', figure, horses = [], 
         const cr = mounted ? 0 : clamp(f.crouch ?? 0), cdrop = cr ? legLen * ms * (1 - Math.cos(.95 * cr)) : 0;
         const bound = mounted || dead > 0 ? 0 : Math.abs(Math.cos(ph)) * (.03 + .09 * run) * st * ms;
         const bodyRoll = (f.roll ?? 0) + (mounted || dead > 0 ? 0 : Math.sin(ph) * .055 * run * st);   // (f.roll: opt-in, round 04 of army-rush-battle: a seated rider leaning with his horse into a turn; 0 leaves every film as it was)
-        _e.set(-dead * Math.PI / 2 * (f.fallDir ?? 1) - lean * (1 - dead), f.yaw, bodyRoll, 'YXZ'); _q.setFromEuler(_e);
-        _p.set(f.x, (f.y ?? 0) + seatY + bound + dead * .1 + (f.lift ?? 0) - cdrop, f.z); _s.set(ms, ms, ms); root.compose(_p, _q, _s);
+        _e.set(-dead * Math.PI / 2 * (f.fallDir ?? 1) - lean * (1 - dead) + (mounted && !seatedOnly ? (f.rear ?? 0) : 0), f.yaw, bodyRoll, 'YXZ'); _q.setFromEuler(_e);
+        _p.set(f.x, (f.y ?? 0) + seatY + bound + dead * .1 + (f.lift ?? 0) - cdrop, f.z);
+        if (f.rear && mounted && !seatedOnly) { const Hs = herd[coatOf(f, i, herd.length)]?.scale ?? 1.12, Lh = Hs * S, c_ = Math.cos(f.rear), s_ = Math.sin(f.rear), sy = seatY; _dp.set(0, sy * c_ + Lh * s_ - sy, sy * s_ + Lh * (1 - c_)).applyQuaternion(_dq.setFromAxisAngle(_ay, f.yaw)); _p.add(_dp); }   // (the rider goes back with the horse he sits)
+        _s.set(ms, ms, ms); root.compose(_p, _q, _s);
         const a = swing(f.attack ?? 0), g = clamp(f.guard ?? 0), fleeing = !!(f.drop && f.drop.u > .3), dr = clamp(f.draw ?? 0);
         // True opposite-limb sprint arm pump: legL = +sin(ph) pairs with armR = +sin(ph) & armL = -sin(ph)!
         const armSwing = mounted ? 0 : (fleeing ? 1.15 : (.72 + .36 * run)) * st * Math.sin(ph);

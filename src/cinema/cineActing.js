@@ -919,7 +919,7 @@ export function act(fig, { base = POSES.heroStand, beats = [], leads = LEAD, fps
     if (t < b.tT) return blendPose(from, wind, slowIn((t - b.tA) / (b.tT - b.tA || 1)), fig);
     // the top: the weapon goes on travelling. With topTo, from the wind pose to that one at an even rate (a blade that
     // tips 25 degrees while the fists stay put); without, the old drift: a little further along the way it came
-    if (t < b.tS) return b.topTo ? blendPose(b.wind, b.topTo, (t - b.tT) / (b.tS - b.tT || 1), fig) : blendPose(from, b.wind, 1 + b.drift * (t - b.tT) / (b.tS - b.tT || 1), fig);
+    if (t < b.tS) return b.topTo ? blendPose(wind, b.topTo, (t - b.tT) / (b.tS - b.tT || 1), fig) : blendPose(from, wind, 1 + b.drift * (t - b.tT) / (b.tS - b.tT || 1), fig); // (2026-12-03: `wind`, not `b.wind`: a beat with no wind threw here on its top frames)
     const top = b.topTo ?? (b.drift && b.wind ? blendPose(from, b.wind, 1 + b.drift, fig) : wind);
     if (t < b.at) {
       const u = clamp((t - b.tS) / (b.at - b.tS || 1));

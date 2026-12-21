@@ -2,7 +2,7 @@
 // figure, a graded sky, haze with distance, night that reads, bloom on what glows, three depth layers).
 // One group of five of our own figures (an old captain, a queen, three guards) on one meadow under mountains, shown
 // under each look of src/cinema/cineLook.js in close-up, medium and wide. Every act is paired with shots of the
-// reference outputs/references/pillager-invasion (NOTES.md; times in the trailer), named on screen:
+// reference outputs/references/pillager-invasion (film/references/pillager-invasion/NOTES.md; times in the trailer), named on screen:
 //   0.0 -  4.2  BEFORE / AFTER, the same medium shot: the stage's plain day as episodes 1-2 lit it, then goldenHour
 //   4.2 -  8.6  goldenHour       close-up (ref shot 11, 24.7-25.5 s), ground-level line-up dolly (ref shot 7, 13.0-15.8 s)
 //   8.6 - 14.8  pinkDusk         low two-shot close-up, a fire low behind (ref shot 1, 0.67-4.5 s), low Dutch medium of
@@ -40,7 +40,7 @@ export const CINEMATIC_LOOK_STORY = {
 };
 
 /** What each act is and which reference shot it is held against: drawn on screen by the film's overlay. `shot` is the
- *  number in outputs/references/pillager-invasion/NOTES.md, `ref` the second of the trailer the side-by-sides use. */
+ *  number in film/references/pillager-invasion/NOTES.md, `ref` the second of the trailer the side-by-sides use. */
 export const ACTS = [
   { from: 0.0, to: 2.0, look: 'BEFORE', note: 'the stage’s plain day: one sun, everything sharp (episodes 1-2)', tag: 'before' },
   { from: 2.0, to: 4.2, look: 'goldenHour', note: 'AFTER · the same shot under the look', tag: 'after' },

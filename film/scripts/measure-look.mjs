@@ -2,7 +2,7 @@
 // (src/cinema/cineLookMetrics.js): a reference frame, a rendered still, a frame of a finished film.
 //   node film/scripts/measure-look.mjs <image | video> [--t=seconds] [--rects=file.json | --rect=name:x,y,w,h ...]
 //        [--crop=x,y,w,h] [--boxes=out.jpg] [--json] [--judge [--size=close|medium|wide] [--night]]
-// Rectangles are in the picture's own pixels (1920-wide frames: cut them as outputs/references/*/NOTES.md says).
+// Rectangles are in the picture's own pixels (1920-wide frames: cut them as film/references/*/NOTES.md says).
 // Named rectangles are measured one by one; these pairs are also compared when both are given:
 //   face / behind       a face against the background behind it     (brightness difference, colour ΔE)
 //   subject / around    a figure against its surroundings

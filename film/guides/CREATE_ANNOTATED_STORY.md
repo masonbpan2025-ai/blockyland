@@ -41,14 +41,21 @@ writes each such point in its delivery, and the next plan learns from it (sectio
 
 1. **`STORY.md`,** twice. List every beat it names: every action, every person, every object, every outcome. Each beat
    must end up in a shot, or in the decisions table (section 3.2) with the reason it was cut.
+   - **Every line of dialogue gets a "shown" entry** (`STORY_CONSISTENCY.md` rule 15): the scene the picture cuts away
+     to while the line tells of a deed, a place, a plan, a promise or a past event, and the test scene it is copied
+     from; or "the speakers", with why the line is about them. Episode 2's clip 11 is the model: under the duke's "I
+     share food and silk with my captains", the duke handing them out in the storehouse.
+   - **Every important person and place on screen for the first time in the episode gets its caption** (rule 16): the
+     text in both languages, and the shot and seconds it shows on (`labels`).
 2. **The user's standing rules for films:**
-   - the film sections of `AGENTS.md`;
+   - `film/README.md`: the first rule, the general guidelines (with guideline 5, every check before a render) and the
+     skill table, and the guides of the skills the story uses;
    - `film/guides/SKILL_BUILDER_CRITIC.md` section 6.4, the look-for list: every fault a critic or the user has found;
    - `film/guides/CAMERA_SHOTS.md` sections 17 (slow motion), 19 (a sword fight seen close), 20 and 20b (two hosts
      meeting, the big view) and 21 (five in focus, all sharp, five a ceiling, an attack shown by the camera);
    - `film/BUILDER_CRITIC.md` for a movie;
-   - the user's notes on earlier versions of the same story (`outputs/skill-tests/<test>/round-*/user/NOTE.md`, and
-     their screenshots).
+   - the user's notes on earlier versions of the same story (`film/guides/tests/<TEST>/user-notes/round-*.md`; their
+     screenshots stay in `outputs/skill-tests/<test>/round-*/user/`).
    The plan carries every one of these rules into the shots where they can be broken (section 7).
 3. **The skills,** each guide's "Known limits" first:
    - `SWORD_FIGHT.md`, `ARCHERY.md`, `HORSE_RIDING.md`, `BODY_ACTING.md`, `FACIAL_ACTING.md`, `CAMERA_SHOTS.md`,
@@ -56,7 +63,7 @@ writes each such point in its delivery, and the next plan learns from it (sectio
    - the scene skills (`ARMY_RUSH_BATTLE.md`, `MAGIC_VFX.md`);
    - `THEATER_MODE.md`, "Keeping the frame rate".
 4. **The skills' tests, as films and as code:**
-   - the routing table `outputs/references/skill-tests/NOTES.md`, "Find a Reusable Scene by Movie Situation";
+   - the routing table `film/references/skill-tests/NOTES.md`, "Find a Reusable Scene by Movie Situation";
    - each skill's `NOTES.md`: scenes S1, S2, ..., with their time windows in `frames30/t<ms>.jpg`;
    - the code that stages them: `src/cinema/skillTests/swordFight*.js`, `archery*.js`, `horseRiding*.js`,
      `horseArchery*.js`, `bodyActing*.js`, `cameraShots*.js` (with `cameraShotsAttack.js`), `crowdShots*.js`,
@@ -222,7 +229,7 @@ section 6 is the model). The builder walks it before delivering.
 
 ### 4.1 The model scene, and its code
 
-- **Route the beat through the routing table** (`outputs/references/skill-tests/NOTES.md`) to a model scene. Give:
+- **Route the beat through the routing table** (`film/references/skill-tests/NOTES.md`) to a model scene. Give:
   - the skill and the S-number;
   - its time window in `frames30/`;
   - the lines of the test's code that stage it.

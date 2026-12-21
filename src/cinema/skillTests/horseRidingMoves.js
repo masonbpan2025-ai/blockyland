@@ -28,6 +28,7 @@ import * as R from '../cineRide.js';
 import { impactCam, hitStop, travelCam } from '../cineCamera.js';
 import { route as gaitRoute } from '../cineGait.js';
 import { T as HT, CUT, FPS } from './horseRidingStory.js';
+import { lowestBody, lowestByPart } from './bodyGround.js';
 
 const PI = Math.PI, F = 1 / FPS;
 const v = (x, y, z) => new T.Vector3(x, y, z);
@@ -42,7 +43,34 @@ export function createMoves({ yul, ren, troopers, south, horses }, { GY = 3, pos
   const groundAt = () => GY, events = [], impacts = [], audit = { mounts: [], troops: [], fallen: [] };
   const S = south.riders, footmen = south.footmen;
   let now = 0;                                                                     // the film time of the frame being posed
+  /** Follow until T, then stand: `t` run on at its pace, braked to rest over `w` s (a lens that travelled at 2.3 m/s and stopped dead in two frames: the scout's STOP,
+   *  2026-12-17; Math.min(t, T) does that). It stops where it would have at T (the brake ends w/2 after it starts, so it starts w/2 before). */
+  const brake = (t, T, w = 10 * F) => { const a = T - w / 2; return t <= a ? t : t < a + w ? t - (t - a) ** 2 / (2 * w) : a + w / 2; };
   const poser = fig => q => { const { x, z, yaw, ...rest } = q; pose(fig, { x, z, yaw, phase: 0, stride: 0 }, now, rest); };
+  /**
+   * A rider off his horse, the whole body on the ground (2026-12-16, the scout's SUNK on this test: cineRide.unseat's arms hung straight down through the
+   * ground as he rolled, 0.4-0.7 m for half a second, and his legs and head a few cm at rest; src/cinema/skillTests/bodyGround.js, cineRide.js is as it was):
+   * posed with the fall's keys, then an arm that is under the ground goes toward the fold across the chest the fall itself ends in, by the least
+   * part of the way that clears it, and what is still under is lifted. Each frame from its own pose: nothing is kept between frames.
+   */
+  const FOLD = { armL: [.45, -.25], elbowL: 1.5, armR: [.55, .22], elbowR: 1.4 };
+  const fallPose = (rider, q) => {
+    poser(rider)(q); R.finishFall(rider, q);
+    const low = () => lowestBody(rider, { headSink: 'rig' }).y, arm = side => { const m = lowestByPart(rider); return Math.min(m['upper arm ' + side], m['forearm ' + side]) - GY; };
+    const u0 = GY - low(); if (u0 <= .012) return;
+    const lift = Math.min(u0, .06), at = o => { poser(rider)(o); R.finishFall(rider, o); rider.position.y += lift; rider.updateMatrixWorld(true); };   // (what is a few cm under lies a few cm higher; the rest is the arms')
+    at(q);
+    let cur = q;
+    for (const side of ['L', 'R']) {
+      if (arm(side) >= -.012) continue;
+      const mixed = k => { const o = { ...cur }, a = cur['arm' + side] ?? [0, 0], e = cur['elbow' + side] ?? 0; o['arm' + side] = a.map((x, i) => x + (FOLD['arm' + side][i] - x) * k); o['elbow' + side] = e + (FOLD['elbow' + side] - e) * k; return o; };
+      const clears = k => { at(mixed(k)); return arm(side) >= -.012; };
+      let lo = 0, hi = 1; if (clears(1)) { for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2; if (clears(mid)) hi = mid; else lo = mid; } } else hi = 1;
+      cur = mixed(hi);
+    }
+    at(cur);
+    const u = GY - low(); if (u > .005) { rider.position.y += u; rider.updateMatrixWorld(true); }
+  };
   const M = { yul: R.createMount(horses.yul, yul, poser(yul)), ren: R.createMount(horses.ren, ren, poser(ren)), troop: troopers.map((f, i) => R.createMount(horses.troop[i], f, poser(f))), south: S.map((f, i) => R.createMount(horses.south[i], f, poser(f))) };
   /** A route for one horse: its speed picks the gait for that horse's size. */
   const path = (keys, horse, o = {}) => R.ridePath(keys, { groundAt, fault, horse, ...o });
@@ -81,7 +109,7 @@ export function createMoves({ yul, ren, troopers, south, horses }, { GY = 3, pos
    * where it lands (a copy on the ground; the one in the hand is put away). poseAt(t0) poses him as he is on that frame.
    */
   const drops = [];
-  function dropProp(prop, poseAt, t0, vel, { bow = false } = {}) {
+  function dropProp(prop, poseAt, t0, vel, { bow = false, to = null } = {}) {
     if (!prop) return () => {};
     const lying = prop.clone(); lying.name = 'dropped ' + (prop.name || 'prop'); lying.position.set(0, 0, 0); lying.quaternion.identity(); lying.scale.set(1, 1, 1); lying.updateMatrixWorld(true);
     const box = new T.Box3().setFromObject(lying), size = box.getSize(v()), mid = box.getCenter(v()), thinX = size.x <= size.z; lying.visible = false; root.add(lying); drops.push({ prop, lying, bow });
@@ -89,15 +117,16 @@ export function createMoves({ yul, ren, troopers, south, horses }, { GY = 3, pos
     const prep = () => { poseAt(t0); prop.updateWorldMatrix(true, false); p0 = prop.getWorldPosition(v()); q0 = prop.getWorldQuaternion(new T.Quaternion()); sc = prop.getWorldScale(v());
       const long = v(0, 1, 0).applyQuaternion(q0); long.y = 0; dir = long.lengthSq() > .01 ? long.normalize() : v(vel[0], 0, vel[1]).normalize(); const up = v(0, 1, 0);
       flat = new T.Quaternion().setFromRotationMatrix(thinX ? new T.Matrix4().makeBasis(up, dir, up.clone().cross(dir)) : new T.Matrix4().makeBasis(dir.clone().cross(up), dir, up));
-      yRest = GY + (thinX ? size.x : size.z) * sc.x / 2 + .012 - mid.clone().multiply(sc).applyQuaternion(flat).y; tb = Math.sqrt(2 * Math.max(.02, p0.y - yRest) / 9.8); };
+      yRest = GY + (thinX ? size.x : size.z) * sc.x / 2 + .012 - mid.clone().multiply(sc).applyQuaternion(flat).y; tb = Math.sqrt(2 * Math.max(.02, p0.y - yRest) / 9.8);
+      if (to) { const [tx, tz] = to(); vel = [(tx - p0.x) / tb, (tz - p0.z) / tb]; } };   // (to: where it lands, [x, z]: a quiver lies beside the man it fell from)
     const fn = t => { if (t < t0) return; prop.visible = false; lying.visible = true; const u = t - t0, ua = Math.min(u, tb), n = Math.hypot(vel[0], vel[1]) || 1, sl = u > tb ? n * .12 * (1 - (1 - clamp((u - tb) / .25)) ** 2) : 0;
       lying.position.set(p0.x + vel[0] * ua + vel[0] / n * sl, Math.max(yRest, p0.y - 4.9 * ua * ua), p0.z + vel[1] * ua + vel[1] / n * sl); lying.quaternion.slerpQuaternions(q0, flat, ease(clamp(u / tb))); lying.scale.copy(sc); };
     fn.ready = () => { if (!p0) prep(); }; return fn;
   }
   const resetDrops = () => { for (const d of drops) { d.lying.visible = false; if (d.bow) d.prop.visible = true; } };
   /** A rider who rides until he is struck and falls from then on (cineRide.unseat); his horse runs on, and what was in his sword hand falls. */
-  const faller = (m, p, fall, seat, { drop = m.rider.props.weapon } = {}) => { let dropped = null; const fn = s => { const st = p.at(s); if (s < fall.at) { m.ride(st, { path: p, ...seat(s) }); return false; } dropped?.ready(); m.horse.pose(st); const q = fall(s); poser(m.rider)(q); R.finishFall(m.rider, q); dropped?.(s); return true; };
-    if (drop) dropped = dropProp(drop, s => fn0(s), fall.at + 3 * F, [fall.vel[0] * .8, fall.vel[1] * .8]); const fn0 = s => { const st = p.at(s); m.horse.pose(st); const q = fall(s); poser(m.rider)(q); R.finishFall(m.rider, q); }; return fn; };
+  const faller = (m, p, fall, seat, { drop = m.rider.props.weapon } = {}) => { let dropped = null; const fn = s => { const st = p.at(s); if (s < fall.at) { m.ride(st, { path: p, ...seat(s) }); return false; } dropped?.ready(); m.horse.pose(st); const q = fall(s); fallPose(m.rider, q); dropped?.(s); return true; };
+    if (drop) dropped = dropProp(drop, s => fn0(s), fall.at + 3 * F, [fall.vel[0] * .8, fall.vel[1] * .8]); const fn0 = s => { const st = p.at(s); m.horse.pose(st); const q = fall(s); fallPose(m.rider, q); }; return fn; };
   const fallHeights = {};
   const declareFall = (name, m, p, fall, from, to) => { audit.fallen.push({ name, fig: m.rider, from: fall.at, until: to }); for (const e of fall.events) events.push(e); fallHeights[name] = { horse: m.horse.size, struck: +fall.at.toFixed(3), frames: Math.round((fall.land - fall.at) * FPS) }; impacts.push({ t: fall.land, weight: 2, stop: 0, at: [fall.spot[0], GY + .2, fall.spot[2]], dir: [0, -1, 0], by: m.rider.name, to: 'the ground', res: 'hit' }); };
 
@@ -215,8 +244,10 @@ export function createMoves({ yul, ren, troopers, south, horses }, { GY = 3, pos
   const hunterCarry = carrier(KS1, M.south[1]), renCarry = carrier(KR, M.ren);
   // the hunter, until the arrow is in him: riding, his bow carried. (The arrow's own solver poses him at its arrival: he is still in the saddle then.)
   let fall4 = null;
-  const hunterFalls = s => { horses.south[1].pose(P4s.at(s)); const q = fall4(s); poser(S[1])(q); R.finishFall(S[1], q); }; let dropBow4 = null;
-  const hunter4 = (s) => { if (fall4 && s >= fall4.at) { dropBow4 ??= dropProp(KS1.bow, hunterFalls, fall4.at + 2 * F, [fall4.vel[0] * .7, fall4.vel[1] * .7], { bow: true }); dropBow4.ready(); hunterFalls(s); dropBow4(s); } else hunterCarry(P4s, s); };
+  /** Where a thing lies beside a fallen man: `gap` m from his hips, to the side of his own length, [x, z] (his body lies on the ground as he is posed at `at()`). */
+  const lieBeside = (who, poseAt, at, gap) => () => { poseAt(at()); who.updateMatrixWorld(true); const h = who.hips.getWorldPosition(v(0, 0, 0)), d = who.skull.getWorldPosition(v(0, 0, 0)).sub(h); d.y = 0; d.normalize(); return [h.x - d.z * gap, h.z + d.x * gap]; };
+  const hunterFalls = s => { horses.south[1].pose(P4s.at(s)); const q = fall4(s); fallPose(S[1], q); }; let dropBow4 = null, dropQuiver4 = null;
+  const hunter4 = (s) => { if (fall4 && s >= fall4.at) { dropBow4 ??= dropProp(KS1.bow, hunterFalls, fall4.at + 2 * F, [fall4.vel[0] * .7, fall4.vel[1] * .7], { bow: true }); dropQuiver4 ??= dropProp(S[1].props.quiver, hunterFalls, fall4.at + 5 * F, [fall4.vel[0] * .5, fall4.vel[1] * .5], { bow: true, to: lieBeside(S[1], hunterFalls, () => fall4.rest + .2, .95) }); dropBow4.ready(); dropQuiver4.ready?.(); hunterFalls(s); dropBow4(s); dropQuiver4(s); } else hunterCarry(P4s, s); };
   const BOX = { min: [-.5, .75, -.08], max: [.5, 1.75, .08] }, depthOf = fig => fig.spec?.torso?.size?.[2] ?? .3;
   const seq4 = KR.shots([
     (() => { const st = P4r.at(RELT[0]), to = butts[0].localToWorld(v(-.08, 1.31, .08)); return { release: RELT[0], speed: R.looseSpeed(st, [st.x, ms(M.ren).shoulders, st.z], to.toArray()), target: to, stick: { part: butts[0], poseAt: () => {}, box: BOX, sink: .09 }, bodyAt: renBody, sink: .1, waiting: 0, beats: { take: false, set: 6, hold: 12 }, name: 'IV: Ren, to the side',
@@ -286,7 +317,7 @@ export function createMoves({ yul, ren, troopers, south, horses }, { GY = 3, pos
   const REL7 = AR.releaseAt(T7 + 100 * F), P7r = north7[3].p, P7s5 = south7[3].p;
   const ren7Body = s => { const st = P7r.at(s); horses.ren.pose(st); return M.ren.keys(st, { hands: 'none', steady: smooth(REL7 - 30 * F, REL7 - 20 * F, s) * (1 - smooth(REL7 + 4 * F, REL7 + 14 * F, s)), path: P7r, extra: { twist: .5 } }); };
   let fall7d = null;
-  const s5at = s => { const m = south7[3].m; if (fall7d && s >= fall7d.at) { m.horse.pose(P7s5.at(s)); const q = fall7d(s); poser(m.rider)(q); R.finishFall(m.rider, q); } else m.ride(P7s5.at(s), { hands: 'none', path: P7s5, extra: { armL: GUARD.armL.map(x => x * .5), elbowL: 1.0 } }); };
+  const s5at = s => { const m = south7[3].m; if (fall7d && s >= fall7d.at) { m.horse.pose(P7s5.at(s)); const q = fall7d(s); fallPose(m.rider, q); } else m.ride(P7s5.at(s), { hands: 'none', path: P7s5, extra: { armL: GUARD.armL.map(x => x * .5), elbowL: 1.0 } }); };
   const seq7 = KR.shots([{ release: REL7, speed: 52 + V7 * .9, target: s => (s5at(s), S[5].chest.localToWorld(v(-.04, .28, -depthOf(S[5]) / 2 - .03))), stick: { ...AR.bodyBox(S[5], 'chest', { armour: .03 }), poseAt: s => s5at(s), sink: .1 }, bodyAt: ren7Body, sink: .14, waiting: 1, then: 'hold', beats: { take: false, set: 6, hold: 10 }, name: 'VII: Ren, into the rider who comes at him',
     onSolved: sh => impacts.push({ t: sh.flight.hit, weight: 2, stop: 0, at: sh.to.toArray(), dir: [1, 0, 0], by: 'ren', to: S[5].name, res: 'hit' }) }]);
 
@@ -357,11 +388,13 @@ export function createMoves({ yul, ren, troopers, south, horses }, { GY = 3, pos
   const passAt = i => { const lz = Object.values(LANE).reduce((a, z) => (Math.abs(z - FOOT[i].z) < Math.abs(a - FOOT[i].z) ? z : a), 99), key = Object.keys(LANE).find(k => LANE[k] === lz), p = P8[key]; let t = T8; while (t < HT.end && p.sample(t).x < FOOT[i].x - 1.2) t += F; return { t, side: Math.sign(lz - FOOT[i].z) }; };
   const footActs = FOOT.map((m, i) => { const pass = passAt(i), P = m.P;
     return A.act(m.fig, { base: A.idle(31 + i * 7, { base: P.shieldBrace, kinds: ['shiftFoot', 'glance'], period: 1.2 + .1 * i }), beats: [
-      { name: 'the board up', at: T8 + (6 + 4 * ((i * 5) % 3)) * F, wind: P.ready, hit: P.shieldBrace, anticipation: 2, top: 0, strike: 5, hold: 10, settle: 6, then: A.blendPose(P.shieldBrace, P.shieldCrush, .25 + .1 * (i % 2)), show: false },
-      { name: 'they come through', at: pass.t, wind: P.shieldBrace, hit: A.addPose(P.shieldCrush, { twist: -.3 * pass.side, lean: .1 }), anticipation: 2, top: 0, strike: 4, hold: 12, settle: 10, then: A.addPose(P.shieldBrace, { twist: -.5 * pass.side, headYaw: -.5 * pass.side }), show: false }] }); });
+      { name: 'the board up', at: T8 + (6 + 4 * ((i * 5) % 3)) * F, wind: P.ready, hit: P.shieldBrace, anticipation: 2, top: 0, strike: 5, hold: 10, settle: 6, then: A.idle(32 + i * 7, { base: A.blendPose(P.shieldBrace, P.shieldCrush, .25 + .1 * (i % 2)), kinds: ['shiftFoot', 'glance'], period: 1.2 + .1 * i }), show: false },
+      { name: 'they come through', at: pass.t, wind: P.shieldBrace, hit: A.addPose(P.shieldCrush, { twist: -.3 * pass.side, lean: .1 }), anticipation: 2, top: 0, strike: 4, hold: 12, settle: 10, then: A.idle(33 + i * 7, { base: A.addPose(P.shieldBrace, { twist: -.5 * pass.side, headYaw: -.5 * pass.side }), kinds: ['shiftFoot', 'glance'], period: 1.3 + .1 * i }), show: false }] }); });   // (a held pose was a statue by the second: the scout's FROZEN, 2026-12-17; cineActing idle(seed) over it)
   function footAt(i, s, t = s) {
     const m = FOOT[i];
-    for (const [who, at, fn] of [[STRUCK, TC8, fall8], [BOWLED, TB8, bowl8]]) if (i === who && fn && s >= at) { const q = fn(s), { x, z, yaw, ...rest } = q; pose(m.fig, { x, z, yaw, phase: 0, stride: 0 }, t, rest); return; }
+    for (const [who, at, fn] of [[STRUCK, TC8, fall8], [BOWLED, TB8, bowl8]]) if (i === who && fn && s >= at) { const q = fn(s), { x, z, yaw, ...rest } = q, at0 = { x, z, yaw, phase: 0, stride: 0 }; pose(m.fig, at0, t, rest);
+      const under = GY - lowestBody(m.fig, { headSink: 'rig' }).y; if (under > .012) pose(m.fig, at0, t, { ...rest, y: (rest.y ?? GY) + under - .004 });   // (a man struck down or bowled over lies on the ground, not in it: his shin was 32 cm under, 2026-12-16)
+      return; }
     const st = i === ARROWED ? AR.stagger(hits8, s, { mass: 1, facing: WEST }) : { push: [0, 0], lean: 0, twist: 0, spine: 0, headPitch: 0 };
     const r = A.resolve(m.fig, { x: m.x + st.push[0], z: m.z, yaw: WEST, y: GY }, A.addPose(footActs[i](s), { lean: st.lean, twist: st.twist, spine: st.spine, headPitch: st.headPitch })); pose(m.fig, r, t, r.q);
   }
@@ -559,7 +592,7 @@ export function createMoves({ yul, ren, troopers, south, horses }, { GY = 3, pos
     // in a hurry, getting on: the whole of it from the near side, wide enough for the run in and the leg over, panning as he goes; then nearer the second
     // man's hands and spring, travelling with his horse as it walks (both: the standing man's feet to the seated man's head)
     hurry: t => { const Hq = ms(QM[0]), x = QP[0].sample(t).x, k = smooth(QON[0].seated - .2, QON[0].seated + 1.6, t), lx = lerp(QX - .2, Math.max(x + 1.2, QX - 24), k), up = .5 * Hq.head; return cam([QX + 2.2, GY + up + .25, QZ + 8.2], [lx, GY + up + .1, QZ - 1.2 * k], fovFor(Hq.head * 1.35, 8.2)); },
-    hurry2: t => { const Hq = ms(QM[1]), xs = QP[1].sample(Math.min(t, QON[1].seated + .1)).x, x = QP[1].sample(t).x, k = smooth(QON[1].seated + .1, QON[1].seated + 1.2, t), up = .48 * Hq.head; return cam([xs + 1.3, GY + up + .05, QZ2 + 6.8], [lerp(xs - .2, x + .5, k), GY + up, QZ2 + .4], fovFor(Hq.head * 1.3, 6.8)); },
+    hurry2: t => { const Hq = ms(QM[1]), xs = QP[1].sample(brake(t, QON[1].seated + .1)).x, x = QP[1].sample(t).x, k = smooth(QON[1].seated + .1, QON[1].seated + 1.2, t), up = .48 * Hq.head; return cam([xs + 1.3, GY + up + .05, QZ2 + 6.8], [lerp(xs - .2, x + .5, k), GY + up, QZ2 + .4], fovFor(Hq.head * 1.3, 6.8)); },
     // in a hurry, getting off: the first rider from his gallop in to his run, the lens turning with him; then nearer the second, from his hand on the pommel to the landing
     hurryOff: (() => { const Hq = ms(OM[0]), L0 = OFFQ[0], xl = (OP[0].sample(L0.release).x + L0.spot[0]) / 2; return t => { const xh = OP[0].sample(t).x, r = L0.track(Math.max(t, L0.land)), k = smooth(L0.at - .2, L0.release + .3, t), k2 = smooth(L0.dropAt, L0.land + .8, t), up = .5 * Hq.head; return cam([lerp(xh + 2.6, xl + 1.6, k), GY + up + .2, OZ + 9.4], [lerp(lerp(xh - .3, xl - .3, k), r.x + .4, k2), GY + up, lerp(OZ + .6, r.z, k2)], fovFor(Hq.head * 1.45, 9.4)); }; })(),   // (travelling with the horse as it comes in, settling where he will land, then turning with him as he runs)
     hurryOff2: (() => { const Hq = ms(OM[1]), L1 = OFFQ[1], xl = L1.spot[0]; return t => { const xh = OP[1].sample(Math.min(t, L1.dropAt)).x, r = L1.track(Math.max(t, L1.land)), k = smooth(L1.at, L1.dropAt, t), k2 = smooth(L1.land, L1.land + 1.1, t), lx = lerp(lerp(xh, xl, k), r.x + .3, k2), up = .5 * Hq.head; return cam([lerp(xh, xl, k) + 1.2 - .6 * k2, GY + up + .1, OZ - 8 + 7.2], [lx - .2, GY + up + .1, lerp(OZ - 8 + .7, r.z, k2)], fovFor(Hq.head * 1.3, 7.2)); }; })(),

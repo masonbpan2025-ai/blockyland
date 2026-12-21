@@ -1,7 +1,7 @@
 # Fight scenes
 
 **Work on this skill is stopped (the user, 2026-11-27): "fight-scenes currently is almost the same as sword-fight. There is no point to work on that".** For anything about blades, shields and what a blow does, use `SWORD_FIGHT.md` and the rules in
-`AGENTS.md` ("Fight scenes"). Do not copy this guide's test: its choreography breaks those rules and will not be
+`film/README.md` (general guideline 12; `SWORD_FIGHT.md`, "The user's review of 2026-11-27"). Do not copy this guide's test: its choreography breaks those rules and will not be
 re-staged. What is this skill's own and is kept for the army skills to use is the module `src/cinema/cineMelee.js`
 (several pairs on one ground, each with its own clock; the action handed from pair to pair; background fights baked
 once and played by copies; axes by their head); its defaults for a man who is struck (thrown 2.2 m, or fighting on)
@@ -51,7 +51,7 @@ in `outputs/skill-tests/fight-scenes/round-01/DELIVERY.md`.
 
 **THE USER HAS REVIEWED THE TEST (2026-11-27, about 08:20) AND IT BREAKS THE RULES BELOW. It is being reworked,
 with `sword-fight`, from two reference stretches the user named; until that rework lands, do not copy this test's
-choreography.** The note, word for word (`outputs/skill-tests/sword-fight/round-03/user/NOTE.md`, with five screenshots
+choreography.** The note, word for word (`film/guides/tests/SWORD_FIGHT/user-notes/round-03.md`, with five screenshots
 of this film):
 
 > "it make sense if a strong hit on the shield with weapon knock the person fly away like here [Image #9], but it
@@ -70,7 +70,7 @@ of this film):
 
 (Image #9 is 0:07 of this film, #10 0:11, #11 0:12, #12 0:21, #13 0:29.)
 
-The rules that follow from it (they are in `AGENTS.md`, "Fight scenes", and at the top of `SWORD_FIGHT.md`), and
+The rules that follow from it (they are at the top of `SWORD_FIGHT.md`, and in `film/README.md`, general guideline 12), and
 what this test does instead (its own data: `outputs/skill-tests/fight-scenes/round-01/checks/blows.md`, and the
 section "What the user's review of 2026-11-27 overturns" in that round's `DELIVERY.md`):
 
@@ -354,7 +354,7 @@ figures without a browser (run by itself it prints every contact as played, the 
   kinds, each on a mutant (group `render`).
 - **The film's own figures**: `window.pilot.checkMelee()` and `window.pilot.contactReport()` with one shutter sample
   a frame (`?export&samples=1`: `SWORD_FIGHT.md` section 8).
-- **The film checks** (`AGENTS.md`), each through `film/scripts/heavy.mjs`: `check-film-solids` and `-grips` on the
+- **The film checks** (`film/README.md`, general guideline 5), each through `film/scripts/heavy.mjs`: `check-film-solids` and `-grips` on the
   first draft; `-motion`, `-bodies`, `-crowdcam`, `-outfits`, `-weapons`, `-camera`, `-acting`.
 - **How it plays**: one playing measurement of the Theater bundle, shot by shot, Cinema preset
   (`outputs/skill-tests/archery/round-02/tools/capture.mjs <bundle> <dir> <times> --quality=cinema --shots`), with
@@ -483,7 +483,7 @@ From the reference, frame by frame (ffmpeg scene detection plus contact sheets; 
 ## 1b. Move by move: the whole reference, studied frame by frame
 
 The first study looked only at 10:00-11:45. A second study (2026-11-21) mapped the whole film and looked at 8-15
-frames a second at each kind of move: `outputs/references/fight-reference/STUDY-2026-11-21.md`, with strips in
+frames a second at each kind of move: `film/references/fight-reference/STUDY-2026-11-21.md`, with strips in
 `study/`. What it shows, as numbers for our rig (`ironFigure.js` keys) and our engines (`brokenBattle.js` SWINGS and
 REACTS, `cineFight.js`):
 

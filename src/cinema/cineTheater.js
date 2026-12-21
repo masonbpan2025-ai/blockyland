@@ -67,8 +67,19 @@ export function buildChapters(story, shots, { from = 0, to = story?.duration ?? 
   return out;
 }
 
-/** Resolve active subtitle text & fade alpha at time t (matching claudeDirector.js). */
-export function subtitleAt(story, t) {
+/** When a line's subtitle goes: its voice and a .45 s tail, never into the next line. Opt-in, story.subsEndAtCut (with the
+ *  Theater's shots): the tail also ends at the first cut after the voice has ended; a line still spoken across a cut keeps
+ *  its subtitle over it. */
+function subtitleEnd(story, l, i, shots) {
+  const voice = l.start + (l.duration ?? l.est);
+  let end = Math.min(voice + .45, (story.lines[i + 1]?.start ?? 999) - .05);
+  if (story.subsEndAtCut && Array.isArray(shots)) for (const sh of shots) if (sh.at >= voice && sh.at < end) { end = sh.at; break; }
+  return end;
+}
+
+/** Resolve active subtitle text & fade alpha at time t (matching claudeDirector.js). `shots` (the Theater's, each with
+ *  `at`) is read only for story.subsEndAtCut. */
+export function subtitleAt(story, t, shots = null) {
   if (!story || story.hideSubtitles) return null;
   const cold = story.coldOpen;
   if (cold && t < cold.length) {
@@ -81,7 +92,7 @@ export function subtitleAt(story, t) {
   }
   const endCard = story.noEndCard ? Infinity : story.duration - 6.2;
   if (t >= endCard) return null;
-  const line = story.lines.find((l, i) => t >= l.start && t < Math.min(l.start + (l.duration ?? l.est) + .45, (story.lines[i + 1]?.start ?? 999) - .05));
+  const line = story.lines.find((l, i) => t >= l.start && t < subtitleEnd(story, l, i, shots));
   if (!line) return null;
   const part = line.parts?.findLast(q => t >= line.start + q.at);
   const sub = part ?? line;
@@ -344,12 +355,17 @@ export async function mountTheater({
   // patterns".
   const softShadows = cine ? softShadowKernel() : false, sunShadow = stage.sun?.shadow ?? null, sunRadius = sunShadow?.radius ?? 1;
   let still = null, lastFrame = null; // the paused frame being refined (below)
+  let linearOutput;
+  function setLinearOutput(linear) {
+    if (linear === linearOutput) return;
+    linearOutput = linear;
+    stage.scene.traverse(o => { if (o.material?.uniforms?.linearOut) o.material.uniforms.linearOut.value = linear ? 1 : 0; });
+  }
   // Quality presets: Fast (direct WebGL), Cinema (1-sample bloom+DOF+16-step shafts), Ultra (2-sample+AO+28-step)
   function applyQuality(mode) {
     quality = cine ? mode : 'fast';
     $('.th-qual-sel').value = quality;
-    const linear = quality !== 'fast' && Boolean(cine);
-    stage.scene.traverse(o => { if (o.material?.uniforms?.linearOut) o.material.uniforms.linearOut.value = linear ? 1 : 0; });
+    setLinearOutput(quality !== 'fast' && Boolean(cine));
     if (cine && quality === 'cinema') {
       cine.settings.samples = 1;
       cine.settings.aoIntensity = 0;
@@ -426,7 +442,11 @@ export async function mountTheater({
 
   function render3D(t, shot) {
     const t0 = performance.now();
-    if (quality === 'fast' || !cine) {
+    const lensOnly = Boolean(cine && quality === 'fast' && shot.fastFocus && !orbitMode);
+    setLinearOutput(Boolean(cine && (quality !== 'fast' || lensOnly)));
+    if (lensOnly) {
+      cine.render(() => lensFor(shot, poseFrame(t, shot), t), { lensOnly: true });
+    } else if (quality === 'fast' || !cine) {
       poseFrame(t, shot);
       stage.renderer.setRenderTarget(null);
       stage.renderer.render(stage.scene, stage.camera);
@@ -514,7 +534,7 @@ export async function mountTheater({
     }
 
     // Subtitles
-    const sub = subsMode === 'off' ? null : subtitleAt(story, t);
+    const sub = subsMode === 'off' ? null : subtitleAt(story, t, shots);
     const subEl = $('.th-subs');
     if (sub && sub.alpha > .01) {
       const pri = $('.th-sub-pri'), sec = $('.th-sub-sec');

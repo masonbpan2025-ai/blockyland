@@ -1,6 +1,6 @@
 // The close fights of the army-rush-battle skill test (film/guides/ARMY_RUSH_BATTLE.md): four pairs of the battle that
 // the lens comes close to, played on full figures by the sword kit (src/cinema/cineSwordFight.js on cineActing.js), the
-// rules the user set (AGENTS.md "Fight scenes"): swings, not thrusts; a cut meets with the middle of its blade on a
+// rules the user set (film/guides/SWORD_FIGHT.md, "The user's review of 2026-11-27"): swings, not thrusts; a cut meets with the middle of its blade on a
 // board, a blade or a body; a blade in a body puts a regular soldier down where he stands (goDown); only a heavy blow on a
 // board throws a man (throwDown); nobody types a mark (standCut stands every pair). The battle (cineArmyBattle) is told
 // each fight as a script with the same contact frames, so the copies before and after the close shots agree with them,

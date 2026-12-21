@@ -73,11 +73,41 @@ And one the other way round: a scene that needs words. The twins' report to the 
    the gate he rides through ("there should be a door here otherwise the guy is heading toward the wall").
 14. **Losers behave like losers**: an army that is beaten gives way where the winners reach it, throws its weapons
    down and runs with fear on its faces; it never stands still while the enemy walks through it.
+15. **A conversation is shown, not only heard** (the user, 2026-12-14, on episode 2's clip 11 after it was remade this
+   way: "instead of just showing people carrying out conversation, you switch to scenes that shows what the
+   conversation is about and trying to convey, this is very good"; the note that asked for it, B-24: "instead of just
+   show Corin and Duke of Luvale talking, you should show the relevant scene of each of the conversation. For example,
+   when Duke of Luvale says that he will share food and silk with captains, you should show a scene of Duke of Luvale
+   sharing food and silk with captains"). When a line of dialogue tells of a deed, a place, a plan, a fear, a promise,
+   a past event or a threat, the picture cuts away to it: the duke handing bread and silk to his captains in the
+   storehouse, the offering on the temple altar, the farmers' dispute judged, the people at the gate. The speaker's
+   face opens the line and may close it (the listener's reaction too); the middle of the line is the thing it is
+   about. Each cutaway is a short scene with its own place, people and action, made from a skill test's scene (the menu
+   pass, `SKILL_CALLS.md` rule 0), never a still. When a line names several things, each gets its own cutaway in the
+   order said; a past event too short for a scene is a 9-frame flash (`CAMERA_SHOTS` S12). Talking heads only for a
+   line that is about the people talking (a refusal to their face, a joke between them), and even then they act.
+16. **Name who and where on first sight** (the user, 2026-12-14, on the same clip: "You also showed the name and the
+   role of important people or location when they first show up. this is very good and useful"; B-24: "when you just
+   switch the Luvale palace, in the captions you show a brief intro saying this is Luvale's palace, and give brief
+   intro to the new character showing up, like Corin, Duke of Luvale"). The first time an important person or place is
+   on screen in an episode, a caption names it, in both languages: a place as `Realm · the place` ("Luvale · the
+   Duke's palace / 鲁国 · 公宫"), a person as `Name, role` ("Lucian, Duke of Luvale / 鲁庄公", "Corin, a commoner of
+   Luvale / 曹刿"). It shows on that person's or place's first clear shot (the face sharp, the place established), for
+   2.5-4 s, one caption at a time and never over another caption or a subtitle's line change. It is not repeated later
+   in the episode. A time jump or a new realm gets one too ("Yan · Eighteen years later · 663 BC"). "Important" means
+   anyone who speaks, is named in a line, or leads; every realm's seat; every battlefield.
 
 ## 2. How to do it
 
 - **Before staging a scene**, write a beat list from its lines: for each phrase, the action, who does it, where, and
   how long the phrase lasts in the voiced clip (`public/cinema-iron/audio/manifest.json`), then one shot per beat.
+  In dialogue, the beat list has a "shown" column: for each line, the scene it cuts away to (rule 15) and the test scene
+  it is made from, or "the speakers: <why>".
+- **Captions (rule 16)** are the story object's `labels`, read by the Theater: `labels: [{ from, to, text }]` in
+  seconds of the clip, `text` as `'English  /  中文'`. Episode 2's clip 11 (`src/cinema/broken-blocks/episode-2/clips/
+  clip11/timeline.js`, `LABELS`) is the model: the palace on its establishing shot at 5.6-9.5 s, then the duke, then
+  Corin, each on his first close shot. Keep a list of who and what has been named in the episode's `CONTINUITY.md`, so a
+  later clip does not name them again and an earlier clip does not miss them.
   Name the beat times as constants tied to the line (`V_FARM = X('d-long-ago', 6.8)`), so a re-voiced line moves its
   beats with it.
 - **Declare the claims** in the film: for each line that promises something visible, what must be on screen

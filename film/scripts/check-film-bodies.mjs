@@ -22,7 +22,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1360, height: 960 } });
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto(`${server.resolvedUrls.local[0]}${page_}?${clipQuery()}export&cine=off&samples=1`, { waitUntil: 'commit', timeout: 300000 });
-  await page.waitForFunction(() => window.pilot?.checkBodies, null, { timeout: 600000 }).catch(e => { console.error(errors.join('\n')); throw e; });
+  await page.waitForFunction(() => window.pilot?.checkBodies, null, { timeout: +process.env.CHECK_LOAD_MS || 600000 }).catch(e => { console.error(errors.join('\n')); throw e; });
   const found = await page.evaluate(o => {
     let times = o.at;
     if (o.comic && window.pilot?.story?.lines) {

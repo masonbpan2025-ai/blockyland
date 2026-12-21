@@ -125,3 +125,30 @@ describe('a copy keeps its look while it is drawn (the user, 2026-11-28, magic-v
     assert.equal(templateOf({ key: 'x', template: 1 }, 0, 2), 1, 'a template asked for is the one drawn');
   });
 });
+
+// lensCull (src/cinema/cineCrowd.js): draws cut only from what is not in the frame, never a man the lens sees
+import { lensCull } from '../src/cinema/cineCrowd.js';
+describe('lensCull', () => {
+  const crowdAt = (points, castShadow = false) => {
+    const m = new T.InstancedMesh(new T.BoxGeometry(.5, 1.8, .3), new T.MeshBasicMaterial(), points.length);
+    points.forEach((p, i) => m.setMatrixAt(i, new T.Matrix4().makeTranslation(...p))); m.count = points.length; m.castShadow = castShadow; return m;
+  };
+  const lens = () => { const c = new T.PerspectiveCamera(40, 16 / 9, .1, 500); c.position.set(0, 1.6, 0); c.lookAt(0, 1.6, -10); c.updateMatrixWorld(); return c; };
+  it('hides, for one render, a mesh none of whose copies is in the lens, and shows it again after', () => {
+    const scene = new T.Scene(), cam = lens(), seen = crowdAt([[40, 1, 30], [0, 1, -20]]), behind = crowdAt([[0, 1, 20], [3, 1, 25]]), empty = crowdAt([[0, 1, -5]]);
+    empty.count = 0; scene.add(seen, behind, empty); scene.updateMatrixWorld();
+    const h = lensCull(scene, [seen, behind, empty]);
+    scene.onBeforeRender(null, scene, cam, null);
+    assert.equal(seen.visible, true, 'one of its copies is in the frame: drawn');
+    assert.equal(behind.visible, false, 'all its copies behind the lens: not drawn this render');
+    assert.equal(empty.visible, true, 'a mesh with no copies is left as it is');
+    scene.onAfterRender(null, scene, cam);
+    assert.equal(behind.visible, true, 'shown again after the render: the film\'s own state is untouched');
+    h.remove(); assert.equal(typeof scene.onBeforeRender, 'function');
+  });
+  it('keeps a shadow-casting mesh whose copies stand just outside the frame', () => {
+    const scene = new T.Scene(), cam = lens(), near = crowdAt([[-9, 1, -10]], true), plain = crowdAt([[-9, 1, -10]]); scene.add(near, plain); scene.updateMatrixWorld();
+    lensCull(scene, [near, plain], { radius: 1.5, shadow: 6 }); scene.onBeforeRender(null, scene, cam, null);
+    assert.equal(plain.visible, false); assert.equal(near.visible, true);
+  });
+});

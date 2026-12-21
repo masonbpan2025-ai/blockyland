@@ -1,7 +1,7 @@
 // Skill test story for film/guides/ARMY_RUSH_BATTLE.md (src/cinema/cineArmyBattle.js on the foundations), round 03: the
 // battle illustrates THE HAMMER AND ANVIL of the combined-arms tactical simulator (outputs/broken-blocks/
 // combined_arms_tactical_simulator.html, STRATEGIES[0]), Qi attacking and the Mountain Raiders defending
-// (outputs/skill-tests/army-rush-battle/round-03/user/NOTE.md). The plan is armyRushBattlePlan.js (the simulator's tracks
+// (film/guides/tests/ARMY_RUSH_BATTLE/user-notes/round-03.md). The plan is armyRushBattlePlan.js (the simulator's tracks
 // on the snow at Yan). The film's order is the user's: "show the calvary fight first, and then the infantry and archer
 // going forward to battle enemy, and finally cavalry gets to attach enemy infantry from the back". One clock: where the
 // cavalry fight and the anvil's advance happen at once, the film cuts between them (the anvil marching at 12 s, between

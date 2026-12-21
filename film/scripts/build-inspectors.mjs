@@ -15,6 +15,19 @@
 // the page's requests for assets/... from public/assets and writes each one down while a headless browser opens the page
 // and builds every figure (or the whole world); the requests written down are what goes into the file. --check opens
 // the finished file from disk, as the user will, and saves a screenshot of it (<out>/inspect-check/<page>.png).
+// The cast page checks every entry as it builds it (src/cinema/castChecks.js; every complaint the user has made about
+// the page is one of them) and this prints what it finds, one line an entry, then "cast checks: clean" or the count:
+//   hair         a person with neither hair nor a covered head (a helmet, a hood, a cap: 70% of the top of the head
+//                under something it wears), unless its cast entry says why the story leaves it without (bald: '...');
+//   beast-model  a beast that is not the game's own mob (cineRide.js createRideHorse / createRideBeast);
+//   beast-walk   a beast whose legs do not move on Walk (no leg joint turns 8 degrees in 1.5 s of its walk);
+//   beast-head   a beast whose head does not turn on "Turn the head" (under 10 degrees through the sweep);
+//   beast-ground a beast that reaches more than 5 mm under the ground standing, turning its head or over 3 s of its walk
+//                (a frog: a whole hop), measured on every vertex (castChecks.js groundReach);
+//   flat-ground  a part with no thickness (a frog's foot) within 5 mm of the plane of the ground the figure stands on and
+//                not drawn a depth step over it: it flickers with the ground (src/outfitLayers.js flatFindings);
+//   flat-dark    a box of no thickness built by three's BoxGeometry, whose upper face is lit as its underside.
+// The checks do not fail the build: the page is written either way, and the card of each entry shows its findings.
 import { build } from 'vite';
 import { chromium } from '@playwright/test';
 import http from 'node:http';
@@ -69,6 +82,15 @@ for (const page of pages) {
     const n = await p.evaluate(() => window.inspector?.all());
     await p.waitForTimeout(1500);
     console.log(`${page}: ${n} ${page === 'cast' ? 'figures' : 'structures'} built in the page; ${asked.size} asset files asked for`);
+    if (page === 'cast') { // (the cast page's own checks: castChecks.js)
+      const ck = await p.evaluate(() => window.inspector?.checks?.());
+      if (ck) {
+        for (const h of ck.hair) console.log(`  hair   ${h.id.padEnd(14)} ${h.hair ? `hair (${h.hair})` : h.covered >= .7 ? `covered ${Math.round(h.covered * 100)}% (${h.by.join(', ')})` : h.bald ? `no hair: ${h.bald}` : 'NO HAIR, BARE HEAD'}`);
+        for (const b of ck.beasts) console.log(`  beast  ${b.id.padEnd(14)} ${b.game ? `the game's ${b.game}` : "NOT THE GAME'S"}; legs turn ${b.legMove ?? '-'} deg on Walk; head ${b.headMove ?? '-'} deg on Turn; lowest ${b.ground ?? '-'} mm${b.groundPart ? ` (${b.groundPart.split(' < ')[0]}, ${b.groundAt})` : ''}`);
+        for (const x of ck.findings) console.log(`  FINDING ${x.kind} ${x.id}: ${x.text}`);
+        console.log(`cast checks: ${ck.findings.length ? `${ck.findings.length} finding(s)` : 'clean'} (${ck.hair.length} people, ${ck.beasts.length} beasts)`);
+      }
+    }
   } finally { await browser.close(); server.close(); }
   if (errors.length) console.log(`${page}: errors in the page:\n  ${[...new Set(errors)].slice(0, 12).join('\n  ')}`);
 

@@ -18,7 +18,28 @@ import * as T from 'three';
 import { BLOCKS as B } from '../../blocks.js';
 import { HAMMER_ANVIL_STORY as story, T as ST, FPS, CUT, endOf, shotOf, BIG_VIEWS } from './hammerAnvilStory.js';
 import { FIELD, PT, QI_INF, RD_INF, QI_ARCH, QI_CAV } from './hammerAnvilPlan.js';
-import { createCams, CM, EAST, WEST, HALDOR_KEYS, haldorAt, turnerOf, ridersAt, strikeBlows, rearOf, MEASURE, routOf, BANDS, bandMarks, bandCam, lensAt, markOf, yawOf, D2R, playBattle, CHARGE_LEAD } from './hammerAnvilShots.js';
+import { createCams, CM, EAST, WEST, HALDOR_KEYS, haldorAt, turnerOf, ridersAt, strikeBlows, rearOf, MEASURE, routOf, BANDS, bandMarks as bandMarksOf, bandCam, lensAt, markOf, yawOf, D2R, playBattle, CHARGE_LEAD } from './hammerAnvilShots.js';
+import { settleFallen, lainPose } from './groundFallen.js';
+// (2026-12-16, the skill tests' own contacts, the scout's INTO: on the bands' marks 1.2-1.25 m apart a board, a sword, a bow or a fist went 7-18 cm into the
+//  next man (a man's reach, blade and board clear the next man by 0.1 m: film/README.md guideline 2). The film stands its few on these marks instead: each
+//  neighbour that met set out by what met and 0.1 m more, the band's middle man where he was, its lens and its beats as they were (hammerAnvilShots.js BANDS,
+//  which the build trials' recipes also read, is left as it is). [s, d] as in BANDS; a name not given keeps its mark. Second pass, the same day: a band whose
+//  marks run aslant to its men's facing gains only half of a step across as room at the side, so the bands still met were set out again by the side room
+//  each pair measured (its men's places probed, hammer-anvil/mid in the sweep's folder))
+const SPACED_MARKS = {
+  order: { QF1: [-3.13, -.2], QF2: [-1.5, .25], QF3: [1.55, -.25], QF4: [3.24, .15] },
+  chief: { RF1: [-3.29, .2], RF2: [-1.5, -.15], RF3: [1.84, .1], RF4: [3.6, -.1] },
+  stepOff: { QF5: [-3.6, 0], QF6: [-1.8, .2], QF8: [1.8, .15], QF9: [3.9, -.1] },
+  anvilMarch: { QF5: [-3.3, .1], QF6: [-1.65, -.1], QF8: [1.45, -.15], QF9: [2.85, 0] },
+  archersReady: { AR3: [1.35, -.05], AR4: [2.85, .1] },
+  archersOrder: { AR4: [2.85, -.05] },
+  volleyLands: { RF9: [-3.2, .1], RF8: [-1.9, -.1] },
+  volley2Lands: { RF10: [-2.7, .1], RF11: [-1.45, -.1], RF13: [1.5, -.15], RF14: [2.75, .1] },
+  turner: { RF4: [-3.75, 0], RF1: [-2.15, .1], RF2: [1.75, .1], RF3: [3.3, -.05] },
+  haldorEnd: { QF3: [1.5, .15], QF4: [3.25, -.1] },
+};
+const SPACED = new Map(Object.entries(SPACED_MARKS).map(([k, m]) => [BANDS[k], { ...BANDS[k], marks: { ...BANDS[k].marks, ...m } }]));
+const bandMarks = (band, k) => bandMarksOf(SPACED.get(band) ?? band, k);
 import { DUELS, DUEL_SHOTS, DUEL_WHIPS, createDuels, duelHidden, actLive } from './hammerAnvilDuels.js';
 import { createBake } from '../cineBake.js';
 import { JOUST, joustHidden, createJoust, cutPoses, cutAt } from './hammerAnvilJoust.js';
@@ -278,21 +299,26 @@ const ALL_FIGS = [...leads, ...fighters, ...MOUNTED.map(m => m.rider)], ALL_HORS
 const CAST = Object.fromEntries([['HALDOR', haldor], ['CHIEF', chief], ...QF.slice(1).map((f, k) => [`QF${k + 1}`, f]), ...RF.slice(1).map((f, k) => [`RF${k + 1}`, f]), ['CAP', CAP], ...archerFigs.map((f, k) => [`AR${k + 1}`, f]), ['QC', JQ], ['RC', JR], ...POOLS.qi.map((m, k) => [`QR${k + 1}`, m.rider]), ...POOLS.rd.map((m, k) => [`RR${k + 1}`, m.rider]), ...HA.map((m, k) => [`HA${k + 1}`, m.rider]), ['RV', CH.victim.rider], ['TURNER', TURNER], ['BW', BW], ...Object.entries(DUEL_FIGS).flatMap(([id, o]) => [[id + 'q', o.q], [id + 'r', o.r]])]);
 const NAME_OF = new Map(Object.entries(CAST).map(([n, f]) => [f, n]));
 const D0 = await createDirector({ story, stage, cast: ALL_FIGS, audioDir: null });
+// (2026-12-16, the skill tests' own contacts: a man down lies on the snow as the body-acting test lays him (lain: on his face his arms at his sides, on his
+//  back his legs straight, his head not bent back) and is lifted by whatever of him is still under it on that frame (groundFallen): the scout's SUNK found
+//  arms 59-72 cm and a head 66 cm in the snow. Every pose of this film goes through D0.act; here only, not in the kits it calls)
+{ const act0 = D0.act.bind(D0); D0.act = (fig, w, t, q) => { const q1 = q?.lie ? lainPose(q) : q, r = act0(fig, w, t, q1); settleFallen(fig, q1, q2 => act0(fig, w, t, q2), { world: stage.world }); return r; }; }   /* (settleFallen: arms that reach into the snow go to his sides first, as body-acting tucks them; then the rest is lifted) */
 const actPose = (fig, w, t, q) => D0.act(fig, w, t, q);
 /** Stand a figure on a mark in a pose (cineActing.resolve: the feet where the stance puts them). */
 const play = (fig, p, t, extra) => { const r = A.resolve(fig, { y: GY }, p); D0.act(fig, r, t, extra ? { ...r.q, ...extra } : r.q); fig.visible = true; return r; };
 const standOn = (fig, mark, q, t) => play(fig, { ...q, x: mark.x, z: mark.z, yaw: mark.yaw }, t);
 // the close fights: the sword-fight test's acts, solved at the test's own origin and put on the field (hammerAnvilDuels.js)
-const DU = createDuels(DUEL_FIGS, { GY, pose: actPose });
+const DU = createDuels(DUEL_FIGS, { GY, pose: actPose, act4Arrive: 23, act3Back: .4 });   // (2026-12-16, the scout's INTO: D5's board through the raider's turning sword hand, 9 cm: the bearer on his mark after the turn)
 // the champions' pass, stood by the horse test's solve on the battle's own two riders (hammerAnvilJoust.js: unchanged but for its time)
 const JOUSTED = createJoust({ q: { horse: JH.q, rider: JQ }, r: { horse: JH.r, rider: JR }, battle: BATTLE, t: JOUST.t, groundAt, pose: actPose, rebound: [.3, .62, .15] });
 const RIDERS = createRiders({ battle: BATTLE, pools: POOLS, groundAt, pose: actPose, hidden: HIDDEN, coatOf: id => COAT_OF.get(id)?.coat });
 // S19: through each other, a set piece of its own on five of the pool's mounts (hammerAnvilClash.js)
-const CL = piece('cavClash', () => createClash({ riders: RIDERS, groundAt, from: ST.cavClash, to: endOf('cavClash'), pose: actPose }));
+const SETTLE = (fig, q, redo) => settleFallen(fig, q, redo, { world: stage.world });   // (2026-12-16: a rider rolled by his fall had an arm 59-68 cm in the snow, the scout's SUNK)
+const CL = piece('cavClash', () => createClash({ riders: RIDERS, groundAt, from: ST.cavClash, to: endOf('cavClash'), pose: actPose, settle: SETTLE }));
 if (CL) for (const id of CL.hiddenZone(BATTLE)) HIDDEN.push({ id, from: ST.cavClash, to: endOf('cavClash') });
 // S20 to S23: the horse-archers on the flank of the breaking raider horse; the shot from the saddle (hammerAnvilChase.js: HORSE_RIDING S7, S8)
 const rdHorseAt = t => { let x = 0, z = 0, n = 0; for (const m of BATTLE.men) { if (m.unit !== 'rdCav') continue; const h = BATTLE.horseOf(m.idx, t); if (!h.ridden) continue; x += h.x; z += h.z; n++; } return n ? v(x / n, GY + 1.9, z / n) : v(20, GY + 1.9, 90); };
-const CHASED = createChase({ archer: CH.archer, victim: CH.victim, escorts: [{ ...HA[1], lag: .09 }, { ...HA[2], lag: -.02 }], battle: BATTLE, from: ST.raiderBreak, to: ST.archersOrder, groundAt, pose: actPose, root: scene, carryFrom: ST.chaseDown, lookAt: rdHorseAt, times: { draw: ST.chaseDraw, hit: ST.chaseHit } });
+const CHASED = createChase({ archer: CH.archer, victim: CH.victim, escorts: [{ ...HA[1], lag: .09 }, { ...HA[2], lag: -.02 }], battle: BATTLE, from: ST.raiderBreak, to: ST.archersOrder, groundAt, pose: actPose, root: scene, carryFrom: ST.chaseDown, settle: SETTLE, lookAt: rdHorseAt, times: { draw: ST.chaseDraw, hit: ST.chaseHit } });
 hide(CHASE.escorts, ST.raiderBreak, ST.archersOrder);
 // (S22: the raider beside the man shot looks back and ducks flat beside his horse's neck: RR3 on the nearest raider's own track)
 const DUCKER = piece('chaseHit ducker', () => { const h = BATTLE.horseOf(CHASE.victim, CHASE.hit), near = BATTLE.men.filter(m => m.unit === 'rdCav' && m.id !== CHASE.victim && RIDERS.free(m.id, ST.chaseHit - .05, ST.chaseDown)).map(m => ({ m, d: Math.hypot(BATTLE.horseOf(m.idx, CHASE.hit).x - h.x, BATTLE.horseOf(m.idx, CHASE.hit).z - h.z) })).sort((p, q) => p.d - q.d)[0]; if (!near || near.d > 6) return null;
@@ -784,16 +810,19 @@ piece('saddleCut: the solve', () => { if (!STRIKE.cut || !REAR5) return; const t
   const f = [-Math.sin(st.yaw), -Math.cos(st.yaw)]; CUT_GEO = { ...CUT_GEO, W, f, side: (W.x - st.x) * rx + (W.z - st.z) * rz, st: { x: st.x, z: st.z } }; });
 // S41: the three beside him. RF1 lifts his sword at the next rider, then turns and runs; RF2 beside him behind his board starts back a step and backs away; RF3 breaks and runs into his own block, looking back once
 const REAR41 = piece('saddleCut: his three', () => { if (!REAR5 || !CUT_GEO?.W) return null; const C0 = ST.saddleCut, fr = n => C0 + n * F, W = CUT_GEO.W, f = CUT_GEO.f, sg = Math.sign(CUT_GEO.side) || -1, r = [-f[1] * sg, f[0] * sg];   // (r: from the rider's lane toward the man and beyond)
-  const P1 = PF(RF[1]), P2 = PF(RF[2]), m1 = TMARK.RF1, m2 = { x: W.x + r[0] * 2.0 + f[0] * .55, z: W.z + r[1] * 2.0 + f[1] * .55 }, m3 = TMARK.RF3, yawR = REAR5.yawT;
+  const P1 = PF(RF[1]), P2 = PF(RF[2]), m1 = TMARK.RF1, m3 = TMARK.RF3, yawR = REAR5.yawT;
   const lift = { ...P1.ready, ...A.reach(RF[1], P1.ready, { side: 'R', toward: [.15, .7, .7], extend: .9, blade: [.1, .8, .55] }) };
   const run1 = route([[fr(17), m1.x, m1.z], [fr(20), m1.x, m1.z], [fr(58), m1.x + r[0] * 3.2 + f[0] * 4.6, m1.z + r[1] * 3.2 + f[1] * 4.6]], { leg: RF[1] });
+  // (2026-12-16, the scout's INTO: 2 m beyond the man and 0.55 m along the lane RF2 stood on RF1's band mark, their heads 22-26 cm in each other: his place is the first
+  // of these along the lane that keeps 1.6 m from RF1, where RF1 stands and as he runs off, and from RF2's own backing away)
+  const bkOf = t => smooth(fr(18), fr(24), t) * .45 + smooth(fr(26), fr(44), t) * 1.1, at1 = t => (t < fr(20) ? m1 : run1(t)), m2 = [.55, 1.4, -1.0, 2.2, -1.8].map(k => ({ x: W.x + r[0] * 2.0 + f[0] * k, z: W.z + r[1] * 2.0 + f[1] * k })).map(c => { let d = Infinity; for (let n = 0; n <= 58; n += 2) { const t = fr(n), p = at1(t), bk = bkOf(t); d = Math.min(d, Math.hypot(c.x + r[0] * bk * .6 + f[0] * bk * .8 - p.x, c.z + r[1] * bk * .6 + f[1] * bk * .8 - p.z)); } return { ...c, d }; }).find((c, i, all) => c.d >= 1.6 || i === all.length - 1);
   const run3 = route([[C0 - .4, m3.x - f[0] * .6, m3.z - f[1] * .6], [fr(16), W.x + r[0] * 2.6 + f[0] * 2.4, W.z + r[1] * 2.6 + f[1] * 2.4], [fr(40), W.x + r[0] * 5.6 + f[0] * 4.4, W.z + r[1] * 5.6 + f[1] * 4.4]], { leg: RF[3] });
   const idle1 = A.idle(91, { base: A.blendPose(P1.ready, P1.shieldBrace, .5, RF[1], true), kinds: ['shiftFoot', 'heft'], energy: .9, alive: 1.5 }), idle2 = A.idle(93, { base: P2.shieldBrace, kinds: ['shiftFoot', 'hitch'], energy: .9, alive: 1.5, carry: { L: 'board', R: 'rest' } });
   return t => {
     // RF1
     { const g = run1(t); if (t >= fr(20) && (g.stride ?? 0) > .02) { const rs = A.runStyle(g, { carry: 'weapon', who: { phase: 1.1, cadence: 1.03 } }); D0.act(RF[1], g, t, rs); RF[1].visible = true; } else standOn(RF[1], { ...m1, yaw: yawR + .2 }, A.blendPose(idle1(t), lift, smooth(fr(0), fr(6), t) * (1 - smooth(fr(14), fr(19), t)), RF[1], true), t); }
     // RF2: beside the man, his board set; from f18 a start, a step back, then backing away behind his board
-    { const bk = smooth(fr(18), fr(24), t) * .45 + smooth(fr(26), fr(44), t) * 1.1, st = smooth(fr(18), fr(20), t) * (1 - smooth(fr(21), fr(26), t)); standOn(RF[2], { x: m2.x + r[0] * bk * .6 + f[0] * bk * .8, z: m2.z + r[1] * bk * .6 + f[1] * bk * .8, yaw: yawR - .15 }, add(idle2(t), { lean: -.16 * st, headPitch: .12 * st, hips: [0, -.03 * st, .02 * Math.abs(Math.sin(bk * 5))] }), t); }
+    { const bk = bkOf(t), st = smooth(fr(18), fr(20), t) * (1 - smooth(fr(21), fr(26), t)); standOn(RF[2], { x: m2.x + r[0] * bk * .6 + f[0] * bk * .8, z: m2.z + r[1] * bk * .6 + f[1] * bk * .8, yaw: yawR - .15 }, add(idle2(t), { lean: -.16 * st, headPitch: .12 * st, hips: [0, -.03 * st, .02 * Math.abs(Math.sin(bk * 5))] }), t); }
     // RF3: runs across before the horse into his own block, looking back once at f10
     { const g = run3(t), gl = smooth(fr(8), fr(11), t) * (1 - smooth(fr(14), fr(18), t)), rs = A.runStyle(g, { carry: 'shield', weight: 1, who: { phase: 2.3, cadence: .97 } }); D0.act(RF[3], g, t, { ...rs, headYaw: -.9 * gl * sg, twist: (rs.twist ?? 0) - .2 * gl * sg }); RF[3].visible = t < fr(40); }
   }; });
@@ -838,10 +867,13 @@ piece('pullUp', () => { const used = [CUTTER?.id, BOWL?.by].filter(Boolean), P0 
     extra: t => { const f = REAR2.rider; ARM2 ??= { carry: cutPoses(f, [1, 0, 0]).carry, out: A.reach(f, { twist: .2 }, { side: 'R', toward: [.55, .1, .82], extend: 1, blade: 'arm' }) }; const k = smooth(fr(20), fr(27), t); return A.blendPose(ARM2.carry, { ...ARM2.carry, ...ARM2.out }, k, f, true); } }); }
   // the two on foot, 2.5 m before his horse
   const S5 = RR.stop, f5 = RR.fwd, l5 = [f5[1], -f5[0]], yawBack = Math.atan2(f5[0], f5[1]), P6 = PF(RF[6]), P7 = PF(RF[7]);   // (they face the horse)
-  const a6 = { x: S5[0] + f5[0] * 2.7 + l5[0] * .35, z: S5[1] + f5[1] * 2.7 + l5[1] * .35 }, a7 = { x: S5[0] + f5[0] * 2.3 - l5[0] * 1.15, z: S5[1] + f5[1] * 2.3 - l5[1] * 1.15 };
+  const a6 = { x: S5[0] + f5[0] * 3.4 + l5[0] * .35, z: S5[1] + f5[1] * 3.4 + l5[1] * .35 }, a7 = { x: S5[0] + f5[0] * 2.3 - l5[0] * 1.15, z: S5[1] + f5[1] * 2.3 - l5[1] * 1.15 };
   const sw = [-.707, .707], sd = Math.sign(l5[0] * sw[0] + l5[1] * sw[1]) || 1, toLens = [l5[0] * sd, l5[1] * sd];   // (the lens's side: the south-west)
   const run6 = route([[fr(29), a6.x + f5[0] * .9, a6.z + f5[1] * .9], [fr(31), a6.x + f5[0] * .9, a6.z + f5[1] * .9], [fr(60), a6.x + f5[0] * 6 - toLens[0] * 2, a6.z + f5[1] * 6 - toLens[1] * 2]], { leg: RF[6] });
-  const run7 = route([[fr(2), a7.x, a7.z], [fr(4), a7.x, a7.z], [fr(34), a7.x + f5[0] * 2.5 + toLens[0] * 5.5, a7.z + f5[1] * 2.5 + toLens[1] * 5.5]], { leg: RF[7] });
+  // (2026-12-16, the scout's INTO: on his straight line across he ran through RF6, backing before the forelegs, their heads 26 cm in each other: he crosses nearer the horse
+  // than RF6, then away, and RF6 stands 3.4 m before the horse, was 2.7: at 2.7 his board, held up before him, was 12 cm in RF7 as he crossed)
+  const via7 = { x: a7.x + toLens[0] * 2.4 - f5[0] * .3, z: a7.z + toLens[1] * 2.4 - f5[1] * .3 };
+  const run7 = route([[fr(2), a7.x, a7.z], [fr(4), a7.x, a7.z], [fr(16), via7.x, via7.z], [fr(34), a7.x + f5[0] * 2.5 + toLens[0] * 5.5, a7.z + f5[1] * 2.5 + toLens[1] * 5.5]], { leg: RF[7] });
   const idle6 = A.idle(97, { base: add(A.blendPose(P6.ready, P6.shieldBrace, .6, RF[6], true), { lean: -.06 }), kinds: ['shiftFoot'], energy: 1, alive: 1.6 }), boardUp = add(P6.shieldHigh, { lean: -.22, headPitch: .25, hips: [0, -.05, .06] });
   REAR_FOOT = t => {
     { const g = run6(t), back = smooth(fr(0), fr(20), t), up = smooth(fr(23), fr(27), t); if (t >= fr(31) && (g.stride ?? 0) > .02) { D0.act(RF[6], g, t, A.runStyle(g, { carry: 'shield', weight: 1, who: { phase: 1.9 } })); RF[6].visible = true; }
@@ -1256,6 +1288,13 @@ window.pilot.fps = FPS; window.pilot.times = { ...PT, ...ST };
 window.pilot.lookProbe = createLookProbe({ stage, rig, cast: leads, render: t => window.pilot.renderFrame(t) });
 window.pilot.impacts = () => DU.blows.map(b => ({ t: b.at, weight: b.weight ?? 2, by: b.by.name, to: b.to?.name, at: b.point, dir: [1, 0, 0], on: b.on, felt: b.on !== 'air' }));
 window.pilot.combat = () => [{ name: 'the close fights', from: ST.circle, to: AFTER_FIGHTS, holds: [] }];
+// (2026-12-17, the scout's JITTER: the other hits the lenses are kicked by (impactCam, hammerAnvilShots.js): the volleys' shafts on the boards,
+//  the snow and the man (S10, S25) and the riders' blows and falls. Undeclared, the first volley's fifteen shafts 2-3 frames apart rang as one
+//  shake the fit could not read, and 'volleyLands' was a JITTER at 13.80 and 14.03. Read by the lens pass only (pilot.impacts stays the fights' blows).)
+window.pilot.shakes = () => [...(VOLLEY1?.impacts ?? []), ...(VOLLEY2?.impacts ?? []), ...Object.values(RIDE_IMPACTS).flat()].filter(i => Number.isFinite(i?.t)).map(i => ({ t: i.t, weight: i.weight ?? 1 }));
+// (2026-12-16, the skill tests' own contacts: a cut laid across a board, the bash and the kick are on the man or his board, meant: his fist at the board,
+//  the board and the sole on him (the scout's INTO reads them so); the sword-fight test's own blows, played on the field by the duels)
+window.pilot.solidsAllow = DU.blows.filter(b => b.to && (b.on === 'board' || (b.on === 'body' && (b.kind === 'bash' || b.kind === 'kick')))).map(b => ({ a: b.by.name, b: b.to.name, from: b.at - (b.on === 'board' ? .25 : b.kind === 'kick' ? .1 : .05), to: b.at + (b.on === 'board' ? .25 : .2), why: `${b.name}: ${b.on === 'board' ? 'the cut laid across his board' : 'a body blow, the board or the sole on him'}` }));
 const BACK = new Set(['champsClose', 'turner']);   // (lenses behind their subject on purpose: closing6 films the champion from behind; the rear rank is seen from behind until it turns)
 const camPlan = Object.fromEntries(shots.map(s => { const id = shotsRaw.find(r => r.name === s.name)?.id; return [s.name, { kind: 'free', subject: (SUBJECT[id] ?? [null])[0], ...(BACK.has(id) ? { back: true } : {}) }]; }));
 window.pilot.checkCamera = (o = {}) => auditCamera({ render: t => window.pilot.renderFrame(t), camera: stage.camera, shots: window.pilot.shotList(), plan: camPlan, cast: ALL_FIGS, fps: FPS, ...o });

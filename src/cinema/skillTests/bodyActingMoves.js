@@ -50,7 +50,9 @@ export function createMoves({ rook, brakk, kes, oda, fenn, guards }, { GY = 3, p
   // scout low behind her bow, a soldier half behind his shield, the captain hip-shot, the duellist with her long sword
   // on her shoulder, the heavy leaning in over his mace. Each has two gestures a lens can see, every 2-3 s.
   const LINE = [fenn, kes, rook, oda, brakk];
-  const LMARK = [[-2.75, .9, .3], [-1.5, -.2, -.12], [-.2, .4, .04], [1.15, -.3, -.12], [2.6, .5, -.26]].map(([x, z, dy]) => ({ x, z, yaw: PI + dy }));
+  // (2026-12-16, the scout's INTO: five men 1.25-1.45 m apart, each with a blade, a mace or a board at his side, had a blade 12 cm in a neighbour's forearm
+  //  and a board 10 cm in the heavy's: every pair is now 1.5-1.7 m apart, so a reach, a blade and a board clear the next man by 0.1 m)
+  const LMARK = [[-3.2, .9, .3], [-1.7, -.2, -.12], [-.2, .4, .04], [1.5, -.3, -.12], [3.2, .5, -.26]].map(([x, z, dy]) => ({ x, z, yaw: PI + dy }));
   const BASES = [
     { ...POSES.crouchReady, wristL: [POSES.crouchReady.wristL[0], 1.45, POSES.crouchReady.wristL[2]] }, // the flat of the bow to the front
     PK.shoulderArms,                             // the long sword on her shoulder
@@ -435,7 +437,7 @@ export function createMoves({ rook, brakk, kes, oda, fenn, guards }, { GY = 3, p
   const HELD = { ...HELD_BODY, ...A.reach(SW, HELD_BODY, { toward: [.26, -.3, 1], extend: .8, blade: [.3, .8, .5] }), ...A.reach(SW, HELD_BODY, { side: 'L', toward: [-.6, -.8, -.2], extend: .985, blade: null }) };
   // ... and forced down: the sergeant bears on it, the recruit bends over his own arm (a hold ends in a move)
   // (in profile to the lens, as the shove is: turned toward it, the two men were one heap and nobody could read who held whom)
-  const FORCED_BODY = A.addPose(bodyOf(fwd(PS.restStand)), { lean: .24, spine: .1, headPitch: -.14, hips: [0, .02, .07] });
+  const FORCED_BODY = A.addPose(bodyOf(fwd(PS.restStand)), { lean: .15, spine: .07, headPitch: -.14, hips: [0, .02, .07] });   // (2026-12-16: lean .24 / spine .1 bent his head .55 m forward into the sergeant's, 15 cm of one head in the other)
   const FORCED = { ...FORCED_BODY, ...A.reach(SW, FORCED_BODY, { toward: [.2, -.72, .8], extend: .84, blade: [.5, .3, .8] }), ...A.reach(SW, FORCED_BODY, { side: 'L', toward: [-.8, -.3, -.5], extend: .97, blade: null }) };
   const T_FORCE = T_GRAB + 9 * F, forced = t => smooth(T_FORCE, T_FORCE + 9 * F, t);
   const SHOVE = .28; // m he is driven back
@@ -487,11 +489,11 @@ export function createMoves({ rook, brakk, kes, oda, fenn, guards }, { GY = 3, p
   // the thrust is measured so its point would be 4 cm inside the sergeant's chest if he stood: he has to give ground
   const OT_AT = { x: SW_AT.x + REACH_S + .09, z: -40.05, yaw: PI / 2 }, X_PUSH = SW_AT.x + .2 + PUSH_REACH;
   // the grab: the hand out again at full stretch to the recruit's forearm, then he steps in on it
-  const STEP_IN = .26, LUNGE = .34; // m: what he steps in on the forearm he holds; what of the shove's advance is the lunge itself (in the strike), the rest is the step before it
+  const STEP_IN = .04, LUNGE = .34; // m: what he steps in on the forearm he holds; what of the shove's advance is the lunge itself (in the strike), the rest is the step before it
   const otX = t => OT_AT.x + GIVE * smooth(T_JAB - 3 * F, T_JAB + 4 * F, t) - (GIVE + OT_AT.x - X_PUSH - LUNGE) * smooth(T_PUSH - 17 * F, T_PUSH - 8 * F, t) - LUNGE * smooth(T_PUSH - 4 * F, T_PUSH, t) - STEP_IN * smooth(T_GRAB + 4 * F, T_GRAB + 13 * F, t);
   const otMark = t => ({ ...OT_AT, x: otX(t) });
   // where the recruit's forearm will be when it is caught, in the sergeant's own frame (shares of his height: right, up, forward)
-  const forearmOf = () => { SW.updateMatrixWorld(true); return SW.foreR.getWorldPosition(v(0, 0, 0)).lerp(SW.handR.getWorldPosition(v(0, 0, 0)), .55).add(v(0, .07, .05)); };
+  const forearmOf = () => { SW.updateMatrixWorld(true); return SW.foreR.getWorldPosition(v(0, 0, 0)).lerp(SW.handR.getWorldPosition(v(0, 0, 0)), .55).add(v(0, .12, .05)); };   // (his fist lies on the forearm: 5 cm higher than it was, the fist was 12 cm into it)
   const CATCH = (() => { const t = T_GRAB + 1 * F; standAt(SW, { ...swMark(t), y: GY }, bout(t)); const p = forearmOf(), m = otMark(t); return [-(p.z - m.z) / HO, (p.y - GY) / HO, (m.x - p.x) / HO]; })();
   const GRAB_WIND = man(A.addPose(READY_B, { hips: [0, .02, .04], lean: .08, twist: .1 }), { toward: [-.25, -.4, .8], extend: .58 }, UP_R);
   // (he takes the forearm at full stretch: the stance that leaves his shoulder an arm's length from it is searched for)

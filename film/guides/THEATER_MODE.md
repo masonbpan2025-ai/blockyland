@@ -271,6 +271,76 @@ Fast preset and the export do none of it):
 A film without a look rig gets the gather blur, the fixed shadow filter and the grain cap; the fitted shadow map is
 the rig's (it knows the subject).
 
+### Shimmer: far textures and cut-outs that crawl
+
+One render a frame at 1× has nothing to average the crawl of a texture whose texels are smaller than a pixel. The user,
+on *The Age of Broken Blocks* ep. 1 clip 1 in Fast (2026-12-03): "there are moving stripes on the far away structures
+when the camera moves, and there are moving stripe patterns on certain structure, like the gold block here".
+Measured (`outputs/broken-blocks/episode 1 - Ashes of the Oath/build-critic/round-02/STRIPES.md`): the stripes were the
+world atlas sampled nearest within its mip level, and the 64x pack's stained glass (alpha 0.40) sitting on the cut-out
+threshold of 0.4, so its panes were kept or dropped by rounding and the dark window recess showed through in patches
+that moved. Shadows (off, biases a few texels, a fixed filter) changed nothing. Since then `meshWorld`
+(`claudeStage.js`) gives Theater Mode, in every preset, a world atlas minified trilinearly and cut-outs at 0.3
+(`CUTOUT_THEATER`); the export is unchanged, and `?world=export` draws a bundle's world the export's way. Far
+leaf canopies twinkled too: a leaf's holes (4 × 4 texels in the 64x pack) are a pixel wide at 10-16 pixels a block and
+showed bright snow or sky in specks that moved (clip 1's `realmYan` and `realmChu`). So `fillLeafHoles` makes the
+leaves' tiles opaque in the atlas's far mip levels (from level 2 of 64-px tiles, 1 of 16-px), the holes filled with the
+mean of the leaf's own darkest quarter of texels; a block under about 26 pixels draws its leaves solid, as Minecraft's
+mipmapped leaves do, and leaves near the lens are drawn from levels 0 and 1, which are untouched (shimmer of
+`realmYan` 2.77 → 1.90 in Fast, 2.68 → 1.71 in Cinema; no frame cost). Alpha to coverage made the leaves worse, and the
+plain average lit the filled holes by a third. Not filled: plants on crossed quads (grass, flowers, bamboo's leaves:
+filled, each would be a square) and vines.
+
+The user, after those fixes: "the stripes are just better but not completely gone. The stripes are most obvious on white
+objects like snow, or the white marble road". Two causes, measured on the user's two views and on the shimmer reel
+(below):
+
+- **The neighbour tile of the atlas, bled round every far block.** Trilinear minification blends a texel with its
+  neighbours, and at a block's edge the neighbour is the next tile of the atlas (half a texel of level 5 is a quarter of
+  a 64-px tile); and a face's edge pixels are shaded at the pixel's centre, outside the face, where the UV has already
+  run into the next tile. Every far block had a line of another block's colour round it: white and yellow bands across
+  the red carpet of the marble road, a grid on the snow and on the quartz that beat into stripes. `sampleInTile`
+  (`claudeStage.js`, Theater only) takes the UV inside the face (`centroid`; the mip level still from the plain UV) and
+  reads each of the two levels inside the tile, clamped by half a texel of that level. On the user's road view the
+  carpet's alias went 21.3 → 0.9 and its shimmer 1.14 → 0.14 (Fast); on the snow view the snow's alias 3.95 → 1.42; no
+  frame cost.
+- **The snow hill's steps themselves.** What crawls on Yan's stepped hill now is geometry: a step 4-5 pixels a block,
+  white tops against blue-grey risers, whose edges the canvas's 4 samples a pixel resolve in 5 levels (the snow's shimmer
+  4.42 → 3.88 only). Shadows off, anisotropic filtering and flattening the far levels' tiles changed nothing; more samples
+  a pixel do (see STRIPES.md, round 3: 8 samples, 2× supersampling); temporal antialiasing is the last resort and the
+  user's decision.
+
+`?world=export` still draws a bundle's world the export's way, for a comparison. **The shimmer reel**
+(`shimmer-reel.html`, `film/shimmer-reel/shimmerReel.js`: 24 s, no figures, only the lens moves) drifts over the places
+that crawled: the city from the air, the gate and the marble road from the moat, the road at a standing man's height,
+Yan's snowy hills from clip 1's distance and from the air, Chu's forest. Build it with
+`node film/scripts/build-theater.mjs shimmer-reel.html --out=<dir>` and measure the engine on it after any change to the
+world's textures or sampling.
+
+**Check every bundle for shimmer** before it goes to review:
+
+```bash
+node film/scripts/heavy.mjs node film/scripts/check-theater-shimmer.mjs <bundle folder | page.html> <outDir> [--shots=a|b] [--fps=240,30]
+```
+
+It draws 31 frames in a row in the middle of every shot, in Fast and in Cinema, and measures the mean of
+|f0 − 2 f1 + f2| (luma, 0-255) over each three. The steps are an eighth of a frame (240 a second): there the picture moves
+under a pixel a step, so a well-filtered picture gives almost nothing and only what jumps (a texel, a cut-out, a shadow
+texel) counts. A lens that turns faster than 6° a second is measured at a finer step, so that it too moves under a
+pixel (an orbit at 28°/s: 1/1200 s; `--turn=`). At 30 fps the same metric is mostly the camera's own motion (12-15 levels over a moving city before and
+after the fix), so `--fps=240,30` reports it for the record and judges the first. Each shot gets a number, the share of
+the frame over 10 levels ("hot"), and a heat map (`<outDir>/<preset>/<shot>-heat.png`). A moving shot over 2.3 levels
+or 3 % hot fails. A mean over the frame hides stripes on a small bright patch, so the heat is also averaged in tiles
+of 32 px: more than `--tilesMax` (0) tiles over `--tileLimit` (6 levels) fails (outlined in cyan on the heat map). And
+stripes that slide smoothly (moire) are missed by a second difference: so in Fast the first frame of each shot is drawn
+again at 3× and averaged down, both are blurred 5 × 5 px, and their difference ("alias") is averaged in the same tiles: a
+tile over `--aliasLimit` (10 levels) fails (`<shot>-alias.png`, `<shot>-ref.png`). On the user's road view the carpet
+scored 25 before the fix and 0.9 after; grass tufts and flowers near the lens score 6-10 and still twinkle (not filled,
+as above). `clean` otherwise. Moving figures add their own differences: look at a failing shot's heat map before
+believing it. `--regions=name@shot:x,y,w,h` measures a box alone and writes it out at 4× (three frames and the heat),
+`--exp=<file.mjs>` measures changes made in the page one at a time in the same load, and `--timing` gives ms a frame
+for the page and each change turn about.
+
 ### A paused frame is refined
 
 A viewer who reviews a film pauses it, and a paused frame should be the film's real picture, not a sketch of it. When

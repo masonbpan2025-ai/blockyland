@@ -186,7 +186,9 @@ held through an exchange, crossed only on a whip-pan or a cut to a neutral shot 
   ten blows in two-shots). The shot **past the attacker's shoulder at the struck man's face is for the blow that
   decides** (HS 1:09.333, HR 2:03.200), not for every blow: over a shoulder the attacker is a back. A **close face** is
   for a bind or a held anticipation (HR 2:05.400, 2:11.133). Both figures of a two-shot must be sharp: `twoSharp`
-  (section 15).
+  (section 15); when only one of the two is in the picture (the other behind the lens or off its edge), `twoSharp`
+  focuses on that one, its face sharp front to back (B-52, 2026-12-18: a close-up on a runner, the man he ran to behind
+  the lens, was focused between them at f/22 and soft).
   **A blade laid ACROSS a board or a body lies across the line between the two, and at a metre apart almost no lens
   sees it** (the sword test, 2026-11-27: of three such blows none was plain in its first two builds, and 14 lenses
   were then drawn on the film page for the two on a board). A side two-shot sees that blade end-on, and the nearer man's own sword
@@ -643,6 +645,22 @@ height a second; a hold on faces pushes in 8-9% a second; a line-up is passed at
   close-up, a medium and a close-up (about 0.5, 2.1, 1.0, 1.8 of the height); no two neighbours within 30% of each
   other. **Each is read on its first frame**: the face within 72° of the lens and 0.6 of the head seen on frame 1
   (`bestSide`); a close-up is two keys framed on the head (start and blow) so the lens goes with it.
+  **A flash whose place or people the clip's world does not have** (a far realm, another city, a past event) is held
+  in a pocket by `src/cinema/cinePocket.js` (2026-12-15; `SKILL_CALLS.md` rule 0c): `flashWindows` / `windowsOf` give
+  the 9-frame windows and `checkWindows` finds a window edge that is not a cut; `createPockets()` shows each pocket's
+  people only in its windows (`sync(t)` in the director), puts on its own light through the clip's light function
+  (`light(base)`) and the game sky's sun on its frames (`sky()`: a clip with a night `sunDirection` gives it its own),
+  and gives each flash shot its look (`look(name)`); `pocketFrame` / `pocketLens` copy a test scene's marks and lens
+  into the pocket; `flashSizes` gives the four sizes. A ruler before his host is `src/cinema/cineRealmHost.js` (the
+  CROWD test's scene A, its lenses A2 `face`, A3 `lead` and a `mid`; give each `flash: true`). The pocket is a real place of the movie, on the
+  game's land, never a plane at y 200. Worked example: episode 2's `clips/flashes/v2/giants.js`.
+  In a flash to a place the close is `FLASH_CLOSE` (1.5, not 2.1) from the eyes' height, so the place and the people behind read in
+  9 frames: `flashSizes(3, [.54, FLASH_CLOSE, 1.0])`. A ruler holds what his cast page puts in his hand, as the page holds it
+  (`castHold`: no pose key on that hand, his own carry stands a staff head up; an archer by his `castPose`), and each lens takes
+  the first side where nothing held and no forearm, fist or shoulder piece covers his face in the picture (`heldOverHead`;
+  the side it took is in the console as `pocket lens`). The lead's notes on the demo, 2026-12-15: George's staff hung point
+  down and Ignis's armoured shoulder rose over his jaw from a low lens; every ruler of episode 2's `REALMS` is checked by
+  `src/cinema/broken-blocks/episode-2/pockets/rulers.mjs`.
 - **Cut on action, into movement**: a shot opens with the lens and the subject already moving. Faces are another
   matter: no blink and no change of expression in the frames round a cut (`FACIAL_ACTING.md`; give the face script the
   cut list).
@@ -711,6 +729,9 @@ The look rig gives each shot that names a look and a subject its lens (`CINEMATI
   size: 1.3 }, { t: T1, ...shotKind('twoShot'), size: 1.4, facing, x: .5 }] })` (`facing` the same in both, so the lens
   does not swing), and in the plan `soft: her`.
 - Focus on the face, not on the point the camera looks at, whenever the two differ (the rig does this for a subject).
+- **One face shown is sharp (B-49).** If another figure's head stands between the lens and the subject's, the picture shows THAT face; the rig now focuses on it
+  (`cineFocus.js`), but a shot is better framed so the subject's eyes are clear: in an over-the-shoulder single, the other head sits at the picture's edge
+  (13 degrees or more off the lens-to-subject line), as clip 4's `bors2` now (`otsCam` with `a: 55`). `check-film-render.mjs` reads the edges at the focus point.
 - A whip, a snap zoom and a 9-frame flash need no pull: the shutter is the blur.
 
 ## 16. The check for the shot grammar
@@ -935,7 +956,7 @@ how so many soldiers battle. look at the camera of the reference video outputs\r
 9m5{5|6|7}s.jpg, after filming two armings rush to each other, the camera immediately zoom in to show individual
 soldier battle and most other soldiers will be in the background. When the camera switch to zoomed in view, you can use
 the SWORD_FIGHT and BODY_ACTING skill to show the battle." (Note and screenshot:
-`outputs/skill-tests/magic-vfx/round-02/user/NOTE.md`.) The reference, read at 30 frames a second
+`film/guides/tests/MAGIC_VFX/user-notes/round-02.md`.) The reference, read at 30 frames a second
 (`outputs/references/fight-reference/frames30/`, FR):
 
 | FR | The shot |
@@ -976,7 +997,7 @@ the surroundings ... Show how you switch from large group people view to zoomed 
 switch to a few**. Its tools are `src/cinema/cineCrowdShots.js`; its test is `skilltest-crowd-shots`.
 **Built 2026-11-30 by one builder; no check and no critic was run on it (the user's instruction). The user on its
 Theater bundle the same night: "looks reasonable".** Its scenes at 30 frames a second, with when and how to reuse
-each (S1-S12): `outputs/references/skill-tests/CROWD_SHOTS/NOTES.md`. Read "Known limits" at the end of the section
+each (S1-S12): `film/references/skill-tests/CROWD_SHOTS/NOTES.md`. Read "Known limits" at the end of the section
 first.
 
 **The references, read at 30 frames a second.** VP: `outputs/references/villager-vs-pillager-history/frames30/`

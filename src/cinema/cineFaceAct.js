@@ -56,19 +56,22 @@ export function browColour(hair, skin) {
 const shadeHex = (c, k) => { const col = new T.Color(c); return col.setRGB(clamp(col.r * k), clamp(col.g * k), clamp(col.b * k)); };
 
 // ------------------------------------------------------------------ the pose of a face
-/** Every channel of a face, at rest. lidU/lidL: how much of the eye each lid covers (0 none, lidU + lidL = 1 shut).
+/** Every channel of a face, at rest. lidU/lidL: how much of the eye each lid covers (0 none, lidU + lidL = 1 shut). wink 0..1: the figure's left eye shut over what it was (episode 2, clip 7: Haldor's wink).
  *  browY: px above rest. browTilt: degrees, > 0 the inner ends down (anger), < 0 the inner ends up (worry, grief).
  *  browAsym: px the figure's left brow rises above the right (a cocked brow). gazeX/gazeY: -1..1 in the head's frame
  *  (gazeX > 0 toward the figure's left, gazeY > 0 up). mouthOpen: px. mouthW: px. smile: -1..1 (corners up or down).
  *  smirk: -1..1, one corner only (> 0 the figure's left). teeth 0..1. blush, tears 0..1. head*: radians added to the rig. */
 export const FACE_REST = Object.freeze({
-  lidU: .3, lidL: 0, browY: 0, browTilt: 0, browAsym: 0, gazeX: 0, gazeY: 0,
+  lidU: .3, lidL: 0, wink: 0, browY: 0, browTilt: 0, browAsym: 0, gazeX: 0, gazeY: 0,
   mouthOpen: 0, mouthW: 2, smile: 0, smirk: 0, teeth: 0, blush: 0, tears: 0,
   headPitch: 0, headYaw: 0, headRoll: 0,
 });
 const CHANNELS = Object.keys(FACE_REST);
+/** The layout fields of a face of its own (round 04). A look that sets any of them is judged by the check against
+ *  canonical faces of its own whole layout (its mouth's width too); a look without them is judged as before. */
+const OWN_LAYOUT = ['browGap', 'browArch', 'irisIn'];
 const GROUP = {
-  lidU: 'lids', lidL: 'lids', gazeX: 'eyes', gazeY: 'eyes',
+  lidU: 'lids', lidL: 'lids', wink: 'lids', gazeX: 'eyes', gazeY: 'eyes',
   browY: 'brows', browTilt: 'brows', browAsym: 'brows',
   mouthOpen: 'mouth', mouthW: 'mouth', smile: 'mouth', smirk: 'mouth', teeth: 'mouth', blush: 'mouth', tears: 'mouth',
   headPitch: 'nod', headYaw: 'nod', headRoll: 'nod', // the emotion's own head move goes with the brows; a turn to a look target is the track's `head`
@@ -152,10 +155,16 @@ export function createActingFace(look = {}, { size = [.5, .5], surface = 0 } = {
     // the face's height, as the reference's (1.35-1.5 px of 8). The mouth of a tall face is a fifth wider and sits higher
     eyeW: 2, eyeH: H / W > 1.1 ? 2 : 1.5, eyeDX: 2, eyeY: H / W > 1.1 ? .45 : .5, mouthY: H / W > 1.1 ? .765 : .8, mouthScale: H / W > 1.1 ? 1.2 : 1,
     browW: 2.1, browThick: .42, irisW: 1, irisH: H / W > 1.1 ? 1.5 : 1.15,
+    // a face of its own (FACIAL_ACTING.md "Every face its own"): the skin between the open eye and the brow (px), the
+    // brow's resting arch (px its outer end drops; < 0 flares up), and where the iris rests toward the nose (px: a
+    // Minecraft skin's iris is the inner pixel of a 2-px eye). The defaults are the one layout every face had
+    browGap: .12, browArch: 0, irisIn: 0,
     // only the mouth is black (the reference's core: luma 2). Brows are the hair's colour, a fifth to a quarter of the
     // skin; irises are the most saturated thing in the face (the reference: (83, 0, 152) and (38, 77, 38))
     iris: '#1b348f', sclera: '#efeae2', lip: '#120608', mouth: '#0a0405', lashes: false, glowEyes: 0, ...look,
   };
+  // a face built with the round-04 layout fields is judged by the check against canonical faces of its own layout
+  L.own = OWN_LAYOUT.some(k => look[k] !== undefined);
   L.brow ??= browColour(look.hair?.[0], skin); L.browThick = Math.min(.5, L.browThick); // thicker than 0.5 px is a plank (the reference: 0.35-0.45)
   // a lid is the skin's own pixel at the eye (a flat patch of another tone reads as a sticker over a pixel skin)
   const rowsOfSkin = H / W > 1.1 ? 10 : 8, eyePixel = skinPixels({ ...look, skin })(rowsOfSkin)[Math.min(rowsOfSkin - 1, Math.floor(L.eyeY * rowsOfSkin))]?.[2] ?? skin;
@@ -257,13 +266,16 @@ export function createActingFace(look = {}, { size = [.5, .5], surface = 0 } = {
     for (const e of eyes) {
       const cx = e.s * L.eyeDX, top = eyeLine + L.eyeH / 2, bottom = eyeLine - L.eyeH / 2;
       place(e.white, cx, eyeLine, L.eyeW, L.eyeH);
-      // the iris travels inside the white: half a pixel to either side, a quarter up and down
-      const ix = cx - clamp(q.gazeX, -1, 1) * (L.eyeW - L.irisW) / 2, iy = eyeLine + clamp(q.gazeY, -1, 1) * (L.eyeH - L.irisH) / 2;
+      // the iris travels inside the white: half a pixel to either side, a quarter up and down; it rests irisIn toward
+      // the nose and never leaves the white
+      const reach = (L.eyeW - L.irisW) / 2, ix = L.irisIn ? clamp(cx - e.s * L.irisIn - clamp(q.gazeX, -1, 1) * reach, cx - reach, cx + reach) : cx - clamp(q.gazeX, -1, 1) * reach, iy = eyeLine + clamp(q.gazeY, -1, 1) * (L.eyeH - L.irisH) / 2;
       place(e.iris, ix, iy, L.irisW, L.irisH);
       place(e.pupil, ix, iy - L.irisH * .04, L.irisW * .5, L.irisH * .56);
       place(e.glint, ix - L.irisW * .26, iy + L.irisH * .3, L.irisW * .28, L.irisW * .28); // the same corner of both eyes: one light
       e.glint.visible = lidU < .2 && L.glint !== false; // only in a wide eye: under a lid it is a white dash
-      const hu = lidU * L.eyeH, hl = lidL * L.eyeH;
+      const wk = e.s < 0 ? clamp(q.wink) : 0, lidUe = Math.min(1 - lidL, lidU + wk * (1 - lidL - lidU)); // (a wink: the figure's left eye shut by its upper lid alone, the other as it was)
+      e.glint.visible = lidUe < .2 && L.glint !== false;
+      const hu = lidUe * L.eyeH, hl = lidL * L.eyeH;
       span(e.lidU, cx, top - hu, top + OVER, L.eyeW + 2 * OVER); e.lidU.visible = hu > .02;
       span(e.lidL, cx, bottom - OVER, bottom + hl, L.eyeW + 2 * OVER); e.lidL.visible = hl > .02;
       // the lash line: the dark edge of the upper lid (thicker with lashes); wide open it sits on the eye's top edge
@@ -271,10 +283,10 @@ export function createActingFace(look = {}, { size = [.5, .5], surface = 0 } = {
       span(e.lash, cx, edge - (hu > .02 ? lashT : 0), edge + (hu > .02 ? 0 : lashT), L.eyeW + 2 * OVER + (L.lashes ? .2 : 0));
       if (hu <= .02) e.lash.visible = !!L.lashes; // wide open: no line over the white (the reference's alarm)
       // brows: the figure's left brow (s = -1) takes the asymmetry
-      const by = top + .12 + L.browThick / 2 + q.browY + (e.s < 0 ? q.browAsym : 0);
+      const by = top + L.browGap + L.browThick / 2 + q.browY + (e.s < 0 ? q.browAsym : 0);
       place(e.brow, cx + e.s * .08, by, L.browW, L.browThick);
       e.brow.rotation.z = e.s * clamp(q.browTilt, -40, 40) * Math.PI / 180; // seen from the front, the inner end drops for tilt > 0
-      e.brow.userData.arch(.4 * clamp(q.browY), e.s); // a raised brow arches: up to 0.3 px at its outer end
+      e.brow.userData.arch(.4 * clamp(q.browY) + L.browArch, e.s); // a raised brow arches: up to 0.3 px at its outer end
       place(e.cheek, e.s * 2, bottom - 1, 2, 1); e.cheek.visible = q.blush > .2; // the two cheek pixels of the skin, warmed
       const tl = clamp(q.tears) * 1.6; place(e.tear, cx + e.s * .4, bottom - tl / 2, .32, tl); e.tear.visible = q.tears > .08;
     }
@@ -303,7 +315,7 @@ export function createActingFace(look = {}, { size = [.5, .5], surface = 0 } = {
       browHeight: ((e.brow.position.y + f.brow.position.y) / 2) / px - eyeLine, // brow centre above the eye line
       browGap: ((e.brow.position.y + f.brow.position.y) / 2) / px - L.browThick / 2 - (centre(e) + openOf(e) / 2), // clear skin between brow and the open eye (< 0: the brow hoods the eye)
       browTilt: f.brow.rotation.z * 180 / Math.PI, browAsym: (e.brow.position.y - f.brow.position.y) / px,
-      irisX: -(e.iris.position.x / px + L.eyeDX), irisY: e.iris.position.y / px - eyeLine,
+      irisX: -(e.iris.position.x / px + L.eyeDX - L.irisIn), irisY: e.iris.position.y / px - eyeLine,
       mouthOpen: mouth.cavity.visible ? S.open : 0, mouthWidth: S.w,
       mouthCurve: (S.y(-.875) + S.y(.875)) / 2 - (S.y(-.125) + S.y(.125)) / 2, mouthSkew: S.y(-.875) - S.y(.875),
       eyeFrac: [L.eyeW / 8, L.eyeH * px / H], browFrac: [L.browW / 8, L.browThick * px / H], // of the face's width and height
@@ -324,7 +336,7 @@ export function createActingFace(look = {}, { size = [.5, .5], surface = 0 } = {
   }
   /** The middle of the lip line, in the group's frame (m): where a check aims at the mouth. */
   const mouthPoint = () => new T.Vector3(0, (mouthLine + mouth.state.y(0)) * px, mouth.lip.position.z);
-  const api = { group, pose, metrics, points, mouthPoint, setBaseStep, px, size, layout: L, eyes, mouth, get current() { return cur; } };
+  const api = { group, pose, metrics, points, mouthPoint, setBaseStep, px, size, layout: L, look, eyes, mouth, get current() { return cur; } };
   pose(FACE_REST);
   return api;
 }
@@ -374,6 +386,7 @@ export function replacePaintedFace(fig, look, paintedFace, { res = 128 } = {}) {
 export function installActingFace(fig, look = {}, { size, at, surface = .0035 } = {}) {
   const [hw, hh, hd] = fig.spec?.head?.size ?? [.5, .5, .5];
   const face = createActingFace(look, { size: size ?? [hw, hh], surface });
+  face.group.userData.actingFace = true; // its pieces are not pieces of the head (headPieces)
   face.group.position.set(...(at ?? [0, hh / 2, -hd / 2]));
   fig.head.add(face.group);
   // what the face is built on: the head and any plane or shell whose front lies within 8 mm of the face's surface. The
@@ -422,46 +435,108 @@ export function faceSkin(look) {
  * underside a shade down, the mouth sits in a slightly darker patch so a thin lip line reads. The reference's faces are
  * built this way (its skins vary 15 % between neighbours; noise on ours read as dirt).
  */
+/** The base tone skinPixels paints a face's skin from (a weathered face is darker and warmer): what the head's other
+ *  faces are painted in, so the face and the box it is on are one skin (cineFigureSurface.js hairOnBox). */
+export function skinToneOf(look) {
+  const w = clamp(look.weathered ?? 0); if (!w) return look.skin;
+  const n = parseInt(look.skin.slice(1), 16), WARM = [0xe2, 0x68, 0x5c];
+  return '#' + [n >> 16, n >> 8 & 255, n & 255].map((v, i) => Math.round(clamp(v * (1 - .07 * w) * (1 - .1 * w) + WARM[i] * .1 * w, 0, 255)).toString(16).padStart(2, '0')).join('');
+}
 export function skinPixels(look) {
   // shades are of the colour as it is seen (the hex values), not of its linear light: 0.9 is a tenth darker on screen
   const rgbOf = c => { const n = parseInt(c.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; }, WARM = rgbOf('#e2685c');
   const css = (c, k = 1, warm = 0) => '#' + rgbOf(c).map((v, i) => Math.round(clamp((v * k) * (1 - warm) + WARM[i] * warm, 0, 255)).toString(16).padStart(2, '0')).join('');
-  const { skin } = look;
+  // A face of its own (FACIAL_ACTING.md "Every face its own"): weathering moves the whole skin darker and warmer before
+  // anything is shaded on it. A look without the round-04 fields paints exactly as before
+  const w = clamp(look.weathered ?? 0), skin = w ? css(look.skin, 1 - .07 * w, .1 * w) : look.skin;
   const SIDE = [.92, .965, 1, 1.03]; // from the edge of the face to its middle
+  const ownNose = look.nose && typeof look.nose === 'object' ? { w: 2, len: 1, tone: .86, under: .93, bridge: 0, tip: 0, ...look.nose } : null;
   return rows => {
-    const eye = Math.round(rows * (rows > 8 ? .45 : .5)), nose = eye + 1, mouth = Math.floor(rows * .8), grid = [];
+    const eye = Math.round(rows * (look.eyeY ?? (rows > 8 ? .45 : .5))), nose = eye + 1, mouth = Math.floor(rows * (look.mouthY !== undefined ? look.mouthY + .035 : .8)), K = [], WM = [];
     for (let y = 0; y < rows; y++) {
-      const row = [];
+      const kr = [], wr = [];
       for (let x = 0; x < 8; x++) {
         const m = Math.min(x, 7 - x); let k = SIDE[m], warm = 0;
         if (y < eye - 2) k *= 1.03 - .015 * (eye - 2 - y);                  // forehead: lightest just above the brows
         if (y === eye - 1 || y === eye) k *= m === 3 ? 1.02 : .975;          // the eye sockets, the bridge of the nose between them
         if (y === nose && m >= 1 && m <= 2) { k *= 1.03; warm = .14; }       // cheeks
         if (y === nose + 1 && m === 1) warm = .08;
-        if (y === nose && m === 3 && look.nose !== false) k *= .86;          // the nose: two pixels
-        if (y === nose + 1 && m === 3 && look.nose !== false) k *= .93;      // and the shade under it
+        if (y === nose && m === 3 && look.nose !== false && !ownNose) k *= .86;     // the nose: two pixels
+        if (y === nose + 1 && m === 3 && look.nose !== false && !ownNose) k *= .93; // and the shade under it
         if (y >= mouth - 1 && y <= mouth && m >= 2) k *= .95;                // round the mouth
         if (y === rows - 1) k *= .87; else if (y === rows - 2) k *= m === 0 ? .92 : .96; // jaw and chin
         k *= 1 + (hash1(m * 7 + y * 13, 5) - .5) * .04;                      // a hand's unevenness, mirrored
-        row.push(css(skin, k, warm));
+        kr.push(k); wr.push(warm);
       }
-      grid.push(row);
+      K.push(kr); WM.push(wr);
     }
+    // ---- the face's own shape and marks, as shades of the pixels already placed (every one mirrored unless it is a mark
+    // of one side: a scar, a mole). Each is a rule a viewer can see at film distance: a pixel a tenth darker or lighter
+    const both = (m, y, f, warm = 0) => { if (y < 0 || y >= rows) return; for (const x of new Set([m, 7 - m])) { K[y][x] *= f; WM[y][x] = Math.max(WM[y][x], warm); } };
+    if (ownNose) { // width 2 or 4 pixels, 1-3 rows long, `at` rows lower, its tone, the shade under it, a lit bridge between the eyes, a warm tip
+      const from = 4 - ownNose.w / 2, n0 = nose + (ownNose.at ?? 0);
+      for (let r = 0; r < ownNose.len; r++) for (let m = from; m <= 3; m++) both(m, n0 + r, ownNose.tone, r === ownNose.len - 1 ? .12 * ownNose.tip : 0);
+      both(3, n0 + ownNose.len, ownNose.under);
+      if (ownNose.bridge) { both(3, eye - 1, 1 + .05 * ownNose.bridge); both(3, eye, 1 + .05 * ownNose.bridge); }
+    }
+    if (look.soft) for (let y = Math.max(0, mouth - 1); y < rows; y++) for (let x = 0; x < 8; x++) { K[y][x] = 1 - (1 - K[y][x]) * .5; WM[y][x] = Math.max(WM[y][x], .06); }
+    const jaw = look.jaw ?? 0; // < 0 narrow (the jaw's corners in shade), > 0 heavy (corners as lit as the chin, a shade under it)
+    if (jaw < 0) { const s = look.soft ? .5 : 1; both(0, rows - 1, 1 + .16 * jaw * s, look.soft ? .08 : 0); both(1, rows - 1, 1 + .08 * jaw * s); both(0, rows - 2, 1 + .1 * jaw * s); }
+    if (jaw > 0) { both(0, rows - 1, 1 + .08 * jaw); both(1, rows - 1, 1 + .05 * jaw); both(2, rows - 1, 1 - .03 * jaw); both(3, rows - 1, 1 - .05 * jaw); }
+    if (look.cheekbones) { const c = clamp(look.cheekbones); both(1, nose, 1 + .05 * c); both(1, nose + 1, 1 - .09 * c); both(2, nose + 1, 1 - .05 * c); }
+    if (look.chin) { const c = clamp(look.chin); both(3, rows - 1, 1 + .08 * c); both(3, rows - 2, 1 - .06 * c); }
+    if (w) { both(1, nose, 1, .2 * w); both(2, nose, 1, .2 * w); both(3, nose, 1, .1 * w); } // sun on the cheeks and the nose
+    const age = look.age === true ? 1 : look.age ?? 0;
+    if (age >= 2) { both(0, eye, .9); both(1, mouth - 1, .91); }                   // crow's feet; the lines beside the mouth
+    if (age >= 3) { both(2, Math.max(1, eye - 3), .93); both(3, Math.max(1, eye - 3), .94); both(1, rows - 2, .9); } // a line across the forehead; jowls
+    // a face of its own stays a closed shape (the user, 2026-12-04: "some people's face has noticeable gap in there face
+    // ... This needs to be avoided"): no pixel on its edge (its sides, its jaw) is shaded so far under the one inside it
+    // that it reads as cut away. A narrow jaw, a hollow cheek or a line at the eye's corner is a shade, never a missing pixel
+    if (ownNose || look.jaw || look.cheekbones || look.chin || w || age >= 2) {
+      const keep = CLOSED.keep, R = rows - 1;
+      const hold = (x, y, ix, iy) => { K[y][x] = Math.max(K[y][x], keep * K[iy][ix]); WM[y][x] = Math.max(WM[y][x], WM[iy][ix]); }; // the shade and the warmth (sun on a cheek lifts a dark skin's luma) of the pixel inside
+      for (let y = 0; y < rows; y++) { hold(0, y, 1, y); hold(7, y, 6, y); }
+      for (let x = 0; x < 8; x++) hold(x, R, x, R - 1);
+    }
+    const pale = c => '#' + rgbOf(c).map((v, i) => Math.round(clamp(lerp(v, [236, 196, 186][i], .5), 0, 255)).toString(16).padStart(2, '0')).join('');
+    const grid = K.map((kr, y) => kr.map((k, x) => css(skin, k, WM[y][x])));
     const put = (x, y, c) => { if (y >= 0 && y < rows && x >= 0 && x < 8) grid[y][x] = c; };
     const vary = (c, x, y) => css(c, 1 + (hash1(Math.min(x, 7 - x) * 5 + y * 11, 9) - .5) * .09);
+    // marks of one side
+    if (look.freckles) for (const [x, dy] of [[1, 0], [6, 1], [2, 1], [5, 0], [3, 0], [4, 1], [1, 1], [6, 0]].slice(0, look.freckles)) put(x, nose + dy, css(grid[nose + dy][x], .9, .18));
+    if (look.mole) put(look.mole[0], look.mole[1], css(grid[look.mole[1]]?.[look.mole[0]] ?? skin, .6));
+    if (look.stubble) { const st = beardColour(look.stubble, skin); for (let y = mouth - 1; y < rows; y++) for (let x = 0; x < 8; x++) put(x, y, mix(grid[y][x], st, .38)); }
+    if (look.scar) { const s = look.scar === 'R' ? 1 : 0, path = look.scar === 'brow' ? [[2, eye - 2], [2, eye - 1], [3, eye + 1]] : [[s ? 6 : 1, eye + 1], [s ? 6 : 1, nose + 1], [s ? 5 : 2, nose + 2]]; for (const [x, y] of path) if (grid[y]?.[x] && !(look.stubble && y >= mouth - 1)) put(x, y, pale(grid[y][x])); } // it ends where the stubble begins: a pale scar through a dark beard read as a hole in the face
     // hair: `hair: [colour, rows]` from the top; `fringe: [n0..n7]` gives each column its own depth (a parting, tufts,
     // locks down the sides of the face). Keep bare skin above the brows: they rise 0.7 px (FACIAL_ACTING.md section 7)
     if (look.hair) { const [c, n] = look.hair, depth = look.fringe ?? [n + 1, n, n, n, n, n, n, n + 1]; for (let x = 0; x < 8; x++) for (let y = 0; y < depth[x]; y++) put(x, y, vary(c, x, y)); }
     if (look.sideburns) for (let y = 2; y < rows - 3; y++) { put(0, y, vary(look.sideburns, 0, y)); put(7, y, vary(look.sideburns, 7, y)); }
     if (look.beard) { // along the jaw only, the mouth left on skin; never the skin's own brightness (a patch on a block)
       const b = beardColour(look.beard, skin);
-      for (let x = 0; x < 8; x++) put(x, rows - 1, vary(b, x, rows - 1));
-      for (const x of [0, 1, 6, 7]) put(x, rows - 2, vary(b, x, rows - 2));
+      for (const [x, y] of beardCells(look.beardStyle, rows, mouth)) put(x, y, vary(b, x, y));
     }
+    if (look.moustache) { const b = beardColour(look.moustache, skin); for (const x of [2, 3, 4, 5]) put(x, mouth - 1, vary(b, x, mouth - 1)); }
     if (look.goatee) { put(3, rows - 1, vary(look.goatee, 3, rows - 1)); put(4, rows - 1, vary(look.goatee, 4, rows - 1)); }
-    if (look.age) { put(1, nose, css(skin, .93)); put(2, nose, css(skin, .955)); put(5, nose, css(skin, .955)); put(6, nose, css(skin, .93)); } // the hollows under an old man's eyes
+    if (age) { // the hollows under an old man's eyes, on bare skin only: put over stubble or a beard they were holes in it
+      const bearded = new Set(look.beard ? beardCells(look.beardStyle, rows, mouth).map(([x, y]) => x + ',' + y) : []);
+      const hollow = (x, k) => { if (!(look.stubble && nose >= mouth - 1) && !bearded.has(x + ',' + nose)) put(x, nose, css(skin, k)); };
+      hollow(1, .93); hollow(2, .955); hollow(5, .955); hollow(6, .93);
+    }
     return grid;
   };
+}
+/** Two colours mixed: k of the second. */
+function mix(a, b, k) { const A = rgbOfHex(a), B = rgbOfHex(b); return hexOfRgb(A.map((v, i) => lerp(v, B[i], k))); }
+/** The pixels a beard covers ([column, row]): 'jaw' (the films' beard: the bottom row and the corners above it),
+ *  'full' (jaw and chin, up beside the mouth), 'chops' (mutton chops: down the sides to the jaw's corners, the chin
+ *  bare), 'chin' (a chin beard). */
+function beardCells(style = 'jaw', rows, mouth) {
+  const c = [];
+  if (style === 'full') { for (let y = mouth; y < rows; y++) for (let x = 0; x < 8; x++) c.push([x, y]); for (const x of [0, 1, 6, 7]) c.push([x, mouth - 1]); for (const x of [0, 7]) c.push([x, mouth - 2]); }
+  else if (style === 'chops') { for (let y = Math.max(2, mouth - 4); y < rows; y++) for (const x of [0, 7]) c.push([x, y]); for (let y = mouth - 1; y < rows; y++) for (const x of [1, 6]) c.push([x, y]); }
+  else if (style === 'chin') { for (const x of [2, 3, 4, 5]) c.push([x, rows - 1]); for (const x of [3, 4]) c.push([x, rows - 2]); }
+  else { for (let x = 0; x < 8; x++) c.push([x, rows - 1]); for (const x of [0, 1, 6, 7]) c.push([x, rows - 2]); }
+  return c;
 }
 
 /** Luma (0-255, Rec. 709 of the display values) of a '#rrggbb' colour: what the guide's contrast numbers are in. */
@@ -473,13 +548,17 @@ export function beardColour(beard, skin) {
   const want = lb > ls + 8 ? Math.min(250, ls + 48) : ls * .6, k = want / Math.max(1, lb), n = parseInt(beard.slice(1), 16);
   return '#' + [n >> 16, n >> 8 & 255, n & 255].map(v => Math.round(clamp(v * k, 0, 255)).toString(16).padStart(2, '0')).join('');
 }
-/** rows => grid[row][column]: true where faceSkin paints hair or beard (a brow over those pixels is lost). */
-export function hairMask(look) {
+/** rows => grid[row][column]: true where faceSkin paints hair or beard (a brow over those pixels is lost). opts.all:
+ *  the goatee too (it was left out of the brows' mask, which only looks at the top of the face). */
+export function hairMask(look, opts = {}) {
   return rows => {
     const g = Array.from({ length: rows }, () => new Array(8).fill(false)), put = (x, y) => { if (y >= 0 && y < rows && x >= 0 && x < 8) g[y][x] = true; };
     if (look.hair) { const n = look.hair[1], depth = look.fringe ?? [n + 1, n, n, n, n, n, n, n + 1]; for (let x = 0; x < 8; x++) for (let y = 0; y < depth[x]; y++) put(x, y); }
     if (look.sideburns) for (let y = 2; y < rows - 3; y++) { put(0, y); put(7, y); }
-    if (look.beard) { for (let x = 0; x < 8; x++) put(x, rows - 1); for (const x of [0, 1, 6, 7]) put(x, rows - 2); }
+    const mouth = Math.floor(rows * (look.mouthY !== undefined ? look.mouthY + .035 : .8));
+    if (look.beard) for (const [x, y] of beardCells(look.beardStyle, rows, mouth)) put(x, y);
+    if (look.moustache) for (const x of [2, 3, 4, 5]) put(x, mouth - 1);
+    if (look.goatee && opts.all) { put(3, rows - 1); put(4, rows - 1); }
     return g;
   };
 }
@@ -523,6 +602,10 @@ export function auditFaceDesign(look, { size = [.5, .625], hairline = 0, emotion
   if (luma(L.sclera) / ls < R.sclera) say('CONTRAST', `the whites (${L.sclera}) are ${(luma(L.sclera) / ls).toFixed(2)} x the skin (${R.sclera} at least): grey whites`);
   if (look.beard && Math.abs(luma(beardColour(look.beard, look.skin)) - ls) < R.beard) say('CONTRAST', 'the beard is as bright as the skin');
   if (look.hair && Math.abs(luma(look.hair[0]) - ls) < R.hair) say('CONTRAST', `the hair (${look.hair[0]}) is within ${R.hair} of the skin's luma: the face has no frame`);
+  if (look.nose && typeof look.nose === 'object') { // a nose of its own (round 04): it ends above the row the mouth's line is in
+    const n0 = Math.round(rows * (look.eyeY ?? (rows > 8 ? .45 : .5))) + 1 + (look.nose.at ?? 0), n1 = n0 + (look.nose.len ?? 1) - 1, line = Math.floor(rows * L.mouthY);
+    if (n1 >= line) say('NOSE', `the nose (rows ${n0}-${n1}) runs into the row the mouth's line is in (${line}): lower the mouth (mouthY), raise the eyes (eyeY) or shorten it`);
+  }
   const px = W / 8, top = H / 2 / px; // px from the face's centre to its top edge
   for (const e of emotions) {
     face.pose(emotionPose(e));
@@ -537,6 +620,361 @@ export function auditFaceDesign(look, { size = [.5, .625], hairline = 0, emotion
       if (lost / n > R.cover) say('BROW', `${e}: ${Math.round(lost / n * 100)} % of a brow lies on hair pixels (keep the fringe above it: its top edge is ${(top - highest).toFixed(1)} px down the face)`, e);
       else if (hairline && top - highest < hairline + R.browClear) say('BROW', `${e}: a brow's top is ${(top - highest).toFixed(2)} px down the face, the hair or brim reaches ${hairline} px (${R.browClear} px of skin needed between)`, e);
     }
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ every face its own, fitted to the character
+// The user, 2026-12-04: "The faces of different people are too similar ... You need to have more variations in faces
+// and the faces should fit the setup of the character." Until round 04 every acting face was built on one layout and
+// one skin rule; two people differed in colours only (episode 1's Selene and Maren: the same face, another iris and
+// hair). FACIAL_ACTING.md "Every face its own" has the axes, the rules from a setup to a face, and the cast check.
+
+/** A resting bearing: how a person carries the face under every expression (look.bearing, added to each pose). The
+ *  lords' bearing of episode 1 is `stern`. Lids are a share of what the eye still shows; lengths px; angles degrees. */
+/**
+ * A face is one closed shape (the user, 2026-12-04, on act VII of the test: "some people's face has noticeable gap in
+ * there face like this one. This needs to be avoided"). What a face of its own may not do to its outline:
+ *   keep    the share of the pixel inside it that a pixel on the face's edge keeps at least (skinPixels holds a face of
+ *           its own to it: a narrow jaw darkened its corners to 0.73)
+ *   corner  the check's floor for the same: under it a pixel on the edge reads as cut out of the face
+ *   out     px a piece may stand outside the face's side and still be part of its outline (a layer off the head)
+ */
+export const CLOSED = Object.freeze({ keep: .91, corner: .86, out: .1 });
+/**
+ * Is the face a closed shape? Checks a look and what is built round it, with no browser:
+ *   HOLE    a pixel of the skin that is not an opaque colour: the head or what is behind it shows through
+ *   CORNER  a pixel on the face's edge (its sides, the jaw) under CLOSED.corner of the one inside it: at film distance
+ *           it reads as a pixel cut away (hair and beard pixels are not judged: they are another colour by design)
+ *   PIECES  the head is built from more than its one box: anything on it that is not its box, the plane of its skin,
+ *           the acting face's pieces or a thing worn (userData.worn: a crown, a band, a cap) is a piece of its shape.
+ *           The user, 2026-12-04, on the queen's face at 0:47 (side hair built as boxes that ended beside her mouth):
+ *           "I think it is caused by the head is made using more than one piece ... let's make sure we don't make the
+ *           head using more than one piece". Hair, jaw, cheeks and chin are painted on the one box, as the game's are
+ *   NOTCH   a piece standing more than CLOSED.out px outside the face's side (side hair, a hood, a lock) that ends, or
+ *           starts, between the brows and the jaw: the outline steps in under it, and the face below reads as a block
+ *           with a step cut out of it (the queen of the test, round 04: side hair 0.38 px outside her face that ended
+ *           at row 7.9 of 10, beside her mouth). A piece may stand out above the brows (a crown, a band, the top of the
+ *           hair) or run the whole way down to the jaw; side hair that ends on the cheek lies inside the outline.
+ * opts: { size: the face [w, h] (m), pieces: [{ name, x0, x1, y0, y1, worn }] in face px (x from the face's left as the
+ * viewer sees it, 0-8, outside it < 0 or > 8; y rows from its top) — facePieces() turns boxes on a head into them,
+ * headPieces() reads them off a built figure }.
+ * Returns [{ kind, at, text }]: nothing when the face is closed.
+ */
+export function auditFaceClosed(look, { size = [.5, .625], pieces = [], rows: rowsIn } = {}) {
+  const rows = rowsIn ?? look.rows ?? (size[1] / size[0] > 1.1 ? 10 : 8), out = [];
+  const grid = skinPixels(look)(rows), hair = hairMask(look, { all: true })(rows);
+  const shape = look.scar || look.mole || look.freckles ? skinPixels({ ...look, scar: undefined, mole: undefined, freckles: undefined })(rows) : grid; // marks are not the outline
+  const opaque = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+  for (let y = 0; y < rows; y++) for (let x = 0; x < 8; x++) if (!opaque(grid[y]?.[x])) out.push({ kind: 'HOLE', at: [x, y], text: `the skin's pixel at column ${x}, row ${y} is ${JSON.stringify(grid[y]?.[x])}, not a colour: the face is see-through there` });
+  if (out.length) return out;
+  const lum = c => { const n = parseInt(c.slice(1), 16); return .299 * (n >> 16) + .587 * (n >> 8 & 255) + .114 * (n & 255); };
+  const pairs = [];
+  for (let y = 0; y < rows; y++) pairs.push([0, y, 1, y], [7, y, 6, y]);
+  for (let x = 0; x < 8; x++) pairs.push([x, rows - 1, x, rows - 2]);
+  for (const [x, y, ix, iy] of pairs) {
+    if (hair[y][x] || hair[iy][ix]) continue;
+    const r = lum(shape[y][x]) / Math.max(1, lum(shape[iy][ix]));
+    if (r < CLOSED.corner) out.push({ kind: 'CORNER', at: [x, y], text: `the pixel at column ${x}, row ${y}, on the face's edge, is ${r.toFixed(2)} of the one inside it (${CLOSED.corner} at least): it reads as cut out of the face` });
+  }
+  const shaped = pieces.filter(p => !p.worn);
+  if (shaped.length) out.push({ kind: 'PIECES', at: null, text: `the head is built from ${shaped.length + 1} pieces: its box and ${shaped.map(p => p.name ?? 'a box').join(', ')}. A head is one box, its hair, jaw, cheeks and chin painted on it (the user, 2026-12-04: "let's make sure we don't make the head using more than one piece")` });
+  const eyeRow = rows * (look.eyeY ?? (rows > 8 ? .45 : .5)), brows = eyeRow - 1.3; // the brow line, a little over the brows at rest
+  for (const p of pieces) {
+    const outside = p.x0 < -CLOSED.out || p.x1 > 8 + CLOSED.out; if (!outside || p.y0 >= rows || p.y1 <= 0) continue;
+    for (const [edge, end] of [[p.y1, 'ends'], [p.y0, 'starts']]) if (edge > brows + .05 && edge < rows - .1) {
+      out.push({ kind: 'NOTCH', at: [p.x0 < 0 ? 0 : 7, edge], text: `${p.name ?? 'a piece'} stands ${Math.max(-p.x0, p.x1 - 8).toFixed(2)} px outside the face's side and ${end} at row ${edge.toFixed(2)} of ${rows}, between the brows (${brows.toFixed(1)}) and the jaw: the outline steps there, a notch cut out of the face (keep it inside the outline, or run it to the jaw)` });
+    }
+  }
+  return out;
+}
+/**
+ * Boxes built on a head, as the pieces auditFaceClosed reads: those whose front comes to the face's plane (within
+ * `near` m), in face px. size: the head [w, h, d]; boxes: [{ name, size: [w, h, d], at: [x, y, z] }] in the head's own
+ * space (x across, y up from the bottom of the face, the face toward -z, as on a cast figure's head).
+ */
+export function facePieces([hw, hh, hd], boxes, { rows = hh / hw > 1.1 ? 10 : 8, near = .03 } = {}) {
+  const px = hw / 8, rh = hh / rows, out = [];
+  for (const b of boxes) {
+    const [w, h, d] = b.size, [x, y, z] = b.at;
+    if (z - d / 2 > -hd / 2 + near) continue; // behind the face's plane: the back of the head
+    out.push({ name: b.name, worn: !!b.worn, x0: (x - w / 2 + hw / 2) / px, x1: (x + w / 2 + hw / 2) / px, y0: (hh - (y + h / 2)) / rh, y1: (hh - (y - h / 2)) / rh });
+  }
+  return out;
+}
+
+/**
+ * What a built figure's head is made of, as auditFaceClosed reads it (pieces in face px): every visible mesh on
+ * fig.head except its own box (the head's size), the planes of its skin (as big as its front, on it) and the acting
+ * face's pieces. A thing worn (userData.worn on it or on a parent: a crown, a band, a cap) is { worn: true }; anything
+ * else is a piece of the head's shape, which a head must not have.
+ */
+export function headPieces(fig) {
+  const [hw, hh, hd] = fig.spec?.head?.size ?? [.5, .625, .5], rows = hh / hw > 1.1 ? 10 : 8, px = hw / 8, rh = hh / rows, out = [];
+  fig.updateMatrixWorld(true);
+  const inv = new T.Matrix4().copy(fig.head.matrixWorld).invert(), M = new T.Matrix4(), b = new T.Box3();
+  fig.head.traverse(o => {
+    if (!o.isMesh || !o.geometry) return;
+    let worn = false, name = o.name;
+    for (let q = o; q && q !== fig.head; q = q.parent) { if (q.visible === false || q.userData?.actingFace) return; worn ||= !!q.userData?.worn; name ||= q.name; }
+    o.geometry.boundingBox ?? o.geometry.computeBoundingBox();
+    b.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld));
+    const w = b.max.x - b.min.x, h = b.max.y - b.min.y, d = b.max.z - b.min.z, near = (a, c) => Math.abs(a - c) < .012;
+    if (near(w, hw) && near(h, hh) && near(d, hd)) return;                                                // its box
+    if (d < .002 && near(w, hw) && near(h, hh) && b.max.z <= -hd / 2 + .001 && b.min.z >= -hd / 2 - .012) return; // its skin
+    out.push({ name: name || 'a box', worn, x0: (b.min.x + hw / 2) / px, x1: (b.max.x + hw / 2) / px, y0: (hh - b.max.y) / rh, y1: (hh - b.min.y) / rh });
+  });
+  return out;
+}
+
+export const BEARINGS = Object.freeze({
+  none: Object.freeze({}),
+  superior: Object.freeze({ lidU: .2, browY: -.06, smile: -.1, headPitch: .06 }),           // the chin up, the lids low: he looks down at you
+  stern: Object.freeze({ lidU: .16, browY: -.22, browTilt: 8, smile: -.12 }),               // episode 1's LORD_BEARING: authority
+  thinSmile: Object.freeze({ lidU: .18, lidL: .06, smile: .26, smirk: .32, browAsym: .14, mouthW: -.3 }), // pleased with something you do not know
+  wary: Object.freeze({ lidU: .06, lidL: .16, browY: -.08, browTilt: 4 }),                  // lower lids up: watching, weighing
+  grim: Object.freeze({ lidU: .24, lidL: .14, browY: -.3, browTilt: 9, smile: -.22 }),      // a squint that never leaves him
+  open: Object.freeze({ lidU: -.1, browY: .14, browTilt: -4 }),                             // wide eyes, brows up: young, unguarded
+  weary: Object.freeze({ lidU: .3, browY: .04, browTilt: -8, smile: -.2, headPitch: -.04 }),// heavy lids, the brows' inner ends up
+  kind: Object.freeze({ lidL: .12, browY: .08, browTilt: -3, smile: .2 }),                  // a smile that lives in the lower lids
+  composed: Object.freeze({ lidU: .1, browY: -.03, smile: .05 }),                           // nothing given away
+});
+/** Hairlines for a tall face of 10 rows (rows of hair in each of the 8 columns, faceSkin's `fringe`). All keep 1.4 px
+ *  of bare skin over the brows at the default eye line (auditFaceDesign's BROW rule). */
+export const FRINGES = Object.freeze({
+  straight: [2, 1, 1, 1, 1, 1, 1, 2], partL: [3, 2, 2, 1, 1, 1, 1, 2], partR: [2, 1, 1, 1, 1, 2, 2, 3], peak: [2, 1, 1, 2, 2, 1, 1, 2],
+  swept: [2, 2, 1, 1, 1, 1, 1, 1], tufts: [2, 1, 2, 1, 1, 2, 1, 2], long: [7, 2, 1, 1, 1, 1, 2, 7], longPart: [7, 2, 2, 1, 1, 1, 1, 7],
+  bangs: [3, 2, 2, 2, 2, 2, 2, 3], receding: [1, 1, 0, 0, 0, 0, 1, 1], highPeak: [1, 0, 0, 1, 1, 0, 0, 1], bald: [0, 0, 0, 0, 0, 0, 0, 0],
+});
+/**
+ * Where a person comes from: the skins, hair and irises a film's peoples are drawn from (a film names its own; these are
+ * a start). Every skin is luma 110-185 (the reference's skins in one frame: 80-180), hair is 40 or more of luma off the
+ * skin it goes with (faceFor picks one that is), irises pass DESIGN_RULES on that skin (faceFor checks).
+ */
+export const ORIGINS = Object.freeze({
+  north: { skin: ['#e6bca8', '#dcae96', '#d2a48c'], hair: ['#a86838', '#8a5a2c', '#6a4630', '#b04a24', '#4a3a30'], iris: ['#1d4fa0', '#2a4c94', '#3a3aa8', '#13607a'] },
+  heartland: { skin: ['#cf9670', '#c48a66', '#d8a07c'], hair: ['#5a3418', '#3a2414', '#2a1b15', '#6a4628'], iris: ['#00468c', '#0b5a30', '#1b348f', '#4a1a8a'] },
+  south: { skin: ['#b07a58', '#a87050', '#bc8660'], hair: ['#1a1210', '#2a1a12', '#140e0c', '#3a2416'], iris: ['#0a5a5a', '#4a1a8a', '#0b4a20', '#1a3a8a'] },
+  east: { skin: ['#dcae88', '#d0a27e', '#e2b894'], hair: ['#141014', '#1e1616', '#2a1e1a'], iris: ['#3a1a7a', '#1a2a7a', '#0a4a4a', '#5a1a6a'] },
+  steppe: { skin: ['#bc8858', '#b07e52', '#c49062'], hair: ['#181410', '#2a2018', '#3a2a18'], iris: ['#0a5a48', '#1a3a8a', '#4a2a8a'] },
+  desert: { skin: ['#9c6a48', '#946244', '#a6704c'], hair: ['#100c0a', '#1a1210', '#2a1e16'], iris: ['#4a1a8a', '#0a3a6a', '#164a2a', '#5a1a5a'] },
+});
+/**
+ * What a role does to a face, and why (FACIAL_ACTING.md, the table). Lengths in px, added to the layout; `eyeH`,
+ * `irisH` and `mouth` as shares (-0.2: a fifth smaller); bearing: the role's own (a temperament overrides it).
+ */
+export const ROLE_RULES = Object.freeze({
+  // rulers look like rulers (film/README.md guideline 9): narrower eyes and smaller irises, full brows, no glint, the
+  // chin carried up; groomed, never weathered
+  ruler: { bearing: 'superior', eyeH: -.18, irisH: -.18, brow: .05, glint: false, groomed: true, nose: { len: 2, bridge: 1 }, beards: ['full', 'jaw', 'chin', 'full'] },
+  // a court that lives by favour: a guarded, knowing face; finer, arched or flared brows; a small mouth
+  court: { bearing: 'thinSmile', eyeH: -.1, eyeDX: -.12, browArch: -.12, brow: -.04, mouth: -.12, groomed: true, beards: ['none', 'moustache', 'goatee', 'none'] },
+  // counsel: eyes that weigh you, set close, a long nose, lower lids up
+  counsel: { bearing: 'wary', eyeH: -.15, eyeW: -.15, eyeDX: -.2, mouth: -.1, groomed: true, nose: { len: 3, w: 2 }, beards: ['none', 'moustache', 'goatee', 'none'] },
+  // a lord of a realm: authority, a heavy jaw, a broad nose, full brows
+  lord: { bearing: 'stern', eyeH: -.16, irisH: -.12, brow: .06, jaw: .55, glint: false, nose: { w: 4 }, beards: ['full', 'jaw', 'chops', 'full'] },
+  // a soldier: the weather and the squint of a life outdoors; brows set low on the eyes
+  soldier: { bearing: 'grim', browGap: -.05, life: 'war' },
+  // an elder or regent: years of office: heavy lids, the brows' inner ends up
+  elder: { bearing: 'weary', beards: ['full', 'goatee', 'none', 'moustache'] },
+  common: { bearing: 'none' },
+});
+const ROLE_OF = { emperor: 'ruler', empress: 'ruler', king: 'ruler', queen: 'ruler', prince: 'ruler', princess: 'ruler', ruler: 'ruler',
+  consort: 'court', courtier: 'court', schemer: 'court', lady: 'court', spy: 'court', court: 'court',
+  adviser: 'counsel', advisor: 'counsel', chancellor: 'counsel', scholar: 'counsel', priest: 'counsel', counsel: 'counsel',
+  lord: 'lord', duke: 'lord', general: 'lord', regent: 'elder', elder: 'elder', sage: 'elder',
+  soldier: 'soldier', veteran: 'soldier', recruit: 'soldier', guard: 'soldier', captain: 'soldier', scout: 'soldier', archer: 'soldier' };
+const TEMPER = { proud: 'superior', haughty: 'superior', superior: 'superior', stern: 'stern', severe: 'stern', cunning: 'thinSmile', sly: 'thinSmile', scheming: 'thinSmile',
+  wary: 'wary', suspicious: 'wary', watchful: 'wary', grim: 'grim', hard: 'grim', eager: 'open', naive: 'open', open: 'open', frightened: 'open', timid: 'open',
+  weary: 'weary', tired: 'weary', sad: 'weary', kind: 'kind', warm: 'kind', gentle: 'kind', calm: 'composed', composed: 'composed', serene: 'composed', cold: 'composed' };
+const pick = (list, r) => list[Math.floor(r * list.length) % list.length];
+/**
+ * A face for a character's setup: { role, rank, age, sex, temperament, life, origin, story } -> a look (what faceSkin
+ * and installActingFace take). role: emperor, queen, consort, schemer, adviser, chancellor, lord, regent, soldier,
+ * veteran, recruit, ... (ROLE_RULES); rank: 'high' | 'low'; age: years; sex: 'm' | 'f'; temperament: proud, stern,
+ * cunning, wary, grim, eager, weary, kind, calm (a resting bearing, BEARINGS); life: 'court' | 'field' | 'war' | 'sea' |
+ * 'study'; origin: a key of ORIGINS (or { skin, hair, iris } lists of the film's own).
+ * The look is a starting point to make individual by hand. opts: { seed (two people of one setup: two seeds), size
+ * (the face, default the cast's tall head), apart (looks it must differ from: other seeds are tried until it does, by
+ * VARIETY_RULES.minShape features of shape), hairline (px of the face a hair piece, a band or a brim covers from the
+ * top: the eye line is lowered until the brows clear it in every emotion) }. The look carries `setup` and `seed`.
+ */
+export function faceFor(setup = {}, { seed = 1, size = [.5, .625], apart = [], tries = 60, hairline = 0 } = {}) {
+  let best = null, bestN = -1;
+  for (let i = 0; i < Math.max(1, tries); i++) {
+    const look = oneFace(setup, seed + i * 7.31, size, hairline);
+    if (!apart.length) return look;
+    const n = Math.min(...apart.map(o => faceDistance(look, o.look ?? o, { size, sizeB: o.size }).shape.length));
+    if (n >= VARIETY_RULES.minShape) return look;
+    if (n > bestN) { bestN = n; best = look; }
+  }
+  return best;
+}
+/** A nose painted on the skin ends above the row the mouth's line is drawn in: a long one lowers the mouth (to 0.84 of the
+ *  face at most), and is shortened if it still does not fit; `at` (rows lower) gives way first. Changes nose; returns { mouthY }. */
+function fitNose(nose, eyeY, mouthY, rows) {
+  const eyeRow = Math.round(rows * eyeY), need = eyeRow + 1 + (nose.at ?? 0) + nose.len; // the mouth line's row must be this or lower
+  if (Math.floor(rows * mouthY) < need) mouthY = Math.min(rows > 8 ? .84 : .86, (need + .1) / rows);
+  const room = Math.floor(rows * mouthY) - eyeRow - 1;
+  nose.at = Math.max(0, Math.min(nose.at ?? 0, room - 1)); nose.len = Math.max(1, Math.min(nose.len, room - nose.at));
+  return { mouthY };
+}
+function oneFace(setup, seed, size, hairline = 0) {
+  // a seeded choice per axis; the setup is part of the seed, so two setups with one seed are not given the same choices
+  const key = [setup.role, setup.age, setup.sex, setup.temperament, setup.life, typeof setup.origin === 'string' ? setup.origin : ''].join('|');
+  let h = 0; for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) % 9973;
+  const r = n => hash1(n * 3.17 + 1.3, seed + h * .0137), j = (n, opts) => pick(opts, r(n));
+  const role = ROLE_OF[String(setup.role ?? '').toLowerCase()] ?? (ROLE_RULES[setup.role] ? setup.role : 'common'), R = ROLE_RULES[role];
+  const age = setup.age ?? 32, female = /^f/i.test(setup.sex ?? 'm'), life = setup.life ?? R.life ?? (role === 'ruler' || role === 'court' || role === 'counsel' ? 'court' : 'field');
+  const tall = size[1] / size[0] > 1.1, O = typeof setup.origin === 'object' ? setup.origin : ORIGINS[setup.origin] ?? ORIGINS.heartland;
+  const veteran = /veteran|captain/i.test(setup.role ?? '') || (role === 'soldier' && age >= 36), recruit = /recruit/i.test(setup.role ?? '') || (role === 'soldier' && age < 22);
+  const high = setup.rank === 'high' || role === 'ruler' || role === 'lord', groomed = R.groomed || high;
+  // ---- colour (the last lever): the skin from the origin, paler for an indoor life, darker and warmer for a field one
+  let skin = j(1, O.skin);
+  if (life === 'court' || life === 'study') skin = hexOfRgb(rgbOfHex(skin).map(v => v * 1.04 + 3));
+  if (luma(skin) > 172) { const k = 172 / luma(skin); skin = hexOfRgb(rgbOfHex(skin).map(v => v * k)); } // the whites must stand 1.3 x over it (DESIGN_RULES.sclera)
+  const weathered = life === 'sea' ? .9 : life === 'war' ? (veteran ? .85 : recruit ? .25 : .55) : life === 'field' ? .45 : 0;
+  // hair: from the origin, greyed with age; the first that stands 40 of luma off the skin
+  const grey = age >= 70 ? .85 : age >= 56 ? .5 : age >= 46 ? .2 : 0, ls = luma(skin);
+  const hairs = [...O.hair.slice(Math.floor(r(2) * O.hair.length)), ...O.hair].map(h => grey ? mix(h, '#dcdad4', grey) : h);
+  const hair = hairs.find(h => Math.abs(luma(h) - ls) >= 44) ?? (luma(hairs[0]) > ls ? '#f0eee8' : '#1a1410');
+  const irises = [...O.iris.slice(Math.floor(r(3) * O.iris.length)), ...O.iris, '#3a1a8a', '#1a3a8a'];
+  const iris = irises.find(c => { const v = rgbOfHex(c); return saturationOf(v) >= DESIGN_RULES.irisSat && Math.max(...v) >= DESIGN_RULES.irisMax && luma(c) / ls <= DESIGN_RULES.irisLuma - .03; }) ?? '#2a1a7a';
+  // ---- the layout: the seed's own proportions, then what age, sex and role do to them
+  const eyeYBase = tall ? .45 : .5, look = { skin, iris, hair: [hair, 1] };
+  let eyeW = 2 + j(4, [-.2, 0, .2]), eyeH = (tall ? 2 : 1.5) * (1 + j(5, [-.08, 0, .08])), eyeDX = 2 + j(6, [-.25, 0, .25]), eyeY = eyeYBase + j(7, [-.025, 0, .025]);
+  let irisW = 1 + j(8, [0, 0, .15]), irisH = (tall ? 1.5 : 1.15) * (1 + j(9, [-.1, 0, .1])), irisIn = j(10, [0, .22, .4]);
+  let browW = 2.1 + j(11, [-.2, 0, .25]), browThick = (female ? .36 : .45) + j(12, [-.04, 0, .04]), browGap = .12 + j(13, [-.06, 0, .08]), browArch = j(14, [-.08, 0, .1]) + (female ? .08 : 0);
+  let mouth = 1 + j(15, [-.12, 0, .12]), mouthY = (tall ? .765 : .8) + j(16, [-.02, 0, .02]);
+  let jaw = j(17, [-.5, 0, .5]) + (female ? -.4 : .3), cheekbones = j(18, [0, .6, 1]), chin = j(19, [0, 0, .8]);
+  const nose = { w: j(20, [2, 2, 4]), len: j(21, [1, 2, 2, 3]), bridge: j(22, [0, 1]), tone: j(23, [.84, .8, .88]), at: j(29, [0, 0, 1]) };
+  if (age < 22) { eyeH *= 1.1; irisH *= 1.08; jaw -= .3; cheekbones = 0; }
+  if (age >= 56) { eyeH *= .9; browThick += .02; }
+  if (female) { eyeH *= 1.05; mouth *= .92; browW -= .1; }
+  // the role (ROLE_RULES)
+  eyeH *= 1 + (R.eyeH ?? 0); irisH *= 1 + (R.irisH ?? 0); eyeW += R.eyeW ?? 0; eyeDX += R.eyeDX ?? 0; browThick += (R.brow ?? 0) * (female ? .5 : 1); browArch += R.browArch ?? 0;
+  browGap += R.browGap ?? 0; mouth *= 1 + (R.mouth ?? 0); jaw += R.jaw ?? 0; if (R.nose) Object.assign(nose, R.nose);
+  if (recruit) { eyeH *= 1.08; browGap += .05; }
+  // keep within the skill's rules: an iris inside its white, the brow no plank, the eye a fifth of the face at most
+  eyeW = clamp(eyeW, 1.6, 2.4); eyeH = clamp(eyeH, tall ? 1.4 : 1.05, tall ? 2.4 : 1.8); eyeDX = clamp(eyeDX, eyeW / 2 + .6, 2.6); irisW = Math.min(irisW, eyeW - .5); irisH = Math.min(irisH, eyeH * .85); irisIn = Math.min(irisIn, (eyeW - irisW) / 2);
+  browThick = clamp(browThick, .3, .5); browGap = clamp(browGap, .02, .3);
+  ({ mouthY } = fitNose(nose, eyeY, mouthY, tall ? 10 : 8));
+  Object.assign(look, { eyeW: +eyeW.toFixed(2), eyeH: +eyeH.toFixed(2), eyeDX: +eyeDX.toFixed(2), eyeY: +eyeY.toFixed(3), irisW: +irisW.toFixed(2), irisH: +irisH.toFixed(2), irisIn,
+    browW: +browW.toFixed(2), browThick: +browThick.toFixed(2), browGap: +browGap.toFixed(2), browArch: +browArch.toFixed(2), mouthScale: +((tall ? 1.2 : 1) * mouth).toFixed(2), mouthY: +mouthY.toFixed(3),
+    nose, jaw: +clamp(jaw, -1, 1).toFixed(2), cheekbones, chin });
+  if (R.glint === false || age >= 50) look.glint = false;
+  if (female) { look.lashes = true; look.soft = true; }
+  // ---- marks: age, the weather, war
+  if (age >= 65) look.age = 3; else if (age >= 50) look.age = 2; else if (age >= 36) look.age = 1;
+  if (weathered && !groomed) look.weathered = weathered;
+  if (veteran) look.scar = j(24, ['L', 'R', 'brow']);
+  if (age < 26 && !groomed && r(25) < .6) look.freckles = j(26, [3, 4, 6]);
+  // ---- hair: the hairline by sex and age (a lord's or a ruler's neat), facial hair by age, rank and life
+  const fr = female ? j(27, ['long', 'longPart', 'partL', 'partR', 'straight']) : age >= 56 ? j(27, ['receding', 'highPeak', 'receding', 'bald']) : groomed ? j(27, ['partL', 'partR', 'straight', 'peak']) : j(27, ['straight', 'tufts', 'swept', 'peak', 'partR']);
+  look.fringe = [...FRINGES[fr]]; if (fr === 'bald') look.hair = [hair, 0];
+  if (!female && age >= 20) {
+    const styles = R.beards && (age >= 36 || !R.groomed) ? R.beards : groomed ? (age >= 40 ? ['full', 'jaw', 'chin', 'moustache'] : ['none', 'moustache', 'chin', 'none'])
+      : veteran ? ['stubble', 'full', 'chops', 'stubble'] : life === 'war' || life === 'field' || life === 'sea' ? ['stubble', 'none', 'chops', 'jaw'] : ['none', 'goatee', 'moustache', 'none'];
+    const s = j(28, styles), fh = grey ? mix(O.hair[0], '#dcdad4', grey * .9) : hair;
+    if (s === 'stubble') look.stubble = mix(fh, skin, .15);
+    else if (s === 'moustache') look.moustache = fh;
+    else if (s === 'goatee') look.goatee = beardColour(fh, skin);
+    else if (s !== 'none') { look.beard = fh; if (s !== 'jaw') look.beardStyle = s; }
+  }
+  // ---- the bearing: the role's, then the person's own temperament over it
+  const tb = TEMPER[String(setup.temperament ?? (recruit ? 'eager' : '')).toLowerCase()], b = { ...BEARINGS[R.bearing ?? 'none'] }; // a recruit is not yet grim
+  if (tb && tb !== R.bearing) { for (const k of Object.keys(b)) b[k] *= .4; for (const [k, v] of Object.entries(BEARINGS[tb])) b[k] = (b[k] ?? 0) + v; }
+  if (age >= 65) { b.lidU = (b.lidU ?? 0) + .1; b.smile = (b.smile ?? 0) - .06; }
+  if (Object.keys(b).length) look.bearing = Object.fromEntries(Object.entries(b).map(([k, v]) => [k, +v.toFixed(3)]));
+  // ---- the brows keep bare skin above them in every emotion: lower the hairline over them until they do
+  for (let k = 0; k < 8 && auditFaceDesign(look, { size }).some(p => p.kind === 'BROW'); k++) look.fringe = look.fringe.map((n, x) => (x >= 1 && x <= 6) || k >= 2 ? Math.max(0, n - 1) : n);
+  // ... and under a hair piece or a brim (opts.hairline): the eyes, brows and mouth come down the face together
+  for (let k = 0; k < 6 && hairline && auditFaceDesign(look, { size, hairline }).some(p => p.kind === 'BROW'); k++) { look.eyeY = +(look.eyeY + .02).toFixed(3); look.mouthY = +Math.min(.8, look.mouthY + .012).toFixed(3); }
+  look.mouthY = +fitNose(look.nose, look.eyeY, look.mouthY, tall ? 10 : 8).mouthY.toFixed(3);
+  look.setup = { ...setup }; look.seed = +seed.toFixed(2);
+  return look;
+}
+
+/** How different two faces must be, and the smallest difference a viewer sees in each feature at a medium shot (an
+ *  eye 25-50 px wide at 1080p: a face pixel is 12-25 screen pixels, so 0.25 px is 3-6 screen pixels side by side). */
+export const VARIETY_RULES = Object.freeze({
+  minShape: 4,                                  // features of shape (not colour) two people of one cast differ in, at least
+  eyeW: .25, eyeOpen: .2, eyeGap: .3, eyeLine: .3, iris: .2, browThick: .07, browW: .3, browHeight: .2, browTilt: 5, browArch: .1,
+  mouthW: .3, mouthLine: .3, mouthCurve: .08, mouthSkew: .08, headPitch: .04,
+  cell: .045, cells: 2,                         // a skin pixel a 4.5 % step lighter or darker against the face's own skin; 2 in a region
+  skinLuma: 12, skinHue: 8, skinSat: .08, hairLuma: 25, hairHue: 25, irisHue: 30,
+});
+/** What a viewer can measure of a face at rest (its bearing on it): the layout in px, the neutral metrics, the pattern
+ *  of light and shade of its skin against its own median, its hair and its facial hair as masks, its colours. */
+export function faceSignature(look, { size = [.5, .625] } = {}) {
+  const f = createActingFace(look, { size }), L = f.layout; f.pose(FACE_REST); const m = f.metrics();
+  const [W, H] = size, px = W / 8, rows = look.rows ?? (H / W > 1.1 ? 10 : 8), grid = skinPixels(look)(rows);
+  const lum = grid.flat().map(luma).sort((a, b) => a - b), med = lum[Math.floor(lum.length / 2)] || 1;
+  const scalp = hairMask({ hair: look.hair, fringe: look.fringe, sideburns: look.sideburns })(rows);
+  const face = hairMask({ beard: look.beard, beardStyle: look.beardStyle, moustache: look.moustache, goatee: look.goatee, mouthY: look.mouthY }, { all: true })(rows);
+  const mouth = Math.floor(rows * (look.mouthY !== undefined ? look.mouthY + .035 : .8));
+  if (look.stubble) for (let y = mouth - 1; y < rows; y++) for (let x = 0; x < 8; x++) face[y][x] = true;
+  return {
+    rows, eyeW: L.eyeW, eyeOpen: m.eyeOpen, eyeGap: 2 * L.eyeDX - L.eyeW, eyeLine: L.eyeY * H / px, irisW: L.irisW, irisH: L.irisH, irisIn: L.irisIn,
+    browW: L.browW, browThick: L.browThick, browHeight: m.browHeight, browTilt: m.browTilt, browArch: L.browArch,
+    mouthW: m.mouthWidth, mouthLine: L.mouthY * H / px, mouthCurve: m.mouthCurve, mouthSkew: m.mouthSkew, headPitch: L.bearing?.headPitch ?? 0,
+    shade: grid.map(r => r.map(c => luma(c) / med)), scalp, face,
+    colour: { skin: rgbOfHex(look.skin), hair: look.hair ? rgbOfHex(look.hair[0]) : null, iris: rgbOfHex(L.iris) },
+  };
+}
+/**
+ * How two faces differ, as a viewer would name it: { shape: [features of shape], colour: [features of colour] }.
+ * Shape: eye width, eye opening, eye spacing, eye height on the face, iris, brow weight, brow set, mouth width, mouth
+ * set, mouth height on the face, head carriage, hairline, facial hair, and regions of the skin's light and shade (nose,
+ * cheeks, jaw and chin, forehead and eye corners: lines, scars, freckles). Colour: skin, hair, iris. opts: { size, sizeB,
+ * rules }. a and b: looks (or signatures).
+ */
+export function faceDistance(a, b, { size = [.5, .625], sizeB, rules = {} } = {}) {
+  const R = { ...VARIETY_RULES, ...rules }, A = a.shade ? a : faceSignature(a, { size }), B = b.shade ? b : faceSignature(b, { size: sizeB ?? size });
+  const shape = [], colour = [], d = k => Math.abs(A[k] - B[k]);
+  if (d('eyeW') >= R.eyeW) shape.push('eye width');
+  if (d('eyeOpen') >= R.eyeOpen) shape.push('eye opening');
+  if (d('eyeGap') >= R.eyeGap) shape.push('eye spacing');
+  if (d('eyeLine') >= R.eyeLine) shape.push('eye height on the face');
+  if (d('irisIn') >= R.iris || d('irisW') >= R.iris || d('irisH') >= R.iris + .05) shape.push('iris');
+  if (d('browThick') >= R.browThick || d('browW') >= R.browW) shape.push('brow weight');
+  if (d('browHeight') >= R.browHeight || d('browTilt') >= R.browTilt || d('browArch') >= R.browArch) shape.push('brow set');
+  if (d('mouthW') >= R.mouthW) shape.push('mouth width');
+  if (d('mouthCurve') >= R.mouthCurve || d('mouthSkew') >= R.mouthSkew) shape.push('mouth set');
+  if (d('mouthLine') >= R.mouthLine) shape.push('mouth height on the face');
+  if (d('headPitch') >= R.headPitch) shape.push('head carriage');
+  // skin: masks, then the light and shade of the bare skin, region by region (the regions of a 10-row face, scaled)
+  const rows = Math.min(A.rows, B.rows), at = f => Math.round(f * rows / 10), eye = at(4.5);
+  const maskDiff = k => { let n = 0; for (let y = 0; y < rows; y++) for (let x = 0; x < 8; x++) if (A[k][y][x] !== B[k][y][x]) n++; return n; };
+  if (maskDiff('scalp') >= R.cells) shape.push('hairline');
+  if (maskDiff('face') >= R.cells) shape.push('facial hair');
+  const region = (name, test) => { let n = 0; for (let y = 0; y < rows; y++) for (let x = 0; x < 8; x++) { if (!test(x, y) || A.scalp[y][x] || B.scalp[y][x] || A.face[y][x] || B.face[y][x]) continue; if (Math.abs(A.shade[y][x] - B.shade[y][x]) > R.cell) n++; } if (n >= R.cells) shape.push(name); };
+  region('nose', (x, y) => x >= 2 && x <= 5 && y >= eye - 1 && y <= eye + 3);
+  region('cheeks', (x, y) => (x <= 1 || x >= 6) && y >= eye && y <= eye + 3);
+  region('jaw and chin', (x, y) => y >= rows - 2);
+  region('forehead and eye corners', (x, y) => y < eye - 1 || ((x === 0 || x === 7) && y >= eye - 1 && y <= eye));
+  // colour
+  const sk = [A.colour.skin, B.colour.skin];
+  if (Math.abs(lumaOfRgb(sk[0]) - lumaOfRgb(sk[1])) >= R.skinLuma || hueGap(...sk) >= R.skinHue || Math.abs(saturationOf(sk[0]) - saturationOf(sk[1])) >= R.skinSat) colour.push('skin');
+  const hr = [A.colour.hair, B.colour.hair];
+  if (hr[0] && hr[1] && (Math.abs(lumaOfRgb(hr[0]) - lumaOfRgb(hr[1])) >= R.hairLuma || (hueGap(...hr) >= R.hairHue && Math.min(...hr.map(saturationOf)) > .2))) colour.push('hair');
+  if (hueGap(A.colour.iris, B.colour.iris) >= R.irisHue) colour.push('iris');
+  return { shape, colour };
+}
+/**
+ * The cast check, with no browser: every pair of a cast must differ in VARIETY_RULES.minShape features of shape or
+ * more (colour does not count: two people who differ in colour only are one face in another paint). cast: { name: look }
+ * or { name: { look, size } }. Returns [{ kind: 'ALIKE', a, b, shape, colour, text }] for the pairs too alike: empty when
+ * every face is its own. opts.all: every pair, with its features.
+ */
+export function auditCastVariety(cast, { size = [.5, .625], minShape = VARIETY_RULES.minShape, rules = {}, all = false, closed = true } = {}) {
+  const names = Object.keys(cast), sig = {}, out = [];
+  for (const n of names) { const c = cast[n], look = c.look ?? c; sig[n] = faceSignature(look, { size: c.size ?? size }); }
+  // every face closed: no hole, no pixel cut from its edge, no notch under a piece built round it (c.pieces)
+  if (closed) for (const n of names) { const c = cast[n], look = c.look ?? c; for (const f of auditFaceClosed(look, { size: c.size ?? size, pieces: c.pieces ?? [] })) out.push({ ...f, a: n, text: `${n}: ${f.text}` }); }
+  for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
+    const a = names[i], b = names[j], { shape, colour } = faceDistance(sig[a], sig[b], { rules });
+    if (shape.length < minShape || all) out.push({ kind: shape.length < minShape ? 'ALIKE' : 'APART', a, b, shape, colour, text: `${a} and ${b} differ in ${shape.length} feature${shape.length === 1 ? '' : 's'} of shape (${shape.join(', ') || 'none'})${colour.length ? ' and in colour (' + colour.join(', ') + ')' : ''}: ${shape.length < minShape ? `the same face to a viewer (${minShape} at least)` : 'two people'}` });
   }
   return out;
 }
@@ -968,6 +1406,8 @@ export const FACE_RULES = Object.freeze({
   cheatMax: 30,         // degrees a two-shot's cheated look may stand off the one it is said to look at (applyFace's cheat)
   settle: .6,           // seconds after a beat when the face must show it
   occluded: .5,         // seconds an eye, a brow or the mouth of a readable face may be behind something (a fist, a fringe, a shoulder)
+  blocked: true,        // and none of them behind anything when a beat arrives: the face that acts is seen whole (BLOCKED)
+  turnMax: 360,         // degrees a second a head on screen may turn, for two frames running (a quick look round: 150-300; act I's start: 160)
   popShare: .45,        // of a change's whole travel that one frame may carry (the reference's scowl: a quarter a frame over 4)
   popMin: .2,           // changes smaller than this (px of the face; 8 degrees of brow tilt) are not judged
   stillAfter: 1.5,      // seconds after a change in a close-up over which something besides the features must move:
@@ -1019,7 +1459,8 @@ export function contrastFaults(l, rules = {}) {
 /**
  * Walk a film and report where faces fail. renderFrame(t) poses the film at t (no need to draw); camera is the film's.
  * script: a faceScript (or { names, cast, declared, beatsOf }). Returns { findings: [{ kind, t, actor, text }], stats }.
- * kinds: FROZEN, BLINK, EMOTION, GAZE, SMALL, HIDDEN.
+ * kinds: FROZEN, BLINK, EMOTION, GAZE, SMALL, HIDDEN, OCCLUDED, BLOCKED (another figure over the face when a beat
+ * arrives), TURN (a head in the frame turning faster than a person's can), and the others below.
  */
 export function auditFaces({ script, renderFrame, camera, duration, fps = 24, from = 0, to = duration, rules = {}, shotAt, sample, occluders = [] } = {}) {
   const notes = []; // what is another skill's to mend (a face over-exposed by the look): reported, not counted as a fault of the faces
@@ -1032,8 +1473,9 @@ export function auditFaces({ script, renderFrame, camera, duration, fps = 24, fr
     fig.head.getWorldQuaternion(_q); fwd.set(0, 0, -1).applyQuaternion(_q);
     const ndc = _v.copy(hp).project(camera), on = Math.abs(ndc.x) < 1.02 && Math.abs(ndc.y) < 1.02 && ndc.z < 1;
     const s = fig.head.getWorldScale(new T.Vector3()).x, span = 2 * d * Math.tan(camera.fov * Math.PI / 360);
-    const facing = fwd.dot(toCam);
-    return { on, facing, faceFrac: A.size[1] * s / span, eyePx: A.layout.eyeW * A.px * s / span * 1080 * Math.max(0, facing), pxPerFacePx: A.px * s / span * 1080 };
+    const facing = fwd.dot(toCam), half = A.size[0] * s / span * 2 * Math.max(1, camera.aspect ? 1 / camera.aspect : 1); // the head's half width in ndc
+    const edge = Math.abs(ndc.x) < 1 + 1.5 * half && Math.abs(ndc.y) < 1 + 1.5 * half && ndc.z < 1;  // some of the head in the frame
+    return { on, edge, facing, faceFrac: A.size[1] * s / span, eyePx: A.layout.eyeW * A.px * s / span * 1080 * Math.max(0, facing), pxPerFacePx: A.px * s / span * 1080 };
   };
   const sig = m => [m.eyeOpen, m.browHeight, m.browAsym, m.irisX, m.irisY, m.mouthOpen, m.mouthCurve, m.mouthWidth * .5, m.browTilt * .035]; // in face pixels
   // OCCLUDED: a ray from the lens to each eye, each brow and the mouth, against every mesh of the cast (hair, hands,
@@ -1063,6 +1505,18 @@ export function auditFaces({ script, renderFrame, camera, duration, fps = 24, fr
     renderFrame(t);
     for (const name of script.names) {
       const fig = script.cast[name], v = view(fig), S = st[name];
+      // TURN: a head on screen turning faster than a person's can (the user, 2026-12-04, on act IV: "this person's head
+      // is still in the view and is turning crazy"), wherever it is in the frame and however small or soft
+      if (R.turnMax && v && v.edge && shown(fig.head)) {
+        const q = fig.head.getWorldQuaternion(new T.Quaternion()), sh = shotAt ? shotAt(t) : 0;
+        if (S.lastQ && S.lastShot === sh) {
+          const deg = 2 * Math.acos(Math.min(1, Math.abs(q.dot(S.lastQ)))) * 180 / Math.PI, rate = deg / step;
+          S.fast = rate > R.turnMax ? (S.fast ?? 0) + 1 : 0; S.peak = Math.max(S.fast ? S.peak ?? 0 : 0, rate);
+          const told = (S.turnTold ??= new Set());
+          if (S.fast === 2 && !told.has(sh)) { told.add(sh); findings.push({ kind: 'TURN', t: t - step, actor: name, text: `the head turns ${Math.round(S.peak)} degrees a second from ${(t - step).toFixed(2)} s (a person's: ${R.turnMax} at most): a look-at or a pose that spins it, not a turn` }); }
+        }
+        S.lastQ = q; S.lastShot = sh;
+      } else if (S) S.lastQ = null;
       const readable = v && v.on && v.facing > .25 && v.faceFrac >= R.readableFace;
       if (!readable) { if (S.spanStart != null) { S.spans.push([S.spanStart, t]); S.spanStart = null; } S.holdRef = null; S.closedSince = null; S.occ = {}; continue; }
       if (S.spanStart == null) S.spanStart = t;
@@ -1138,6 +1592,13 @@ export function auditFaces({ script, renderFrame, camera, duration, fps = 24, fr
       if (!v.on || v.faceFrac < .04) continue; // off screen or a figure in the distance: not this shot's face
       if (v.facing <= .25) { if (b.role === 'listener' || b.role === 'after' || b.snap) continue; /* over a listener's shoulder */ findings.push({ kind: 'HIDDEN', t: b.t, actor: name, text: `${label}: the face is turned from the camera when it changes (show the face, or move the beat)` }); continue; }
       if (v.eyePx < R.minEyePx) { findings.push({ kind: 'SMALL', t: b.t, actor: name, text: `${label}: an eye is ${v.eyePx.toFixed(0)} px wide at 1080p (needs ${R.minEyePx}); the face cannot read, go closer` }); continue; }
+      // BLOCKED: when the beat has arrived, an eye, a brow or the mouth behind another head, a shoulder, a hand, a prop
+      // (the user, 2026-12-04, on act IV of the test: "this person's head is blocking the other person's facial
+      // expression test"). OCCLUDED waits half a second; a beat is judged on the frame it arrives
+      if (R.blocked) {
+        const hid = features(fig).map(([what, pt]) => [what, behind(fig, pt)]).filter(([, by]) => by);
+        if (hid.length) findings.push({ kind: 'BLOCKED', t: b.t, actor: name, text: `${label}: at ${tt.toFixed(2)} s ${hid.map(([w, by]) => `the ${w} is behind ${nameOf(by)}`).join(', ')}: the face that acts the beat must be seen whole (move the lens, the figures or the cut)` });
+      }
       const act = fig.userData.faceAct, m = fig.face.metrics();
       // CONTRAST: what the features are on the rendered frame, against the skin beside them
       if (sample && v.eyePx >= R.contrastEyePx && !(act?.blinking > .1)) { // (the cheek's own brightness is kept for the stats: S.cheeks)
@@ -1196,7 +1657,7 @@ export function auditFaces({ script, renderFrame, camera, duration, fps = 24, fr
   findings.sort((a, b) => a.t - b.t); notes.sort((a, b) => a.t - b.t);
   return { findings, stats, notes };
 }
-const layoutKey = fig => { const L = fig.face.acting.layout; return { eyeW: L.eyeW, eyeH: L.eyeH, eyeDX: L.eyeDX, browW: L.browW, browThick: L.browThick, irisW: L.irisW, irisH: L.irisH, ...(L.bearing ? { bearing: L.bearing } : {}) }; };
+const layoutKey = fig => { const L = fig.face.acting.layout; return { eyeW: L.eyeW, eyeH: L.eyeH, eyeDX: L.eyeDX, browW: L.browW, browThick: L.browThick, irisW: L.irisW, irisH: L.irisH, ...(L.bearing ? { bearing: L.bearing } : {}), ...(L.own ? { browGap: L.browGap, browArch: L.browArch, irisIn: L.irisIn, mouthScale: L.mouthScale } : {}) }; };
 
 /**
  * What can be said of faces that have no script: the painted faces of the older films (claudeFace.js, the cast kit's

@@ -13,7 +13,8 @@
 //
 //   createMoves({ balin, raider }, { GY, pose }) -> { direct: { swing, duel, shield, oneShot, down }, shots, cams,
 //       blows, impacts, events, times, marks, fighters, shieldUp(t), parts, warp, drops }
-//   balin: right-handed, fig.props.weapon / tip in handR and fig.props.shield in handL; raider: left-handed
+//   balin: right-handed, fig.props.weapon / tip in handR and fig.props.shield in handL; raider: left-handed unless `raiderHand: 'R'` (an option, or raider.userData.raiderHand): then his
+//   blade is in handR and every hand of his is the other way round (the test's own raider, and every film that passes nothing, stay left-handed)
 //   pose(fig, w, t, q): how the caller poses a figure at w = { x, z, yaw, phase, stride } with keys q
 // The fight runs along +x; the lens stays on the +z side of it, where both sword hands are.
 import * as T from 'three';
@@ -29,9 +30,10 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k)
 const ease = k => { k = clamp(k); return k * k * (3 - 2 * k); }, smooth = (a, b, x) => ease((x - a) / (b - a));
 const EAST = -PI / 2, WEST = PI / 2;
 
-export function createMoves({ balin, raider }, { GY = 3, pose, act5Step = false }) {   // (act5Step, opt-in, the army-rush-battle test (round 10, Gemini B1): the raider's step into his head cut of act V taken from the circle's middle (frame 34), not in the 3 frames after its last point (52 to 55), where his feet stayed planted and his hips dropped 50 cm for a frame; this test's own film leaves it off and draws what it drew)
+export function createMoves({ balin, raider }, { GY = 3, pose, act5Step = false, act4Arrive = 16, act3Back = 0, raiderHand = raider?.userData?.raiderHand ?? 'L' }) {
+  const RH = raiderHand === 'R' ? 'R' : 'L', RF = RH === 'L' ? 'R' : 'L', RS = RH === 'L' ? 1 : -1;   // (RH: the hand of his blade; RF: his free hand; RS: -1 mirrors an angle across the body)   // (act3Back, opt-in (2026-12-16, the skill tests pass .4): how much further back he gathers for the kick, so his board stays out of the bashed man as he comes in. act4Arrive, opt-in (2026-12-16, the scout's INTO in the battle tests): the frame after the landing on which the bearer of act IV is on the board's mark; at 16 he is there while the raider still rises and turns, and the turning arm goes through the braced board (9-12 cm); 23 is after the turn (leaper.end, 17)   // (act5Step, opt-in, the army-rush-battle test (round 10, Gemini B1): the raider's step into his head cut of act V taken from the circle's middle (frame 34), not in the 3 frames after its last point (52 to 55), where his feet stayed planted and his hips dropped 50 cm for a frame; this test's own film leaves it off and draws what it drew)
   // Balin's two kits: with the board on his arm (Acts III and IV) and without it (II and V: the free arm goes the other way with a swing)
-  const KA = S.swordKit(balin, { hand: 'R', shield: true }), KA2 = S.swordKit(balin, { hand: 'R' }), KB = S.swordKit(raider, { hand: 'L' });
+  const KA = S.swordKit(balin, { hand: 'R', shield: true }), KA2 = S.swordKit(balin, { hand: 'R' }), KB = S.swordKit(raider, { hand: RH });
   const add = A.addPose, HA = balin.height * (balin.baseScale ?? 1), HB = raider.height * (raider.baseScale ?? 1);
   const play = (fig, p, t, extra) => { const r = A.resolve(fig, { y: GY }, p); pose(fig, r, t, extra ? { ...r.q, ...extra } : r.q); return r; };
   /** A guard that lives: the elbow gives under the sword, a foot is shifted, the shoulders roll. */
@@ -154,7 +156,7 @@ export function createMoves({ balin, raider }, { GY = 3, pose, act5Step = false 
       .cut(cB.overhead, FB1, { from: KB.guard, then: add(cB.overhead.hit, { lean: .05, hips: [0, .01, .03] }), stopped: true, hold: 9, settle: 0, wind: 5, top: 2 })
       .key(FOFF, offB, 'out', 'his blade thrown off')
       .cut(cB.rising, FB2, { from: offB, then: afterDiag, hold: 4, settle: 0, wind: 4 })
-      .key(FTH - 6, { ...rise, armL: KB.low.armL, elbowL: KB.low.elbowL, wristL: KB.low.wristL }, 'smooth', 'his blade low again').key(FTH - 1, rise, 'in', 'rising parry').key(FTH, rise).key(FTH + 3, KB.high, 'out', 'carried up and past').key(FTH + 14, KB.guard, 'smooth').key(200, liveB, 'smooth');
+      .key(FTH - 6, { ...rise, ['arm' + RH]: KB.low['arm' + RH], ['elbow' + RH]: KB.low['elbow' + RH], ['wrist' + RH]: KB.low['wrist' + RH] }, 'smooth', 'his blade low again').key(FTH - 1, rise, 'in', 'rising parry').key(FTH, rise).key(FTH + 3, KB.high, 'out', 'carried up and past').key(FTH + 14, KB.guard, 'smooth').key(200, liveB, 'smooth');
     const duelA = sA.perf(mA2), duelB = sB.perf(mB2);
     return { mA2, mB2, duelA, duelB, A: duelA, B: duelB, dg };
   };
@@ -193,7 +195,7 @@ export function createMoves({ balin, raider }, { GY = 3, pose, act5Step = false 
     const B_B = { x: B_S.x + .45, z: B_S.z }, stB = stood('III bash', S.standFor(balin, pA(FBASH, KA.blows.bash.hit), raider, { taking: pB(FBASH, KB.drawn), with: 'board', bite: -.005, stay: 'target', mark: B_B, aim: false, ...L, at: f3(FBASH) }));
     const A_B = stB.attacker, B_D = { x: B_B.x + 1.0, z: B_B.z };
     // (5) the kick: Balin's sole on his chest (cineActing.kick says how far ahead of the mark the sole is)
-    const A_K = { x: B_D.x - .14 - kickA.sole.ahead, z: B_D.z - kickA.sole.side }, S_K = { x: A_K.x - .19 * HA, z: A_K.z + .13 * HA }; // (S_K: where he stands in his guard with his left foot under the place he kicks from: his weight goes onto it)
+    const A_K = { x: B_D.x - .14 - kickA.sole.ahead, z: B_D.z - kickA.sole.side }, S_K = { x: A_K.x - .19 * HA - act3Back, z: A_K.z + .13 * HA }; // (act3Back, opt-in (2026-12-16, the scout's INTO in the skill tests): he gathers for the kick that much further back, and comes in onto it: from the default place, stepping in while the bashed man is still doubled over, the board he holds up before him went 11-25 cm into his chest and head 2-5 frames before the kick) (S_K: where he stands in his guard with his left foot under the place he kicks from: his weight goes onto it)
     const [mA3, mB3] = facingMarks(
       [{ f: 0, x: -1.7 * Math.cos(.22), z: -1.7 * Math.sin(.22) }, mk(30, A_C), mk(FC, TT(A_C, stC)), mk(FC + 8, A_D, { ease: 'out' }), mk(FL - 9, A_L, { ease: 'smooth' }), mk(FL, A_L), mk(FS, TT(A_L, stS)), mk(FS + 4, A_L), mk(FBASH - 6, A_L), mk(FBASH, A_B, { ease: 'in' }), mk(FBASH + 4, A_B), mk(FK - 5, S_K, { ease: 'smooth' }), mk(FK - 1, A_K, { ease: 'smooth' }), mk(FK + 5, A_K), mk(FK + 9, S_K, { ease: 'smooth' }), { f: 150, x: S_K.x - .1, z: S_K.z }],
       [{ f: 0, x: (B_C.x + .7) * Math.cos(.22), z: (B_C.x + .7) * Math.sin(.22) }, mk(30, { x: B_C.x + .6, z: B_C.z }), mk(FC - 9, { x: B_C.x + .6, z: B_C.z }), ...inAt(FC, B_C), mk(FC + 2, B_C), mk(FC + 8, B_L, { ease: 'out' }), mk(FL + lean.start, B_L), mk(FL + lean.set, { x: B_L.x + lean.mark.at(-1).back, z: B_L.z }, { ease: 'out' }), mk(FS - 9, { x: B_L.x + .1, z: B_L.z }), ...inAt(FS, B_S), mk(FS + 2, B_S), mk(FS + 8, B_B, { ease: 'out' }), mk(FBASH, B_B), mk(FBASH + 8, B_D, { ease: 'out' }), { f: 150, x: B_D.x, z: B_D.z }], T3);
@@ -218,9 +220,9 @@ export function createMoves({ balin, raider }, { GY = 3, pose, act5Step = false 
   const { mA3, mB3, shieldA, shieldB0, B_D, A_D, B_B } = settle(stage3);
   // kicked: thrown 2.6 m (1.2 of his height: the references' kick throws about 2), in the air 6 frames after the contact, down on his back; no blade reached him: he comes again in Act IV
   const kicked = S.throwDown(raider, KICK, { at: f3(FK), from: [B_D.x, B_D.z], dir: [1, 0], dist: 2.6, apex: .4, slide: .5, ground: GY, yaw: WEST, from0: shieldB0(f3(FK)) });
-  const flung = (() => { const p = S.grip(raider, { ...KB.guard, armL: [.25, -1.4], elbowL: .08 }, { side: 'L', blade: 'arm' }); return { armL: p.armL, elbowL: p.elbowL, wristL: p.wristL ?? [0, 0, 0] }; })();
+  const flung = (() => { const p = S.grip(raider, { ...KB.guard, ['arm' + RH]: [.25, -1.4 * RS], ['elbow' + RH]: .08 }, { side: RH, blade: 'arm' }); return { arm: p['arm' + RH], elbow: p['elbow' + RH], wrist: p['wrist' + RH] ?? [0, 0, 0] }; })();
   const mix3 = (a, b, k) => (a ?? [0, 0, 0]).map((x, i) => lerp(x ?? 0, b[i] ?? 0, k));
-  const armOut = (p, k) => (k <= 0 ? p : { ...p, armL: mix3(p.armL, flung.armL, k).slice(0, 2), elbowL: lerp(p.elbowL ?? 0, flung.elbowL, k), wristL: mix3(p.wristL, flung.wristL, k) });
+  const armOut = (p, k) => (k <= 0 ? p : { ...p, ['arm' + RH]: mix3(p['arm' + RH], flung.arm, k).slice(0, 2), ['elbow' + RH]: lerp(p['elbow' + RH] ?? 0, flung.elbow, k), ['wrist' + RH]: mix3(p['wrist' + RH], flung.wrist, k) });
   const shieldB = t => (t <= f3(FK) ? shieldB0(t) : armOut(kicked(t), smooth(f3(FK), f3(FK + 4), t)));
   function shield(t) { balin.visible = raider.visible = true; play(balin, shieldA(t), t, t > f3(FC) && t < f3(FC + 9) ? { skid: true } : undefined); const p = shieldB(t); play(raider, p, t, p.lie ? { lie: p.lie } : undefined); raider.userData.airborne = !!p.airborne; }
   blow({ at: f3(FC), scene: 'shield', by: raider, to: balin, kind: 'cut', plane: 'diagonal', close: true, on: 'board', name: 'his diagonal across the board', stopped: true, weight: 2, dir: [-1, 0, 0] });
@@ -238,14 +240,14 @@ export function createMoves({ balin, raider }, { GY = 3, pose, act5Step = false 
   const T4 = AT.oneShot, X_TK = 2.9, X_LAND = -2.5, T_TK = T4 + 38 * F, T_LAND = T_TK + 16 * F, T_BLOW = T_LAND + 31 * F, T_BREAK = T_BLOW + 2 * F;
   const runIn = route([[T4 - .2, 9.4, .3], [T_TK, X_TK, 0]], { leg: raider, accel: .25 });
   // (his landing and skid with the blade laid back level: round 02's hung its point 25-43 cm under the ground)
-  const levelled = p => S.grip(raider, p, { side: 'L', blade: [-.45, .3, -.84], flat: [1, 0, 0] });
+  const levelled = p => S.grip(raider, p, { side: RH, blade: [-.45 * RS, .3, -.84], flat: [RS, 0, 0] });
   const leaper = A.leap(raider, { at: T_TK, from: [X_TK, 0], to: [X_LAND, 0], air: 16, apexH: .58, pre: 5, ground: GY, airPose: levelled(A.POSES.leapTuck), pitch: [.3, -.1, .15],
-    yaw0: WEST, yaw1: EAST, slide: 8, rise: 9, crouch: levelled(KB.P.crouchLand), low: levelled(KB.P.slideLow), into: KB.upright, hand: 'R', pivot: 'L' });
+    yaw0: WEST, yaw1: EAST, slide: 8, rise: 9, crouch: levelled(KB.P.crouchLand), low: levelled(KB.P.slideLow), into: KB.upright, hand: RF, pivot: RH });
   const fb = n => Math.round((T_BLOW - T4) / F) + n, fk = n => Math.round((T_TK - T4) / F) + n, END4 = Math.round((AT.down - T4) / F);
   const posAfter = leaper(leaper.end - 1e-4), X_STRIKE = posAfter.x, great = KB.cut('overhead', { tall: .9, step: .3 });
   const sB4 = script(raider, T4, AT.down, 7).key(fb(-14), KB.upright).cut(great, fb(0), { from: KB.upright, then: KB.guard, rebound: true, hold: 2, settle: 6, wind: 5, top: 3 }).key(END4, liveB);
   const under = add(KA.takes.crushed, { lean: .1, headPitch: -.2 });
-  const boardUp = (() => { place(raider, great.hit, { x: 0, z: 0, yaw: EAST }); raider.updateMatrixWorld(true); const e = Math.asin(clamp(S.heldDir(raider, 'L').y, -.9, .9)); // (the slope his blade has on the contact frame)
+  const boardUp = (() => { place(raider, great.hit, { x: 0, z: 0, yaw: EAST }); raider.updateMatrixWorld(true); const e = Math.asin(clamp(S.heldDir(raider, RH).y, -.9, .9)); // (the slope his blade has on the contact frame)
     return S.aimBoard(balin, add(KA.P.shieldHigh, { hips: [0, -.02, .06] }), { normal: [0, Math.cos(e), Math.sin(e)], up: [0, Math.sin(e), -Math.cos(e)] }); })();
   const sA4 = script(balin, T4, AT.down, 8).key(0, braced).key(fk(-6), braced).key(fk(4), under, 'in', 'under the leap').key(fk(12), under).key(fk(24), braced, 'smooth')
     .key(fb(-8), braced).key(fb(-2), boardUp, 'smooth', 'board up').key(fb(0), add(boardUp, { hips: [0, 0, .02] }), 'even').key(END4, boardUp);
@@ -254,7 +256,7 @@ export function createMoves({ balin, raider }, { GY = 3, pose, act5Step = false 
     const stG = stood('IV overhead on the board', S.standCut(raider, great, balin, { on: 'board', pose: pB(T_BLOW), taking: pA(T_BLOW), stay: 'attacker', mark: { x: X_STRIKE, z: posAfter.z }, line: [1, 0], ground: GY, show: place, at: T_BLOW }));
     const BX = stG.target.x, BZ = stG.target.z, yA = stG.target.yaw, yB = stG.attacker.yaw;
     const mB4 = S.markPath([{ t: leaper.end, x: X_STRIKE, z: posAfter.z, yaw: EAST }, { t: T_BLOW - 8 * F, x: X_STRIKE, z: posAfter.z, yaw: yB }, { t: T_BLOW + 3 * F, x: X_STRIKE, z: posAfter.z, yaw: yB }, { t: T_BLOW + 10 * F, x: X_STRIKE - .5, z: posAfter.z, yaw: yB, ease: 'out' }, { t: AT.down, x: X_STRIKE - .4, z: posAfter.z, yaw: yB }]);
-    const mA4 = S.markPath([{ t: T4, x: 0, z: 0, yaw: EAST }, { t: T_TK - 4 * F, x: 0, z: 0, yaw: EAST }, { t: T_TK + 5 * F, x: -.1, z: .5, yaw: EAST, ease: 'out' }, { t: T_TK + 12 * F, x: -.1, z: .5, yaw: EAST }, { t: T_LAND + 16 * F, x: BX, z: BZ, yaw: yA, ease: 'smooth' }, { t: AT.down, x: BX, z: BZ, yaw: yA }]);
+    const mA4 = S.markPath([{ t: T4, x: 0, z: 0, yaw: EAST }, { t: T_TK - 4 * F, x: 0, z: 0, yaw: EAST }, { t: T_TK + 5 * F, x: -.1, z: .5, yaw: EAST, ease: 'out' }, { t: T_TK + 12 * F, x: -.1, z: .5, yaw: EAST }, { t: T_LAND + act4Arrive * F, x: BX, z: BZ, yaw: yA, ease: 'smooth' }, { t: AT.down, x: BX, z: BZ, yaw: yA }]);
     const striker4 = sB4.perf(mB4), bearer0 = sA4.perf(mA4);
     return { BX, BZ, mA4, mB4, striker4, bearer0, A: bearer0, B: striker4 };
   };
@@ -268,7 +270,7 @@ export function createMoves({ balin, raider }, { GY = 3, pose, act5Step = false 
   function oneShot(t) {
     balin.visible = raider.visible = true;
     const pa = bearer4(t); play(balin, pa, t, pa.lie ? { lie: pa.lie } : undefined);
-    if (t < T_TK - 5 * F) { const w = runIn(t); pose(raider, w, t, A.mirrorPose(A.runStyle(w, { carry: 'weapon' }))); raider.userData.airborne = false; }
+    if (t < T_TK - 5 * F) { const w = runIn(t); { const run = A.runStyle(w, { carry: 'weapon' }); pose(raider, w, t, RH === 'L' ? A.mirrorPose(run) : run); } raider.userData.airborne = false; }
     else if (t < leaper.end) { const r = A.resolve(raider, { ...runIn(Math.min(t, T_TK)), y: GY }, leaper(t)); pose(raider, r, t, r.q); }
     else play(raider, striker4(t), t);
   }
@@ -364,7 +366,7 @@ export function createMoves({ balin, raider }, { GY = 3, pose, act5Step = false 
   const fits = {}, crown = Object.fromEntries(both.map(fig => { const o = new T.Object3D(); o.position.y = .66; fig.head.add(o); return [fig.name, o]; }));
   const onStruck = (name, scene, struck, attacker, times, { size = .72, az = 50, height = .5, fov = 40, rate = .04, from = times[0], weapon = .4, x = .22 } = {}) => {
     const where = struck === balin ? whereA : whereB;
-    const keys = times.map(t => ({ t, size, side: az * (Math.sign(-Math.sin(where(t).yaw)) || 1), x: -x * (Math.sign(-Math.sin(where(t).yaw)) || 1), height, fov, also: [crown[attacker.name], attacker.hips, attacker['hand' + (attacker === balin ? 'R' : 'L')]], weapon }));
+    const keys = times.map(t => ({ t, size, side: az * (Math.sign(-Math.sin(where(t).yaw)) || 1), x: -x * (Math.sign(-Math.sin(where(t).yaw)) || 1), height, fov, also: [crown[attacker.name], attacker.hips, attacker['hand' + (attacker === balin ? 'R' : RH)]], weapon }));
     const cam = framedShot({ pose: poseAll(scene), subject: struck, keys });
     fits[name] = cam.keys.map(k => ({ t: +k.of.toFixed(2), size: +k.c.fit.size.toFixed(2), dist: +k.c.fit.dist.toFixed(1), short: k.c.fit.short }));
     return twoSharp(pushIn(cam, { from, rate }), headOf(balin), headOf(raider));

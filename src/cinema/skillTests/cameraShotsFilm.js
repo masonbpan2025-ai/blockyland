@@ -200,7 +200,8 @@ function watch(t) { play(wren, WATCH.wren, wrenWatch(t), t); play(bram, WATCH.br
 
 // 2-3 the muster: five in a row at three heights, three behind; every one its own stance and idle (cineActing.lineup)
 const LINE = [guards[0], wren, bram, tobb, holt];
-const LMARK = [[-2.75, .9, .3], [-1.5, -.2, -.12], [-.2, .4, .04], [1.15, -.3, -.12], [2.6, .5, -.26]].map(([x, z, dy]) => ({ x, z, yaw: PI + dy }));
+// (2026-12-16, the scout's INTO: tobb's sword hung 12 cm into bram's forearm 1.35 m away; the men are 1.5-1.7 m apart now, as body-acting's line-up)
+const LMARK = [[-3.2, .9, .3], [-1.7, -.2, -.12], [-.2, .4, .04], [1.5, -.3, -.12], [3.2, .5, -.26]].map(([x, z, dy]) => ({ x, z, yaw: PI + dy }));
 const IDLES = A.lineup(5, 7, { bases: [PG[0].restStand ?? POSES.restStand, PW.shoulderArms, PB.heroStand, A.blendPose(PT.ready, PT.shieldBrace, .6), PH.hunch],
   kinds: [['hitch', 'lookDown'], ['reseat', 'hitch'], ['chinUp', 'glance'], ['hitch', 'shiftFoot'], ['heft', 'lookDown']], looks: [1, -1, 1, 1, -1],
   carry: [null, { R: 'rest', L: 'rest' }, { L: 'rest' }, { L: 'board', R: 'rest' }, null] });

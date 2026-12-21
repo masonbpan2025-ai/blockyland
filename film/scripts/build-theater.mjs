@@ -65,6 +65,7 @@ const from = args.from != null ? Number(args.from) : 0;
 const to = args.to != null ? Number(args.to) : null;
 const quality = args.quality || 'fast'; // the game's renderer; --quality=cinema for bloom and depth of field
 const watch = Boolean(args.watch);
+if (!watch) await (await import('./job-slots.mjs')).takeSlot('build', `build-theater ${path.basename(pageFile)}`); // machine-wide job slots (2026-12-19)
 
 // 1. Clean & Vite-bundle the film page + Theater Mode into outDir (no publicDir bloat). --in-place builds next to an
 // existing bundle and copies over it at the end: its folder may be locked by a running serve.mjs (EPERM on delete)

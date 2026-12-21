@@ -92,7 +92,11 @@ export function fewLens(c, focus, { behind = 6, share = .18, min = .22, max = 11
  * caught: the nearest of the few soft). lens: { fstop, focus (metres along the lens), near, far (the few's depths) }.
  */
 export function fewSharp(c, heads, { behind = 6, soft = .7, share = .18, min = .22, max = 11 } = {}) {
-  const fwd = camAxes(c).fwd, zs = heads.filter(Boolean).map(p => p.clone().sub(c.pos).dot(fwd)).filter(z => z > .3);
+  // only the few the picture shows (B-52, clip 13 `under`: the lead rider's head, 2.5 m up, dived over a lens on the ground, the focus went 6.4 -> 2.4 -> 0.9 m on a head that
+  // was already out of the frame, and the whole picture came out soft). A head over the picture's edge by more than its own size is not one of the few: none of them
+  // in frame, the lens is fewLens's on the camera's look.
+  const ax = camAxes(c), fwd = ax.fwd, seen = p => { const q = toScreen(c, p, 16 / 9, ax); return q.z > .3 && Math.abs(q.x) <= 1.15 && Math.abs(q.y) <= 1.15; };
+  const zs = heads.filter(p => p && seen(p)).map(p => p.clone().sub(c.pos).dot(fwd)).filter(z => z > .3);
   if (!zs.length) return fewLens(c, c.look, { behind, share, min, max });
   const zn = Math.min(...zs), zf = Math.max(...zs), d = 2 / (1 / zn + 1 / zf), tan = Math.tan(c.fov * D2R / 2);
   const need = (12 / tan) * (540 / tan) * Math.abs(1 / d - 1 / zn) / (2000 * Math.max(.05, soft)), z = zf + behind;
@@ -229,8 +233,14 @@ export function standing(unit, t, { y = 0, at = unit.anchor, facing = unit.facin
   const yaw0 = yawOf(facing[0], facing[1]);
   return unit.slots.map(s => { const [x, z] = placeOf(s, at[0], at[1], facing), h = rnd(s.seed, 31);
     const f = copyPose({ id: s.id, x, z, y, yaw: yaw0 + (h - .5) * .18, speed: 0, phase: s.phase0, stride: 0, tall: s.tall }, { i: s.seed, t });
-    f.key = s.id; f.headYaw = .25 * Math.sin(t * (.45 + .4 * rnd(s.seed, 32)) + rnd(s.seed, 33) * TAU); return f; });
+    f.key = s.id; f.headYaw = lookAbout(s.seed, t); return f; });
 }
+/**
+ * A standing man's own slow look about, as standing() gives every man of its rank: his head's turn (radians) at t, about
+ * 0.25 either way, each man at his own pace (seed: his own number). For a copy posed some other way that stands, a rider
+ * on a standing horse or a hero's stand-in: with copyPose's breath it keeps him from a statue's second (the scout's FROZEN).
+ */
+export const lookAbout = (seed, t) => .25 * Math.sin(t * (.45 + .4 * rnd(seed, 32)) + rnd(seed, 33) * TAU);
 /**
  * ALONG A ROUTE, AT A WALK OR A RUN. advancing(unit, keys, t, { y, surge: 1 (how far the front's knots are out: 0 in
  * step, 1 a charge), loose: .35 (metres each man gains and loses on his place), t0 }) -> the unit's men on its route

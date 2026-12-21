@@ -23,7 +23,7 @@ as they stand:
 | the lens: sizes, whips, slow motion | `CAMERA_SHOTS.md` | `cineShots.js`: `whipIn`, `whipSmear`, `frameFor`, `pushIn` |
 | an archer and his arrows close | `ARCHERY.md` | `cineArchery.js` |
 | a horse, a rider, a rider unseated | `HORSE_RIDING.md` | `cineRide.js`: `createRideHorse`, `ridePath`, `createMount`, `unseat`, `gaitSpeed`, `strideTime` |
-| soldiers as copies of a polished figure | `AGENTS.md`, "Characters in films" (the character guide was removed on 2026-11-27; its rules stay there) | `cineArmy.createModelArmy`, `cineCrowd.modelCrowd` |
+| soldiers as copies of a polished figure | `film/README.md`, "Skills you cannot use in a movie", "Removed" (the character guide was removed on 2026-11-27; its rules stay there and in general guidelines 2 and 6) | `cineArmy.createModelArmy`, `cineCrowd.modelCrowd` |
 | faces, paint, light | `FACIAL_ACTING.md`, `CHARACTER_SURFACE.md`, `CINEMATIC_LOOK.md` | `cineFaceAct.js`, `cineFigureSurface.js`, `cineLook.js` (`natural`) |
 | the frame rate | `THEATER_MODE.md` | `cineCompact.compactCast`, `check-theater-draws` |
 
@@ -491,7 +491,7 @@ cuts, the aerial's gap, what each shot of Act V holds, every lens against every 
 (each contact's place on the blade and depth, `auditBlows`), `auditArmy`, and the map from above.
 
 **On the page**: `pilot.checkArmy()`, `pilot.checkBlows()`, `pilot.cutReport()`, `pilot.battleReport()`; the film checks
-of `AGENTS.md` through `film/scripts/heavy.mjs`.
+of `film/README.md` (general guideline 5) through `film/scripts/heavy.mjs`.
 
 ## 6. Mistakes made once (rounds 01-03)
 
@@ -509,3 +509,94 @@ of `AGENTS.md` through `film/scripts/heavy.mjs`.
 | A turn filmed from behind the middle of a block (round 03) | a wall of backs; the face never seen | the man at the block's end, the lens where he will look, at his face's height |
 | A lens beside a block's flank (round 03) | a man 1.6 m off the lens, a dark wedge over a third of the frame | every close-fight lens keeps 2.2 m from every man |
 | The land's chunks as meshWorld draws them (round 03) | a few hundred draws for snow alone in a wide shot | `mergeLand`: the chunks of each 64 m one mesh of each kind |
+
+## 7. Beasts that charge (the alliance-rush test, 2026-12-11)
+
+A second test of this skill, `skilltest-alliance-rush.html` (Chu and its dragon against the alliance of Qi, Luvale and
+Jin's piglins), is held to another reference: `outputs/references/pillager-invasion-rush-battle`, read frame by frame in
+`film/references/skill-tests/ARMY_RUSH_BATTLE/PILLAGER_RUSH_NOTES.md`. Its story, plan and inventions are
+`film/guides/tests/ARMY_RUSH_BATTLE/STORY-alliance-rush.md`, `ANNOTATED_STORY-alliance-rush.md` and
+`INVENTIONS-alliance-rush.md`. It adds beasts to a rush: hoglins and horses that run with a host and hit the other one.
+
+The beast is the game's own model on legs that step (`cineRide.createRideBeast({ kind: 'hoglin' })`, on a
+`cineRide.ridePath`, as a horse is). What it does to the men it reaches is `src/cinema/cineBeastCharge.js`:
+
+| For | Call | The rule it keeps |
+| --- | --- | --- |
+| the game's tusk attack, for a lens | `tuskToss({ at, wind, strike, hold, back })` gives k(t); `applyTusk(beast, k)` after `beast.pose(state)` | the head dips to wind up, is thrown up through the strike, and comes back: the game's own two head angles |
+| the frame its tusks reach a man | `tuskTime(pathAt, mark, { reach, from, to })` gives `{ t, miss, ahead }` | plan the hit from the path, never from a typed second; `miss` under 0.15 m |
+| a man tossed on the tusks | `beastToss(fig, { at, from, dir, speed, ground, yaw })` | it IS `cineSwordFight.knockdown`: off his feet on the contact frame, on his back, a slide, and he stays. One to two body heights, from the beast's speed (`tossNumbers`) |
+| a man caught by a shoulder | `shoulderBowl(fig, { at, from, way, side, ground, yaw })` | knocked aside and down, shorter and lower than a toss |
+
+- **A beast's hit is a heavy blow**: a hit-stop of 3 frames and a shake (`impactCam`, weight 3) on the contact frame; dust
+  where the man lands; the lens stays on him on the ground (the reference holds 0.8 s on the men a mount has left).
+- **Men answer a beast**: the man it runs at sees it (a head turn 0.2 s before), the men beside him dive, brace or run,
+  each differently. Nobody near a thrown man is calm.
+- **The beast runs on.** It does not stop at the man it hit; its path goes through him and beyond.
+- A hoglin in a host is a riderless horse to the battle engine (`kind: 'horse'`, `pass: true`): it runs in a lane level
+  with the front rank, leaves it behind for the last 20 m, and whoever is in its way is thrown.
+
+Round 02 of the test (2026-12-11, after two critics) added these:
+
+- **Room beside a beast's way is measured.** `laneGaps(pathAt, bodies, { half })` gives, for every man beside the
+  path, the least room between his body and the beast's box over the pass. Everybody the beast does not hit keeps
+  `LANE_ROOM` (0.25 m) for the whole pass; the man its shoulder takes touches it on the contact frame and not before.
+  Round 01 set the lanes by eye, and a hoglin ran through two men and a horse through the man it bowled over.
+- **A thrown man lets go.** His sword and board leave his hands on the contact frame, fall from where the hand was (in
+  the world's frame, not the figure's), and lie where they land.
+- **A beast over the lens is the cut** (reference shot 19). The lens comes down onto the beast's own lane, and the cut
+  is the frame its body fills the picture.
+- **The herd is the cast's own mount.** The crowd's horse template is built by the same builder as the heroes' mounts
+  (barding, tack and coat), so a rider in the crowd and a rider in focus match.
+- **A left-hander's run is the mirror of a right-hander's** (`A.mirrorPose(A.runStyle(...))`): the weapon arm trails
+  and the free arm pumps. A board is carried on the arm at the side until the meeting and comes up for the first
+  blow. Light men lean 40-50 degrees, heavy men 20-30.
+- **The fights around the ones in focus are the fight-scenes skill's**: real exchanges baked once and played by
+  instanced copies, each slot at its own frame (`cineMelee.createBackdrop`). A slot opens and shuts on a cut. No slot
+  stands within 1.4 m of a scripted man's way, 2.8 m of a beast's, 3.2 m of a lens or 10 m of the dragon: a pass over
+  the page measures it, and the crowd's own copies give way to a pair (`draw(s, { drop })`).
+- **Nobody comes into a shot from nowhere.** A man who joins a fight enters on a cut, already running.
+- **A lane is cleared against what earlier shots left on it.** A body lies where it fell for the rest of the film, and
+  a fight stands on its marks while it lasts. Every scripted man's lane keeps 0.9 m from a body's line and 1.1 m from
+  a fighting pair's. A pass over the page lists every two figures in view whose heads, hips, knees or feet come
+  within 0.3 m (the test's `round-02/tools/clear.js`): it found a runner over a bowled man in the last shot, and a
+  runner 0.45 m past the first pair as their blades met. Neither showed in a still of the shot's middle.
+
+## 8. A dragon (the alliance-rush test, 2026-12-11)
+
+`src/cinema/cineDragon.js` is the game's ender dragon on joints: the game's boxes and the game's sheet, hung on a neck
+and a tail of five links, a jaw, two wing bones a side and four legs laid by two-bone IK.
+
+| For | Call | The rule it keeps |
+| --- | --- | --- |
+| the figure | `createFilmDragon({ size })`; `fig.pose(state)`; `fig.mouthWorld()`, `fig.jawsWorld()` | the hide has a floor (`HIDE_FLOOR`): the game's sheet is 1.5% albedo, a black cut-out at a film's exposure |
+| walking and running with a host | `stride(keys, { size, ground, body })` | a foot that bears weight stays on its spot (the horse skill's first rule); `body` lets the body ride a ramp while the feet take a step |
+| flying | `flight(keys, { size })` | banked into its turns, pitched with its climb, the wing tips late |
+| a take-off, a landing | `mixState(a, b, k)` between a stride and a flight | the feet reach the ground before the weight does |
+| its breath | `createBreath(scene)`, `.show(streams, t)`; `breathPuffs` | a pure function of time: a stream from the mouth to an aimed ground point, a cloud that thins, scorched ground that stays. Half-clear cubes, never added light (a lens inside a cloud of added light sees white) |
+| a thing it throws | `flung({ from, vel, at, ground, spin, slide })` | a real arc; it lies where it lands |
+
+- **Show it four ways** (the reference does): behind its host's front rank on the ground, in the air over the gap, over
+  the meeting, on the ground among men at the end.
+- **Everything it does shows what it did**: the men its breath falls on go down or come out from under their boards
+  singed and shaken; the ground is scorched; a beast it throws lands and lies there.
+- **Boards up against what falls** (CAMERA_SHOTS section 21): each man lifts his board over his head on his own frame,
+  0.4 s before the fire is on him.
+- **Nobody under it.** Plan its landing from where its body, legs and tail will be: the men it lands beside stand 5 m
+  from its line and 10 m from where it stops (its tail sweeps 9 m when it rears). Check with the boxes of its parts
+  against everyone on the ground, not by eye.
+- **Against the sun it is a silhouette.** A lens that looks toward the sun shows its outline and its eyes; its hide is
+  read with the sun behind the lens or at its side.
+
+Round 02 of the test added these:
+
+- **In flight the legs are tucked** (`TUCK`): the feet trail behind the hips and hang little. Round 01's hung
+  straight down, as if it stood in the air.
+- **The breath is bright and washes nothing.** No colour of `BREATH` is over 1 and no cube is over 1.1 m; a denser
+  stream comes from the material's opacity (0.55 in the test), never from brightness. Its cloud stays under a
+  standing man's head.
+- **The hide's floor is 13-17%** of white and the wing bones under 36%: darker is a cut-out, lighter is white sticks.
+- **What it bites, it holds ahead of its jaws.** A beast in its mouth is placed a body length ahead of the jaw line and
+  below it, and its legs go on running.
+- **A lens under a bank does not see over it.** To show the dragon behind its host's leader, the lens stands at the
+  terrace's own height.

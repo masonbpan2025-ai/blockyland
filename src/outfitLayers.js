@@ -307,3 +307,53 @@ export function partName(mesh) {
   const names = []; for (let o = mesh; o && names.length < 3; o = o.parent) if (o.name) names.push(o.name);
   return names.join(' < ') || mesh.uuid.slice(0, 8);
 }
+
+// ------------------------------------------------------------------ flat parts
+// A flat part (a box or a plane with no thickness: the frog's hands and feet, a tongue, a decal) shows two faults that a
+// layer of clothing does not (the user, 2026-12-03, of the giant frog on episode 1's cast page: "the frog's feet has
+// clear flickering issue. We see similar issues in many other mobs and characters before"; measured in
+// outputs/broken-blocks/episode 1 - Ashes of the Oath/build-critic/round-02/FLICKER.md):
+//  - lying in the plane of the ground it stands on, it takes turns with the ground in the depth buffer as the camera or
+//    the figure moves: stripes that crawl over it (on the cast page 3.3 luma levels a 240th of a second, 7.7% of its
+//    pixels over 10; a millimetre's gap, or a depth step closer, brings it to 0.2). Shadows play no part: casting or
+//    receiving them, the shadow's biases and the faces' sides changed nothing;
+//  - three's BoxGeometry turns BOTH faces of a box with a size of 0 to the negative side, so a flat foot's top is lit as
+//    its underside: no sun, nearly black, and the ground's light between its stripes is all the eye sees.
+// src/mobVisuals/vanillaModel.js builds flat cubes without either (FLAT_STEP); flatFindings finds what is left.
+const _fq = new THREE.Quaternion(), _fp = new THREE.Vector3(), _fs = new THREE.Vector3(), _fv = new THREE.Vector3();
+/** Every visible part of a model thinner than `eps` (world units) on an axis: { mesh, normal (world), level, minY, maxY, step }. */
+export function flatParts(root, { eps = .0005, includeHidden = false } = {}) {
+  root.updateMatrixWorld(true);
+  const out = [];
+  root.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || !o.geometry || (!includeHidden && !visibleFrom(o, root))) return;
+    const g = o.geometry; g.boundingBox ?? g.computeBoundingBox(); if (g.boundingBox.isEmpty()) return;
+    o.matrixWorld.decompose(_fp, _fq, _fs);
+    g.boundingBox.getSize(_fv);
+    const ext = [_fv.x * Math.abs(_fs.x), _fv.y * Math.abs(_fs.y), _fv.z * Math.abs(_fs.z)], axis = ext.indexOf(Math.min(...ext));
+    if (!(ext[axis] < eps)) return;
+    const normal = new THREE.Vector3(+(axis === 0), +(axis === 1), +(axis === 2)).applyQuaternion(_fq), box = new THREE.Box3().setFromObject(o);
+    out.push({ mesh: o, axis, normal, level: Math.abs(normal.y) > .9, minY: box.min.y, maxY: box.max.y, step: offsetOf(o) });
+  });
+  return out;
+}
+/**
+ * The flat parts of a model that flicker or go dark: [{ kind, mesh, part, text }].
+ *  flat-ground  a level flat part within `near` (5 mm) of the ground it stands on (`ground`: world y; by default the
+ *               model's own origin, where the game and the films stand it) and not drawn a depth step closer than it;
+ *  flat-dark    a box with no thickness whose upper face carries the normal of its lower one (three's BoxGeometry):
+ *               lit as its underside.
+ * (Flat parts flush with another part of the model are layerConflicts' pairs, as any layer is.)
+ */
+export function flatFindings(root, { ground = null, near = .005, eps = .0005 } = {}) {
+  const parts = flatParts(root, { eps }), G = ground ?? new THREE.Vector3().setFromMatrixPosition(root.matrixWorld).y, out = [];
+  for (const f of parts) {
+    const part = partName(f.mesh), g = f.mesh.geometry, p = g.parameters, n = g.attributes?.normal;
+    if (g.type === 'BoxGeometry' && n && p) {
+      const zero = [p.width, p.height, p.depth].findIndex(v => Math.abs(v) < 1e-9);
+      if (zero >= 0 && n.getComponent(zero * 2 * 4, zero) < 0) out.push({ kind: 'flat-dark', mesh: f.mesh, part, text: `${part}: a box with no thickness whose upper face carries the normal of its lower one (three's BoxGeometry), so it is lit as its underside (give each face its own side's normal: vanillaModel.js vanillaCubeGeometry)` });
+    }
+    if (f.level && f.minY - G < near && f.maxY - G > -near && !(f.step < 0)) out.push({ kind: 'flat-ground', mesh: f.mesh, part, text: `${part}: flat, ${((f.minY - G) * 1000).toFixed(1)} mm from the ground it stands on and drawn at no depth step over it: it flickers with the ground (outfitLayers.js setDepthStep, or vanillaModel.js FLAT_STEP)` });
+  }
+  return out;
+}

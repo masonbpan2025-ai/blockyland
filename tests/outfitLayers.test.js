@@ -265,3 +265,34 @@ test('the quick watch settles the same pairs, the same way, as the plain one, po
   assert.ok(settledA > 0, `the poses bring pieces on two bones flush (the case under test): ${settledA} pairs settled`);
   assert.equal(settledB, settledA, 'the same number of pairs settled');
 });
+
+// Flat parts (the user, 2026-12-03, of the giant frog on episode 1's cast page: "the frog's feet has clear flickering
+// issue. We see similar issues in many other mobs and characters before"). A part with no thickness lying in the
+// ground's plane fights the ground for the depth test, and a box of no thickness built by three's BoxGeometry is lit
+// as its underside (both its faces turned to the negative side).
+import { flatFindings } from '../src/outfitLayers.js';
+import { buildVanillaModel } from '../src/mobVisuals/vanillaModel.js';
+import { FROG_MODEL } from '../src/frogBehavior.js';
+
+test('a flat box as three builds it, lying on the ground, is found: lit as its underside and in the ground\'s plane', () => {
+  const root = new THREE.Group(); root.add(new THREE.Mesh(new THREE.BoxGeometry(.5, 0, .5), new THREE.MeshLambertMaterial()));
+  assert.deepEqual(flatFindings(root).map(f => f.kind).sort(), ['flat-dark', 'flat-ground']);
+  // two centimetres up, it no longer lies in the ground's plane (only the dark top is left)
+  root.children[0].position.y = .02;
+  assert.deepEqual(flatFindings(root).map(f => f.kind), ['flat-dark']);
+});
+
+test('the vanilla builder\'s flat feet face up, stand vanilla\'s 0.375 mm over the ground and win the depth test', () => {
+  const { group, cubes } = buildVanillaModel(FROG_MODEL, { material: new THREE.MeshLambertMaterial() });
+  group.updateMatrixWorld(true);
+  const foot = cubes.left_foot[0], up = new THREE.Vector3(0, 1, 0);
+  // the face lit from above (+y, BoxGeometry's third face) carries an upward normal: the sun lights it
+  const n = foot.geometry.attributes.normal, top = new THREE.Vector3(n.getX(8), n.getY(8), n.getZ(8)).transformDirection(foot.matrixWorld);
+  assert.ok(top.dot(up) > .99, `the foot's top faces ${top.toArray().map(v => v.toFixed(2))}`);
+  // vanilla's renderer draws the model 1.501 blocks above its root's 24 texels (translate(0, -1.501, 0)); FrogModel's
+  // foot lies 0.01 texels under its pivot, which is on the ground: 1.501 - (24 + 0.01) / 16 = 0.000375 blocks up
+  const y = new THREE.Box3().setFromObject(foot).min.y;
+  assert.ok(Math.abs(y - .000375) < 1e-6, `the foot lies ${(y * 1000).toFixed(3)} mm over the ground`);
+  assert.ok(foot.userData.depthStep < 0, 'the foot is drawn a depth step over what it lies on');
+  assert.deepEqual(flatFindings(group), []);
+});

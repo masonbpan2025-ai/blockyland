@@ -21,8 +21,17 @@
 //                   or the key the film keeps it under) that declares none (prop.userData.edgeDir). Its side is then
 //                   read from its shape, so it is still checked: a film cannot slip past by declaring nothing
 //   mismarked       it declares a working side its own shape contradicts (turned inside the prop after it was marked)
+//   not-in-fist     no part of it is in its holder's fist: its drawn geometry lies more than 3 cm (HELD_LIMITS.fist) from the
+//                   hand's own box, for 2 frames or more (a banner pole hung on the grip with an offset of its own, carried
+//                   away from the fist when the carry stands it upright). The user, 2026-12-15, on episode 2's clip 20:
+//                   "there are multiple scenes where flags are floating instead of being held in hand. this kind of issue
+//                   should never happen". Measured by cineGrip.js gripGaps; a thing placed in the world says whose fist it
+//                   is in (userData.heldBy = { fig, hand }) and is measured the same way; one that floats by the story says
+//                   so (userData.floats = '<why>'). With notes: [] a small thing of the world in a fist that declares no
+//                   holder is listed there (scene: the page's scene), not a finding.
 import * as T from 'three';
 import { itemKind, EDGED_KINDS, TOPPED_KINDS } from './minecraftWeapons.js';
+import { gripGaps, FIST_GAP } from './cineGrip.js';
 
 export const HELD_LIMITS = {
   back: .5,       // the cosine of 60 degrees: the edge against the line from the fist to the elbow
@@ -35,6 +44,10 @@ export const HELD_LIMITS = {
   end: .5,        // the fist further than this along the thing, from its butt to its working end, is on the wrong end
   lean: .03,      // a far half that lies this share of the length off the handle's line has a side of its own
   down: -.17,     // a top that points more than 10 degrees below the horizon is upside down
+  fist: FIST_GAP, // m (.03): a held thing whose drawn geometry comes no nearer the fist's own box than this is not in the fist (calibrated on
+                  // episodes 1 and 2 and the skill tests' bundles, 2026-12-15: every hold that is right meets the box, 0 cm; clip 20's
+                  // banners stood 15-27 cm off it)
+  fistFrames: 2,  // frames: a thing out of the fist for fewer than this is a hand letting go in a cut's blur, not a carry
 };
 /** Kinds held by a handle at one end: the fist belongs on the near half. (A staff, a spear and a bow are held in the middle.) */
 const HANDLED = new Set([...EDGED_KINDS, 'sword', 'pickaxe', 'shovel', 'hammer', 'mace', 'torch']);
@@ -136,9 +149,11 @@ const deg = c => Math.round(Math.acos(Math.max(-1, Math.min(1, c))) * 180 / Math
  * duration, fps = 30, from = 0, to = duration, shots: [{ at, name }] (a cut ends a movement), impacts: [{ t, by }] (the
  * film's declared blows: a swing that ends on one is a blow whatever its direction), templates: [{ name, fig }] (a
  * crowd's template figures, read once as they stand), limits, seen: {} (filled with every held thing read and on how
- * many frames) }) -> [{ kind, who, prop, item, hand, from, to, n, text }].
+ * many frames), scene (the page's scene: things of the world declared held, userData.heldBy), notes: [] (filled with the
+ * small things of the world in a fist that declare no holder, looked for at each shot's middle), facing: false (the
+ * not-in-fist test alone), fist: false (without it) }) -> [{ kind, who, prop, item, hand, from, to, n, text }].
  */
-export async function auditHeld({ render, cast = [], duration = 0, fps = 30, from = 0, to = duration, shots = [], impacts = [], templates = [], limits = {}, pause = null, seen = null } = {}) {
+export async function auditHeld({ render, cast = [], duration = 0, fps = 30, from = 0, to = duration, shots = [], impacts = [], templates = [], limits = {}, pause = null, seen = null, scene = null, notes = null, facing = true, fist = true } = {}) {
   const LIM = { ...HELD_LIMITS, ...limits }, F = 1 / fps, found = [], once = new Set(), open = new Map(), tracks = new Map(), runs = new Map();
   const endRun = (id, tr) => { if (!tr?.run) return; const list = runs.get(id) ?? []; list.push({ ...tr.run, thing: tr.thing, who: tr.who, shot: tr.shot }); runs.set(id, list); };
   const shotAt = t => shots.findLast?.(s => t >= s.at - 1e-6) ?? null;
@@ -160,10 +175,23 @@ export async function auditHeld({ render, cast = [], duration = 0, fps = 30, fro
     return worst > -Infinity ? { worst, what } : null;
   };
   const f0 = Math.ceil(from * fps - 1e-6), f1 = Math.floor(to * fps + 1e-6);
+  // the frames nearest each shot's middle: there (and on the first frame) the small things of the world in a fist are looked for
+  const mids = new Set(notes ? [f0, ...shots.map((s, i) => Math.round(((s.at + (shots[i + 1]?.at ?? to)) / 2) * fps))] : []);
+  const noted = new Map();
+  const grips = (figs, t, shot, n) => { // not in the fist: every held thing of every shown figure, and the things in the world that say whose fist they are in
+    const g = gripGaps(figs, { scene, notes: mids.has(n) });
+    for (const x of g.things) {
+      if (x.exempt || x.gap === null || x.gap <= LIM.fist) continue;
+      stretch(`f${x.who}/${x.name}/${x.hand}`, t, { kind: 'not-in-fist', who: x.who, prop: x.name, item: x.item, hand: x.hand, shot, worst: x.gap, what: x.how, fistSize: x.fist });
+    }
+    for (const x of g.notes) { const k = `${x.who}/${x.name}/${x.hand}`, o = noted.get(k); if (o) { o.to = t; if (shot && !o.shots.includes(shot)) o.shots.push(shot); } else noted.set(k, { ...x, from: t, to: t, shots: shot ? [shot] : [] }); }
+  };
   for (let n = f0; n <= f1; n++) {
     const t = n / fps; await render(t);
     const shot = shotAt(t)?.name ?? null;
+    if (fist) grips(cast.filter(a => a?.isObject3D && shown(a) && a.handR), t, shot, n);
     for (const a of cast) {
+      if (!facing) break;
       if (!a?.isObject3D || !shown(a) || !a.handR) continue;
       for (const thing of heldThings(a)) {
         const f = heldFacing(a, thing), id = `${a.name}/${thing.name}/${thing.hand}`;
@@ -207,6 +235,8 @@ export async function auditHeld({ render, cast = [], duration = 0, fps = 30, fro
   // ---- a crowd's templates, as they stand
   for (const { name, fig } of templates) {
     if (!fig?.handR) continue;
+    if (fist) for (const x of gripGaps([fig]).things) if (!x.exempt && x.gap !== null && x.gap > LIM.fist) found.push({ kind: 'not-in-fist', who: name, prop: x.name, item: x.item, hand: x.hand, from, to: from, n: LIM.fistFrames, shots: [], worst: x.gap, text: `a crowd's template: no part of it is in the fist, ${(x.gap * 100).toFixed(0)} cm from it at its nearest, and every copy carries it so` });
+    if (!facing) continue;
     for (const thing of heldThings(fig)) {
       const f = heldFacing(fig, thing); statics(name, thing, f, from, null);
       const b = thing.edge && f.back !== null && f.back > LIM.back ? f.back : null;
@@ -214,7 +244,9 @@ export async function auditHeld({ render, cast = [], duration = 0, fps = 30, fro
     }
   }
   for (const o of open.values()) if (!found.includes(o)) found.push(o);
-  const out = found.filter(o => o.kind !== 'edge-backward' || o.text || o.n >= LIM.frames).map(o => ({ ...o, text: o.text ?? (o.kind === 'edge-backward' ? `its working side faces ${o.what}` : o.kind === 'wrong-end' ? `the fist is ${(o.worst * 100).toFixed(0)}% of the way from its butt to its working end: it is held by the wrong end` : `its top points ${Math.round(Math.asin(Math.min(1, o.worst)) * 180 / Math.PI)} degrees below the horizon`) }));
+  if (notes) for (const o of noted.values()) notes.push({ ...o, text: `a thing of the world (not on a grip) ${(o.gap * 100).toFixed(0)} cm from ${o.who}'s ${o.hand === 'L' ? 'left' : 'right'} fist that declares no holder: it is not checked as held (userData.heldBy = { fig, hand } while it is in the hand)` });
+  const fistText = o => `no part of it is in the fist: ${(o.worst * 100).toFixed(0)} cm from the hand's own box (${(o.fistSize ?? []).map(x => Math.round(x * 100)).join(' x ')} cm) at its nearest, at its worst${o.what === 'declared' ? ' (a thing of the world, declared held: userData.heldBy)' : ''}: it floats beside the hand`;
+  const out = found.filter(o => (o.kind !== 'edge-backward' || o.text || o.n >= LIM.frames) && (o.kind !== 'not-in-fist' || o.text || o.n >= LIM.fistFrames)).map(o => ({ ...o, text: o.text ?? (o.kind === 'edge-backward' ? `its working side faces ${o.what}` : o.kind === 'not-in-fist' ? fistText(o) : o.kind === 'wrong-end' ? `the fist is ${(o.worst * 100).toFixed(0)}% of the way from its butt to its working end: it is held by the wrong end` : `its top points ${Math.round(Math.asin(Math.min(1, o.worst)) * 180 / Math.PI)} degrees below the horizon`) }));
   return out.sort((a, b) => a.from - b.from || a.who.localeCompare(b.who));
 }
 /** One finding as a line of a report. */

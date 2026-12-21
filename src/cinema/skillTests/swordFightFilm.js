@@ -14,6 +14,7 @@ import * as T from 'three';
 import { BLOCKS as B } from '../../blocks.js';
 import { SWORD_FIGHT_STORY as story, T as AT, FPS } from './swordFightStory.js';
 import { createMoves } from './swordFightMoves.js';
+import { groundFallen } from './groundFallen.js';
 import { createStage, meshWorld, addSkyAndHorizon, applyLook, rand } from '../claudeStage.js';
 import { createDirector } from '../claudeDirector.js';
 import * as IF from '../ironFigure.js';
@@ -127,7 +128,9 @@ for (const a of cast) scene.add(a);
 const dust = A.createDust(scene, { color: 0x5e4a30, size: 1.25 }); // the ground's own brown, nothing paler than the grass, clods of 5-15 cm (round 01: 0xd8c4a0 at 2.4 drew as lit white lumps)
 
 const D = await createDirector({ story, stage, cast, audioDir: null });
-const MV = createMoves({ balin, raider }, { GY, pose: (fig, w, t, q) => D.act(fig, w, t, q) });
+// (2026-12-16, the skill tests' own contacts: a man down is lifted by whatever of him is under the ground on that frame, as the body-acting
+//  test lays its man: the scout's SUNK found the raider's head 12 cm and his shin 24 cm in it, and Balin's shin 14 cm as he rose)
+const MV = createMoves({ balin, raider }, { GY, act3Back: .4, pose: (fig, w, t, q) => { D.act(fig, w, t, q); groundFallen(fig, { ground: GY }); } });   // (act3Back .4, 2026-12-16: gathering for the kick on the kit's own place his board went 11-25 cm into the bashed man's chest and head)
 const TM = MV.times;
 
 // ------------------------------------------------------------------ faces, written from the fight
@@ -267,6 +270,8 @@ window.pilot.faceScript = script;
 window.pilot.fps = FPS; window.pilot.times = TM;
 window.pilot.lookProbe = createLookProbe({ stage, rig, cast, render: t => window.pilot.renderFrame(t) });
 window.pilot.impacts = () => MV.impacts.map(i => ({ ...i }));
+// the bash and the kick are body blows: his board, his fist behind it and his sole are on the man, meant (the scout's INTO reads them so)
+window.pilot.solidsAllow = MV.blows.filter(b => b.on === 'body' && (b.kind === 'bash' || b.kind === 'kick')).map(b => ({ a: b.by.name, b: b.to.name, from: b.at - (b.kind === 'kick' ? .1 : .05), to: b.at + .2, why: `${b.name}: a body blow, the board and the sole on him` }));
 window.pilot.combat = () => [{ name: 'the duel', from: AT.duel + 2.7, to: AT.shield - .8, holds: [] }, { name: 'sword and shield', from: AT.shield + 1.0, to: AT.oneShot - .9, holds: [] }, { name: 'the one shot', from: AT.oneShot, to: AT.down, holds: [MV.shots.find(s => s.name.startsWith('IV: leap')).name] }, { name: 'the end', from: AT.down + 1.5, to: TM.T_DOWN, holds: [] }];
 const plan = Object.fromEntries(MV.shots.map(s => [s.name, { kind: 'free', subject: s.subject[0], weapon: true }]));
 window.pilot.checkCamera = (o = {}) => auditCamera({ render: t => window.pilot.renderFrame(t), camera: stage.camera, shots: window.pilot.shotList(), plan, cast, fps: FPS, ...o });

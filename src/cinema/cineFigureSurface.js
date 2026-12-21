@@ -521,6 +521,33 @@ export function hairShell(f, colour, { crown = .09, len = .5, seed = 3, off = .0
   f.props ??= {}; f.props.hair = g; return g;
 }
 
+/**
+ * Hair painted on the head's own box, as the game's head has it: the top and the back all hair; each side hair from
+ * the top down `len` of the head's height (0.55 or more: long hair, the whole side to the jaw) and over its back `back`
+ * share the whole way down. Paint only: the box stays one box and its outline is the face's (FACIAL_ACTING.md section
+ * 2b, "One head, one box"; the user, 2026-12-04, on side hair built as boxes that ended beside a queen's mouth: "let's
+ * make sure we don't make the head using more than one piece"). hairShell above builds hair as four boxes round the
+ * head, a head of five pieces: it stays for the films made with it, and new work paints. Each face is a clean mosaic
+ * of the surface's pixel, hair in the hair kind's tones and skin (`skin`: the face's own base tone) in the skin's, and
+ * is marked with its kind, so surfaceFigure keeps a grey or white head as hair (it read the kit's grey on Old Pell's
+ * head as pale cloth: build-critic round 01, cast-04). Needs a DOM canvas; returns the box, or null without one.
+ */
+export function hairOnBox(f, colour, { len = .3, back = .4, seed = 3, skin = f.userData?.kit?.skin ?? '#c98f66', pixel = SURFACE_PIXEL } = {}) {
+  const box = f.skull, mats = box && [].concat(box.material);
+  if (!box || mats.length !== 6 || typeof document === 'undefined') return null;
+  const [hw, hh, hd] = headOf(f), rows = cellsFor(hh, pixel), sc = cellsFor(hd, pixel), nb = Math.round(sc * back);
+  const down = len >= .55 ? rows : Math.max(Math.round(rows * .25), Math.round(rows * len));
+  const hair = (c, r, s) => mosaicTones(colour, c, r, { kind: 'hair', seed: seed + s });
+  // a side's back is at u 0 on the +x face and at u 1 on the -x face (BoxGeometry; ironFigure.js boxMaterials' order)
+  const side = (s, backAt1) => { const h = hair(sc, rows, s), k = mosaicTones(skin, sc, rows, { kind: 'skin', seed: seed + s + 5 }); return h.map((row, y) => row.map((v, x) => (y < down || (backAt1 ? x >= sc - nb : x < nb) ? v : k[y][x]))); };
+  const paint = (i, grid, kind) => { const m = mats[i]; m.map?.dispose(); m.map = textureOf(canvasOf(grid[0].length, grid.length, grid)); m.color?.set('#ffffff'); m.userData.surface = kind; m.needsUpdate = true; };
+  const sideKind = down >= rows * .55 ? 'hair' : 'skin';
+  paint(0, side(1, false), sideKind); paint(1, side(2, true), sideKind);
+  paint(2, hair(cellsFor(hw, pixel), sc, 3), 'hair'); paint(4, hair(cellsFor(hw, pixel), rows, 4), 'hair');
+  f.userData.hairOnBox = { colour, len, rows: down };
+  return box;
+}
+
 /** A circlet: a gold band round the hair with a gem that glows at the brow, set in dark bronze. */
 export function circlet(f, { colour = GOLD.base, gem = GLOW, y = null, seed = 15 } = {}) {
   const [hw, hh, hd] = headOf(f), g = new T.Group(); g.name = 'circlet'; f.head.add(g);

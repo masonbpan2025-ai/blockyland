@@ -32,6 +32,8 @@ enforces them before `render-film.mjs` renders an arena film.
 
 ## 2. Voices
 
+- **Which voice model:** OpenRouter's speech models, the one that suits each character and scene (`film/README.md`,
+  general guideline 14, 2026-12-03). What follows still holds for the clips they make.
 - **One clip per line, one neural voice per character** (edge-tts). The cast lives in the
   film's `*Lines.js` file. The narrator is the same voice in every film (`en-US-AvaNeural`).
   Children use `en-US-AnaNeural`; siblings are told apart by pitch and rate.
@@ -408,13 +410,51 @@ it lives in the shared modules, so a new film gets it by building on `createStag
   The chain stops at one pixel per 16-px tile, so neighbouring tiles never blend, and
   sampling uses the nearest texel within a level, so near blocks stay crisp. The game's own
   atlas is untouched. Never mesh a film world with the unmipmapped game material.
+- **Theater Mode smooths the world itself** (`meshWorld`, since 2026-12-03). It draws one render a
+  frame at 1×, so nothing averages what the export's sixteen renders at 2× average away. There the
+  world atlas is minified trilinearly (`LinearMipmapLinearFilter`, `magFilter` still nearest) and
+  cut-outs are dropped below alpha 0.3 instead of 0.4 (`CUTOUT_THEATER`): the 64x pack's stained
+  glass is alpha 0.40, on the old threshold, and its panes were kept or dropped by rounding, a few
+  different texels each frame. On *The Age of Broken Blocks* ep. 1 clip 1 this halved the shimmer of
+  the aerials (Fast: 3.2 → 1.8, 3.7 → 1.9; `check-theater-shimmer.mjs`) and took away the "gold blocks
+  with black corners" (yellow windows with the recess behind showing through). The export is
+  unchanged; `?world=export` draws a Theater bundle's world the export's way, for a comparison.
+  Shadows were measured and are not a source of these stripes (off, biases a few texels: no change).
+  Far leaves get their holes filled in the atlas's far mip levels (`fillLeafHoles`: opaque, in the
+  leaf's own darkest tone, from the level where a hole is one texel), so a far canopy no longer
+  twinkles with the snow or sky behind it (clip 1's `realmYan`: 2.77 → 1.90); leaves near the lens
+  are drawn from the untouched levels and look as before. And every block is sampled inside its own
+  atlas tile (`sampleInTile`: the UV taken inside the face, each mip level clamped by half its texel):
+  trilinear sampling had bled the atlas's NEXT tile round every far block, a line of another colour
+  that beat into stripes on white surfaces (the red carpet of the marble road banded white and yellow,
+  a grid on snow and quartz; the user, 2026-12-03). The carpet's stripes went 21.3 → 0.9 (the check's
+  alias measure), at no frame cost. What still crawls on a snowy stepped hill is the steps' own edges
+  (geometry at 4-5 pixels a block): more samples a pixel, not textures, would take it away.
+  `shimmer-reel.html` (`film/shimmer-reel/`) is the test reel for all of this.
+  Before review, `node film/scripts/heavy.mjs node film/scripts/check-theater-shimmer.mjs <bundle> <outDir>`
+  must say `clean` (THEATER_MODE.md, "Shimmer").
+- **Flat parts never lie in the plane of what they stand on** (the user, 2026-12-03, of the giant frog on
+  episode 1's cast page: "the frog's feet has clear flickering issue. We see similar issues in many other mobs
+  and characters before"). A part with no thickness (the frog's hands and feet, a tongue, a decal) laid in the
+  ground's plane takes turns with the ground in the depth buffer, and the stripes crawl as the lens or the figure
+  moves: on the cast page 3.3 luma levels a 240th of a second over the feet (7.7% of their pixels over 10). Shadows
+  play no part (casting, receiving, the biases and the faces' sides changed nothing); a millimetre's gap or a depth
+  step closer takes it to 0.2. And three's `BoxGeometry` turns both faces of a box of no thickness to the negative
+  side, so a flat foot's top was lit as its underside: black, with the ground's light between the stripes. The
+  vanilla builder (`src/mobVisuals/vanillaModel.js`) gives each face its own side's normal, lifts its flat cubes
+  vanilla's millimetre (`VANILLA_LIFT`: its renderer's `translate(0, -1.501, 0)`) and draws them a depth step closer
+  (`FLAT_STEP`, `outfitLayers.js` `setDepthStep`): every mob and beast built from it, in the game and the films, has
+  it (the frog's feet: 3.3 → 0.17). A part built another way gets the same: `setDepthStep(mesh, -2)` and a face
+  normal per side. `check-film-outfits.mjs` and the cast page's checks (`flat-ground`, `flat-dark`: `outfitLayers.js`
+  `flatFindings`) find what is left; `FLICKER.md` in episode 1's round-02 build-critic folder has the measurements.
 - **Lay out overlays in 1280×720 units.** Captions, cards, letterbox and `overlay(ink, …)`
   code draw in 1280×720 coordinates. The director's canvas transform scales them to the
   output frame, so they come out sharp. Draw full-frame images with an explicit size
   (`drawImage(img, 0, 0, 1280, 720)`), never at their intrinsic size. Never hard-code the
   output resolution.
 - **Wide aerial shots** (whole islands from hundreds of metres, a block 1–3 px wide) need three
-  more things, all set inside the film so the shared modules and finished films do not change:
+  more things in an export, all set inside the film so the shared modules and finished films do not
+  change (Theater Mode does the first itself, above):
   - *Minify trilinearly.* Set the world atlas's `minFilter` to `LinearMipmapLinearFilter` and keep
     `magFilter` nearest. Nearest sampling within a mip level makes every texture crawl as the
     camera zooms, while near blocks are magnified and stay crisp. This halved the flicker of the

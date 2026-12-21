@@ -30,7 +30,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1360, height: 960 } });
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto(`${server.resolvedUrls.local[0]}${page_}?${clipQuery()}export&cine=off&samples=1`, { waitUntil: 'commit', timeout: 300000 });
-  await page.waitForFunction(() => window.pilot?.checkStory, null, { timeout: 600000 }).catch(e => { console.error(errors.join('\n')); throw e; });
+  await page.waitForFunction(() => window.pilot?.checkStory, null, { timeout: +process.env.CHECK_LOAD_MS || 600000 }).catch(e => { console.error(errors.join('\n')); throw e; });
   const only = await page.evaluate(([a, b]) => window.pilot.story.lines.filter(l => l.start >= a && l.start < b).map(l => l.id), [from, Number.isFinite(to) ? to : 1e9]);
   const inRange = id => only.includes(id);
   const found = await page.evaluate(only => window.pilot.checkStory({ only }), only);

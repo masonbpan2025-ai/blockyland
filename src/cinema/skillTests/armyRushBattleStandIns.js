@@ -33,8 +33,17 @@ export function createStandIns({ battle, GY = 3, pose }) {
   // (round 09, marks: [{ x, z }] where each stands for the shot instead of his man's own place (the five on ONE depth band across the lens, each within a step of his
   //  man's place: BODY_ACTING S1's line-up, Gemini's section 4); fallDir: the way a struck man goes down (away from the lens, Opus M1))
   // (round 10: adds, [i] -> t -> a pose added over man i's stance and idle (a look up, a turn of the head to a neighbour); a hold with adds has no common look up; a mark's yaw turns him)
-  function assign({ figs, ids, from, to, seed = 1, kind = 'hold', bases = null, order = null, arrows = [], volleyAt = null, marks = null, fallDir = null, adds = null, aim = null }) {
+  // (2026-12-16, the skill tests' own contacts: spread, m: men who follow the battle (no marks) keep their own moves, each set aside across the rank, so
+  //  no two of them stand nearer than that (their order and their middle kept): in a rank of the battle's spacing (1.3 m with its jitter of 0.3) a board
+  //  and a raised sword went 15-22 cm into the next man's head and chest, the scout's INTO. A man's reach, blade and board clear the next man by 0.1 m)
+  function assign({ figs, ids, from, to, seed = 1, kind = 'hold', bases = null, order = null, arrows = [], volleyAt = null, marks = null, fallDir = null, adds = null, aim = null, spread = 0 }) {
     const n = Math.min(figs.length, ids.length), men = ids.slice(0, n).map(id => battle.byId(id));
+    let offsets = null;
+    if (spread > 0 && !marks && n > 1) { const t_ = (from + to) / 2, W = men.map(m => battle.state(m.idx, t_)), yaw = W[0].yaw ?? 0, r = [Math.cos(yaw), -Math.sin(yaw)];
+      const cx = W.reduce((a, w) => a + w.x, 0) / n, cz = W.reduce((a, w) => a + w.z, 0) / n, o = W.map((w, i) => ({ i, s: (w.x - cx) * r[0] + (w.z - cz) * r[1] })), S = [...o].sort((a, b) => a.s - b.s);
+      const s0 = S.map(x => x.s); for (let k = 1; k < S.length; k++) S[k].s = Math.max(S[k].s, S[k - 1].s + spread);
+      const shift = (s0.reduce((a, b) => a + b, 0) - S.reduce((a, x) => a + x.s, 0)) / n; for (const x of S) x.s += shift;   // (their middle where it was)
+      offsets = []; for (const x of S) { const d = x.s - s0[S.indexOf(x)]; offsets[x.i] = { x: r[0] * d, z: r[1] * d }; } }
     const P = figs.map(f => A.posesFor(f));
     // (round 15: every startle each man answers in the shot, by its start, so overlapping ones are chained in qAt)
     const dt = 1 / (battle.fps ?? 30), startles = men.map(m => { const seen = new Map(); for (let t = from - 2; t < to + F; t += F) { const r = battle.state(m.idx, t).startle; if (r && !seen.has(r.t0)) seen.set(r.t0, r); } return [...seen.values()].sort((a, b) => a.t0 - b.t0); });
@@ -52,7 +61,7 @@ export function createStandIns({ battle, GY = 3, pose }) {
       p => A.blendPose(p.ready, p.shieldBrace, .55), p => p.shieldBrace, p => A.blendPose(p.heroStand, p.shieldBrace, .35), p => A.blendPose(p.crouchReady, p.shieldBrace, .5), p => A.blendPose(p.restStand, p.shieldBrace, .45),
     ];
     const IDLES = A.lineup(n, seed, { bases: figs.slice(0, n).map((f, i) => B0[i % B0.length](P[i])), kinds: [['shiftFoot', 'glance'], ['hitch', 'chinUp'], ['adjust', 'lookDown'], ['glance', 'heft'], ['chinUp', 'shiftFoot']], arms: [[.4, .8], [.5, .4], [.6, .7], [.3, .6], [.5, .5]], carry: figs.slice(0, n).map(() => ({ L: 'board', R: 'rest' })) });
-    const job = { figs: figs.slice(0, n), men, from, to, kind, IDLES, P, seed, volleyAt, marks, adds, startles, aimed, aimOnly: aim?.only ?? null, jolts: men.map(() => []), falls: [], arrows: [], faces: [], hidden: men.map(m => ({ id: m.id, from, to })) };
+    const job = { figs: figs.slice(0, n), men, from, to, kind, IDLES, P, seed, volleyAt, marks, offsets, adds, startles, aimed, aimOnly: aim?.only ?? null, jolts: men.map(() => []), falls: [], arrows: [], faces: [], hidden: men.map(m => ({ id: m.id, from, to })) };
     // a man an arrow is in: he goes down where he stands, folded over it or on his knees (cineActing.collapse), from the frame it arrives
     for (const a of arrows) { const k = men.findIndex(m => m.id === a.who); if (k < 0 || !(a.hitAt >= from && a.hitAt < to + 1)) continue;
       const s = battle.state(men[k].idx, a.hitAt - F), fig = figs[k], kinds = ['knees', 'fold', 'side'],   /* (the first: on his knees where he stands; folded forward he fell into the lens, b2) */ dir = fallDir ?? [a.to[0] - a.from[0], a.to[2] - a.from[2]], mk = marks?.[k] ?? s;
@@ -91,7 +100,7 @@ export function createStandIns({ battle, GY = 3, pose }) {
           //  first frame took the board arm 0.7 m down and the head round in one frame, a pop at 13.533-13.567)
           const u = (t - fl.at) / (5 * F); if (u < 1 && fl.q0) { const k = ease(u); for (const key of EASED) { const a = fl.q0[key], b = rest[key]; if (a === undefined || b === undefined) continue; rest[key] = Array.isArray(b) ? b.map((x_, n) => (a[n] ?? 0) + (x_ - (a[n] ?? 0)) * k) : a + (b - a) * k; } }
           pose(f, { x, z, yaw: y2, phase: 0, stride: 0 }, t, rest); continue; }
-        const mk = j.marks?.[i] ?? s, q = qAt(j, i, t, s, yaw), r = A.resolve(f, { x: mk.x, z: mk.z, yaw, y: GY }, q);
+        const mk = j.marks?.[i] ?? (j.offsets?.[i] ? { x: s.x + j.offsets[i].x, z: s.z + j.offsets[i].z } : s), q = qAt(j, i, t, s, yaw), r = A.resolve(f, { x: mk.x, z: mk.z, yaw, y: GY }, q);
         pose(f, { x: r.x, z: r.z, yaw: r.yaw, phase: s.phase ?? 0, stride: !j.marks && (s.speed ?? 0) > .6 ? (s.stride ?? 0) : 0 }, t, r.q);
       }
     }

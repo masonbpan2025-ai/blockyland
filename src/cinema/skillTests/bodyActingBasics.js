@@ -20,6 +20,7 @@ import * as T from 'three';
 import * as A from '../cineActing.js';
 import { frameFor, pushIn, slowMo } from '../cineCamera.js';
 import { BASICS_FRAMES } from './bodyActingStory.js';
+import { lowestBody } from './bodyGround.js';
 
 const PI = Math.PI, F = 1 / 30, EAST = -PI / 2, WEST = PI / 2;
 const v = (x, y, z) => new T.Vector3(x, y, z);
@@ -35,7 +36,11 @@ export function createBasics({ hero: SW, heavy: BK, men }, { GY = 3, pose, at: T
   const [M0, M1, M2] = men, HS = SW.height * (SW.baseScale ?? 1), HB = BK.height * (BK.baseScale ?? 1), O = { x: 0, z: 0, yaw: 0, y: 0 };
   const play = (fig, mark, p, t, extra) => { const r = A.resolve(fig, mark, p); pose(fig, r, t, extra ? { ...r.q, ...extra } : r.q); return r; };
   /** ... and lifted by whatever of it is under the ground on this frame (a man driven back on his toes, a man going down: BODY_ACTING.md, Known limits round 08). */
-  const grounded = (fig, mark, p, t, extra) => { const r = play(fig, mark, p, t, extra); fig.updateMatrixWorld(true); const under = GY - A.lowestOf(fig); if (under > .012) play(fig, mark, p, t, { ...extra, crouch: (r.q.crouch ?? 0) - (under - .008) }); return r; }; // (by `crouch`, so the body rises over a root that stays on the ground)
+  // (2026-12-16, the scout's SUNK: A.lowestOf reads the legs and boots only, so a man laid on his face had his boots on the ground and his
+  //  head 40-50 cm under it. A man down (lying, or tipped past 60 degrees on his way) is grounded by the lowest of ANY part of him, his head
+  //  allowed what the rig's own lie puts under the trunk's line, 9 cm: bodyGround.js.)
+  const down = p => !!p.lie || Math.abs(p.fly ?? 0) > 1.1;
+  const grounded = (fig, mark, p, t, extra) => { const r = play(fig, mark, p, t, extra); fig.updateMatrixWorld(true); const under = GY - (down(p) ? Math.min(A.lowestOf(fig), lowestBody(fig, { headSink: .09 }).y) : A.lowestOf(fig)); if (under > .012) play(fig, mark, p, t, { ...extra, ...(down(p) ? { y: (r.q.y ?? GY) + under - .008 } : { crouch: (r.q.crouch ?? 0) - (under - .008) }) }); return r; }; // (by `crouch`, so the body rises over a root that stays on the ground; a body lying, by its whole height: crouch drops the hips along its length)
   /** Stand a figure in a pose now (to read where its parts are, or to find a lens). */
   const standAt = (fig, mark, p) => { const r = A.resolve(fig, mark, p); fig.poseFn(fig, { ...r, ...r.q, y: r.q?.y ?? mark.y ?? GY }); fig.updateMatrixWorld(true); return r; };
   /** Key poses at frames ([{ f, pose, ease }], as dodge() and kick() give them) read at frame f. */
@@ -266,7 +271,7 @@ export function createBasics({ hero: SW, heavy: BK, men }, { GY = 3, pose, at: T
   //  man going down is lifted by whatever is under the ground on that frame, and lies with his knees a little bent, his toes off the ground.)
   // (on his face his arms lie along his sides: the library's arms, still forward as he folded, went 35-60 cm into the ground: check-film-solids, 46.42 s on)
   const FACE_ARMS = { armL: [-.22, -.3], elbowL: .08, armR: [-.22, .3], elbowR: .08, twist: 0 };
-  const lain = p => (p.lie === 'front' ? { ...p, ...FACE_ARMS, kneeL: Math.max(p.kneeL ?? 0, .34), kneeR: Math.max(p.kneeR ?? 0, .26) } : p.lie === 'back' ? { ...p, kneeL: 0, kneeR: 0 } : p); // (on his back his legs are straight: with the library's bent knee his heel is 12 cm in the ground)
+  const lain = p => (p.lie === 'front' ? { ...p, ...FACE_ARMS, kneeL: Math.max(p.kneeL ?? 0, .34), kneeR: Math.max(p.kneeR ?? 0, .26), lean: 0, spine: 0, headPitch: 0 } : p.lie === 'back' ? { ...p, kneeL: 0, kneeR: 0, headPitch: Math.min(p.headPitch ?? 0, 0) } : p);   // (2026-12-16: flat, his head level: the library's lean .2, spine .1 and head pitch .15 tipped a face-down man's head end 22 cm into the ground) // (on his back his legs are straight: with the library's bent knee his heel is 12 cm in the ground)
   /** ... and as he goes over onto his face, his arms go to his sides with him (from 0.9 of the way down). */
   const tuck = (fig, fall, p) => { if (fall.kind !== 'fold' || p.lie) return p; const k = smooth(.9, 1.45, Math.abs(p.fly ?? 0)); return k > 0 ? A.blendPose(p, { ...p, ...FACE_ARMS }, k, fig) : p; };
   // (the last frame before he is flat is the pitched body 14 degrees short of lying, its root 12 cm above the boots, which auditActing reads as boots that far under the ground: he is laid flat that one frame sooner)

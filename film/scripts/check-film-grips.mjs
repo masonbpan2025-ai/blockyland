@@ -52,8 +52,31 @@
 // is used when it is there. A crowd is read by its templates when the page lists them: window.__heldTemplates =
 // [{ name, fig }] (an army copies its template's hand as it is built, so the template says how every copy holds it).
 // The exit code is 1 when either pass finds something.
-//   --only=facing | --only=through   one pass alone        --query=held=asbuilt   the film with every held thing as
+//   not-in-fist     no part of it is in its holder's fist (src/cinema/cineGrip.js gripGaps: its drawn geometry more than
+//                   3 cm from the hand's own box); a thing placed in the world that declares its holder
+//                   (userData.heldBy = { fig, hand }) is measured too. Added 2026-12-15, after the user on episode 2's clip
+//                   20: "there are multiple scenes where flags are floating instead of being held in hand. this kind of
+//                   issue should never happen". A small thing of the world in a fist that declares no holder is a NOTE
+//                   (printed, not counted). --only=fist runs this test alone, every 0.1 s (--fistFps=10; 30 for every
+//                   frame); --json=<file> writes the pass's findings and notes.
+//   --only=facing | --only=through | --only=fist   one pass alone        --query=held=asbuilt   the film with every held thing as
 //   its picture laid it (minecraftWeapons.js faceHeld switched off: the fault on purpose; the check must find it)
+//
+// THE HEAD END STAYS UP (added 2026-12-04, after the user watched clip 6's funeral: "he held his sceptre upside down which
+// didn't match that in the cast.html. This kind of issue should never happen"). The two passes above never saw it: an
+// upside-down sceptre passes through nothing and has no edge. A third pass reads every held thing of an UPRIGHT kind (a
+// sceptre, a staff, a rod, a torch, a banner pole, a crook, a lantern pole: matched by the prop's key or name, or
+// prop.userData.upright = true) in a hand, on every step (--step, 0.1 s by default; --upStep for this pass alone), and
+// reports it when its head end (its local +Y; userData.headAlong = -1 for one built point down) is below its grip: the
+// axis's world-up component under -0.2 (--upLimit), more than about 101 degrees from straight up. Not reported:
+//   - a holder lying down (his torso's axis within 30 degrees of the horizontal) is judged against HIS up, his torso's +Y (toward his head),
+//     not the world's: the thing lies with him, its head end toward his head. One whose head end points toward his feet is reported
+//     (added after the review of clip 6: the Old Emperor on his bier held his sceptre gem toward his feet, which a world-up test skipped);
+//   - a moment inside a window the page declares, for a swing or a story reason:
+//       window.pilot.gripsAllow = [{ who: 'bram', prop: 'sceptre', from: 12.0, to: 12.6, why: 'he drops it' }]   (who and prop optional)
+// Each finding names the actor, the prop, the hand, the stretch, the worst angle from straight up and the shot.
+//   node film/scripts/check-film-grips.mjs broken-blocks-1-clip06.html --only=upright [--upStep=0.05] [--upLimit=-0.2]
+// Every clip with a held prop runs this check before the user sees it (film/README.md, the checks table).
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import path from 'node:path';
@@ -72,7 +95,7 @@ try {
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto(`${server.resolvedUrls.local[0]}${page_}?${clipQuery()}export&cine=off&samples=1${query ? '&' + query : ''}`, { waitUntil: 'commit', timeout: 300000 });
   await page.waitForFunction(() => window.pilot?.renderFrame && window.pilot?.cast, null, { timeout: 600000 }).catch(e => { console.error(errors.join('\n')); throw e; });
-  const found = only === 'facing' ? [] : await page.evaluate(async ({ from, to, step, grip, handle, own, boxes, foreOnly, upperDeep }) => {
+  const found = only === 'facing' || only === 'upright' || only === 'fist' ? [] : await page.evaluate(async ({ from, to, step, grip, handle, own, boxes, foreOnly, upperDeep }) => {
     const P = window.pilot, cast = P.cast, V = P.camera.position.constructor, M4 = P.camera.matrixWorld.constructor;
     const dur = P.story.duration, t0 = from ?? 0, t1 = to ?? dur;
     const times = new Set();
@@ -182,24 +205,80 @@ try {
   }, { from: arg('from'), to: arg('to'), step: arg('step', .1), grip: arg('grip', .16), handle: arg('handle', .16), own: arg('own', .3), boxes: process.argv.includes('--boxes'), foreOnly: process.argv.includes('--arm=fore'), upperDeep: arg('upperDeep', .03) });
   const clock = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
   for (const f of found) console.log(`${clock(f.from).padStart(7)}-${clock(f.to).padEnd(7)} ${f.who}'s ${f.prop} (${f.hand} hand) passes into the ${f.parts.join(', the ')}: ${(f.deep * 100).toFixed(1)} cm deep at its deepest, ${Math.abs(f.along * 100).toFixed(0)} cm ${f.along < 0 ? 'below' : 'above'} the fist, ${f.n} sample(s)  [${f.shots.join(' / ')}]`);
-  if (only !== 'facing') console.log(found.length ? `${found.length} held object(s) through their holder` : 'clean: everything held is held clear of the body');
+  if (only !== 'facing' && only !== 'fist') console.log(found.length ? `${found.length} held object(s) through their holder` : 'clean: everything held is held clear of the body');
   // ---- the right way round: every frame, every held thing (src/cinema/cineHeld.js)
-  const facing = only === 'through' ? null : await page.evaluate(async ({ from, to }) => {
-    const P = window.pilot, H = await import('/src/cinema/cineHeld.js'), seen = {};
+  const facing = only === 'through' || only === 'upright' ? null : await page.evaluate(async ({ from, to, fistOnly, fistFps }) => {
+    const P = window.pilot, H = await import('/src/cinema/cineHeld.js'), seen = {}, notes = [];
     const shots = (P.shotList ? P.shotList() : P.shots()).map(s => ({ at: s.at, name: s.name }));
     const templates = [...(window.__heldTemplates ?? []), ...(P.heldTemplates?.() ?? [])];
     const found = await H.auditHeld({ render: t => P.renderFrame(t), cast: (Array.isArray(P.cast) ? P.cast : Object.values(P.cast ?? {})).filter(a => a?.isObject3D), duration: P.story.duration, fps: P.fps ?? P.story.fps ?? 30, from: from ?? 0, to: to ?? P.story.duration,
-      shots, impacts: (P.impacts?.() ?? []).map(i => ({ t: i.t, by: i.by })), templates, seen, pause: () => new Promise(r => setTimeout(r, 0)) });
-    return { lines: found.map(f => ({ kind: f.kind, what: `${f.who}/${f.prop}/${f.hand}`, line: H.heldLine(f) })), seen, templates: templates.length };
-  }, { from: arg('from'), to: arg('to') });
+      shots, impacts: (P.impacts?.() ?? []).map(i => ({ t: i.t, by: i.by })), templates, seen, pause: () => new Promise(r => setTimeout(r, 0)),
+      scene: P.scene ?? P.debug?.stage?.scene ?? null, notes, facing: !fistOnly, ...(fistOnly ? { fps: fistFps } : {}) });
+    const rec = f => ({ kind: f.kind, who: f.who, prop: f.prop, item: f.item, hand: f.hand, from: f.from, to: f.to, at: f.at ?? f.from, n: f.n, worst: f.worst, shots: f.shots, text: f.text });
+    return { lines: found.map(f => ({ kind: f.kind, what: `${f.who}/${f.prop}/${f.hand}`, line: H.heldLine(f), rec: rec(f) })), notes: notes.map(n => ({ ...n, line: H.heldLine({ ...n, kind: 'note', prop: n.name, n: 1 }) })), seen, templates: templates.length };
+  }, { from: arg('from'), to: arg('to'), fistOnly: only === 'fist', fistFps: arg('fistFps', 10) });
   if (facing) {
     const things = Object.entries(facing.seen);
     console.log(`held things read on every frame: ${things.length ? things.map(([k, v]) => `${k} (${v.kind ?? 'no kind'}${v.edged ? ', one working side' : ''}, ${v.frames} frames)`).join('; ') : 'none'}`);
     console.log(facing.templates ? `crowd templates read: ${facing.templates}` : '(the page lists no crowd templates in window.__heldTemplates: only the actors were read)');
     for (const f of facing.lines) console.log(f.line);
+    for (const n of facing.notes) console.log(`NOTE ${n.line}`);
     const kinds = {}; for (const f of facing.lines) kinds[f.kind] = (kinds[f.kind] ?? 0) + 1;
-    console.log(facing.lines.length ? `${new Set(facing.lines.map(f => f.what)).size} held thing(s) the wrong way round, ${facing.lines.length} finding(s) (${Object.entries(kinds).map(([k, n]) => `${n} ${k}`).join(', ')})` : 'clean: everything held is the right way round');
+    console.log(facing.lines.length ? `${new Set(facing.lines.map(f => f.what)).size} held thing(s) ${only === 'fist' ? 'not in the fist' : 'the wrong way round or not in the fist'}, ${facing.lines.length} finding(s) (${Object.entries(kinds).map(([k, n]) => `${n} ${k}`).join(', ')})` : only === 'fist' ? 'clean: every held thing is in its holder\'s fist' : 'clean: everything held is the right way round and in the fist');
+    const json = word('json');
+    if (json) { const fs = await import('node:fs'); fs.writeFileSync(json, JSON.stringify({ page: page_, only, findings: facing.lines.map(f => f.rec), notes: facing.notes, seen: facing.seen }, null, 1)); }
+  }
+  // ---- the head end stays up: every held thing of an upright kind, on every step
+  const up = only === 'through' || only === 'facing' || only === 'fist' ? null : await page.evaluate(async ({ from, to, step, limit }) => {
+    const P = window.pilot, cast = (Array.isArray(P.cast) ? P.cast : Object.values(P.cast ?? {})).filter(a => a?.isObject3D), V = P.camera.position.constructor;
+    const KINDS = /sceptre|scepter|staff|rod|torch|banner|crook|lantern/i;
+    const shown = o => { for (let x = o; x; x = x.parent) if (x.visible === false) return false; return true; };
+    const dur = P.story.duration, t0 = from ?? 0, t1 = to ?? dur, times = new Set();
+    for (let t = t0; t <= t1 + 1e-6; t += step) times.add(+t.toFixed(3));
+    for (const s of P.shots()) { const m = (s.at + s.end) / 2; if (m >= t0 && m <= t1) times.add(+m.toFixed(3)); }
+    const allow = (a, key, t) => (P.gripsAllow ?? []).some(w => (!w.who || w.who === a.name) && (!w.prop || w.prop === key) && t >= w.from && t <= w.to);
+    const hits = [], seen = {}, d = new V(), ax = new V();
+    for (const t of [...times].sort((x, y) => x - y)) {
+      P.renderFrame(t);
+      const shot = P.shots().findLast(s => t >= s.at)?.name;
+      for (const a of cast) {
+        if (!a.visible || !a.props) continue;
+        a.updateMatrixWorld(true);
+        const trunk = a.torso ?? a.chest ?? a.hips; let lying = false;
+        if (trunk) { ax.set(0, 1, 0).transformDirection(trunk.matrixWorld); lying = Math.abs(ax.y) < .5; }
+        for (const [side, hand] of [['right', a.handR], ['left', a.handL]]) {
+          if (!hand?.isObject3D) continue;
+          for (const prop of hand.children) {
+            if (!shown(prop)) continue;
+            const key = Object.entries(a.props).find(([, v]) => v === prop)?.[0] ?? prop.name ?? '';
+            if (!(KINDS.test(key) || KINDS.test(prop.name ?? '') || prop.userData?.upright === true)) continue;
+            prop.updateMatrixWorld(true);
+            const U = prop.userData ?? {}, local = Array.isArray(U.up) ? U.up : [0, U.headAlong === -1 ? -1 : 1, 0];
+            d.set(...local).transformDirection(prop.matrixWorld);
+            const id = a.name + '/' + key; seen[id] = (seen[id] ?? 0) + 1;
+            const c = lying ? d.dot(ax) : d.y; // (a body lying down: against his own up, his torso's +Y)
+            if (c >= limit || allow(a, key, t)) continue;
+            hits.push({ t, shot, who: a.name, prop: key, hand: side, lying, deg: Math.acos(Math.max(-1, Math.min(1, c))) * 180 / Math.PI });
+          }
+        }
+      }
+      await new Promise(r => setTimeout(r, 0));
+    }
+    const out = [];
+    for (const h of hits) {
+      const last = out.findLast(o => o.who === h.who && o.prop === h.prop);
+      if (last && h.t - last.to <= step * 1.6) { last.to = h.t; last.n++; if (!last.shots.includes(h.shot)) last.shots.push(h.shot); if (h.deg > last.deg) last.deg = h.deg; }
+      else out.push({ who: h.who, prop: h.prop, hand: h.hand, lying: h.lying, from: h.t, to: h.t, n: 1, deg: h.deg, shots: [h.shot] });
+    }
+    return { out, seen };
+  }, { from: arg('from'), to: arg('to'), step: arg('upStep', arg('step', .1)), limit: arg('upLimit', -.2) });
+  if (up) {
+    const things = Object.entries(up.seen);
+    console.log(`upright things read: ${things.length ? things.map(([k, n]) => `${k} (${n} frames)`).join('; ') : 'none'}`);
+    const clk = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`;
+    for (const f of up.out) console.log(`${clk(f.from).padStart(7)}-${clk(f.to).padEnd(7)} ${f.who}'s ${f.prop} (${f.hand} hand) is carried head down${f.lying ? ' (he lies down: its head end points toward his feet)' : ''}: ${f.deg.toFixed(0)} degrees from ${f.lying ? 'his head' : 'straight up'} at its worst (${f.n} step(s), in ${f.shots.join(', ')})`);
+    console.log(up.out.length ? `${up.out.length} upright thing(s) carried head down` : 'clean: every upright thing is carried head up');
   }
   if (errors.length) console.error(errors.join('\n'));
-  process.exitCode = found.length || facing?.lines.length ? 1 : 0;
+  process.exitCode = found.length || facing?.lines.length || up?.out.length ? 1 : 0;
 } finally { await browser?.close(); await server.close(); }

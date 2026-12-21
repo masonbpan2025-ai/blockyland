@@ -42,7 +42,8 @@ export async function filmFingerprint(page) {
 
 // the sources as they were when this check started (it imports this module first): a file edited while the check runs
 // must not be recorded as checked
-const page0 = process.argv[2]?.endsWith('.html') ? process.argv[2] : null;
+// (a check run as `node check.mjs page.html`; not an option such as render-film's --page=x.html, read as a file it broke the render)
+const page0 = process.argv[2]?.endsWith('.html') && !process.argv[2].startsWith('-') ? process.argv[2] : null;
 const START = page0 ? await filmFingerprint(page0) : null;
 
 const fileOf = film => path.join(outputDir(film), 'checks.json');
@@ -68,7 +69,15 @@ export async function checksFor(page, from, to, fingerprint) {
     if (!runs.length) { out.push({ check: name, why: all[name]?.length ? 'not run since the film last changed' : 'never run' }); continue; }
     // every moment of the stretch is judged by the newest run that covered it: it must exist and have been clean
     const end = r => r.to === 'end' ? Infinity : r.to;
-    for (let t = from; t <= to + 1e-9; t += Math.max(.25, (to - from) / 400)) {
+    // A render by --page does not know the film's length until its page loads (to = Infinity): a run must reach the
+    // end, and the moments are judged up to the last one a run names. (With to = Infinity the step was Infinity and
+    // t stayed Infinity: the gate spun for ever instead of answering, 2026-12-10, episode 1's clip 6.)
+    let last = to;
+    if (!Number.isFinite(last)) {
+      if (!runs.some(r => r.to === 'end')) { out.push({ check: name, why: 'no run covers the end of the film' }); continue; }
+      last = Math.max(from, ...runs.map(r => r.from), ...runs.filter(r => r.to !== 'end').map(r => r.to));
+    }
+    for (let t = from; t <= last + 1e-9; t += Math.max(.25, (last - from) / 400)) {
       const r = runs.find(r => r.from <= t + .05 && end(r) >= t - .05);
       if (!r) { out.push({ check: name, why: `no run covers ${t.toFixed(1)} s` }); break; }
       if (r.problems) { out.push({ check: name, why: `${r.problems} problem(s) in its run over ${r.from}-${r.to} s (${r.at})` }); break; }

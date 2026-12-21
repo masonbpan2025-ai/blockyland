@@ -292,6 +292,13 @@ window.pilot.actingReport = () => M.actions.map(a => {
 });
 window.pilot.measure = (name, t) => { window.pilot.renderFrame(t); return A.measure(cast.find(a => a.name === name)); };
 window.pilot.times = M.times;
+// the controls, meant (the scout's FROZEN, 2026-12-17): the two BEFORE demonstrations show a body with no life laid over its held pose, beside the ones that live
+const stillSpan = name => { const i = shots.findIndex(s => s.name === name); return [shots[i].at, shots[i + 1]?.at ?? story.duration]; };
+window.pilot.stillAllow = [
+  ...['fenn', 'rook', 'kes', 'oda'].map(who => ({ who, from: stillSpan('Before: the rig by itself')[0], to: stillSpan('Before: the rig by itself')[1], why: 'BEFORE: the rig by itself, one held pose with no idle over it: the control of the line-up' })),
+  { who: 'oda', from: stillSpan('Before: an even blow, an upright body')[0], to: stillSpan('Before: an even blow, an upright body')[1], why: 'BEFORE: an even blow on an upright body, the control of the sergeant\'s blow' }];
+// the contact the story means (the scout's INTO, 2026-12-16): the sergeant's left fist is closed on the recruit's right forearm from the grab to the end of Act VI (the heads were measured clear of each other: 10 cm and more)
+window.pilot.solidsAllow = [{ a: 'guard1', b: 'guard2', from: M.times.T_GRAB - .15, to: M.times.T_GRAB + 2.3, why: "the sergeant's fist is closed on the recruit's forearm (the grab, \"he steps in on the arm he holds\")" }];
 
 // ------------------------------------------------------------------ nothing through anything solid (check-film-solids.mjs)
 const PASS = new Set([0, B.POPPY, B.DANDELION, B.SHORT_GRASS, B.TALL_GRASS].filter(x => x !== undefined));

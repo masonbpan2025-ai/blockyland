@@ -35,7 +35,8 @@ export const chaseHidden = (from, to) => [CHASE.archer, CHASE.victim].map(id => 
  *   lookAt: t => Vector3 (the raider horse: what the escorts look at), times: { draw (S21's first frame), hit (S22's) } }) ->
  *   { seq, archer (the kit's), fall, paths: { archer, victim, escorts }, events, impacts, hit, release, speed, spot, draw(t), hide(), audit }
  */
-export function createChase({ archer, victim, escorts = [], battle, from, to, groundAt = () => 3, pose, root, carryFrom = null, lookAt = null, times = {} }) {
+// (2026-12-16, settle: (fig, q, redo) after cineRide's fall has rolled him (finishFall), for a film that lays its fallen on the ground; none by default)
+export function createChase({ archer, victim, escorts = [], battle, from, to, groundAt = () => 3, pose, root, carryFrom = null, lookAt = null, times = {}, settle = null }) {
   let now = 0;
   const poser = fig => q => { const { x, z, yaw, ...rest } = q; pose(fig, { x, z, yaw, phase: 0, stride: 0 }, now, rest); };
   const MA = R.createMount(archer.horse, archer.rider, poser(archer.rider)), MV = R.createMount(victim.horse, victim.rider, poser(victim.rider));
@@ -59,7 +60,7 @@ export function createChase({ archer, victim, escorts = [], battle, from, to, gr
   const carry = carryOf(MA, KA, PA, archer.horse, archer.rider);
   let fall = null, VCARRY = null;
   const T_HIT = times.hit ?? CHASE.hit - 5 * F, lookBack = s => smooth(T_HIT - 2 * F, T_HIT + 4 * F, s);
-  const victimAt = s => { const st = PV.at(s); if (fall && s >= fall.at) { victim.horse.pose(st); const q = fall(s); poser(victim.rider)(q); R.finishFall(victim.rider, q); return; }
+  const victimAt = s => { const st = PV.at(s); if (fall && s >= fall.at) { victim.horse.pose(st); const q = fall(s); poser(victim.rider)(q); R.finishFall(victim.rider, q); settle?.(victim.rider, q, q2 => { poser(victim.rider)(q2); R.finishFall(victim.rider, q2); }); return; }
     const k = lookBack(s); victim.horse.pose(st); MV.put(MV.keys(st, { hands: 'left', path: PV, extra: { ...(VCARRY ??= cutPoses(victim.rider, [1, 0, 0]).carry), twist: -.5 * k, headYaw: -.85 * k, lean: .1 * k } })); };
   const depthOf = fig => fig.spec?.torso?.size?.[2] ?? .3, V0 = PA.sample(REL).v;
   const impacts = [];

@@ -280,6 +280,7 @@ export function poseFigure(fig, q) {
   carryHeld(fig, q);
   keepHeldClear(fig, q);
   if (fig.userData.fists) turnFists(fig); // (opt-in: wristFists)
+  if (fig.userData.caps) setCaps(fig);    // (opt-in: shoulderCaps)
 }
 
 /**
@@ -313,6 +314,53 @@ function turnFists(fig) {
     const prop = hand.children.find(c => c.visible !== false && (c.isMesh || c.children.length));
     if (prop?.userData.restQ) _fq2.multiply(prop.quaternion).multiply(_fq3.copy(prop.userData.restQ).invert());
     f.mesh.quaternion.copy(_fq2).multiply(f.rest);
+  }
+}
+
+/**
+ * Shoulders that stay on the trunk (opt-in, per figure; body-acting round 09, the user, 2026-12-08, of a wave over the
+ * head: "some arms are too detached from the body"). An arm is a box hung from its pivot, and the pivot stands half an
+ * arm's width outside the trunk's side and half a width under its top. Hanging, the box lies against the trunk. Turned
+ * out to the side its root end turns away from the trunk and leaves a wedge of air (half a width, 11.5 cm, with the arm
+ * level), and shrug and lift carry the pivot up out of the trunk altogether: the arm floats beside the jaw.
+ * shoulderCaps(fig) gives each arm a cap: the arm's own box carried on back past the pivot, into the trunk, by what the
+ * pose opens the joint: up to half a width as the arm goes out sideways, and the shrug and the lift as far as the arm
+ * points up. So the root of a raised arm is always in the trunk, as the game's own arm (pivoted half a width inside its
+ * top) is. With the arm hanging or swinging in a walk the cap is nothing: a figure at rest looks as it did.
+ * The cap wears the sleeve's own painting, from `skip` (a share of the sleeve's length, .06) under its top edge: a hem
+ * painted along the top of a sleeve stays one line at the shoulder and is not drawn a second time on the cap.
+ * fig.userData.caps[k].len is the cap's length this frame (rig units), for a check (cineGesture.js shoulderGap).
+ * Call it before the cast is made compact (cineCompact.js leaves the caps as meshes of their own). A figure that never
+ * calls this is drawn exactly as before.
+ */
+export function shoulderCaps(fig, { sides = ['L', 'R'], skip = .06 } = {}) {
+  const caps = (fig.userData.caps ??= {}), [w, , d] = fig.spec.arm.size;
+  for (const k of sides) {
+    if (caps[k]) continue;
+    const arm = fig['arm' + k], limb = arm.children.find(c => c.isSkinnedMesh);
+    const src = limb ? (Array.isArray(limb.material) ? limb.material[ORDER.indexOf('front')] : limb.material) : null;
+    const plain = fig.spec.arm.faces?.sides ?? fig.spec.arm.faces?.all; // (no limb to copy: the arm's own colour, where it is one)
+    const material = src ? src.clone() : new T.MeshStandardMaterial({ color: typeof plain === 'string' ? plain : '#888888', roughness: .85 });
+    // the top strip of the sleeve's own painting, kept at the sleeve's pixel size whatever the cap's length (setCaps)
+    let map = null; if (src?.map) { map = material.map = src.map.clone(); map.needsUpdate = true; }
+    const g = new T.BoxGeometry(w, 1, d); g.translate(0, .5, 0);
+    const mesh = new T.Mesh(g, material); mesh.name = 'shoulderCap' + k; mesh.visible = false; mesh.castShadow = mesh.receiveShadow = true;
+    mesh.userData.compact = false; // (its length and its texture's strip change every frame)
+    arm.add(mesh); caps[k] = { mesh, map, len: 0, skip };
+  }
+  return fig;
+}
+const _cu = new T.Vector3();
+function setCaps(fig) {
+  const w = fig.spec.arm.size[0], len = fig.armLen;
+  for (const [k, sx] of [['L', -1], ['R', 1]]) {
+    const c = fig.userData.caps[k]; if (!c) continue;
+    const arm = fig['arm' + k], u = _cu.set(0, -1, 0).applyQuaternion(arm.quaternion); // the upper arm's way, in the chest's frame
+    // (from 12 degrees out, where the bare arm's root is still 2 mm from the trunk and a runner's pumping arm is, to 40)
+    const o = clamp01((sx * u.x - .2) / .45), out = o * o * (3 - 2 * o);
+    const h = out * w / 2 + Math.max(0, arm.position.y - fig.shoulderY) * Math.max(0, u.y);
+    c.len = h; c.mesh.visible = h > .002; if (!c.mesh.visible) continue;
+    c.mesh.scale.y = h; if (c.map) { c.map.repeat.y = -h / len; c.map.offset.y = 1 - c.skip; } // (mirrored at the pivot: the sleeve's painting runs on, at its own pixel size)
   }
 }
 

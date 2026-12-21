@@ -40,7 +40,8 @@ export const clashIds = () => [CLASH.a.by, CLASH.a.to, CLASH.b.by, CLASH.b.to, C
  *   { cuts: [{ t, by, to, point, depth }], falls, lanes, cam(QM) -> t => camera, impacts, events, heads(t), figs(), hiddenZone(battle) }
  * The riders draw themselves through riders.draw (each assignment's own `own` for a man who falls).
  */
-export function createClash({ riders, groundAt = () => 3, from, to, pose }) {
+// (2026-12-16, settle: (fig, q, redo) after cineRide's fall has rolled a struck rider (finishFall), for a film that lays its fallen on the ground; none by default)
+export function createClash({ riders, groundAt = () => 3, from, to, pose, settle = null }) {
   const G = groundAt(), C = CLASH.at, q = [Math.sin(CLASH.qi * D2R), -Math.cos(CLASH.qi * D2R)], n = [-q[1], q[0]];   // q: the way Qi rides; n: its right (toward the lens)
   const line = (off, dir, speed, tc) => { const p0 = [C[0] + n[0] * off, C[1] + n[1] * off], d = [q[0] * dir, q[1] * dir]; return [[+(tc - 1.2).toFixed(3), p0[0] - d[0] * speed * 1.2, p0[1] - d[1] * speed * 1.2], [+(tc + 1.5).toFixed(3), p0[0] + d[0] * speed * 1.5, p0[1] + d[1] * speed * 1.5]]; };
   const shift = (keys, dx, dz) => keys.map(([t, x, z]) => [t, x + dx, z + dz]);
@@ -87,7 +88,7 @@ export function createClash({ riders, groundAt = () => 3, from, to, pose }) {
   // the two who are struck: they come off the side of their horses and lie; their horses run on (the raider off his far side from the lens, the Qi rider toward it)
   const fallOf = (def, tc, side) => { now = tc; const fall = R.unseat(def.horse, def.rider, def.path, { at: tc + F, kind: 'side', side, turns: .75, keep: .35, groundAt, seat: { hands: 'left' } });   // (keep .35: struck by a rider who comes the other way he loses most of his horse's speed, and lies inside the picture)
     let CARRY = null;
-    def.own = (t, st) => { now = t; if (t < fall.at - 1e-6) { def.mount.put(def.mount.keys(st, { path: def.path, hands: 'left', extra: (CARRY ??= cutPoses(def.rider, [1, 0, 0]).carry) })); return; } const qq = fall(t); poser(def.rider)(qq); R.finishFall(def.rider, qq); };
+    def.own = (t, st) => { now = t; if (t < fall.at - 1e-6) { def.mount.put(def.mount.keys(st, { path: def.path, hands: 'left', extra: (CARRY ??= cutPoses(def.rider, [1, 0, 0]).carry) })); return; } const qq = fall(t); poser(def.rider)(qq); R.finishFall(def.rider, qq); settle?.(def.rider, qq, q2 => { poser(def.rider)(q2); R.finishFall(def.rider, q2); }); };
     return fall; };
   const fallA = fallOf(ar, CLASH.a.t, 1), fallB = fallOf(bq, CLASH.b.t, 1);   // (the raider off his right: the far side; the Qi rider off his right: toward the lens, where the raider who cut him has gone by)
   // the nearest horse wipes the lens at the end (HORSE S11): a raider horse with an empty saddle, right to left on frames 38 to 44, 1.5 m nearer the lens than lane A

@@ -14,9 +14,14 @@
 // before), sRGB, a little chromatic aberration and film grain. With N = 1 it is a real-time preview of the same look.
 //
 // One render a frame (Theater Mode's presets) cannot average anything, so what the average gave is drawn another way,
-// each opted into with a setting (the export's 16 renders use none of them and draw as they always did):
+// each opted into with a setting:
 //   settings.lensGather  the depth of field as a gather blur at half size, in two passes (GATHER below), instead of the
-//                        few taps a render that is one of sixteen needs
+//                        fill's eight taps. ON BY DEFAULT, for the export's sixteen renders too (2026-12-09): with the
+//                        eight taps a close-up's background in a rendered video was sixteen offset copies of itself, a
+//                        grid with streaks ("like tainted glass", the user on Broken Blocks episode 1, clip 4 at 0:06),
+//                        where Theater Mode drew it smooth. Measured on that frame: the same sharp subject, a smooth
+//                        background, no slower (2.3 s a frame against 2.7). A film may still ask for the old fill with
+//                        cine: { lensGather: false } (or ?cine.lensGather=0).
 //   settings.grainMax    the most film grain a frame may carry (a look's grain is made for a 1080p video)
 //   settings.shadowFit   read by the look rig (cineLook.js): the key's shadow map fitted to the shot
 //   softShadowKernel()   the shadow filter: sixteen taps on a fixed disc where a light's shadow.radius is negative
@@ -28,6 +33,7 @@ import * as T from 'three';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { samplePlan, apertureRadius, shearProjection } from './cineLens.js';
+import { bloomThreshold, bloomStrength, medianOf, passedOf } from './cineBloom.js';
 
 const quadVertex = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
@@ -36,6 +42,7 @@ const quadVertex = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4
 const accumulateFragment = `
 uniform sampler2D tColor; uniform sampler2D tAO; uniform sampler2D tDepth;
 uniform float debugAO, weight, aoIntensity, near, far, focus, blurScale, fillScale, angle, farBlur;
+uniform vec2 blurRange;
 uniform int taps;
 uniform vec2 texel;
 varying vec2 vUv;
@@ -46,7 +53,7 @@ void main() {
   float fill = blurScale * abs(1.0 / depth - 1.0 / focus) * fillScale; // radius in pixels
   // settings.farBlur (0 unless a look says otherwise): pixels of extra blur on what is far behind the focus, so a
   // background can go soft without the lens opening so wide that the subject's own nose and ears go soft with it
-  fill += farBlur * smoothstep(focus * 1.6, focus * 3.2, depth);
+  fill += farBlur * smoothstep(blurRange.x, blurRange.y, depth);
   if (fill > 0.6) {
     fill = min(fill, 24.0 + farBlur);
     float nTap = float(taps); // settings.lensTaps (8): more of them when one render must carry the whole blur (Theater's Cinema preset)
@@ -77,11 +84,12 @@ void main() {
 const GATHER_COC = `
 uniform sampler2D tDepth;
 uniform float near, far, focus, blurScale, fillScale, farBlur;
+uniform vec2 blurRange;
 float viewDepth(float d) { float z = d * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
 // the radius in pixels a pixel is blurred by (the fill's own amount), negative in front of the focus
 float cocAt(vec2 uv) {
   float depth = viewDepth(texture2D(tDepth, uv).x);
-  float fill = blurScale * abs(1.0 / depth - 1.0 / focus) * fillScale + farBlur * smoothstep(focus * 1.6, focus * 3.2, depth);
+  float fill = blurScale * abs(1.0 / depth - 1.0 / focus) * fillScale + farBlur * smoothstep(blurRange.x, blurRange.y, depth);
   return min(fill, 24.0 + farBlur) * (depth < focus ? -1.0 : 1.0);
 }`;
 // Half size: the four pixels under each one, weighted toward the blurred ones (a pixel on the subject's outline becomes
@@ -218,6 +226,19 @@ void main() {
   gl_FragColor = vec4(sunColor * phase * density * sum * dt, 1.0);
 }`;
 
+// The frame's luminance in blocks (cineBloom.js): each output pixel is the mean of 8x8 taps of its block of the accumulated HDR frame,
+// a spark clamped at 16, read back as a median to set the bloom's threshold.
+const lumaBlocksFragment = `
+uniform sampler2D tAcc; uniform vec2 blockPx;
+void main() {
+  vec2 o = floor(gl_FragCoord.xy) * blockPx; float sum = 0.0;
+  for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) {
+    vec3 c = texelFetch(tAcc, ivec2(o + (vec2(float(i), float(j)) + 0.5) * blockPx / 8.0), 0).rgb;
+    sum += min(dot(c, vec3(0.2126, 0.7152, 0.0722)), 16.0);
+  }
+  gl_FragColor = vec4(sum / 64.0, 0.0, 0.0, 1.0);
+}`;
+
 // Exposure, ACES (three.js's fit, so a film keeps its colours), sRGB, aberration and grain.
 const finishFragment = `
 uniform sampler2D tAcc; uniform float exposure, grain, aberration, seed, saturation, contrast;
@@ -272,6 +293,7 @@ export function createCineRenderer(options) {
     saturation: options.saturation ?? 1.04, contrast: options.contrast ?? 1.03, fstop: options.fstop ?? 0, lensScale: options.lensScale ?? 1,
     shafts: options.shafts?.strength ?? 1, shaftDensity: options.shafts?.density ?? .005, shaftG: options.shafts?.g ?? .6, shaftDistance: options.shafts?.maxDistance ?? 60,
     shaftSteps: options.shaftSteps ?? options.shafts?.steps ?? 40, shaftStart: options.shafts?.start ?? 0,
+    lensGather: options.lensGather ?? true, // the depth of field as the gather blur in every render (above)
   };
   Object.assign(settings, options.overrides);
   // The canvas is the output frame: the accumulation replaces the old 2× supersampling.
@@ -299,6 +321,7 @@ export function createCineRenderer(options) {
     tColor: { value: sceneRT.texture }, tAO: { value: gtao.pdRenderTarget.texture }, tDepth: { value: depthTexture },
     debugAO: { value: 0 }, weight: { value: 1 }, aoIntensity: { value: settings.aoIntensity }, near: { value: camera.near }, far: { value: camera.far },
     focus: { value: 10 }, blurScale: { value: 0 }, fillScale: { value: 0 }, farBlur: { value: 0 }, taps: { value: 8 }, angle: { value: 0 }, texel: { value: new T.Vector2(1 / width, 1 / height) },
+    blurRange: { value: new T.Vector2() },
   }, T.CustomBlending);
   const finish = fullscreen(finishFragment, {
     tAcc: { value: accRT.texture }, exposure: { value: 1 }, grain: { value: settings.grain }, aberration: { value: settings.aberration }, seed: { value: 0 },
@@ -306,6 +329,17 @@ export function createCineRenderer(options) {
     lift: { value: new T.Vector3(0, 0, 0) }, gain: { value: new T.Vector3(1, 1, 1) },
   });
 
+  // the bloom's threshold follows the frame (cineBloom.js): a small float target of block lumas, read back once a frame
+  const BX = 48, BY = 27, canMeasure = renderer.extensions.has('EXT_color_buffer_float') && settings.bloomAdaptive !== 0;
+  const lumaRT = canMeasure ? new T.WebGLRenderTarget(BX, BY, { type: T.FloatType, format: T.RGBAFormat, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter }) : null;
+  const lumaBlocks = canMeasure ? fullscreen(lumaBlocksFragment, { tAcc: { value: accRT.texture }, blockPx: { value: new T.Vector2(width / BX, height / BY) } }) : null;
+  const lumaBuf = new Float32Array(BX * BY * 4);
+  /** The block luminances of the accumulated frame (HDR, before exposure); none where the GPU cannot read a float target. */
+  function frameBlocks() {
+    if (!lumaRT) return [];
+    lumaBlocks.draw(renderer, lumaRT); renderer.readRenderTargetPixels(lumaRT, 0, 0, BX, BY, lumaBuf);
+    return Array.from({ length: BX * BY }, (_, i) => lumaBuf[i * 4]);
+  }
   const shafts = fullscreen(shaftsFragment, {
     tDepth: { value: depthTexture }, tShadow: { value: null }, invProj: { value: new T.Matrix4() }, camWorld: { value: new T.Matrix4() }, shadowMatrix: { value: new T.Matrix4() },
     camPos: { value: new T.Vector3() }, sunDir: { value: new T.Vector3() }, sunColor: { value: new T.Color() },
@@ -329,7 +363,7 @@ export function createCineRenderer(options) {
   function gatherPasses() {
     if (G) return G;
     const hw = Math.ceil(width / 2), hh = Math.ceil(height / 2), half = () => new T.WebGLRenderTarget(hw, hh, { ...hdr, depthBuffer: false });
-    const coc = { tDepth: { value: depthTexture }, near: { value: camera.near }, far: { value: camera.far }, focus: { value: 10 }, blurScale: { value: 0 }, fillScale: { value: 0 }, farBlur: { value: 0 } };
+    const coc = { tDepth: { value: depthTexture }, near: { value: camera.near }, far: { value: camera.far }, focus: { value: 10 }, blurScale: { value: 0 }, fillScale: { value: 0 }, farBlur: { value: 0 }, blurRange: { value: new T.Vector2() } };
     const shaftRT = new T.WebGLRenderTarget(width, height, { ...hdr, depthBuffer: false }), shaftK = { value: 0 }, texel = { value: new T.Vector2(1 / width, 1 / height) }, texelH = { value: new T.Vector2(1 / hw, 1 / hh) };
     G = {
       coc, shaftRT, shaftK, a: half(), b: half(),
@@ -348,7 +382,7 @@ export function createCineRenderer(options) {
     renderer.setRenderTarget(target); renderer.setClearColor(0x000000, 0); renderer.clear(true, false, false); renderer.setClearColor(clearColor, clearAlpha);
   }
   /** Render i of the plan, added into the accumulator. gather: the depth of field as the gather blur (settings.lensGather). */
-  function drawSample(plan, i, poseAt, seed, gather) {
+  function drawSample(plan, i, poseAt, seed, gather, lensOnly = false) {
     const n = plan.length, shutterSeconds = settings.shutter / settings.fps;
     {
       const s = plan[i];
@@ -373,19 +407,22 @@ export function createCineRenderer(options) {
       }
       renderer.setRenderTarget(sceneRT); renderer.clear(); renderer.render(scene, camera);
       if (jitterSun) sun.position.copy(sunHome); // a film that sets its sun once must not see it wander
-      const useAO = settings.aoIntensity > .001 || (settings.debugAO ?? 0) > .5;
+      const useAO = !lensOnly && (settings.aoIntensity > .001 || (settings.debugAO ?? 0) > .5);
       if (useAO) gtao.render(renderer, null, sceneRT);
       acc.uniforms.weight.value = 1 / n; acc.uniforms.aoIntensity.value = useAO ? settings.aoIntensity : 0; acc.uniforms.debugAO.value = settings.debugAO ?? 0; acc.uniforms.near.value = camera.near; acc.uniforms.far.value = camera.far;
       acc.uniforms.focus.value = focus; acc.uniforms.blurScale.value = dofRadius * camera.projectionMatrix.elements[5] * height;
       // settings.lensFill (0.5 unless a film or a look says otherwise): how far each render is blurred toward its
       // neighbours across the lens; nearer 1 the copies of a busy background (leaves) melt into one soft blur
       acc.uniforms.fillScale.value = n > 1 ? (settings.lensFill ?? .5) / Math.sqrt(n) : (dofRadius > 0 ? .45 : 0); acc.uniforms.angle.value = i * 1.618;
-      acc.uniforms.farBlur.value = dofRadius > 0 ? (settings.farBlur ?? 0) * height / 1080 : 0; acc.uniforms.taps.value = n > 1 ? 8 : Math.min(32, Math.max(8, Math.round(settings.lensTaps ?? 8)));
-      const air = i === n - 1 && sun && settings.shafts > 0;
+      acc.uniforms.farBlur.value = dofRadius > 0 ? (lens.backgroundBlur?.radius ?? settings.farBlur ?? 0) * height / 1080 : 0;
+      acc.uniforms.blurRange.value.set(lens.backgroundBlur?.start ?? focus * 1.6, lens.backgroundBlur?.end ?? focus * 3.2);
+      acc.uniforms.taps.value = n > 1 ? 8 : Math.min(32, Math.max(8, Math.round(settings.lensTaps ?? 8)));
+      const air = !lensOnly && i === n - 1 && sun && settings.shafts > 0;
       if (gather && dofRadius > 0) {
         // the same amounts as the fill, drawn as the gather blur; the lit air goes in before the blur
         const g = gatherPasses(), u = g.coc, taps = settings.gatherTaps ?? [32, 16];
         u.near.value = camera.near; u.far.value = camera.far; u.focus.value = focus; u.blurScale.value = acc.uniforms.blurScale.value; u.fillScale.value = acc.uniforms.fillScale.value; u.farBlur.value = acc.uniforms.farBlur.value;
+        u.blurRange.value.copy(acc.uniforms.blurRange.value);
         clearTarget(g.shaftRT); if (air) drawShafts(seed, g.shaftRT);
         g.shaftK.value = air ? n : 0; // the air is drawn once a frame, with the last render: it is weighed in with that render's 1/n
         g.pre.draw(renderer, g.a);
@@ -402,10 +439,17 @@ export function createCineRenderer(options) {
     }
   }
   /** Bloom, exposure, tone mapping, the grade and grain: the accumulated frame onto the renderer's canvas. */
-  function present(seed) {
-    bloom.render(renderer, null, accRT, 0, false);
+  function present(seed, lensOnly = false) {
+    if (!lensOnly) {   // (the threshold relative to the frame's median and the glow's energy capped: cineBloom.js; the look's own are put back after)
+      const own = bloom.threshold, ownStrength = bloom.strength, blocks = frameBlocks(); settings.frameMedian = medianOf(blocks);
+      bloom.threshold = bloomThreshold(own, settings.frameMedian); settings.bloomPassed = passedOf(blocks, bloom.threshold); bloom.strength = bloomStrength(ownStrength, settings.bloomPassed, settings.frameMedian);
+      try { bloom.render(renderer, null, accRT, 0, false); } finally { bloom.threshold = own; bloom.strength = ownStrength; }
+    }
     for (const k of ['grain', 'aberration', 'saturation', 'contrast']) finish.uniforms[k].value = settings[k];
-    if (settings.grainMax !== undefined) finish.uniforms.grain.value = Math.min(settings.grain, settings.grainMax);
+    if (lensOnly) {
+      finish.uniforms.grain.value = finish.uniforms.aberration.value = 0;
+      finish.uniforms.saturation.value = finish.uniforms.contrast.value = 1;
+    } else if (settings.grainMax !== undefined) finish.uniforms.grain.value = Math.min(settings.grain, settings.grainMax);
     finish.uniforms.lift.value.fromArray(settings.lift ?? [0, 0, 0]); finish.uniforms.gain.value.fromArray(settings.gain ?? [1, 1, 1]);
     finish.uniforms.exposure.value = renderer.toneMappingExposure; finish.uniforms.seed.value = seed % 97;
     finish.draw(renderer, null);
@@ -415,13 +459,14 @@ export function createCineRenderer(options) {
    * poseAt(dt) poses the whole scene and the camera at the frame's time + dt seconds, and may return
    * { focus (world units from the camera), fstop }. Draws the finished frame onto the renderer's canvas.
    */
-  function render(poseAt, { seed = 0 } = {}) {
-    if (planSize !== settings.samples) { plan = samplePlan(settings.samples); planSize = settings.samples; }
+  function render(poseAt, { seed = 0, lensOnly = false } = {}) {
+    const samples = lensOnly ? 1 : settings.samples;
+    if (planSize !== samples) { plan = samplePlan(samples); planSize = samples; }
     const n = plan.length;
     clearTarget(accRT);
-    for (let i = 0; i < n; i++) drawSample(plan, i, poseAt, seed, !!settings.lensGather);
+    for (let i = 0; i < n; i++) drawSample(plan, i, poseAt, seed, lensOnly || !!settings.lensGather, lensOnly);
     camera.updateProjectionMatrix();
-    present(seed);
+    present(seed, lensOnly);
   }
 
   /**

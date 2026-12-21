@@ -482,13 +482,24 @@ export function whipSmear(cam, { from = null, to = null, pad = 1, fps = 30, ...o
  * a look leaves alone): focused where the two are equally out of focus (1/d = the mean of 1/depth), and stopped down
  * until neither is blurred by more than `soft` pixels of radius at 1080 lines. a, b: figures (their heads), points, or
  * t => Vector3. A face 1.5 m from the lens beside one 3.5 m away asks for f/6.6; two faces at 4 and 5 m for f/2.
+ * (B-52, 2026-12-18) Only one of the two in the picture (the other behind the lens or off its edge): the lens is
+ * focused on that one, stopped down only until its face (`depth` deep) is sharp. Counting the other one put the focus
+ * between a close face and a point behind the lens, at f/22 (episode 2 clip 2: the runner's close-up soft for 1.5 s).
  */
-export function twoSharp(cam, a, b, { soft = .7, min = 2, max = 22, up = .3 } = {}) {
+export function twoSharp(cam, a, b, { soft = .7, min = 2, max = 22, up = .3, depth = .25, aspect = 16 / 9, edge = 1.15 } = {}) {
   const at = (o, t) => (typeof o === 'function' ? o(t) : o?.isVector3 ? o : Array.isArray(o) ? V3(o[0], o[1], o[2]) : o?.head ? (o.updateMatrixWorld?.(true), o.head.localToWorld(V3(0, up, 0))) : o?.getWorldPosition ? o.getWorldPosition(new T.Vector3()) : null);
   return Object.assign((t, k) => {
     const c = cam(t, k), A = at(a, t), B = at(b, t); if (!A || !B) return c;
-    const fwd = c.look.clone().sub(c.pos).normalize(), z1 = Math.max(.3, A.clone().sub(c.pos).dot(fwd)), z2 = Math.max(.3, B.clone().sub(c.pos).dot(fwd));
-    const d = 2 / (1 / z1 + 1 / z2), tan = Math.tan(c.fov * D2R / 2), fstop = clamp((12 / tan) * (540 / tan) * Math.abs(1 / z1 - 1 / z2) / (4000 * soft), min, max);
+    const fwd = c.look.clone().sub(c.pos).normalize(), tan = Math.tan(c.fov * D2R / 2), stop = (n, f) => clamp((12 / tan) * (540 / tan) * Math.abs(1 / n - 1 / f) / (4000 * soft), min, max);
+    const right = Math.abs(fwd.y) > .999 ? V3(1, 0, 0) : fwd.clone().cross(V3(0, 1, 0)).normalize(), upv = right.clone().cross(fwd);
+    const seen = P => { const r = P.clone().sub(c.pos), z = r.dot(fwd); return z > .3 && Math.abs(r.dot(upv) / z) <= tan * edge && Math.abs(r.dot(right) / z) <= tan * aspect * edge; };
+    const sA = seen(A), sB = seen(B);
+    if (sA !== sB) {   // the face's front and back as the two: focused between them, each within `soft`
+      const z = (sA ? A : B).clone().sub(c.pos).dot(fwd), n = Math.max(.3, z - depth / 2), f = z + depth / 2;
+      return { ...c, lens: { fstop: +stop(n, f).toFixed(2), focus: c.pos.clone().addScaledVector(fwd, 2 / (1 / n + 1 / f)) } };
+    }
+    const z1 = Math.max(.3, A.clone().sub(c.pos).dot(fwd)), z2 = Math.max(.3, B.clone().sub(c.pos).dot(fwd));
+    const d = 2 / (1 / z1 + 1 / z2), fstop = stop(z1, z2);
     return { ...c, lens: { fstop: +fstop.toFixed(2), focus: c.pos.clone().addScaledVector(fwd, d) } };
   }, cam?.whip ? { whip: cam.whip } : {});
 }

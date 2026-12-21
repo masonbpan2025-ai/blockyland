@@ -44,14 +44,39 @@ seen on screen. These are open; the frames and numbers are in
 9. **Every shot's key must be read once through `faceLook`.** A shot lit by hand gets no `rimSide`, and dark hair
    floods to khaki; with `rimSide` a dark-haired head's side is black (0.03-0.18 of the cheek; reference 0.2-0.66).
 10. **Only two heads have acted in a film**: tall, bare-headed, dark-haired humans. The square head, the king and the
-    hooded figure exist as a still sheet only. Hair with thickness is hand-built in the test's cast (`hairShell` in
-    `src/cinema/skillTests/facialActingCast.js`). There is no path yet for a `makeActor` figure, a nose-guard helmet
-    or a crowd. Run `auditFaceDesign` and a face sheet on every new head.
+    hooded figure exist as a still sheet only. Hair is painted on the head's one box (`hairOnHead` in
+    `src/cinema/skillTests/facialActingCast.js`; until 2026-12-04 a hair shell of boxes, which the user's note
+    removed, section 2b). There is no path yet for a `makeActor` figure, a nose-guard helmet or a crowd. Run
+    `auditFaceDesign`, `auditFaceClosed` and a face sheet on every new head.
 11. **In a scowl a face with `lashes` shows the lash line and the brow as two crossed bars**, and the lower lid of
     `resolve` and `smile` is a band of another tone.
 12. **The check judges contrast at one pixel, once per beat, and only when the film hands it a pixel sampler**;
     without one it skips contrast and can still say `clean`. It cannot see a feature outside the frame, two faces
     changing on one frame, or anything between beats.
+
+### Known limits of round 04 (every face its own, 2026-12-03; no critic read it)
+
+13. **`faceFor` is used in the test only.** Episode 1's faces are as they were (`tests/fixtures/actingFaces-before-round04.json`
+    holds them), and its cast check still says its four are too alike. A cast-kit figure that adopts a face from
+    `faceFor` must keep the painted nose, jaw and marks through `surfaceFigure`, which retones the skin plane: paint the
+    face with `faceSkin` after the surface pass, or the new shape is painted over.
+14. **The test's own Wren and Bram are too alike by the cast check** (3 features of shape). They were left as they are
+    because the faces already in films must not change; a new film gives its two leads faces from `faceFor`.
+15. **What the reference has that the module does not paint yet**: noses as a box standing off the face, brows 2 px
+    thick over a deep socket, eyes of different sizes in one face, and hair that changes the head's outline (a top
+    knot, a hood of hair). The ranges measured in section 2b are the target; the cast spans them but the shapes are
+    still painted on the face's plane.
+16. **A face from `faceFor` is chosen against the faces already made** (`apart`): the order a cast is made in changes
+    who looks like what. Write the cast's faces once and keep them (as `COURT_FACES` does), never regenerate a cast
+    that has been filmed.
+17. **A scar painted through stubble reads as a light patch at film distance** (the veteran, act VII). Keep scars on
+    a bare cheek or brow. `skinPixels` now stops a scar and the hollows of age where stubble or a beard starts.
+18. **Hair with thickness is gone with the hair shell** (the user's notes of 2026-12-04, section 2b): a head is one box,
+    so long hair is paint on its sides and on the face's edge columns (`fringe`), and a top knot or a hood of hair (the
+    reference's) cannot be made. A thing worn (a crown, a band, a cap) may still stand off the head.
+19. **The face check's BLOCKED and TURN** were added after the user saw a head over Wren's face and turning wildly
+    (act IV, 0:30-0:31). BLOCKED reads the face once per beat, TURN every frame of a head with any of it in the frame;
+    neither sees a figure that is drawn but not in the script's cast unless the film passes it as an `occluder`.
 
 ## 1. What the reference does (measured)
 
@@ -253,6 +278,157 @@ for a square head, the crowned king of episode 2 and a hooded figure.
 `gazeY` (-1..1 in the head's frame), `mouthOpen` (px), `mouthW` (px), `smile` (-1..1), `smirk` (-1..1, one corner),
 `teeth`, `blush`, `tears`, and `headPitch`, `headYaw`, `headRoll` (radians the expression adds to the rig's head).
 
+## 2b. Every face its own, fitted to the character
+
+The user, 2026-12-04, on episode 1: "The faces of different people are too similar ... the emperor and the person
+next to him has almost the same face ... Selene and Queen Maren, they are the same face just with a different
+outfit. You need to have more variations in faces and the faces should fit the setup of the character." And on the
+reference: "there are clearly a lot of variations in the character's face, in terms of eye shape/size/position, nose
+shape/size/position, skin tone, etc."
+
+**What was wrong, measured** (`outputs/skill-tests/facial-acting/round-04/lead-check.json`). Until round 04 every
+acting face was built on one layout: an eye 2 x 2 px, 2 px from the middle, at 0.45 of the face; a brow 2.1 x 0.42;
+a mouth at 0.765. Episode 1's faces (`actingLookOf`) keep only a skin, an iris, the hair, lashes, a beard or a
+goatee and age, so Selene and Maren have the same layout, the same skin (`#cfa894`) and the same metrics in every
+emotion: they differ in the iris and the hair. The emperor and Vesper differ in 12 of 80 skin pixels (his age
+hollows, a goatee). The cast check below gives every pair of the four 0 or 1 features of shape.
+
+**The reference's variety, measured** in face pixels (px, an eighth of the face) on full frames
+(`outputs/skill-tests/facial-acting/round-04/ref-frames/`; the frames named):
+
+| Face (frame) | Eyes (white, at rest) | Spacing, eye line | Iris | Brows | Nose | Mouth | Skin (luma in the frame) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Steve (shot 1, 2.40 s; shot 8, 17.20 s) | 1.8 x 1.0-1.2 | centres 1.9 out, 0.6 down under a helmet | 1 x 1, toward the nose | 1.9 x 0.4 | painted, 2 x 1, a fifth darker | a line of 2 px in a darker patch; stubble | tan, 123 |
+| Alex (shots 1 and 8) | 2.2 x 1.6 | 2.1 out, 0.55 down | 1.3 x 1.6, toward the nose | her orange hair's, 2 x 0.3 | none | 1-1.5 px | fair, 180 (1.46 x his) |
+| The blond (shot 8, 17.20 s) | 2 x 2, white and iris side by side | 1.55 out (a gap of 1.4), 0.64 down under a 4-row fringe | half the eye | thin | none | none | 140 |
+| The ruddy man (shot 7, 14.00 s) | 2 x 1 | 2.2 out (a gap of 2.7), 0.42 down | dark, at the inner side | thin | a box 2 x 2.3 | an open grin 3 px wide | 80 |
+| The goggled man (shot 7, 14.00 s) | 2 x 0.8 | 2.0 out | blue | under the goggles | a box 2 x 2 | a short line | 140 |
+| The pillager (shot 8, 17.20 s) | 2 x 1, iris centred | 2.5 out (a gap of 3) | 1 x 1 | 2.5-3 x 1, stepped down at the inner end | a box 2 x 4 | none | grey, 92 |
+
+So within one frame: eye heights 0.8-2.0, eye centres 1.55-2.5 from the middle, eye lines 0.42-0.64 of the face,
+noses none, painted 2 x 1, boxes 2 x 2 to 2 x 4, mouths none to a 3-px grin, brows none to 1 px, skins of luma 80-180
+(1.5-1.75 x between neighbours). The crowd's pillagers are copies of one face: the variety is between people the
+story names. Two rules of this skill are kept against the reference: brows stay 0.5 px at most (`DESIGN_RULES`) and
+noses are painted (a box nose's underside reads as a second mouth from a low camera, section 7).
+
+**The axes a face varies on** (each a field of `look`; a look with none of them builds the face it built before):
+
+1. **Proportions** (px, fractions of the face's height for lines): `eyeW` (1.6-2.4), `eyeH` (wide open; 1.4-2.4 on
+   a tall head), `eyeDX` (the centres from the middle), `eyeY` (the eye line), `irisW`, `irisH`, `irisIn` (the iris at
+   rest toward the nose, as the reference's are; it still travels the whole eye with the gaze), `browW`, `browThick`,
+   `browGap` (how far the brow sits above the eye: 0.02 is a brow on the lid, 0.2 a high one), `browArch` (a raised
+   middle, or a flat one when negative), `mouthScale`, `mouthY`.
+2. **The face's shape, painted in `skinPixels`**: `nose: { w: 2 | 4, len: 1-3, at: rows lower, bridge: a lit bridge,
+   tone, under, tip }` (painted, never a box; it ends above the mouth's row: `auditFaceDesign` says `NOSE`), `jaw`
+   (-1 narrow: the corners in shade; +1 heavy), `cheekbones` (lit over a hollow), `chin` (a lit point), `soft` (the
+   lower face's shading halved and warm: a narrow jaw shaded as plain shade reads as stubble on a light face).
+3. **Marks**: `age` 1-3 (hollows under the eyes; crow's feet and lines beside the mouth; a line across the forehead and
+   jowls), `weathered` 0-1 (darker and warmer, the sun on the cheeks and the nose), `scar` ('L', 'R': down a cheek;
+   'brow': through a brow), `mole: [x, y]`, `freckles` (3-8).
+4. **Hair and facial hair**: `fringe` (`FRINGES`: straight, parted, a peak, tufts, long, receding, bald), `beard` with
+   `beardStyle` ('jaw', 'full', 'chops', 'chin'), `moustache`, `goatee`, `stubble`. The hair on the head's top, back
+   and sides is painted on the head's own box (see "One head, one box" below). A cap, a band or a crown is the film's,
+   worn over the head (`userData.worn`); give its edge to `auditFaceDesign` and `faceFor` as `hairline`.
+5. **A resting bearing** (`bearing`, `BEARINGS`): how the person carries the face under every expression: `superior`
+   (lids low, chin up), `stern` (the lords of episode 1), `thinSmile`, `wary` (lower lids up), `grim` (a squint), `open`
+   (a recruit), `weary` (heavy lids, the brows' inner ends up), `kind`, `composed`. It is added to every pose, so a
+   proud man's surprise is still a proud man's.
+6. **Colour, last**: skin, hair, iris (`ORIGINS`: where a people come from). Colour alone never makes two people: the
+   cast check does not count it.
+
+**From a setup to a face**: `faceFor(setup, { seed, apart, hairline, size })`. `setup`: `{ role, rank, age, sex,
+temperament, life, origin }`. It returns a look to finish by hand.
+
+| Who | What it does to the face | Why |
+| --- | --- | --- |
+| ruler (emperor, king, queen, prince) | eyes 18 % less open, irises 18 % smaller, brows heavier (half that for a woman), no glint, bearing `superior` (chin up 0.06), groomed, a full beard past 36, a long lit-bridged nose | rulers look like rulers (`film/README.md` guideline 9): smaller eyes, full brows, no glint, never cute |
+| court (consort, courtier, schemer, spy) | eyes 10 % less open and 0.12 closer, brows finer and flat, the mouth 12 % smaller, bearing `thinSmile`; clean-shaven or a moustache or a goatee | a face that lives by favour: guarded, pleased with what it knows |
+| counsel (chancellor, adviser, scholar, priest) | eyes narrower (15 %) and set 0.2 closer, a long nose (3 rows: the mouth comes down to make room), lower lids up (`wary`), the mouth smaller | eyes that weigh you |
+| lord (lord, duke, general) | eyes 16 % less open, brows heavier, a heavy jaw, a broad nose (4 px), bearing `stern`, a beard | authority |
+| soldier (veteran, recruit, guard, captain) | brows set low on the eyes, bearing `grim`, the weather of a life outdoors; a veteran (36 or older) weathered 0.85 with a scar and stubble or a beard; a recruit (under 22) eyes 8 % taller, brows higher, bearing `open`, 0.25 of the weather | the life is in the face |
+| elder (regent, sage) | bearing `weary` | years of office |
+| age | under 22: eyes and irises bigger, the jaw narrower, no cheekbones, freckles if ungroomed; 36, 50, 65: age 1, 2, 3; 46, 56, 70: the hair a fifth, half, most of the way to grey; 56: eyes 10 % smaller, the hairline receding; 50: no glint | |
+| sex | a woman: brows 0.36 px, arched 0.08, lashes, eyes 5 % taller, the mouth 8 % narrower, the jaw narrower and soft, no facial hair; a man: brows 0.45, the jaw heavier, facial hair by age, rank and life | |
+| life | court or study: the skin a little paler; war, field, sea: weathered | |
+| temperament | its bearing over the role's (the role's at 0.4) | the person, not only the post |
+| origin | the skin, hair and iris lists to draw from; hair 44 or more of luma off the skin; an iris that passes `DESIGN_RULES` | |
+
+**Two people of one setup** are two seeds, and differ by construction: every axis takes a seeded choice from a few
+steps a viewer can see (an eye 0.2 px wider, a nose 2 or 4 wide, a jaw narrow or heavy), and the setup itself is
+part of the seed, so a chancellor and an emperor of one seed do not get the same choices. Pass the cast so far as
+`apart`: `faceFor` tries other seeds until the new face differs from each of them in `VARIETY_RULES.minShape` (4)
+features of shape. Twelve soldiers of one setup by seed alone: 1 pair of 66 too alike; with `apart`, none.
+
+```js
+import { faceFor, auditCastVariety, auditFaceDesign } from './cineFaceAct.js';
+const cast = {};
+for (const [name, setup] of Object.entries(SETUPS)) cast[name] = faceFor(setup, { seed: 1, hairline: 1.45, apart: Object.values(cast) });
+cast.chancellor = { ...cast.chancellor, nose: { w: 2, len: 3, bridge: 1 }, eyeY: .425, mouthY: .83 };   // then by hand
+auditCastVariety(cast);                       // [] when every face is its own
+auditFaceDesign(cast.chancellor, { hairline: 1.45 });
+```
+
+**The cast check** (no browser): `auditCastVariety(cast)` names every pair that differs in fewer than 4 features of
+shape; `faceDistance(a, b)` says which. Each feature is the smallest difference a viewer sees side by side at a
+medium shot (an eye 25-50 screen pixels wide: a face pixel is 12-25 screen pixels, `VARIETY_RULES`): eye width 0.25
+px, eye opening at rest 0.2, eye spacing 0.3, eye line 0.3, iris 0.2, brow weight (0.07 thick or 0.3 wide), brow set
+(0.2 higher, 5 degrees, an arch of 0.1), mouth width 0.3, mouth set (curve or skew 0.08), mouth line 0.3, head
+carriage 0.04 rad, the hairline (2 cells), facial hair (2 cells), and the light and shade of the bare skin, region by
+region (nose, cheeks, jaw and chin, forehead and eye corners: 2 pixels 4.5 % apart against each face's own skin).
+Colour (skin, hair, iris) is reported, never counted. Its signal, on the faces themselves:
+
+| Cast | Pairs too alike | Features of shape per pair |
+| --- | --- | --- |
+| Episode 1: emperor, Vesper, Selene, Maren (as `actingLookOf` builds them) | 6 of 6 | 0-1 |
+| The reference's six people (above, as looks) | 0 of 15 | 9-13 |
+| The test's court on today's one layout | 21 of 28 | 0-5, median 2 |
+| The same court, each face its own (`faceFor` and by hand) | 0 of 28 | 6-12, median 9 (skins of luma 115-174) |
+| Round 03's Wren and Bram | 1 of 1 | 3 (hairline, facial hair, cheeks): one layout |
+
+**A varied face stays closed: no gap, notch or see-through pixel.** The user, 2026-12-04, on the queen at 0:47 of
+the test: "for the new face variantion, some people's face has noticeable gap in there face like this one. This needs
+to be avoided". Every axis above is paint on one opaque plane, and no setup or variation may leave a hole, a notch, a
+step or a see-through pixel in it: when a variation narrows the jaw or the chin, the corner it gives up is filled with
+skin in shade (at least `CLOSED.keep`, 0.91, of the pixel inside it), or with hair where the design puts hair, never
+with nothing.
+
+**One head, one box** (the user, the same day: "I think it is caused by the head is made using more than one piece.
+If that is the case let's make sure we don't make the head using more than one piece"). The cause was what they
+thought: the test's hair shell stood four boxes round the head, and its side pieces stood 0.38 px outside the face and
+ended at row 7.9 of 10, beside the queen's mouth, so the face's outline stepped in there. **A head is one box, as the
+game's is.** Its hair (top, back, sides, the fringe and locks down the face's edge columns), its jaw, cheeks and chin
+are painted into that box's faces and the skin plane, never made with extra, offset or resized boxes. The acting face's
+eyes, brows and mouth lie flush on the plane. What is **worn** may stand off the head (a crown, a band, a cap, a
+helmet): mark it `userData.worn = true`; it ends above the brows or below the jaw, never on a cheek.
+
+`auditFaceClosed(look, { size, pieces })` (no browser) checks it, and `auditCastVariety` runs it on every entry:
+
+| Finding | What it is |
+| --- | --- |
+| `PIECES` | the head is built from more than its one box: anything on it that is not its box, its skin plane, the acting face or a thing worn |
+| `NOTCH` | a piece standing more than 0.1 px outside the face's side that ends on the cheek (between the brow line and the jaw): the face's outline steps there |
+| `CORNER` | a pixel at the face's edge under 0.86 of its neighbour inside (a corner cut away by shade) |
+| `HOLE` | a pixel of the skin that is not opaque |
+
+`headPieces(fig)` reads the pieces off a built figure; the test's page reports every head with `window.pilot.headCheck()`
+(each list empty). On the 03:53 bundle's court the check names a `NOTCH` on all eight (the queen's at row 7.88); on
+the one-box heads it finds nothing, and over 2160 faces from `faceFor` it finds nothing.
+
+**Mistakes made once** (round 04):
+
+- **Hair built as boxes round the head** (the hair shell): its side pieces ended beside the queen's mouth and cut a
+  step in her face's outline that the user saw twice. Hair is paint on the head's one box.
+- **Colour as the difference.** Another skin, iris and hair on one layout is one face in another paint: the user saw
+  it through two outfits. Change the shape first.
+- **A narrow jaw shaded as plain shade** read as a grey beard on a light woman's face: a woman's lower face is `soft`.
+- **A role's bearing at full strength under the person's own temperament**: a recruit made `grim` by being a
+  soldier. The role's bearing is 0.4 under a temperament; a recruit is `eager` unless told otherwise.
+- **One seed, two setups, the same choices**: the setup is now part of the seed.
+- **A long nose painted into the mouth's row** (the mouth line drawn over the nose): a long nose brings the mouth
+  down (`NOSE` in `auditFaceDesign`).
+- **A hairline lowered to clear the brows on the painted fringe, while a hair shell covers 1.45 px**: give `faceFor`
+  the shell's `hairline` and it lowers the eye line instead.
+
 ## 3. The catalogue (`EMOTIONS`)
 
 Each is a pose plus how it arrives (`tempo`, a covering blink, a stare, a flash) and what it asks of the body (`body`,
@@ -403,6 +579,11 @@ emotion: 'surprise', at: 1.0 }, { who: 'bram', emotion: 'doubt', at: 2.25 }] }`.
 | Wide | under 10 % | under 14 px | nothing: do not put a change of expression here |
 
 - A change of expression goes in a close-up or a medium shot. **An eye under 14 px wide cannot show it** (SMALL).
+- **The face that acts a beat is seen whole.** A soft listener may sit at the edge of the frame, never over the eyes,
+  the brows or the mouth (the user, 2026-12-04, on act IV: "this person's head is blocking the other person's facial
+  expression test"). Only the figures a staging poses are in the picture: a figure left visible from an earlier scene
+  stands where that scene left it, and the face script still turns its head every frame, on top of the turn of the
+  frame before ("turning crazy": the check's `TURN`).
 - **Lens and angle**: fov 26-30, 2.5-3.5 m from a 0.5 m head; a **three-quarter view**, the face turned 15-25 degrees
   from the lens: at 40 degrees the far eye is a sliver and the side of the head fills a third of the frame (the first
   act II of the skill test). A low camera for a hero looks up under the brows: keep it under 20 degrees or the brows
@@ -583,6 +764,8 @@ readable (its face a tenth of the frame's height or more, turned to the camera):
 | `STILL` | in a close-up (the face a quarter of the frame's height or more), for 1.5 s after a change arrives the head turns under 2 degrees and the face grows under 10 % in the frame (the reference's hold: 19 %): only the features move |
 | `OCCLUDED` | an eye, a brow or the mouth is behind something (a hand, a prop, hair, another figure: any mesh of the cast between it and the lens) for 0.5 s or more; the finding names what covers it |
 | `CONTRAST` | on the drawn frame (needs `sample`), with an eye 30 px wide or more, against the lit cheek: a brow outside 0.10-0.30 (the reference 0.17-0.19) unless its hue is 25 degrees off the skin's (0.78 on the reference's fair face); a lip line over 0.25 (0.02); whites under 1.3 x the cheek (the reference: 1.8) and under half the way from the cheek to the frame's white (the reference: 0.67-0.72; the second test is for a cheek too bright to leave room for 1.3 x); a face whose lit cheek is under 96 of 255 is in shade and is not judged, and over a cheek brighter than 165 the whites are not judged (nothing can stand 1.3 x over it): the check prints an `EXPOSURE` note with the cheek's number, to be held against the reference's 112-120. It is the look's exposure, not the face; and, with an eye 60 px wide or more, an iris with no colour: saturation under 0.45, strongest channel under 55, or luma outside 0.10-0.60 of the cheek (the reference: 1.0, 78-153, 0.18-0.51) |
+| `BLOCKED` | when a beat with an emotion arrives (0.6 s after it), an eye, a brow or the mouth of the face that acts it is behind anything (another figure's head, a prop): however short the cover, the beat is lost. The user, 2026-12-04: "this person's head is blocking the other person's facial expression test" |
+| `TURN` | a head with any of it in the frame turns faster than 360 degrees a second for two frames running (a person's quick look round: 150-300), wherever it is in the frame and however soft. The user, 2026-12-04: "this person's head is still in the view and is turning crazy" |
 | `CUT` | at every cut (needs `shotAt`): eyes under half open on a shot's first 2 frames or its last 2 (a blink on the cut); a brow, lid or mouth-corner channel that makes more than 20 % of its change in a shot's first 4 frames (a twitch on the cut) or in the last 4 before the cut (not held before the camera leaves) |
 
 - **Its limits are the reference's.** `outputs/skill-tests/facial-acting/round-03/reference-check.mjs` runs the
@@ -593,7 +776,7 @@ readable (its face a tenth of the frame's height or more, turned to the camera):
   that it must report (a change between two frames, a fist before a mouth, a head with no drift, the pixels of round
   01), and `round-02/mutate.mjs` shows each test fail with the rule switched off.
 - **The design of a face** is checked without a browser: `auditFaceDesign(look, { size, hairline })` (section 2), in
-  the cast's unit test.
+  the cast's unit test, and that it is closed on one head: `auditFaceClosed` (section 2b).
 - **A film with no `faceScript`** (the painted faces of the older films) is still read, from `window.pilot.debug.cast`:
   `HELD` (one expression for a whole shot of 3 s or more: the brows and the corners of the mouth never change; blinks
   and a talking mouth do not count), `FROZEN` and `BLINK` (`auditPaintedFaces`). It then exits 2 and never says
@@ -613,8 +796,16 @@ Then look:
 ## 9. The test
 
 `skilltest-facial-acting.html` (`src/cinema/skillTests/facialActingFilm.js`, `facialActingStory.js`, the cast in
-`facialActingCast.js`; cuts at 3.2, 7.2, 9.5, 10.55, 14.5, 16.3, 17.1 and 19.5 s), 33.5 s, built into `film/guides/tests/FACIAL_ACTING/skilltest-facial-acting-theater/`: the
+`facialActingCast.js`; cuts at 3.2, 7.2, 9.5, 10.55, 14.5, 16.3, 17.1, 19.5, 33.5, 37.5, 41.5, 45.5, 49.5 and 53.5 s), 57.5 s, built into `film/guides/tests/FACIAL_ACTING/skilltest-facial-acting-theater/`: the
 same two-shot before (painted faces, 0-3.2 s) and after; act I (3.2-7.2 s) on the ground, groggy, notices, alarm
 (reference shot 1); act II (7.2-9.5 s) the scowl with a Dutch tilt (shot 11); act III (9.5-19.5 s) a line, a
-listener's surprise, doubt and smile (shots 20-21); act IV (19.5-33.5 s) the catalogue in motion. Each act is its own
-director. Unit tests: `tests/cineFaceAct.test.js`.
+listener's surprise, doubt and smile (shots 20-21); act IV (19.5-33.5 s) the catalogue in motion. Round 04 added a
+court of eight in a hall lit by two braziers (`natural`, `time: 'interior'`, the braziers as its sources): act V
+(33.5-37.5 s) the eight on today's one layout, a dolly along the line, the names under the faces (the "before": one
+face in eight colours); act VI (37.5-41.5 s) the same people with faces of their own from `faceFor`; act VII
+(41.5-57.5 s) the hardest pairs side by side at one size, each acting one line that fits its faces (`COURT_PAIRS`: the
+emperor and the chancellor at his shoulder, contempt / doubt; the queen and the consort, composure / a thin smile; the
+veteran and the recruit, a grim squint / open fear; the regent and the lord, weary / resolve). The cast is
+`buildCourt()` with `COURT_FACES` and `BEFORE_FACES` in `facialActingCast.js`; each figure wears both faces and
+`userData.faceMode` picks one. Each act is its own director. Unit tests: `tests/cineFaceAct.test.js` (the court
+passes `auditCastVariety`, the "before" faces fail it).

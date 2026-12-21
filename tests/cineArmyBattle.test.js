@@ -4,7 +4,8 @@
 // where he stands (only a heavy blow on the board or a kick throws him), nobody who is down gets up, an arrow ends in a
 // man or in the ground, and the check names each fault a viewer would name, each found on a mutant and not on the
 // battle as played. The expected values come from the reference (outputs/references/fight-reference, read at 30 fps in
-// outputs/skill-tests/army-rush-battle/round-02/REFERENCE.md) and from the user's rules (AGENTS.md "Fight scenes").
+// outputs/skill-tests/army-rush-battle/round-02/REFERENCE.md) and from the user's rules (film/guides/SWORD_FIGHT.md,
+// "The user's review of 2026-11-27"; film/README.md guideline 12).
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import * as AB from '../src/cinema/cineArmyBattle.js';
@@ -397,5 +398,195 @@ describe('a man struck shows it on his face, the man who strikes shows the effor
     assert.equal(b.state(h.idx, blow.t).expr, 'fierce', 'at his blow the rider wears the battle cry');
     const c = play(null); for (const m of c.men) for (const t of [1, 3, 5]) assert.equal(c.state(m.idx, t).expr, undefined);
     const o = play({ events: [], hurt: false }), d = o.downs.find(q => q.unit === 'f'); if (d) assert.notEqual(o.state(d.idx, d.t + F).expr, 'pain', 'hurt: false leaves the struck man\'s face alone');
+  });
+});
+
+describe('an arrow that strikes a rider (arrowUnseats, off unless asked for)', () => {
+  const F = 1 / 30;
+  const play = (opt, route = [[0, 60, 0], [6, 0, 0]]) => {
+    const arch = AB.makeUnit({ id: 'ar', side: 'lu', rows: 1, cols: 8, anchor: [-6, 0], facing: [1, 0], spacing: 1, jitter: 0, seed: 4, weapon: 'bow' });
+    const h = AB.makeUnit({ id: 'h', side: 'qi', kind: 'horse', rows: 1, cols: 3, anchor: [route[0][1], route[0][2]], facing: [-1, 0], spacing: 3, jitter: 0, seed: 3, knots: { share: 0, size: [1, 1], ahead: [0, 0] } });
+    return AB.createBattle({ units: [arch, h], from: 0, to: 8, ...opt, plans: { ar: { hold: true, volleys: [{ t: 1.5, at: 'h', hit: 1, flight: .7, ripple: [.1, .3] }] }, h: { route } } });
+  };
+  it('off: rider and horse go down together where they are, as before', () => {
+    const b = play({}), ds = b.downs.filter(d => d.unit === 'h');
+    assert.ok(ds.length > 0, 'a rider is struck');
+    for (const d of ds) { assert.equal(d.cause, 'arrow'); assert.equal(b.horseOf(d.id, d.t + 2).ridden, true, 'no horse runs on alone');
+      const ar = b.arrows.find(a => a.id === d.arrow); assert.equal(ar.to[1], 1.3); }
+  });
+  it('on: he leaves the saddle on the hit, comes down ahead of where he was struck, and his horse runs on', () => {
+    const b = play({ arrowUnseats: true }), ds = b.downs.filter(d => d.unit === 'h');
+    assert.ok(ds.length > 0, 'a rider is struck');
+    for (const d of ds) {
+      assert.equal(d.cause, 'unseat'); assert.equal(d.shot, true); assert.equal(d.rider, true); assert.equal(d.by, null);
+      const ar = b.arrows.find(a => a.id === d.arrow); assert.ok(ar && ar.who === d.id, 'the fall names its arrow'); assert.equal(ar.to[1], 2.1, 'the arrow ends at his chest in the saddle');
+      assert.ok(d.t >= ar.hitAt - 1e-6 && d.t - ar.hitAt <= F + 1e-6, 'he goes on the frame of the hit');
+      const lie = b.state(d.idx, d.t + 2), on = b.horseOf(d.id, d.t + 2), on2 = b.horseOf(d.id, d.t + 2.5);
+      assert.equal(on.ridden, false, 'the horse is riderless');
+      assert.ok(Math.hypot(lie.x - d.from[0], lie.z - d.from[1]) <= 2.2 + 1e-3, 'he lies within 2.2 m of where he was struck');
+      assert.ok(lie.x < d.from[0] - 1.5, 'at a gallop he is carried on: he lies ahead (west) of where he was struck');
+      assert.ok(on.x < lie.x - 6, 'two seconds on, the horse is well past him');
+      assert.ok(Math.hypot(on2.x - on.x, on2.z - on.z) > 1, 'and still running');
+      assert.deepEqual([b.state(d.idx, d.t + 3).x, b.state(d.idx, d.t + 3).z], [lie.x, lie.z], 'he does not get up');
+    }
+    assert.equal(AB.auditArmy(b).filter(f => f.kind === 'blade-throw').length, 0, 'a rider shot from the saddle is not an arrow that threw a body');
+  });
+  it("'stands': the riderless horse pulls up and stands where it stops", () => {
+    const b = play({ arrowUnseats: 'stands' }), ds = b.downs.filter(d => d.unit === 'h');
+    assert.ok(ds.length > 0, 'a rider is struck');
+    for (const d of ds) { assert.equal(d.cause, 'unseat'); assert.equal(d.shot, true);
+      const h3 = b.horseOf(d.id, d.t + 3), h5 = b.horseOf(d.id, d.t + 5), v = 60 / 6;
+      assert.equal(h3.ridden, false); assert.ok(h3.speed < .05, 'three seconds on it stands');
+      assert.ok(Math.hypot(h5.x - h3.x, h5.z - h3.z) < .01, 'and stays');
+      assert.ok(d.from[0] - h3.x > 4 && d.from[0] - h3.x < v * v / 12 + 6, 'it pulled up from a gallop in a few lengths, not on the spot'); }
+  });
+  it("plan.bolt: the riderless horse pulls up, wheels on its hinds to the way it is told and runs a few lengths, then stands", () => {
+    const route = [[0, 30, 0], [6, 0, 0]], arch = AB.makeUnit({ id: 'ar', side: 'lu', rows: 1, cols: 8, anchor: [-6, 0], facing: [1, 0], spacing: 1, jitter: 0, seed: 4, weapon: 'bow' });
+    const h = AB.makeUnit({ id: 'h', side: 'qi', kind: 'horse', rows: 1, cols: 1, anchor: [30, 0], facing: [-1, 0], jitter: 0, seed: 3, knots: { share: 0, size: [1, 1], ahead: [0, 0] } });
+    const mk = bolt => AB.createBattle({ units: [arch, h], from: 0, to: 12, arrowUnseats: 'stands', plans: { ar: { hold: true, volleys: [{ t: 1.5, at: 'h', hit: 1, flight: .7, ripple: [.1, .3] }] }, h: { route, ...(bolt ? { bolt } : {}) } } });
+    const off = mk(null), on = mk({ dir: [1, 0], after: .4, turn: 2.4, speed: 3.4, run: 2.4 }), d = on.downs.find(q => q.unit === 'h'), d0 = off.downs.find(q => q.unit === 'h');
+    assert.ok(d && d.shot && d0, 'the rider is shot from the saddle');
+    const stop = off.horseOf(d0.id, 11), end = on.horseOf(d.id, 11);
+    assert.ok(end.x - stop.x > 5, 'it ends some lengths back the way it came (' + (end.x - stop.x).toFixed(1) + ' m east of where it would have stood)');
+    assert.ok(Math.abs(AB.dirOf(end.yaw)[0] - 1) < .05 && end.speed < .05, 'facing the way it ran, and standing');
+    let worst = 0; for (let t = d.t; t < 11; t += 1 / 30) { const a = on.horseOf(d.id, t), b = on.horseOf(d.id, t + 1 / 30); worst = Math.max(worst, Math.abs(Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)))); }
+    assert.ok(worst <= 2.4 / 30 + 1e-6, 'it wheels, it does not flip round (at most ' + (worst * 30).toFixed(2) + ' rad/s)');
+    let steps = true; for (let t = d.t + .5; t < d.t + 2; t += 1 / 30) { const a = on.horseOf(d.id, t), b = on.horseOf(d.id, t + 1 / 30); if (Math.abs(b.yaw - a.yaw) > .01 && !(b.phase > a.phase)) steps = false; } assert.ok(steps, 'its feet step round as it wheels');
+  });
+  it('a man on foot whose way goes through a riderless horse walks round it', () => {
+    const arch = AB.makeUnit({ id: 'ar', side: 'lu', rows: 1, cols: 8, anchor: [-6, 0], facing: [1, 0], spacing: 1, jitter: 0, seed: 4, weapon: 'bow' });
+    const h = AB.makeUnit({ id: 'h', side: 'qi', kind: 'horse', rows: 1, cols: 1, anchor: [12, 0], facing: [-1, 0], jitter: 0, seed: 3, knots: { share: 0, size: [1, 1], ahead: [0, 0] } });
+    const w = AB.makeUnit({ id: 'w', side: 'lu', rows: 1, cols: 3, anchor: [12, 9], facing: [0, -1], spacing: .9, jitter: 0, seed: 8 });   // three men who walk north straight through where the horse stands
+    const b = AB.createBattle({ units: [arch, h, w], from: 0, to: 12, arrowUnseats: 'stands', plans: { ar: { hold: true, volleys: [{ t: .5, at: 'h', hit: 1, flight: .7, ripple: [.1, .3] }] }, h: { route: [[0, 12, 0], [12, 12, 0]] }, w: { route: [[0, 12, 9], [3, 12, 9], [10, 12, -9]] } } });
+    const d = b.downs.find(q => q.unit === 'h'); assert.ok(d && d.shot, 'the rider is shot from the saddle');
+    let nearest = 9; for (let t = d.t + .2; t <= 12; t += 1 / 30) { const hs = b.horseOf(d.id, t); for (const m of b.men.filter(q => q.unit === 'w')) { const s = b.state(m.idx, t); nearest = Math.min(nearest, Math.hypot(s.x - hs.x, s.z - hs.z)); } }
+    assert.ok(nearest >= .98 / 2 + .55 - .02, 'nobody comes nearer the horse than its half-width, his own and 0.3 m (nearest ' + nearest.toFixed(2) + ' m)');
+    for (const m of b.men.filter(q => q.unit === 'w')) assert.ok(b.state(m.idx, 12).z < -6, 'and each still gets where he was going');
+  });
+  it('on, off a horse that stands: he comes down beside it, not through its neck', () => {
+    const b = play({ arrowUnseats: true }, [[0, 12, 0], [8, 12, 0]]), ds = b.downs.filter(d => d.unit === 'h');
+    assert.ok(ds.length > 0, 'a rider is struck');
+    for (const d of ds) { const lie = b.state(d.idx, d.t + 2);
+      assert.ok(Math.abs(lie.z - d.from[1]) > 1.2, 'he lies to one side of where the horse stood');
+      assert.ok(Math.abs(lie.x - d.from[0]) < .3, 'not ahead of it'); }
+  });
+});
+
+// Longspoon's opt-in options (2026-12-12; clip12/battle.js): each off unless asked for, so every battle above plays as it did.
+describe('the bogged horse and the spent host (stray, spare, rout.speed, volley.only, unhorse, dismounts; all opt-in)', () => {
+  const one = { share: 0, size: [1, 1], ahead: [0, 0] };
+  const rider = (id, x, z, o = {}) => AB.makeUnit({ id, side: 'qi', kind: 'horse', rows: 1, cols: 1, anchor: [x, z], facing: [-1, 0], jitter: 0, seed: 3, knots: one, body: { length: 3.4, width: 1.5 }, ...o });
+  it('stray: one man of a standing rank goes his own way off his place, and faces the way he is told', () => {
+    const u = AB.makeUnit({ id: 'c', side: 'qi', kind: 'horse', rows: 1, cols: 3, anchor: [0, 0], facing: [-1, 0], spacing: 3, jitter: 0, seed: 5, knots: one });
+    const b = AB.createBattle({ units: [u], from: 0, to: 10, plans: { c: { route: [[0, 0, 0], [10, 0, 0]], stray: (m, t) => (m.i === 1 ? [4 * Math.min(1, Math.max(0, (t - 1) / 4)), 0, [1, 0]] : null) } } });
+    const a = b.state('c:1', 9), o = b.state('c:0', 9), p = b.state('c:2', 9);
+    near(a.x, 4, .15, 'he is 4 m east of his place'); near(o.x, 0, .05, 'his neighbour has not moved'); near(p.x, 0, .05, 'nor the other');
+    near(Math.abs(AB.dirOf(a.yaw)[0] - 1), 0, .05, 'he faces east, the way his stray says');
+    assert.ok(b.state('c:1', 3).speed > .7 && b.state('c:1', 3).speed < 1.4, 'he went at the pace of the stray (1 m/s), not in a jump');
+  });
+  it('spare: a fight ends on the board and both men live; without it one of them goes down', () => {
+    const mk = spare => { const a = AB.makeUnit({ id: 'a', side: 'lu', rows: 1, cols: 6, anchor: [-3, 0], facing: [1, 0], jitter: 0, seed: 2, knots: one }), q = AB.makeUnit({ id: 'q', side: 'qi', rows: 1, cols: 6, anchor: [3, 0], facing: [-1, 0], jitter: 0, seed: 9, knots: one });
+      return AB.createBattle({ units: [a, q], from: 0, to: 14, plans: { a: { route: [[0, -3, 0], [3, -1.2, 0], [14, -1.2, 0]], engage: [0, 14], ...(spare ? { spare } : {}) }, q: { route: [[0, 3, 0], [3, 1.2, 0], [14, 1.2, 0]], engage: [0, 14] } } }); };
+    const hard = mk(0), soft = mk(1), part = mk(t => (t < 7 ? 1 : 0));
+    assert.ok(hard.downs.length >= 4, 'as ever: men go down (' + hard.downs.length + ')');
+    assert.equal(soft.downs.length, 0, 'every fight spared: nobody goes down');
+    assert.ok(soft.blows.length > hard.blows.length && soft.blows.every(x => x.on === 'board' || x.on === 'blade'), 'and they go on trading blows on board and blade');
+    assert.ok(part.downs.length > 0 && part.downs.every(d => d.t > 7), 'spared until 7 s, then to the end: the first man down is after 7 s');
+  });
+  it('rout.speed as a function: a horse labours where it is told to and gallops beyond', () => {
+    const b = AB.createBattle({ units: [rider('h', 0, 0)], from: 0, to: 12, plans: { h: { route: [[0, 0, 0], [12, 0, 0]], accel: 7.5, rout: { at: 1, to: [200, 0], speed: x => (x < 10 ? 3 : 15) } } } });
+    let slow = 0, fast = 0; for (let t = 2; t <= 12; t += .1) { const s = b.state('h:0', t); if (s.x < 9) slow = Math.max(slow, s.speed); else if (s.x > 30) fast = Math.max(fast, s.speed); }
+    assert.ok(slow > 2 && slow < 3.6, 'in the first 10 m about 3 m/s (' + slow.toFixed(1) + ')'); assert.ok(fast > 13, 'beyond, a gallop (' + fast.toFixed(1) + ')');
+  });
+  it('volley.only: the arrows go at the men named and nobody else', () => {
+    const arch = AB.makeUnit({ id: 'ar', side: 'lu', rows: 1, cols: 6, anchor: [-10, 0], facing: [1, 0], spacing: 1, jitter: 0, seed: 4, weapon: 'bow' }), q = AB.makeUnit({ id: 'q', side: 'qi', rows: 1, cols: 8, anchor: [8, 0], facing: [-1, 0], jitter: 0, seed: 6, knots: one });
+    const b = AB.createBattle({ units: [arch, q], from: 0, to: 5, plans: { ar: { hold: true, volleys: [{ t: .5, at: 'q', hit: 1, flight: .7, ripple: [.1, .3], only: ['q:6', 'q:7'] }] }, q: { route: [[0, 8, 0], [5, 8, 0]] } } });
+    assert.deepEqual([...new Set(b.downs.map(d => d.id))].sort(), ['q:6', 'q:7'], 'the two named are down and only they');
+    assert.equal(b.arrows.length, 6, 'all six archers shot');
+  });
+  it('unhorse: men on foot who run past a mounted enemy cut him out of the saddle, and his horse stands', () => {
+    const w = AB.makeUnit({ id: 'w', side: 'lu', rows: 1, cols: 4, anchor: [-12, 2.4], facing: [1, 0], spacing: 1.1, jitter: 0, seed: 8, knots: one });
+    const plan = share => ({ w: { route: [[0, -12, 2.4], [6, 20, 2.4]], unhorse: { units: ['h'], share, during: [0, 6] } }, h: { route: [[0, 1, 0], [6, 1, 0]] } });
+    const b = AB.createBattle({ units: [w, rider('h', 1, 0)], from: 0, to: 6, plans: plan(1) }), d = b.downs.find(q => q.unit === 'h');
+    assert.ok(d, 'the rider is down'); assert.equal(d.cause, 'unseat'); assert.equal(d.cut, true); assert.equal(d.rider, true); assert.equal(b.men[d.by].unit, 'w');
+    const blow = b.blows.find(x => x.atRider); assert.ok(blow && Math.abs(blow.t + 1 / 30 - d.t) < 1e-6, 'a blow in passing, a frame before he comes off');
+    const lie = b.state('h:0', d.t + 2), by = b.state(d.by, d.t); assert.ok(Math.sign(lie.z - 0) === -Math.sign(by.z - 0), 'he falls on the side away from the blow');
+    const h = b.horseOf('h:0', d.t + 2); assert.equal(h.ridden, false); assert.ok(h.speed < .05 && Math.hypot(h.x - 1, h.z) < .6, 'the horse stands where it stood');
+    assert.equal(AB.createBattle({ units: [w, rider('h', 1, 0)], from: 0, to: 6, plans: plan(0) }).downs.length, 0, 'a share of 0: they pass without a blow');
+    for (const m of b.men.filter(q => q.unit === 'w')) assert.ok(b.state(m.idx, 6).x > 14, 'and the men on foot ran on');
+  });
+  it('dismounts: a rider gets down, his horse stands riderless, and he goes on as a man on foot who fights', () => {
+    const w = AB.makeUnit({ id: 'w', side: 'lu', rows: 1, cols: 3, anchor: [-10, 0], facing: [1, 0], spacing: 1, jitter: 0, seed: 8, knots: one });
+    const mk = (dismounts = []) => AB.createBattle({ units: [w, rider('h', 1, 0)], from: 0, to: 14, dismounts, plans: { w: { route: [[0, -10, 0], [14, -10, 0]], engage: [0, 14], foes: ['h'], strength: 1 }, h: { route: [[0, 1, 0], [14, 1, 0]] } } });
+    const b = mk([{ id: 'h:0', t: 1, side: 1, route: [[1.8, 1, -1.37], [6, -7.6, -.5], [14, -7.6, -.5]], plan: { engage: [5, 14], foes: ['w'], reach: 3 } }]);
+    assert.equal(b.state('h:0', .9).afoot, null, 'before: in the saddle'); assert.equal(b.horseOf('h:0', .9).ridden, true);
+    const s1 = b.state('h:0', 1.4), s2 = b.state('h:0', 1.9);
+    assert.ok(s1.afoot && s1.afoot.k > 0 && s1.afoot.k < 1, 'getting down takes 0.8 s'); assert.equal(s2.afoot.k, 1);
+    assert.equal(s2.down, null, 'he is not thrown: no fall'); assert.equal(s2.unseated.kind, 'dismount');
+    near(Math.hypot(s2.x - 1, s2.z), 1.37, .05, 'he stands clear of the horse\'s side (half its width and 0.62 m)');
+    const h = b.horseOf('h:0', 9); assert.equal(h.ridden, false); assert.ok(h.speed < .05 && Math.hypot(h.x - 1, h.z) < .05, 'the horse stands where he left it');
+    let top = 0; for (let t = 2; t < 5.5; t += .1) top = Math.max(top, b.state('h:0', t).speed); assert.ok(top > 1.2 && top < 3.2, 'he walks to the fight at a man\'s pace (' + top.toFixed(1) + ' m/s)');
+    assert.ok(b.pairs.some(p => b.men[p.a].unit !== b.men[p.b].unit && [p.a, p.b].includes(b.byId('h:0').idx)), 'and fights a man on foot as a man on foot');
+    assert.deepEqual(AB.auditArmy(b, { from: 0, to: 14 }).filter(x => x.kind === 'slide' || x.kind === 'overlap'), [], 'no slide and no overlap in it');
+    assert.equal(mk().pairs.length, 0, 'without the dismount nothing meets: a rider does not fight on foot');
+  });
+  it('startle: an event can say which answers fit it, and a board raised to a volley is raised deeper', () => {
+    const u = AB.makeUnit({ id: 'q', side: 'qi', rows: 2, cols: 8, anchor: [0, 0], facing: [-1, 0], jitter: 0, seed: 6, knots: one });
+    const b = AB.createBattle({ units: [u], from: 0, to: 4, plans: { q: { route: [[0, 0, 0], [4, 0, 0]] } }, startle: { events: [{ t: 1, at: [0, 0], r: 12, kind: 'drum', bodies: ['look', 'back'], faces: ['fear', 'shock'] }] } });
+    const ans = b.men.map(m => b.state(m.idx, 1.6).startle).filter(Boolean);
+    assert.equal(ans.length, 16, 'everyone answers'); assert.ok(ans.every(a => ['look', 'back'].includes(a.body) && ['fear', 'shock'].includes(a.face)), 'only with the answers the event allows');
+    assert.ok(new Set(ans.map(a => a.body + a.face)).size >= 3, 'and still not all alike');
+    const flat = AB.startlePose({ body: 'board', kind: 'blast', k: 1, dir: [1, 0], side: 1, strength: .5 }, 0), up = AB.startlePose({ body: 'board', kind: 'volley', k: 1, dir: [1, 0], side: 1, strength: .5 }, 0);
+    assert.ok(up.crouch > flat.crouch + .1 && up.headPitch > flat.headPitch + .1 && up.guard === 1, 'under a volley: lower, the head down, the board up');
+  });
+  it('faceBelow: a horse that backs slowly keeps its head the way its place faces; without it, it swings round to the way it goes', () => {
+    const mk = o => AB.createBattle({ units: [rider('h', 0, 0)], from: 0, to: 6, plans: { h: { route: [[0, 0, 0], [1, 0, 0], [5, 4, 0]], face: [-1, 0], ...o } } });   // (it goes east at 1 m/s, its place faces west)
+    const off = mk({}), on = mk({ faceBelow: 2.5 }), west = b => AB.dirOf(b.state('h:0', 3.5).yaw)[0];
+    assert.ok(off.state('h:0', 3.5).speed > .7, 'it is going at about 1 m/s'); assert.ok(west(off) > .5, 'without it, it has swung round to face east');
+    assert.ok(west(on) < -.95, 'with it, it still faces west as it backs'); assert.ok(Math.abs(on.state('h:0', 5.5).x - off.state('h:0', 5.5).x) < .05, 'and goes where it went without it');
+  });
+  it('solid: men on foot go round a ridden horse that stands (and a drum), and are kept out of it; a galloping horse is not solid', () => {
+    const play = (solid, v = 0) => { const h = rider('h', 12, 0, { body: { length: 3.4, width: 1.5 } }), drum = AB.makeUnit({ id: 'd', side: 'lu', kind: 'horse', rows: 1, cols: 1, anchor: [12, -5], facing: [1, 0], jitter: 0, seed: 9, knots: one, body: { length: 1.3, width: 1.3 } });
+      const w = AB.makeUnit({ id: 'w', side: 'lu', rows: 1, cols: 3, anchor: [12, 9], facing: [0, -1], spacing: .9, jitter: 0, seed: 8, knots: one });   // three men who walk north straight through the horse and the drum
+      const hr = v ? [[0, 40, 0], [4, 40 - 4 * v, 0]] : [[0, 12, 0], [12, 12, 0]];
+      return AB.createBattle({ units: [h, drum, w], from: 0, to: 12, solid, plans: { h: { route: hr }, w: { route: [[0, 12, 9], [2, 12, 9], [10, 12, -10]] } } }); };
+    const nearest = (b, id) => { let n = 9; for (let t = 0; t <= 12; t += 1 / 30) { const q = b.state(id, t); if (Math.abs(q.speed) > 4) continue; const [fx, fz] = AB.dirOf(q.yaw), body = b.byId(id).u.body;
+      for (const m of b.men.filter(o => o.unit === 'w')) { const s = b.state(m.idx, t), dx = s.x - q.x, dz = s.z - q.z, a = Math.abs(dx * fx + dz * fz) - body.length / 2, c = Math.abs(-dx * fz + dz * fx) - body.width / 2; n = Math.min(n, Math.hypot(Math.max(0, a), Math.max(0, c)) - (a < 0 && c < 0 ? Math.min(-a, -c) : 0)); } } return n; };
+    const off = play(null), on = play(3);
+    assert.ok(nearest(off, 'h:0') < .1, 'without it a man walks into the standing horse (nearest ' + nearest(off, 'h:0').toFixed(2) + ' m from its body)');
+    assert.ok(nearest(on, 'h:0') >= .5, 'with it nobody comes within his half-width and 0.25 m of its body (nearest ' + nearest(on, 'h:0').toFixed(2) + ' m)');
+    assert.ok(nearest(on, 'd:0') >= .5, 'nor of the drum (nearest ' + nearest(on, 'd:0').toFixed(2) + ' m)');
+    for (const m of on.men.filter(q => q.unit === 'w')) assert.ok(on.state(m.idx, 12).z < -7, 'and each still gets where he was going');
+    const fast = play(3, 14); assert.equal(fast.state('h:0', 1.5).speed > 3, true, 'the galloping horse is not slowed');
+    for (const m of fast.men.filter(q => q.unit === 'w')) assert.deepEqual([+fast.state(m.idx, 1.5).x.toFixed(3), +fast.state(m.idx, 1.5).z.toFixed(3)], [+play(null, 14).state(m.idx, 1.5).x.toFixed(3), +play(null, 14).state(m.idx, 1.5).z.toFixed(3)]);
+  });
+  it('solid: a man running at two standing horses side by side, at the gap between them, never stands in it (inside one of them)', () => {
+    const man = AB.makeUnit({ id: 'f', side: 'qi', rows: 1, cols: 1, anchor: [-12, 0], facing: [1, 0], jitter: 0, seed: 5, knots: one });
+    const play = solid => AB.createBattle({ units: [rider('a', 0, -1), rider('b', 0, 1), man], from: 0, to: 8, solid, plans: { a: { route: [[0, 0, -1]] }, b: { route: [[0, 0, 1]] }, f: { route: [[0, -12, 0], [5, 13, 0]] } } });   // (2 m apart: 0.5 m between their bodies)
+    const inside = b => { let n = 0; for (let t = 0; t <= 8; t += 1 / 30) { const s = b.state('f:0', t); for (const id of ['a:0', 'b:0']) { const q = b.state(id, t); if (Math.abs(s.x - q.x) < 1.7 + .15 && Math.abs(s.z - q.z) < .75 + .25) n++; } } return n; };
+    const on = play(3); let near = 9; for (let t = 0; t <= 8; t += 1 / 30) { const s = on.state('f:0', t); near = Math.min(near, Math.hypot(s.x + 1.9, s.z)); }
+    assert.ok(near < 1.2, 'he comes up to the gap (' + near.toFixed(2) + ' m from its mouth)');
+    assert.equal(inside(on), 0, 'with it his figure is never inside either of them');
+  });
+  it('plan.throwIn: a horse riding through a line of men throws down every man its body runs into, out to his side; without it the braced men beside its middle stand inside it', () => {
+    const line = () => AB.makeUnit({ id: 'f', side: 'lu', rows: 1, cols: 9, anchor: [0, 0], facing: [1, 0], spacing: .98, jitter: 0, seed: 5, knots: one });
+    const play = throwIn => AB.createBattle({ units: [rider('h', 12, 0), line()], from: 0, to: 5, plans: { f: { route: [[0, 0, 0]], react: { to: ['h'], brace: [0] } }, h: { route: [[0, 12, 0], [3.6, -6, 0]], engage: [0, 99], strikes: ['f'], strikeEvery: .5, ...(throwIn ? { throwIn: true } : {}) } } });
+    const inside = b => { let n = 0; for (let t = 0; t <= 5; t += 1 / 30) { const q = b.state('h:0', t), [fx, fz] = AB.dirOf(q.yaw); for (const m of b.men.filter(o => o.unit === 'f')) { const s = b.state(m.idx, t); if (s.down && t >= s.down.t) continue; const dx = s.x - q.x, dz = s.z - q.z; if (Math.abs(dx * fx + dz * fz) < 1.7 + .15 && Math.abs(-dx * fz + dz * fx) < .75 + .25) n++; } } return n; };
+    const off = play(false), on = play(true);
+    assert.ok(inside(off) > 0, 'without it men stand inside the horse as it passes');
+    assert.equal(inside(on), 0, 'with it nobody stands inside it');
+    const downs = on.downs.filter(d => d.unit === 'f'); assert.ok(downs.length >= 2 && downs.length <= 4, 'the men in its path go down (' + downs.length + ')');
+    for (const d of downs.filter(d => d.cause === 'horse' && d.dist < 2)) assert.ok(Math.abs(d.dir[1]) > .9, 'a man its chest throws goes out to his side');
+    for (const m of on.men.filter(o => o.unit === 'f')) if (Math.abs(on.state(m.idx, 0).z) > 1.6) assert.ok(!on.downs.some(d => d.id === m.id), 'the men beside its path stay up');
+  });
+  it('react anySide + scatter: a man steps aside from his own galloping rider coming up behind him; without anySide he does not answer his own side', () => {
+    const man = () => AB.makeUnit({ id: 'f', side: 'qi', rows: 1, cols: 1, anchor: [0, 0], facing: [1, 0], jitter: 0, seed: 5, knots: one });
+    const own = () => AB.makeUnit({ id: 'h', side: 'qi', kind: 'horse', rows: 1, cols: 1, anchor: [-40, 0], facing: [1, 0], jitter: 0, seed: 3, knots: one, body: { length: 3.4, width: 1.5 } });
+    const play = react => AB.createBattle({ units: [man(), own()], from: 0, to: 7, plans: { f: { route: [[0, 0, 0], [7, 35, 0]], react }, h: { route: [[0, -40, 0], [7, 58, 0]] } } });   // (he runs east at 5 m/s; his rider gallops after him at 14)
+    const off = play({ to: ['h'] }); assert.ok(!off.byId('f:0').reacts?.length, 'without anySide his own horse is not one he answers');
+    const on = play({ to: ['h'], anySide: true, scatter: true, over: 5, see: 2.2, lane: 1.6, side: 3.2, step: 2 }), r = on.byId('f:0').reacts ?? [];
+    assert.ok(r.length && r.every(x => x.kind === 'scatter'), 'with them he steps aside (' + r.map(x => x.kind) + ')');
+    let at = null; for (let t = 0; t <= 7; t += 1 / 30) { const s = on.state('f:0', t), q = on.state('h:0', t); if (q.x >= s.x) { at = Math.abs(s.z - q.z); break; } }
+    assert.ok(at !== null && at > 1.3, 'and is out of its lane as it passes him (' + at?.toFixed(2) + ' m off its line)');
   });
 });

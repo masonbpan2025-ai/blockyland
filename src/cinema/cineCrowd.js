@@ -19,6 +19,15 @@ import * as T from 'three';
 
 const _m = new T.Matrix4(), _r = new T.Matrix4(), _e = new T.Euler(), _q = new T.Quaternion(), ZERO = new T.Matrix4().makeScale(0, 0, 0);
 
+/**
+ * Opt-in (a film sets it before it makes a crowd; every film that does not is as it was). slimLower: the share (for example 0.985) by which the
+ * LOWER piece of a split two-bone limb (a shin, a forearm) is narrower than the upper one. The blend zone round the joint is in both pieces, and
+ * on a straight or lightly bent knee the two copies of its triangles lie in one plane and fight from frame to frame (the scout's FLICKER on
+ * episode 1's kneeling mourners, clip 6, 2026-12-11: 1557 px). Narrowed by 1.5% about the limb's own axis the lower copy lies 1.7 mm inside the
+ * upper one: the same limb to the eye, no shared plane, nothing hidden under anything.
+ */
+export const crowdOptions = { slimLower: 0 };
+
 /** One piece of a two-bone skinned box: the triangles mostly on bone `piece` (0 upper, 1 lower), and those in the blend
  *  zone round the joint in both pieces. Positions stay in the mesh's bind space (the bones' rest), so a piece is placed
  *  by its bone's segment. */
@@ -31,6 +40,11 @@ function splitSkinned(geometry, skeleton, piece) {
   }
   const g = new T.BufferGeometry();
   for (const k of ['position', 'normal', 'uv']) if (geometry.attributes[k]) g.setAttribute(k, geometry.attributes[k]);
+  if (piece === 1 && crowdOptions.slimLower > 0 && crowdOptions.slimLower < 1) {
+    const p = geometry.attributes.position.clone(); geometry.computeBoundingBox(); const c = geometry.boundingBox.getCenter(new T.Vector3()), k = crowdOptions.slimLower;
+    for (let i = 0; i < p.count; i++) { p.setX(i, c.x + (p.getX(i) - c.x) * k); p.setZ(i, c.z + (p.getZ(i) - c.z) * k); }
+    g.setAttribute('position', p);
+  }
   g.setIndex(keep);
   // keep the material groups (one material per box face) for the triangles kept
   const faceOf = new Map(); for (const gr of geometry.groups) for (let i = gr.start; i < gr.start + gr.count; i += 3) faceOf.set(i, gr.materialIndex);
@@ -176,6 +190,7 @@ export function modelCrowd(scene, template, n, { segments = {}, props = [], face
   for (const r of mergeParts(raws)) {
     const im = new T.InstancedMesh(r.geometry, r.material, n);
     im.castShadow = shadow; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; scene.add(im);
+    im.userData.crowd = 'armL' in segments || 'armR' in segments ? 'man' : 'beast';   // (what its copies are, for the scout's FROZEN: a still horse is a note, a still man a finding; changes no picture)
     parts.push({ im, seg: r.seg, local: r.local, prop: !!r.prop, propLocal: r.propLocal });
   }
   // the face, one instanced plane per expression, each with its own captured texture
@@ -224,3 +239,33 @@ export function modelCrowd(scene, template, n, { segments = {}, props = [], face
   };
   return crowd;
 }
+
+/**
+ * Draws cut only from what is not in the frame (film/README.md, "Nobody vanishes or pops in"; the user, 2026-12-14: "why do you make it disappear
+ * instead of keeping it there?"). Opt-in: lensCull(scene, meshes, { radius, shadow }) hooks the scene's render: at each render, an instanced mesh
+ * none of whose copies is inside that render's lens (a sphere of `radius` m round each copy's position; `shadow` m for a mesh that casts a shadow,
+ * which may fall into the frame from outside it) is hidden for that render and shown again after it. One bounding sphere round a whole army
+ * (an army spread over the field) is in the frame whenever any of the field is: every template, part and face of it costs a draw with no man
+ * in sight (Broken Blocks episode 2, clip 16's `cling`: 440 of 814 meshes). This never hides a copy the lens sees, and is never a per-shot table.
+ * Returns { add(meshes), remove() } (remove puts the scene's own hooks back).
+ */
+export function lensCull(scene, meshes = [], { radius = 1.5, shadow = 6 } = {}) {
+  const set = new Set(meshes), hid = [], fr = new T.Frustum(), pv = new T.Matrix4(), s = new T.Sphere(), before = scene.onBeforeRender, after = scene.onAfterRender;
+  const seen = m => {
+    const a = m.instanceMatrix.array, W = m.matrixWorld, id = W.equals(_IDENTITY);
+    s.radius = m.castShadow ? Math.max(radius, shadow) : radius;
+    for (let i = 0; i < m.count; i++) {
+      const b = 16 * i; s.center.set(a[b + 12], a[b + 13], a[b + 14]); if (!id) s.center.applyMatrix4(W);
+      if (fr.intersectsSphere(s)) return true;
+    }
+    return false;
+  };
+  scene.onBeforeRender = function (renderer, sc, camera, target) {
+    before.call(this, renderer, sc, camera, target);
+    pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pv);
+    for (const m of set) if (m.visible && m.count > 0 && !seen(m)) { m.visible = false; hid.push(m); }
+  };
+  scene.onAfterRender = function (renderer, sc, camera) { for (const m of hid) m.visible = true; hid.length = 0; after.call(this, renderer, sc, camera); };
+  return { add(list) { for (const m of list) set.add(m); }, remove() { for (const m of hid) m.visible = true; hid.length = 0; scene.onBeforeRender = before; scene.onAfterRender = after; } };
+}
+const _IDENTITY = new T.Matrix4();

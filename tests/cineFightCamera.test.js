@@ -91,3 +91,18 @@ test('twoSharp: a lens for two, focused between them and stopped down until both
   const fig = { head: new THREE.Object3D() }; fig.head.position.set(0, 1.5, 3); fig.head.updateMatrixWorld(true);
   assert.ok(twoSharp(base, fig, t => v(0, 1.6, 2 + t))(1, 0).lens.focus.z > 2.9);
 });
+
+test('twoSharp (B-52): one of the two behind the lens or off the picture: focused on the one in it, and its face sharp', () => {
+  const tan = Math.tan(20 * Math.PI / 180), blur = (c, z) => (12 / tan / c.lens.fstop / 2 / 1000) * (540 / tan) * Math.abs(1 / c.lens.focus.distanceTo(c.pos) - 1 / z);
+  // episode 2 clip 2: the runner's close-up 1.9 m away, the man he runs to 20 m BEHIND the lens: was focused 0.5 m away at f/22
+  const behind = twoSharp(base, v(0, 1.2, 1.9), v(0, 1.6, -20))(0, 0);
+  assert.ok(Math.abs(behind.lens.focus.distanceTo(behind.pos) - 1.9) < .02, `focused ${behind.lens.focus.distanceTo(behind.pos).toFixed(2)} m away: on the runner (1.9 m)`);
+  assert.ok(blur(behind, 1.9 - .125) <= .71 && blur(behind, 1.9 + .125) <= .71, `his face, front to back, within 0.7 px (${blur(behind, 1.775).toFixed(2)}, ${blur(behind, 2.025).toFixed(2)})`);
+  assert.ok(behind.lens.fstop < 6, `f/${behind.lens.fstop}: no more stopped down than a face asks`);
+  // the same far off the frame's edge (40 m to the side at 5 m depth)
+  const off = twoSharp(base, v(0, 1.2, 1.9), v(40, 1.6, 5))(0, 0);
+  assert.ok(Math.abs(off.lens.focus.distanceTo(off.pos) - 1.9) < .02);
+  // both in the picture: as before (between them)
+  const both = twoSharp(base, v(.4, 1.6, 1.5), v(-.4, 1.6, 3.5))(0, 0);
+  assert.ok(Math.abs(both.lens.focus.distanceTo(both.pos) - 2 / (1 / 1.5 + 1 / 3.5)) < 1e-6);
+});

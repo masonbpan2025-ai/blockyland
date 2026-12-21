@@ -1404,6 +1404,12 @@ const script = faceScript({
 
 ### 5.4 The set pieces at a glance
 
+(2026-12-16, the skill tests' own contacts: the marks written in this plan are `hammerAnvilShots.js` BANDS, which the build trials also read. On them,
+1.2-1.25 m apart, a board, a sword, a bow or a fist went 7-19 cm into the next man, so the film stands its few set out further:
+`SPACED_MARKS` at the top of `hammerAnvilFilm.js` (order, chief, stepOff, anvilMarch, archersReady, archersOrder, volleyLands, volley2Lands,
+turner, haldorEnd), each band's middle man where he was, its lens and beats as they were. S41's RF2 stands at the first place beside the cut man
+that keeps 1.6 m from RF1; S43's RF6 stands 3.4 m before the horse (2.7 in this plan) and RF7 crosses between him and the horse.)
+
 | Shots | Few | M (x, z) | beta | D (m) | Lens up (m) | fov | Copies hidden for the shot |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | S02, S03 | `HALDOR`, `QF1`-`QF4` | (-27.5, 0) | 130, 125 | 2.3, 7.4 | chest, 0.55 | 30, 40 | none (the block is 9 m behind) |
@@ -1479,7 +1485,7 @@ function frame(t) {                       // t: film time
    the few's faces on one full-size frame. Hold each against its "Done when".
 4. **A parity sheet for every close shot** (`node film/scripts/parity-sheets.mjs <pairs.json> --out=<dir>`): the film's
    frames over the model scene's frames at the same moment of the action (the draw, the release, the contact, the fall).
-   The windows are in section 3 and in `outputs/references/skill-tests/<SKILL>/NOTES.md`.
+   The windows are in section 3 and in `film/references/skill-tests/<SKILL>/NOTES.md`.
 5. **The count** (`pilot.focusReport()` as the current film has it, to `focus-table.txt`): for each shot the most readable
    on any frame, and the softest of its few in pixels.
 6. **No page check** (`check-film-*`, `check-theater-draws`, `theater-both-ways`) before the user has seen the bundle.

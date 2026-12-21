@@ -318,6 +318,30 @@ test('haze and lit air begin beyond the subject, for every look and camera, and 
   assert.equal(stage.scene.fog.near, 6.5);
 });
 
+test('haze.terrain is opt-in: only a look that says so marks the scene to keep its haze over the land (gameLook\'s fog leaves it alone); off() clears it', () => {
+  const stage = fakeStage(), rig = createLookRig(stage, { install: false }); stage.camera.position.set(3, 4.5, 6);
+  rig.apply(noEnv(withLook(LOOKS.overcastBattle, { haze: { from: 6.5 } })), { subject: SUBJECT });
+  assert.ok(!stage.scene.userData.keepLookFog, 'by default the game\'s fog owns the land');
+  rig.apply(noEnv(withLook(LOOKS.overcastBattle, { haze: { from: 6.5, terrain: true } })), { subject: SUBJECT });
+  assert.equal(stage.scene.userData.keepLookFog, true);
+  rig.apply(noEnv(withLook(LOOKS.overcastBattle, { haze: { from: 6.5 } })), { subject: SUBJECT });
+  assert.ok(!stage.scene.userData.keepLookFog, 'a later shot that does not ask is back to the game\'s fog');
+  rig.apply(noEnv(withLook(LOOKS.overcastBattle, { haze: { terrain: true } })), { subject: SUBJECT }); rig.off();
+  assert.ok(!stage.scene.userData.keepLookFog, 'off() clears it');
+});
+
+test('an empty subject ("no figure to light") is no subject: the lens focuses on what the camera looks at, never on NaN (ep3 clip 21 drew black)', () => {
+  const look = SUBJECT.clone().add(new T.Vector3(0, 0, -2));
+  const shot = { at: 0, name: 'empty', cam: () => ({ pos: new T.Vector3(3, 4.5, 1), look: look.clone(), fov: 30 }), look: { name: 'goldenHour', subject: [], env: 0 } };
+  const stage = fakeStage(), rig = createLookRig(stage, { install: false });
+  const [s] = rig.shots([shot]), c = s.cam(0, 0);
+  stage.camera.position.copy(c.pos); stage.camera.fov = c.fov;
+  rig.frame(0, s, c);
+  const f = c.lens?.focus;
+  assert.ok(f && [f.x, f.y, f.z].every(Number.isFinite), 'a finite focus point');
+  assert.ok(f.distanceTo(look) < 1e-6, 'focused where the camera looks');
+});
+
 test('with the looks switched off no shot is lit by the rig, and its lens is the film’s own', () => {
   const actor = new T.Object3D(); actor.position.copy(SUBJECT);
   const shot = { at: 0, name: 'close', cam: () => ({ pos: new T.Vector3(3, 4.5, 1), look: SUBJECT.clone(), fov: 30 }), look: { name: 'goldenHour', subject: actor, env: 0 } };

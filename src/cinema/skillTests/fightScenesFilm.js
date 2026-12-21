@@ -10,6 +10,7 @@
 //   Seven are full figures; the fighters behind them are copies of two more, posed by baked performances (one crowd a side).
 // The weapons are the game's own items: swords held under the guard, the axes the game's axes.
 import * as T from 'three';
+import { groundFallen } from './groundFallen.js';
 import { BLOCKS as B } from '../../blocks.js';
 import { FIGHT_SCENES_STORY as story, T as AT, FPS } from './fightScenesStory.js';
 import { createFightScenes } from './fightScenesMoves.js';
@@ -208,9 +209,11 @@ SF.floorMaterials(crowdMeshes); for (const m of crowdMeshes) { m.userData.surfac
 const dust = A.createDust(scene, { color: 0x5e4a30, size: 1.25 }); // the ground's own brown
 
 const D = await createDirector({ story, stage, cast: heroes, audioDir: null });
-const posePuppet = (fig, w, t, q = {}) => IF.poseFigure(fig, { x: w.x, z: w.z, yaw: w.yaw, phase: w.phase, run: w.run, y: q.y ?? GY, ...q, stride: (q.stride ?? 1) * (w.stride ?? 0) });
+// (2026-12-16, the skill tests' own contacts: a man down is lifted by whatever of him is under the ground on that frame, as the body-acting test
+//  lays its man: the scout's SUNK found the heads of three men down 9-12 cm in it, past what the rig's own lie puts there)
+const posePuppet = (fig, w, t, q = {}) => { IF.poseFigure(fig, { x: w.x, z: w.z, yaw: w.yaw, phase: w.phase, run: w.run, y: q.y ?? GY, ...q, stride: (q.stride ?? 1) * (w.stride ?? 0) }); groundFallen(fig, { ground: GY }); };
 const tFights = performance.now();
-const MV = createFightScenes(cast, { GY, pose: (fig, w, t, q) => D.act(fig, w, t, q), posePuppet });
+const MV = createFightScenes(cast, { GY, pose: (fig, w, t, q) => { D.act(fig, w, t, q); groundFallen(fig, { ground: GY }); }, posePuppet });
 const tBuilt = performance.now();
 const TM = MV.times, back = MV.backdrop(crowds);
 
@@ -308,6 +311,8 @@ window.pilot.build = { set: +(tFights - tBoot).toFixed(0), fights: +(tBuilt - tF
 window.pilot.frameCost = t => { const info = stage.renderer.info, auto = info.autoReset; info.autoReset = false; window.pilot.renderFrame(t); info.reset(); const a = performance.now(); window.pilot.renderFrame(t); const ms = performance.now() - a; const r = { t: +t.toFixed(2), calls: info.render.calls, triangles: info.render.triangles, ms: +ms.toFixed(1), poseMs: +poseMs.toFixed(1), figures: heroes.filter(h => h.visible).length, copies: back.figures(t).length, atlas: atlas.on ? atlas.pieces + ' pieces of ' + (atlas.pieces + atlas.left) : 'off' }; info.autoReset = auto; return r; };
 window.pilot.lookProbe = createLookProbe({ stage, rig, cast: heroes, render: t => window.pilot.renderFrame(t) });
 window.pilot.impacts = () => MV.impacts.map(i => ({ ...i }));
+// a shove with the empty hand and a bash with the board are on the man, meant: his fist and his board in the man's chest (the scout's INTO reads them so)
+window.pilot.solidsAllow = MV.blows.filter(b => b.tool === 'hand' || b.tool === 'board').map(b => ({ a: b.by.name, b: b.to.name, from: b.at - .25, to: b.at + .2, why: `${b.name}: the fist or the board on him, meant` }));
 window.pilot.combat = () => [[AT.yard, AT.three, 'three fights'], [AT.three, AT.axe, 'one against three'], [AT.axe, AT.set, 'axe and shield'], [AT.set, AT.field, 'through the set'], [AT.field, TM.T_LAST + .8, 'the duel in the melee']].map(([from, to, name]) => ({ name, from, to, holds: [] }));
 const plan = Object.fromEntries(MV.shots.map(s => [s.name, { kind: 'free', subject: s.subject[0], weapon: true }]));
 window.pilot.checkCamera = (o = {}) => auditCamera({ render: t => window.pilot.renderFrame(t), camera: stage.camera, shots: window.pilot.shotList(), plan, cast: heroes, fps: FPS, ...o });

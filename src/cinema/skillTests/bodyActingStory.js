@@ -1,5 +1,5 @@
 // Skill test story for film/guides/BODY_ACTING.md (poses, timing, weight, overlap: src/cinema/cineActing.js).
-// The reference is outputs/references/pillager-invasion (NOTES.md, read at 30 fps in frames30/); each act is paired
+// The reference is outputs/references/pillager-invasion (film/references/pillager-invasion/NOTES.md, read at 30 fps in frames30/); each act is paired
 // with one of its shots and plays the same kind of moment with our own figures, at the same frame counts (the moves
 // and the cameras are in bodyActingMoves.js). Round 02: no pose is held longer than the reference holds it, and every
 // hold ends in a move.

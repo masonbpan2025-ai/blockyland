@@ -72,7 +72,7 @@ export const duelScripted = () => [...DUELS.filter(d => d.q).map(d => ({ a: d.q,
 /** Their copies are left out from "Among them" to the end (and the fifth pair of the bands, which would stand in a lens): nobody sees the place again after the fights. */
 export const duelHidden = (to = 99) => [...DUELS.filter(d => d.q).flatMap(d => [d.q, d.r]), 'qiSkirm:0', 'rdSkirm:4'].map(id => ({ id, from: ST.footMeet - F / 2, to }));
 
-export function createDuels(figs, { GY = 3, pose }) {
+export function createDuels(figs, { GY = 3, pose, act4Arrive, act3Back }) {   // (act4Arrive, act3Back: swordFightMoves' opt-ins, none by default (2026-12-16))
   const pairs = {};
   for (const D of DUELS) {
     const { q, r } = figs[D.id]; let P = null;
@@ -82,7 +82,7 @@ export function createDuels(figs, { GY = 3, pose }) {
     const rot = tau => (CH && tau >= CH.a && tau < CH.b ? CH : { th: D.th, c, s });
     // (the pose callback: identity while the test solves its stands at its own origin, the field's place after)
     const poseK = (fig, w, t, k) => { if (!P) return pose(fig, w, t, k); const o = rot(t); return pose(fig, { ...w, x: D.at[0] + w.x * o.c + w.z * o.s, z: D.at[1] - w.x * o.s + w.z * o.c, yaw: (w.yaw ?? 0) + o.th }, t, k); };
-    const MV = createMoves({ balin: q, raider: r }, { GY, pose: poseK, act5Step: D.act === 'down' });   // (round 10, Gemini B1: D3's raider dropped into the splits at 35.133 and snapped up a frame later)
+    const MV = createMoves({ balin: q, raider: r }, { GY, pose: poseK, act5Step: D.act === 'down', ...(act4Arrive ? { act4Arrive } : {}), ...(act3Back ? { act3Back } : {}) });   // (round 10, Gemini B1: D3's raider dropped into the splits at 35.133 and snapped up a frame later)
     P = D.at;
     const toW = (x, z, tau = null) => { const o = tau === null ? { c, s } : rot(tau); return [D.at[0] + x * o.c + z * o.s, D.at[1] - x * o.s + z * o.c]; };
     const vW = (p, tau = null) => { const [x, z] = toW(p.x, p.z, tau); return V(x, p.y, z); };

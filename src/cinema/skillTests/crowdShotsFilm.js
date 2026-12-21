@@ -115,7 +115,7 @@ const run0 = bareFace(RC.bogWarrior(3), 'run0', { skin: SKIN.villager, iris: '#3
 const run1 = bareFace(RC.bogWarrior(4), 'run1', { skin: SKIN.olive, iris: '#4a3a1e', hair: '#2a1c14', beard: '#2a1c14' });
 const run2 = bareFace(RC.bogWarrior(6), 'run2', { skin: SKIN.light, iris: '#3a5a2a', hair: '#3a2a1c' });
 const rider0 = RC.allianceRider(0), rider1 = RC.allianceRider(1);
-const HORSE_SIZE = 1.42;                                    // (the northern horses: AGENTS.md, "Horses in films")
+const HORSE_SIZE = 1.42;                                    // (the northern horses: film/guides/HORSE_RIDING.md)
 const horse0 = R.createRideHorse({ name: 'horse0', coat: 'chestnut', size: HORSE_SIZE }), horse1 = R.createRideHorse({ name: 'horse1', coat: 'gray', size: HORSE_SIZE });
 await Promise.all([arm(galen, 'iron_sword', 1.0), arm(balin, 'iron_sword', 1.05), arm(tusker, 'iron_axe', 1.2, { depth: .09 }), arm(ally1, 'iron_sword', 1.0), arm(ally2, 'iron_sword', 1.0),
   arm(bog0, 'iron_axe', 1.0), arm(bog1, 'iron_sword', 1.0), arm(run2, 'iron_sword', 1.0), arm(rider0, 'iron_sword', 1.05), arm(rider1, 'iron_sword', 1.05)]);
@@ -262,7 +262,8 @@ const TD = AT.marchCrane, WALK = 1.5, HEAD_Z = 44, S_HEAD = sAtZ(HEAD_Z), VAN_GA
 const D_COL = AB.makeUnit({ id: 'dCol', side: 'ally', rows: 54, cols: 4, anchor: [0, 0], facing: [0, 1], spacing: 1.25, rowGap: 1.6, jitter: .1, seed: 61, knots: noKnots });
 const vanZ = t => HEAD_Z + WALK * (t - TD);
 const tD = [TD - 4, AT.end + 4];
-const VAN = [[tusker, 0, 0], [ally1, -1.6, -.7], [ally2, 1.65, -.5]].map(([fig, side, back]) => ({ fig, go: route([[tD[0], 16 + side, vanZ(tD[0]) + back], [tD[1], 16 + side, vanZ(tD[1]) + back]], { leg: fig }) }));
+// (2026-12-16, the scout's INTO: ally1's board marched 13 cm into the heavy's forearm and upper arm 1.6 m from him; they march 2.1 and 1.9 m off now)
+const VAN = [[tusker, 0, 0], [ally1, -2.1, -.7], [ally2, 1.9, -.5]].map(([fig, side, back]) => ({ fig, go: route([[tD[0], 16 + side, vanZ(tD[0]) + back], [tD[1], 16 + side, vanZ(tD[1]) + back]], { leg: fig }) }));
 const T_CALL = MARCH.with + .3;
 const bob = (w, k = 1) => Math.sin((w.phase ?? 0) - .35) * k;
 // what each of the three does on the march: Tusker, his axe on his shoulder, turns his head to his men and calls; the man on

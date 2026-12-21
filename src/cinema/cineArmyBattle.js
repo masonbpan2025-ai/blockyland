@@ -77,7 +77,8 @@ export const ARMY_REF = {
 };
 
 /**
- * The battle's limits (each from ARMY_REF or the user's rules, AGENTS.md "Fight scenes"): what the battle keeps to
+ * The battle's limits (each from ARMY_REF or the user's rules, film/guides/SWORD_FIGHT.md "The user's review of 2026-11-27"
+ * and film/README.md guideline 12): what the battle keeps to
  * and what auditArmy names.
  */
 export const BATTLE_LIMITS = {
@@ -162,6 +163,32 @@ export const strideOf = v => (v < .12 ? 0 : v < 1.6 ? .45 * v / 1.6 : .45 + .55 
 const ROLE = { a: 0, b: 1 };
 /**
  * createBattle({ units, plans, from = 0, to, fps = 30, rules, scripted, hidden }) -> battle, played once.
+ * arrowUnseats (off unless asked for): an arrow that strikes a RIDER takes him out of the saddle and his horse runs on alone, as a pass that unseats does
+ * (without it the arrow puts rider and horse down together where they are). His fall is { cause: 'unseat', shot: true, arrow, rider: true }: over the croup and
+ * down 2.2 m on at a gallop, off to one side beside a horse that stands; the arrow ends at his chest in the saddle (2.1 m), not at a man on foot's (1.3 m).
+ * arrowUnseats: 'stands': the same, but the riderless horse pulls up (6 m/s2) and stands where it stops, for a field where running on would take it through a
+ * line of men (a horse that runs on goes straight, and men on foot do not get out of its way). With either, men on foot steer clear of a riderless horse (1.6 m).
+ * Opt-in, each off unless asked for (Longspoon, 2026-12-12): plan.stray: (man, t) => [dx, dz, face?] a man's own way off his place in the unit (a bogged horse backs, a spent man
+ * lags); plan.spare: share | t => share of a unit's fights that end on a board with both men alive, and plan.rest: s | (t, man) => s he then stands off; rout.speed as a function
+ * (x, z, t) => m/s; volley.only: [ids] the men a volley is shot at; plan.unhorse: { units, reach, every, share, during, stands } men on foot who cut a mounted enemy out of his
+ * saddle as they pass (his fall: cause 'unseat', cut: true, by: the man); dismounts: [{ id, t, route, plan, side }] riders who get down on their own (state().afoot: { t, side, k },
+ * k 0..1 over the 0.8 s he takes to step clear; unseated.kind 'dismount' and NO fall; horseOf().ridden false; from then on he is a man on foot who fights, is shot and routs as one);
+ * plan.turn: rad/s the unit's men or horses turn at most (6);
+ * solid (opt-in, m/s; Longspoon, 2026-12-12): a RIDDEN horse slower than this (standing, stuck, labouring in mud, walking) is a body that men on foot go round and are
+ * set out of, as they go round a riderless horse (its half-width, their own and 0.3 m: film/README.md, hooves 0.3 m from every body; NOTES B-04). A faster horse is not:
+ * a charge still strikes and shoves. A one-horse unit that never moves (a drum, a cart) is a solid body this way too.
+ * plan.throwIn (opt-in, with plan.strikes): a horse of the unit going 2.5 m/s or more throws down, out to his side, every man of its strikes units its body runs into.
+ *   With it, every body men go round (riderless horses too) keeps its ends 0.3 m further off (a walking or trotting horse's hooves reach 0.8 m fore and aft of its
+ *   legs), and a man never takes the way round a body that runs into another body within 2 m: he takes the other way, or waits at its side (two horses side by side
+ *   leave a gap no man fits in, and a man pushed out of one into the other was inside one of them); a man never walks deeper into a body near him, and last of all
+ *   each frame a man on his feet still inside a horse's body, or nearer than 0.3 m to its legs and their reach (wedged, pressed in by the crowd, walked into), any
+ *   horse at any speed, is shoved out to the nearest free place within 2.6 m, at most 0.3 m a frame (his steps: he scrambles out), and out to the side of a horse that goes on, never ahead of it.
+ * plan.faceBelow (opt-in, m/s): the unit's men or horses keep their place's facing unless they go faster than this (0.6 without it), routing aside: a bogged horse that
+ *   works about its spot or backs a few lengths keeps its head to the enemy instead of swinging round to each way it is pushed.
+ * plan.bolt (opt-in, a horse unit, with arrowUnseats): { dir: [dx, dz], after: .4, turn: 2.4, speed: 3.4, run: 2.4 } a horse whose rider is shot pulls up, then after `after` s
+ * wheels on its hinds to dir (turn rad/s, its feet stepping round) and runs `run` s at `speed` before it pulls up and stands (Longspoon: the four through the wall bolt
+ * back out through the gap they cut, so that the men who close it have somewhere to stand).
+ * startle.events[]: faces: [...], bodies: [...] the answers that fit that event, and kind 'volley' (a board raised to it is raised overhead: deeper, the head down).
  *   units    [makeUnit(...)]
  *   plans    { [unit id]: { route: [[t, x, z], ...] (the anchor), face: [dx, dz] (default: the unit's), speed (m/s the
  *            men may run to keep their place: default the route's own plus 30%), engage: [from, to] (when its men may
@@ -175,7 +202,9 @@ const ROLE = { a: 0, b: 1 };
  *            lane), side: 3.2 (m: beside it), brace: [rows] (in the lane, these rows of the unit brace: the board up,
  *            leaning into it; the others turn and run), fleeShare: 0 (the share of the men beside a lane who run rather
  *            than step off it), step: 1.4 (m a man steps off the lane, in about 0.4 s), flee: { at: 1.0 (s before the
- *            horse reaches him he turns and runs), speed: 5 (m/s), run: 2 (s, then back to his plan: a rout walks) } }
+ *            horse reaches him he turns and runs), speed: 5 (m/s), run: 2 (s, then back to his plan: a rout walks) },
+ *            anySide: false (opt-in: his own side's horses in `to` too: a man in a rout gets out of the way of his own riders galloping by),
+ *            scatter: false (opt-in: he only ever steps aside, never braces or runs, and steps aside afresh when another horse comes down where he stepped to) }
  *            (HORSE_RIDING.md act VIII: the boards come up 6-14 frames into the act, about 2 s before the riders pass;
  *            the riders' strike or shove then takes whoever is still in the lane),
  *            swing (opt-in, riders): true: a rider's copy cuts from the saddle as he strikes a man on foot (state's
@@ -189,13 +218,17 @@ const ROLE = { a: 0, b: 1 };
  * What it keeps for every man, every frame: x, z, yaw, speed, phase; and for each the blows he gave and took, his
  * fall, the arrows in him. state(id, t) reads them back (attack, guard, dead, lift, fallDir: cineArmy's names).
  */
-export function createBattle({ units = [], plans = {}, from = 0, to = 10, fps = FPS, rules = {}, scripted = [], hidden = [], passes = [], startle = null } = {}) {
+export function createBattle({ units = [], plans = {}, from = 0, to = 10, fps = FPS, rules = {}, scripted = [], hidden = [], passes = [], startle = null, arrowUnseats = false, arrowFall = 'blend', dismounts = [], solid = null } = {}) {
   const L = { ...BATTLE_LIMITS, ...rules }, dt = 1 / fps, NF = Math.max(1, Math.round((to - from) * fps)) + 1;
+  const AU = arrowUnseats ? { stands: arrowUnseats === 'stands', back: arrowFall === 'back' } : null, loose = [];   // (loose: the riders whose horses go on without them)
   const men = [], byId = new Map(), unitOf = new Map(units.map(u => [u.id, u]));
   for (const u of units) for (const s of u.slots) { const m = { ...s, u, plan: plans[u.id] ?? {}, idx: men.length }; men.push(m); byId.set(s.id, m); }
   for (const u of units) if (u.kind === 'horse' && !u.body) u.body = { length: 2.9, width: .98 };   // (a unit made before makeUnit knew bodies)
   const horseIdx = men.filter(m => m.kind === 'horse').map(m => m.idx);
   const N = men.length;
+  // (dismounts, opt-in) a rider who has got down is a man on foot from then on: everything below that asks "a horse?" asks it of the moment
+  const SOL = solid > 0 ? solid : 0, solids = [], SOL_END = .3;   // (solid: a body's ends kept 0.3 m further off, for its hooves' reach at a walk and a trot)   // (solid, opt-in: see above)
+  const DISM = dismounts.map(d => ({ ...d })), DIS = DISM.length > 0, DISMOUNT_S = .8, isHorse = i => men[i].kind === 'horse' && !men[i].afoot;
   // the record: per frame per man
   const X = new Float32Array(NF * N), Z = new Float32Array(NF * N), YAW = new Float32Array(NF * N), SPD = new Float32Array(NF * N), PH = new Float32Array(NF * N);
   // a horse whose rider is down runs on as a body of its own (kept apart from the other horses as the ridden ones are): its track
@@ -214,8 +247,11 @@ export function createBattle({ units = [], plans = {}, from = 0, to = 10, fps = 
   const pressK = (m, t) => { const p = m.plan.press; if (!p) return 1; return t < p[0] ? 1 : lerp(1, p[2], smooth((t - p[0]) / Math.max(.1, p[1] - p[0]))); };
   /** Where a man's place in his unit is at time t, and how fast it goes. */
   function placeOf(m, t) {
+    if (m.afoot) { const r = routeAt(m.plan.route, t); return { x: r.x, z: r.z, vx: r.vx, vz: r.vz, speed: r.speed, f: r.speed > .3 ? [r.vx / r.speed, r.vz / r.speed] : m.afoot.face }; }   // (dismounts: he goes his own route)
     const r = routeOf(m, t), f = planFace(m, t), rt = [-f[1], f[0]], back = m.back * pressK(m, t), ah = m.ahead * surge(m, t);
-    return { x: r.x + rt[0] * m.right - f[0] * back + f[0] * ah, z: r.z + rt[1] * m.right - f[1] * back + f[1] * ah, vx: r.vx, vz: r.vz, speed: r.speed, f };
+    const p = { x: r.x + rt[0] * m.right - f[0] * back + f[0] * ah, z: r.z + rt[1] * m.right - f[1] * back + f[1] * ah, vx: r.vx, vz: r.vz, speed: r.speed, f };
+    if (m.plan.stray) { const o = m.plan.stray(m, t); if (o) { p.x += o[0]; p.z += o[1]; if (o[2]) p.f = o[2]; } }   // (plan.stray, opt-in: a man's own way off his place in the unit, and the way he then faces)
+    return p;
   }
   /** In the melee: the nearest living, unpaired enemy within 14 m of a free man (null: none; he keeps his place in the line). */
   // (one hunter to a man: a man another is already making for is left to him, so two do not run into one place)
@@ -254,7 +290,8 @@ export function createBattle({ units = [], plans = {}, from = 0, to = 10, fps = 
         at += (ARMY_REF.blowGap[0] + Math.floor(rnd(seed, 20 + k) * (ARMY_REF.blowGap[1] - ARMY_REF.blowGap[0] + 1))) * dt;
         by = rnd(seed, 30 + k) < .7 ? (by === ia ? ib : ia) : by;
       }
-      const r = rnd(seed, 40), on = r < .82 ? 'body' : r < .93 ? 'heavy' : 'kick';
+      const spareOf = q => { const v = q.plan.spare; return (typeof v === 'function' ? v(t) : v) ?? 0; }, spare = Math.max(spareOf(A_), spareOf(B_));   // (plan.spare, opt-in: the share of a unit's fights that end on a board, both men alive)
+      const r = rnd(seed, 40), on = spare > 0 && rnd(seed, 41) < spare ? 'board' : r < .82 ? 'body' : r < .93 ? 'heavy' : 'kick';
       list.push({ t: at, by: win, to: lose, on, weight: on === 'heavy' ? 3 : 2 });
     }
     if (!script) { // no two neighbours at one moment of one blow (FR: no two fighters in one pose in any frame read): a blow within 2 frames of a blow by a man within 4 m goes 3 frames later
@@ -293,17 +330,26 @@ export function createBattle({ units = [], plans = {}, from = 0, to = 10, fps = 
   const scriptsPending = [...scripted];
   // the men who see a charge coming (plan.react), and the horses each of their units watches
   const reactors = men.filter(m => m.plan.react && m.kind !== 'horse').map(m => m.idx), reactHorses = new Map();
-  for (const i of reactors) { const u = men[i].unit; if (!reactHorses.has(u)) { const to = men[i].plan.react.to; reactHorses.set(u, men.filter(o => o.kind === 'horse' && o.side !== men[i].side && (!to || to.includes(o.unit))).map(o => o.idx)); } }
+  for (const i of reactors) { const u = men[i].unit; if (!reactHorses.has(u)) { const to = men[i].plan.react.to; reactHorses.set(u, men.filter(o => o.kind === 'horse' && (men[i].plan.react.anySide || o.side !== men[i].side) && (!to || to.includes(o.unit))).map(o => o.idx)); } }
   for (let f = 0; f < NF; f++) {
     const t = from + f * dt; curT = t; rebuild();
     if (f % 15 === 0) for (let k = blowsLive.length - 1; k >= 0; k--) if (blowsLive[k].t < t - 1) blowsLive.splice(k, 1);
     // scripted pairs: they make for each other from their `from`
     for (const s of scriptsPending) if (!s.done && t >= s.from) { const ia = byId.get(s.a)?.idx, ib = byId.get(s.b)?.idx; if (ia === undefined || ib === undefined) { s.done = true; continue; } if (st[ia].pair) st[ia].pair.broken = t; if (st[ib].pair) st[ib].pair.broken = t; exchange(ia, ib, t, s); s.done = true; }
+    // (dismounts, opt-in: [{ id, t, route, plan, side }]) a rider gets down on his own: his horse stands where it is (riderless, as arrowUnseats: 'stands' leaves one) and he
+    // steps clear of it to the side he got down on in DISMOUNT_S, then goes on as a man on foot, on his own route and with his own plan (engage, foes, reach, rout, catchUp)
+    for (const d of DISM) { if (d.done || t < d.t - 1e-9) continue; d.done = true; const m = byId.get(d.id); if (!m || m.kind !== 'horse') continue; const i = m.idx, s = st[i]; if (s.down || s.unseated) continue;
+      const v = Math.hypot(s.vx, s.vz), fw = v > .3 ? [s.vx / v, s.vz / v] : dirOf(s.yaw), side = d.side ?? (rnd(m.seed, 75) < .5 ? -1 : 1), out = [-fw[1] * side, fw[0] * side], reach = m.u.body.width / 2 + .62;
+      s.unseated = { t, from: [s.x, s.z], dir: fw, side, kind: 'dismount', yaw: s.yaw, horseOn: true, v0: v, stands: true, dismount: true };
+      s.h = { x: s.x, z: s.z, vx: s.vx, vz: s.vz, yaw: s.yaw, ph: s.ph }; loose.push(i);
+      m.afoot = { t, from: [s.x, s.z], out, reach, side, face: m.u.facing, S: DISMOUNT_S };
+      m.plan = { ...m.plan, strikes: undefined, pass: false, accel: undefined, react: undefined, stray: undefined, ...(d.plan ?? {}), route: d.route ?? [[t, s.x + out[0] * reach, s.z + out[1] * reach]] };
+      s.ph = m.phase0; s.freeAt = t + DISMOUNT_S + .2; events.push({ kind: 'dismount', t, at: [s.x, s.z], who: m.id }); }
     // volleys loosed now
     while (nextShot < shots.length && shots[nextShot].t <= t) {
       const sh = shots[nextShot++], ai = sh.m.idx; if (!living(ai)) continue;
       // the target: a living man of that unit, the nearest few to the archer, spread by his place in the rank
-      const cand = men.filter(m => m.unit === sh.at && living(m.idx) && !st[m.idx].down && !kept(m.id, sh.t + sh.flight + .1)).map(m => ({ m, d: Math.hypot(st[m.idx].x - st[ai].x, st[m.idx].z - st[ai].z) })).sort((p, q) => p.d - q.d).slice(0, 24);
+      const cand = men.filter(m => m.unit === sh.at && living(m.idx) && !st[m.idx].down && !kept(m.id, sh.t + sh.flight + .1) && (!sh.volley.only || sh.volley.only.includes(m.id))).map(m => ({ m, d: Math.hypot(st[m.idx].x - st[ai].x, st[m.idx].z - st[ai].z) })).sort((p, q) => p.d - q.d).slice(0, 24);
       if (!cand.length) continue;
       const fresh = cand.filter(c => !(st[c.m.idx].arrowsDue ?? []).some(x => !x.done)), pool = fresh.length ? fresh : cand;   // (a man not already the mark of an arrow in the air, while there is one)
       const tg = pool[Math.floor(rnd(sh.m.seed, 70, Math.round(sh.t * 30)) * pool.length)].m, ti = tg.idx, T_ = sh.flight;
@@ -314,7 +360,17 @@ export function createBattle({ units = [], plans = {}, from = 0, to = 10, fps = 
       if (hit) (st[ti].arrowsDue ??= []).push(ar);
     }
     // arrows that arrive now: the man answers on the hit frame and goes down where he stands (an arrow in the body ends a regular soldier)
-    for (let i = 0; i < N; i++) { const due = st[i].arrowsDue; if (!due) continue; for (const ar of due) if (!ar.done && t >= ar.hitAt - 1e-9) { ar.done = true; if (st[i].down && st[i].down.t <= t) { ar.into = 'body'; ar.late = true; ar.to = [st[i].x, .25, st[i].z]; continue; } ar.to = [st[i].x, 1.3, st[i].z]; if (st[i].pair && !st[i].down) { const p = st[i].pair; p.broken = t; const o = p.a === i ? p.b : p.a; st[o].pair = null; st[o].freeAt = t + 8 * dt; } st[i].pair = null; st[i].down = { t: t, by: null, cause: 'arrow', thrown: false, from: [st[i].x, st[i].z], dir: [0, 0], dist: 0, fallDir: 1, yaw: st[i].yaw, frames: 12, arrow: ar.id }; downs.push({ id: men[i].id, idx: i, unit: men[i].unit, side: men[i].side, ...st[i].down }); events.push({ kind: 'fall', t: t + 12 * dt, at: [st[i].x, st[i].z], strength: .6, who: men[i].id }); } }
+    for (let i = 0; i < N; i++) { const due = st[i].arrowsDue; if (!due) continue; for (const ar of due) if (!ar.done && t >= ar.hitAt - 1e-9) { ar.done = true; if (st[i].down && st[i].down.t <= t) { ar.into = 'body'; ar.late = true; ar.to = [st[i].x, .25, st[i].z]; continue; } ar.to = [st[i].x, 1.3, st[i].z]; if (st[i].pair && !st[i].down) { const p = st[i].pair; p.broken = t; const o = p.a === i ? p.b : p.a; st[o].pair = null; st[o].freeAt = t + 8 * dt; } st[i].pair = null;
+      if (AU && men[i].kind === 'horse' && !st[i].unseated) {   // a rider shot from the saddle: he goes over the croup, his horse runs on
+        const s2 = st[i], v = Math.hypot(s2.vx, s2.vz), fw = v > .3 ? [s2.vx / v, s2.vz / v] : dirOf(s2.yaw), side = rnd(men[i].seed, 74) < .5 ? -1 : 1, k = clamp(v / 6);
+        let fx = fw[0] * k - fw[1] * side * (1 - k), fz = fw[1] * k + fw[0] * side * (1 - k), fn = Math.hypot(fx, fz) || 1, fall = [fx / fn, fz / fn], dist = lerp(1.3, 2.2, k);
+        // arrowFall 'back' (HORSE_RIDING S11, the user 2026-12-13: a rider hit from the front falls off backwards over the croup, never sideways): his body goes back along the horse's own heading (its yaw: a bogged horse slides sideways, its rider still goes over the croup), a few degrees off it
+        if (AU.back) { const hd = dirOf(s2.yaw), j = (rnd(men[i].seed, 75) - .5) * .5, c = Math.cos(j), sn = Math.sin(j); fall = [-hd[0] * c + hd[1] * sn, -hd[1] * c - hd[0] * sn]; dist = lerp(1.1, 1.9, k); }   // (at a gallop he comes down ahead, carried on; off a horse that stands, to its side)
+        ar.to = [s2.x, 2.1, s2.z]; ar.rider = true;
+        s2.unseated = { t, from: [s2.x, s2.z], dir: fw, side, kind: 'back', yaw: s2.yaw, horseOn: true, v0: AU.stands ? v : Math.max(4, v), stands: AU.stands, arrow: ar.id };
+        s2.down = { t, by: null, cause: 'unseat', shot: true, thrown: true, from: [s2.x, s2.z], dir: fall, dist, fallDir: 1, yaw: s2.yaw, frames: 16, rider: true, arrow: ar.id };
+        downs.push({ id: men[i].id, idx: i, unit: men[i].unit, side: men[i].side, ...s2.down }); events.push({ kind: 'land', t: t + 16 * dt, at: [s2.x + fall[0] * dist, s2.z + fall[1] * dist], strength: 1, who: men[i].id }); continue; }
+      st[i].down = { t: t, by: null, cause: 'arrow', thrown: false, from: [st[i].x, st[i].z], dir: [0, 0], dist: 0, fallDir: 1, yaw: st[i].yaw, frames: 12, arrow: ar.id }; downs.push({ id: men[i].id, idx: i, unit: men[i].unit, side: men[i].side, ...st[i].down }); events.push({ kind: 'fall', t: t + 12 * dt, at: [st[i].x, st[i].z], strength: .6, who: men[i].id }); } }
     // men on foot who see a charge coming (plan.react, opt-in): a horse closing on him over `over` m/s, within `see` s of
     // him and `side` m of its line. In its lane he braces (the board up, leaning into it) or, in the rows that do not
     // brace, turns and runs `flee.at` s before it arrives; beside it he steps off the lane, or runs. Who is still in the
@@ -328,9 +384,10 @@ export function createBattle({ units = [], plans = {}, from = 0, to = 10, fps = 
         const tta = Math.max(0, along - 1.2) / sp, lat = dx * -uz + dz * ux; if (tta > (R_.see ?? 2) || Math.abs(lat) > (R_.side ?? 3.2)) continue;
         if (!best || tta < best.tta) best = { j, tta, lat, ux, uz, sp }; }
       if (!best) continue;
+      if (s.react && t < s.react.until && R_.scatter && s.react.kind === 'scatter' && best.j !== s.react.horse && Math.abs((s.react.spot[0] - st[best.j].x) * -best.uz + (s.react.spot[1] - st[best.j].z) * best.ux) < (R_.lane ?? 1.3) + .6) s.react = null;   // (scatter: his spot is in this other horse's lane: he steps off it afresh)
       if (s.react && t < s.react.until) { s.react.until = Math.max(s.react.until, t + best.tta + (s.react.kind === 'scatter' ? 1.2 : .9)); s.react.horse = best.j; continue; }
       const inLane = Math.abs(best.lat) < (R_.lane ?? 1.3), sgn = Math.sign(best.lat) || (rnd(m.seed, 122) < .5 ? -1 : 1), right = [-best.uz, best.ux];
-      const kind = inLane ? ((R_.brace ?? [0, 1]).includes(m.row) ? 'brace' : 'flee') : (rnd(m.seed, 121) < (R_.fleeShare ?? 0) ? 'flee' : 'scatter');
+      const kind = R_.scatter ? 'scatter' : inLane ? ((R_.brace ?? [0, 1]).includes(m.row) ? 'brace' : 'flee') : (rnd(m.seed, 121) < (R_.fleeShare ?? 0) ? 'flee' : 'scatter');   // (scatter: he steps aside, in its lane or beside it)
       const fl = R_.flee ?? {}, go = kind === 'flee' ? t + Math.max(0, best.tta - (fl.at ?? 1)) : t, step = (R_.step ?? 1.4) * lerp(.85, 1.15, rnd(m.seed, 123));
       const dir = kind === 'flee' ? (() => { const a = .5 + .5 * rnd(m.seed, 124), dx = best.ux + right[0] * sgn * a, dz = best.uz + right[1] * sgn * a, n = Math.hypot(dx, dz); return [dx / n, dz / n]; })() : [right[0] * sgn, right[1] * sgn];
       s.react = { t, kind, horse: best.j, go, dir, speed: (fl.speed ?? 5) * lerp(.92, 1.08, rnd(m.seed, 125)), spot: kind === 'scatter' ? [s.x + dir[0] * step, s.z + dir[1] * step] : [s.x, s.z],
@@ -341,9 +398,9 @@ export function createBattle({ units = [], plans = {}, from = 0, to = 10, fps = 
     // pairing: free men of opposing sides within reach meet, nearest first
     const want = [];
     for (let i = 0; i < N; i++) {
-      const m = men[i], s = st[i]; if (s.down || s.pair || t < s.freeAt || m.plan.hold || routing(m, t) || !inWin(m.plan.engage, t) || m.kind === 'horse' || scriptOf.has(m.id) && !scriptOf.get(m.id).done || inRoom(i, t) || reacting(i, t)) continue;
+      const m = men[i], s = st[i]; if (s.down || s.pair || t < s.freeAt || m.plan.hold || routing(m, t) || !inWin(m.plan.engage, t) || isHorse(i) || scriptOf.has(m.id) && !scriptOf.get(m.id).done || inRoom(i, t) || reacting(i, t)) continue;
       const R = m.plan.reach ?? 6;
-      near(s.x, s.z, R, j => { if (j <= i) return; const o = men[j], so = st[j]; if (so.down || so.pair || t < so.freeAt || o.plan.hold || o.kind === 'horse' || !inWin(o.plan.engage, t) || !isFoe(m, o) || !isFoe(o, m) || scriptOf.has(o.id) && !scriptOf.get(o.id).done || inRoom(j, t) || reacting(j, t)) return; const d = Math.hypot(so.x - s.x, so.z - s.z); if (d < Math.min(R, o.plan.reach ?? 6)) want.push([d, i, j]); });
+      near(s.x, s.z, R, j => { if (j <= i) return; const o = men[j], so = st[j]; if (so.down || so.pair || t < so.freeAt || o.plan.hold || isHorse(j) || !inWin(o.plan.engage, t) || !isFoe(m, o) || !isFoe(o, m) || scriptOf.has(o.id) && !scriptOf.get(o.id).done || inRoom(j, t) || reacting(j, t)) return; const d = Math.hypot(so.x - s.x, so.z - s.z); if (d < Math.min(R, o.plan.reach ?? 6)) want.push([d, i, j]); });
     }
     want.sort((p, q) => p[0] - q[0]);
     for (const [, i, j] of want) if (!st[i].pair && !st[j].pair) exchange(i, j, t);
@@ -374,9 +431,9 @@ export function createBattle({ units = [], plans = {}, from = 0, to = 10, fps = 
     // riders who ride into men on foot (plan.strikes: the units they cut at in passing): a blade from the saddle ends
     // its man where he stands; a horse's shoulder throws one (cineSwordFight.whatBlowDoes: a shove throws)
     for (let i = 0; i < N; i++) {
-      const m = men[i], s = st[i]; if (m.kind !== 'horse' || s.down || !m.plan.strikes || !inWin(m.plan.engage, t) || t < s.nextPass) continue;
+      const m = men[i], s = st[i]; if (!isHorse(i) || s.down || !m.plan.strikes || !inWin(m.plan.engage, t) || t < s.nextPass) continue;
       const sp = Math.hypot(s.vx, s.vz); if (sp < 3) continue;
-      let best = null; near(s.x, s.z, 2.2, j => { const o = men[j], so = st[j]; if (o.kind === 'horse' || so.down || !m.plan.strikes.includes(o.unit) || kept(o.id, t)) return; const dx = so.x - s.x, dz = so.z - s.z, d = Math.hypot(dx, dz), ahead = (dx * s.vx + dz * s.vz) / sp; if (d < 2.1 && ahead > -.2 && (!best || d < best.d)) best = { j, d }; });
+      let best = null; near(s.x, s.z, 2.2, j => { const o = men[j], so = st[j]; if (isHorse(j) || so.down || !m.plan.strikes.includes(o.unit) || kept(o.id, t)) return; const dx = so.x - s.x, dz = so.z - s.z, d = Math.hypot(dx, dz), ahead = (dx * s.vx + dz * s.vz) / sp; if (d < 2.1 && ahead > -.2 && (!best || d < best.d)) best = { j, d }; });
       if (!best) continue;
       const j = best.j, seed = m.seed * 11 + men[j].seed, shoulder = rnd(seed, 5) < .25; s.nextPass = t + (m.plan.strikeEvery ?? .7);
       // (side: +1 the man is to the rider's right, -1 his left: a copy's cut goes to that side, copyPose)
@@ -387,16 +444,50 @@ export function createBattle({ units = [], plans = {}, from = 0, to = 10, fps = 
       st[j].down = { t: t + dt, by: i, cause: shoulder ? 'horse' : 'blade', thrown: shoulder, from: [st[j].x, st[j].z], dir: shoulder ? [ux, uz] : [0, 0], dist: shoulder ? 2.4 : 0, fallDir: shoulder ? 1 : (rnd(seed, 6) < .5 ? 1 : -1), yaw: st[j].yaw, frames: shoulder ? 14 : 11 };
       downs.push({ id: men[j].id, idx: j, unit: men[j].unit, side: men[j].side, ...st[j].down }); events.push({ kind: shoulder ? 'land' : 'fall', t: t + 12 * dt, at: [st[j].x, st[j].z], strength: shoulder ? 1 : .6, who: men[j].id });
     }
+    // (plan.throwIn, opt-in, with plan.strikes: riders who break through men on foot) a horse going 2.5 m/s or more throws down every man of its strikes units whose figure
+    // its body runs into (the chest and shoulder: a shove, cineSwordFight.whatBlowDoes), out to the side he stood on: nobody stands inside a horse that rides through him
+    for (let i = 0; i < N; i++) { const m = men[i], s = st[i]; if (!isHorse(i) || !m.plan.throwIn || !m.plan.strikes || s.down || s.unseated || !inWin(m.plan.engage, t)) continue;
+      const sp = Math.hypot(s.vx, s.vz); if (sp < 2.5) continue; const ux = s.vx / sp, uz = s.vz / sp, [fx, fz] = dirOf(s.yaw), bd = m.u.body, HL = bd.length / 2 + .25 + sp * dt * 3, HW = bd.width / 2 + .3;
+      near(s.x, s.z, HL + 1.5, j => { const o = men[j], so = st[j]; if (isHorse(j) || so.down || !m.plan.strikes.includes(o.unit) || kept(o.id, t)) return; const rx = so.x - s.x, rz = so.z - s.z, lat = -rx * fz + rz * fx;
+        if (Math.abs(rx * fx + rz * fz) > HL || Math.abs(lat) > HW) return;
+        if (so.pair) { const p_ = so.pair; p_.broken = t; const o2 = p_.a === j ? p_.b : p_.a; st[o2].pair = null; st[o2].freeAt = t + 8 * dt; so.pair = null; }
+        const sg = Math.sign(lat) || 1, out = [-fz * sg, fx * sg]; blows.push({ t, by: i, to: j, on: 'shove', weight: 3, pass: true, pair: null, mounted: true, side: Math.sign(rx * -s.vz + rz * s.vx) || 1 });
+        so.down = { t: t + dt, by: i, cause: 'horse', thrown: true, from: [so.x, so.z], dir: out, dist: 1.4, fallDir: -1, yaw: so.yaw, frames: 14 };
+        downs.push({ id: o.id, idx: j, unit: o.unit, side: o.side, ...so.down }); events.push({ kind: 'land', t: t + 12 * dt, at: [so.x + out[0] * 1.4, so.z + out[1] * 1.4], strength: 1, who: o.id }); }); }
+    // (plan.unhorse, opt-in: { units: [ids], reach: 2.4, every: 1.2, share: .6, during: [t0, t1], stands: true }) men on foot who pass a mounted enemy cut at him: of the
+    // men who come within reach of one, a share strike (a blow in passing, no fight), and their man comes out of the saddle on the side away from the blow; his horse stands
+    for (let i = 0; i < N; i++) { const m = men[i], s = st[i], U = m.plan.unhorse; if (!U || isHorse(i) || s.down || s.pair || t < s.freeAt || t < (s.nextCut ?? -Infinity) || !inWin(U.during ?? m.plan.engage, t)) continue;
+      const R = U.reach ?? 2.4; let best = null;
+      near(s.x, s.z, R, j => { const o = men[j], so = st[j]; if (!isHorse(j) || so.down || so.unseated || o.side === m.side || (U.units && !U.units.includes(o.unit)) || kept(o.id, t) || hiddenOf(o.id).some(h => t >= h.from && t < h.to)) return; const d = Math.hypot(so.x - s.x, so.z - s.z); if (d < R && (!best || d < best.d)) best = { j, d }; });
+      if (!best) continue; const j = best.j, s2 = st[j], seed = m.seed * 13 + men[j].seed; s.nextCut = t + (U.every ?? 1.2);
+      if (rnd(seed, 7, Math.round(t * 30)) >= (U.share ?? .6)) continue;
+      const [hx, hz] = dirOf(s2.yaw), side = Math.sign((s.x - s2.x) * -hz + (s.z - s2.z) * hx) || 1, v = Math.hypot(s2.vx, s2.vz), fall = [hz * side, -hx * side];   // (side: +1 the man on foot is to the rider's right; the rider falls to the other side)
+      blows.push({ t, by: i, to: j, on: 'body', weight: 2, pass: true, pair: null, atRider: true, side });
+      s2.unseated = { t: t + dt, from: [s2.x, s2.z], dir: v > .3 ? [s2.vx / v, s2.vz / v] : [hx, hz], side: -side, kind: 'side', yaw: s2.yaw, horseOn: true, v0: v, stands: U.stands !== false, cut: true };
+      s2.down = { t: t + dt, by: i, cause: 'unseat', cut: true, thrown: true, from: [s2.x, s2.z], dir: fall, dist: 1.5, fallDir: 1, yaw: s2.yaw, frames: 16, rider: true };
+      downs.push({ id: men[j].id, idx: j, unit: men[j].unit, side: men[j].side, ...s2.down }); events.push({ kind: 'land', t: t + 17 * dt, at: [s2.x + fall[0] * 1.5, s2.z + fall[1] * 1.5], strength: 1, who: men[j].id }); }
     // the blows that land now
     for (const p of pairs) { if (p.broken !== undefined && t > p.broken) continue; const lb = p.blows.at(-1);
-      if (!p.settled && t >= lb.t - 1e-9) { p.settled = true; if (p.loser !== undefined && !st[p.loser].down) fallOf(p.loser, lb); const w = p.winner ?? p.a; for (const k of [p.a, p.b]) if (st[k].pair === p) { st[k].pair = null; if (!st[k].down) st[k].freeAt = t + (12 + 6) * dt; } if (p.loser === undefined) for (const k of [p.a, p.b]) st[k].freeAt = t + 10 * dt; } }
+      if (!p.settled && t >= lb.t - 1e-9) { p.settled = true; if (p.loser !== undefined && !st[p.loser].down) fallOf(p.loser, lb); const w = p.winner ?? p.a; for (const k of [p.a, p.b]) if (st[k].pair === p) { st[k].pair = null; if (!st[k].down) st[k].freeAt = t + (12 + 6) * dt; } if (p.loser === undefined) for (const k of [p.a, p.b]) { const v = men[k].plan.rest, rest = typeof v === 'function' ? v(t, men[k]) : v; st[k].freeAt = t + (rest ?? 10 * dt); } } }   // (plan.rest, opt-in: s a man stands off after a fight that ended on a board)
     // move
+    if (SOL) { solids.length = 0; for (const i of horseIdx) { const s = st[i]; if (isHorse(i) && !s.h && !s.unseated && !(s.down && t >= s.down.t) && Math.hypot(s.vx, s.vz) < SOL) solids.push(i); } }   // (solid, opt-in: the ridden horses men go round this frame)
+    let bodies_ = loose, bodiesN = -1; const bodiesNow = () => { if (bodiesN !== loose.length) { bodiesN = loose.length; bodies_ = loose.concat(solids); } return bodies_; };
+      // (solid) a man on foot never moves INTO a body (riderless or solid): the part of his step that would take him nearer than its margin is taken off; a man running at one
+      // stops at it (the steering's push alone, at 0.8 m, does not stop a man at 5 m/s). Three passes for a man between two or three; then he stands.
+      const holdOff = (s, i) => { if (!s.nb?.length) return; for (let pass = 0; pass < 3; pass++) { let hit = false; for (const j of s.nb) { if (j === i && men[j].afoot && t < men[j].afoot.t + DISMOUNT_S) continue; const h = st[j].h ?? st[j]; if (Math.abs(s.x - h.x) > 4.5 || Math.abs(s.z - h.z) > 4.5) continue;
+        const [fx, fz] = dirOf(h.yaw), bd = men[j].u.body, HL = Math.max(0, bd.length / 2 - .45) + SOL_END, R = bd.width / 2 + .57, rx = s.x + s.vx * dt - h.x, rz = s.z + s.vz * dt - h.z, a = clamp(rx * fx + rz * fz, -HL, HL), px = rx - fx * a, pz = rz - fz * a, d = Math.hypot(px, pz);
+        if (d >= R || d < 1e-6) continue; const nx = px / d, nz = pz / d, into = -(s.vx * nx + s.vz * nz); if (into > 0) { s.vx += nx * into; s.vz += nz * into; hit = true; } } if (!hit) return; } s.vx = 0; s.vz = 0; };
+      // (solid) is the way along a body's side, from where he stands, clear of every other body for 2 m? (a man between two bodies nearer than his width and their margins would be in both)
+      const freeWay = (s, j, dx, dz) => { if (!dx && !dz) return false; for (let k = 1; k <= 4; k++) { const px = s.x + dx * k * .5, pz = s.z + dz * k * .5; for (const o of bodiesNow()) { if (o === j) continue; const ho = st[o].h ?? st[o]; if (Math.abs(ho.x - px) > 4 || Math.abs(ho.z - pz) > 4) continue;
+        const [ox, oz] = dirOf(ho.yaw), bo = men[o].u.body, HLo = Math.max(0, bo.length / 2 - .45) + SOL_END, rx = px - ho.x, rz = pz - ho.z, ao = clamp(rx * ox + rz * oz, -HLo, HLo); if (Math.hypot(rx - ox * ao, rz - oz * ao) < bo.width / 2 + .55) return false; } } return true; };
     for (let i = 0; i < N; i++) {
       const m = men[i], s = st[i];
       if (s.down && t >= s.down.t) { s.vx = s.vz = 0; // a body: where it fell (a thrown one travels on its arc, then lies)
         if (s.down.thrown && !s.down.rider) { const k = clamp((t - s.down.t) / (s.down.frames * dt)), e = 1 - (1 - k) * (1 - k); s.x = s.down.from[0] + s.down.dir[0] * s.down.dist * e; s.z = s.down.from[1] + s.down.dir[1] * s.down.dist * e; }
         else if (s.down.rider) { const k = clamp((t - s.down.t) / (s.down.frames * dt)), e = 1 - (1 - k) ** 2; s.x = s.down.from[0] + s.down.dir[0] * s.down.dist * e; s.z = s.down.from[1] + s.down.dir[1] * s.down.dist * e; }
         record(f, i); continue; }
+      if (m.afoot && t < m.afoot.t + DISMOUNT_S) { const a = m.afoot, k = smooth((t - a.t) / DISMOUNT_S), nx = a.from[0] + a.out[0] * a.reach * k, nz = a.from[1] + a.out[1] * a.reach * k, step = Math.hypot(nx - s.x, nz - s.z);   // (getting down: out of the saddle and clear of the horse's side)
+        s.vx = (nx - s.x) / dt; s.vz = (nz - s.z) / dt; s.x = nx; s.z = nz; s.ph += PI * step / .6; record(f, i); continue; }
       let tx, tz, vmax, face = null;
       const pl = placeOf(m, t);
       if (s.pair && !s.down) { // in a fight: to his mark, 2 m from the other, facing him
@@ -406,29 +497,44 @@ export function createBattle({ units = [], plans = {}, from = 0, to = 10, fps = 
         const r = s.react, hz = st[r.horse];
         if (r.kind === 'flee' && t >= r.go) { tx = s.x + r.dir[0] * 10; tz = s.z + r.dir[1] * 10; vmax = r.speed * m.speedK; }
         else { tx = r.spot[0]; tz = r.spot[1]; vmax = r.kind === 'scatter' ? 4.2 : 1.2; const hx = hz.x - s.x, hzz = hz.z - s.z, hn = Math.hypot(hx, hzz) || 1; face = [hx / hn, hzz / hn]; }
-      } else if (routing(m, t)) { const r = m.plan.rout, dx = r.to[0] - s.x, dz = r.to[1] - s.z, d = Math.hypot(dx, dz) || 1; tx = s.x + dx / d * 10; tz = s.z + dz / d * 10; vmax = (r.speed ?? 5) * m.speedK; }
-      else if (m.plan.melee !== undefined && t >= m.plan.melee && m.kind !== 'horse' && !m.plan.hold && (s.hunt = huntOf(i, t))) { // the mass breaks up: a free man makes for the nearest enemy who is free (FR 9:58-10:01: pairs and single men spread over the ground)
+      } else if (routing(m, t)) { const r = m.plan.rout, dx = r.to[0] - s.x, dz = r.to[1] - s.z, d = Math.hypot(dx, dz) || 1; tx = s.x + dx / d * 10; tz = s.z + dz / d * 10; vmax = (typeof r.speed === 'function' ? r.speed(s.x, s.z, t) : r.speed ?? 5) * m.speedK; }   /* (rout.speed as a function of where he is, opt-in: a horse labours out of the mud and gallops on dry ground) */
+      else if (m.plan.melee !== undefined && t >= m.plan.melee && !isHorse(i) && !m.plan.hold && (s.hunt = huntOf(i, t))) { // the mass breaks up: a free man makes for the nearest enemy who is free (FR 9:58-10:01: pairs and single men spread over the ground)
         const o = st[s.hunt], dx = o.x - s.x, dz = o.z - s.z, d = Math.hypot(dx, dz) || 1; tx = o.x - dx / d * 2.3; tz = o.z - dz / d * 2.3; vmax = (m.plan.huntSpeed ?? 3.6) * m.speedK; face = [dx / d, dz / d];   // (plan.huntSpeed: opt-in, magic-vfx round 05, the user: "during battle, soldiers should rush, not walk")
       }
-      else { tx = pl.x; tz = pl.z; vmax = Math.min(6.2, Math.max(m.plan.catchUp ?? 1.2, pl.speed * 1.3 + .6) * m.speedK);   /* (plan.catchUp: opt-in, magic-vfx round 05: a man left behind his place runs to it, he does not walk) */ if (m.kind === 'horse') vmax = Math.max(pl.speed * 1.15 + 1, 2) * m.speedK; }
+      else { tx = pl.x; tz = pl.z; vmax = Math.min(6.2, Math.max(m.plan.catchUp ?? 1.2, pl.speed * 1.3 + .6) * m.speedK);   /* (plan.catchUp: opt-in, magic-vfx round 05: a man left behind his place runs to it, he does not walk) */ if (isHorse(i)) vmax = Math.max(pl.speed * 1.15 + 1, 2) * m.speedK; }
       // seek: the velocity that brings him to his place in about a second, capped, with the acceleration a body has
       const rx_ = !s.pair && reacting(i, t), gain = s.pair || (rx_ && s.react.kind === 'scatter') ? 4 : 1.4; let wx = (tx - s.x) * gain + (s.pair || rx_ ? 0 : pl.vx * m.speedK), wz = (tz - s.z) * gain + (s.pair || rx_ ? 0 : pl.vz * m.speedK);
       const w = Math.hypot(wx, wz); if (w > vmax) { wx *= vmax / w; wz *= vmax / w; }
       // a fight the film comes close to keeps a ring of open ground round it (the lens stands in it): others give it room
       for (const sc of scripted) { if (!sc.room || sc.a === m.id || sc.b === m.id) continue; const open = roomOpen(sc, t); if (!open) continue; const ia = byId.get(sc.a).idx, ib = byId.get(sc.b).idx, mx = (st[ia].x + st[ib].x) / 2, mz = (st[ia].z + st[ib].z) / 2, dx = s.x - mx, dz = s.z - mz, d = Math.hypot(dx, dz); if (d < sc.room && d > 1e-6) { const k = (sc.room - d) / sc.room * 16 * open; wx += dx / d * k; wz += dz / d * k; } }   // (the ring opens over 1 s: men step out of it, they are not swept)
       // keep clear of the living (a body is 0.5 m wide: 0.75 m between middles) and step round the fallen
-      const r0 = m.kind === 'horse' ? 1.6 : .9;
-      near(s.x, s.z, r0 + 1, j => { if (j === i) return; const o = st[j], dx = s.x - o.x, dz = s.z - o.z, d = Math.hypot(dx, dz); const r1 = (men[j].kind === 'horse' && !o.unseated) || m.kind === 'horse' ? Math.max(r0, 1.6) : r0; if (d < 1e-6 || d > r1) return; const lying = o.down && t >= o.down.t; if (lying && m.kind === 'horse') return; const k = (r1 - d) / r1 * (lying ? 1.2 : 9) + (!lying && d < .62 ? 60 * (.62 - d) : 0); wx += dx / d * k; wz += dz / d * k; }); // (and hard within 0.62 m: a body is 0.5 m wide, and a pull to a mark must not squeeze two men into one) // (two fighters of neighbouring pairs give way to each other before their marks: a man is 0.5 m wide)
-      { const w2 = Math.hypot(wx, wz), cap = m.kind === 'horse' ? vmax : Math.min(vmax, 6.2); if (w2 > cap) { wx *= cap / w2; wz *= cap / w2; } } // (the push off a neighbour does not make a man run faster than a man runs)
-      const A_ = m.plan.accel ?? (m.kind === 'horse' ? 5 : 7), ax = wx - s.vx, az = wz - s.vz, a = Math.hypot(ax, az), lim = A_ * dt;
+      const r0 = isHorse(i) ? 1.6 : .9;
+      near(s.x, s.z, r0 + 1, j => { if (j === i) return; const o = st[j], dx = s.x - o.x, dz = s.z - o.z, d = Math.hypot(dx, dz); const r1 = (men[j].kind === 'horse' && !o.unseated) || isHorse(i) ? Math.max(r0, 1.6) : r0; if (d < 1e-6 || d > r1) return; const lying = o.down && t >= o.down.t; if (lying && isHorse(i)) return; const k = (r1 - d) / r1 * (lying ? 1.2 : 9) + (!lying && d < .62 ? 60 * (.62 - d) : 0); wx += dx / d * k; wz += dz / d * k; }); // (and hard within 0.62 m: a body is 0.5 m wide, and a pull to a mark must not squeeze two men into one) // (two fighters of neighbouring pairs give way to each other before their marks: a man is 0.5 m wide)
+      // (arrowUnseats) a man on foot goes ROUND a riderless horse (a capsule along its heading: its half-width, his own and 0.3 m). Heading into it, he slides along it instead, round its nearer end, and keeps
+      // that way round until he is clear (s.round: the pull back to a place straight behind it would otherwise hold him at its flank). A man whose place is inside it stands at its side.
+      if ((AU || DIS || SOL) && !isHorse(i)) { let by = false; const nb = SOL ? (s.nb ??= []) : null; if (nb) nb.length = 0;
+        for (const j of (SOL ? bodiesNow() : loose)) { const h = st[j].h ?? st[j], rx = s.x - h.x, rz = s.z - h.z; if (Math.abs(rx) > 4.6 || Math.abs(rz) > 4.6) continue; if (nb) nb.push(j); if (Math.abs(rx) > 4 || Math.abs(rz) > 4) continue;
+          const [fx, fz] = dirOf(h.yaw), bd = men[j].u.body, HL = Math.max(0, bd.length / 2 - .45) + (SOL ? SOL_END : 0), R = bd.width / 2 + .55, a0 = rx * fx + rz * fz, ac = clamp(a0, -HL, HL), px = rx - fx * ac, pz = rz - fz * ac, d = Math.hypot(px, pz); if (d < 1e-6 || d > R + .8) continue;
+          const nx = px / d, nz = pz / d, into = -(wx * nx + wz * nz); by = true; if (into <= 0) continue;
+          const k = clamp((R + .8 - d) / .6), qx = tx - h.x, qz = tz - h.z, qa = clamp(qx * fx + qz * fz, -HL, HL), inside = Math.hypot(qx - fx * qa, qz - fz * qa) < R + .1;
+          if (inside) { wx += nx * into * k; wz += nz * into * k; continue; }
+          if (SOL && (qx - fx * qa) * nx + (qz - fz * qa) * nz > 0) { wx += nx * into * k; wz += nz * into * k; continue; }   // (solid: his place is on his own side of it, so he keeps off it and does not go round it)
+          const gx = -nz, gz = nx, al = wx * gx + wz * gz;
+          if (!s.round) s.round = Math.abs(a0) <= HL ? (Math.sign((gx * fx + gz * fz) * a0) || (i % 2 ? 1 : -1)) : Math.abs(al) > .05 ? Math.sign(al) : i % 2 ? 1 : -1;
+          if (SOL && !freeWay(s, j, gx * s.round, gz * s.round)) s.round = freeWay(s, j, -gx * s.round, -gz * s.round) ? -s.round : 0;   // (solid: the way round that runs into another body is shut: the other way, or he waits at its side; never into the gap between two)
+          const slide = (into - Math.min(0, al * s.round)) * k; wx += nx * into * k + gx * s.round * slide; wz += nz * into * k + gz * s.round * slide; }
+        if (!by) s.round = 0; }
+      { const w2 = Math.hypot(wx, wz), cap = isHorse(i) ? vmax : Math.min(vmax, 6.2); if (w2 > cap) { wx *= cap / w2; wz *= cap / w2; } } // (the push off a neighbour does not make a man run faster than a man runs)
+      const A_ = m.plan.accel ?? (isHorse(i) ? 5 : 7), ax = wx - s.vx, az = wz - s.vz, a = Math.hypot(ax, az), lim = A_ * dt;
       if (a > lim) { s.vx += ax / a * lim; s.vz += az / a * lim; } else { s.vx = wx; s.vz = wz; }
+      if (SOL && !isHorse(i)) holdOff(s, i);
       s.x += s.vx * dt; s.z += s.vz * dt;
       const sp = Math.hypot(s.vx, s.vz);
       // facing: where he goes when he runs, else the other man or his unit's way (a turn takes time: 6 radians a second at most)
-      const want = face ? yawOf(...face) : sp > .6 ? yawOf(s.vx, s.vz) : routing(m, t) ? s.yaw : yawOf(...pl.f), dy = wrap(want - s.yaw);
-      s.yaw = wrap(s.yaw + clamp(dy, -6 * dt, 6 * dt));
+      const want = face ? yawOf(...face) : sp > (m.plan.faceBelow > .6 && !routing(m, t) ? m.plan.faceBelow : .6) ? yawOf(s.vx, s.vz) : routing(m, t) ? s.yaw : yawOf(...pl.f), dy = wrap(want - s.yaw);
+      { const TR = (m.plan.turn ?? 6) * dt; s.yaw = wrap(s.yaw + clamp(dy, -TR, TR)); }   // (plan.turn, opt-in: radians a second a man or a horse of the unit turns at most; a horse wheels at about 2)
       // the step: a phase that goes on with the ground the feet cover (cadence by speed), so no foot slides
-      if (m.kind === 'horse') s.ph += sp * dt; // (a horse's phase is the ground it has covered, in m: its strides are cineRide's, by its size)
+      if (isHorse(i)) s.ph += sp * dt; // (a horse's phase is the ground it has covered, in m: its strides are cineRide's, by its size)
       else if (sp > .12) s.ph += PI * cadence(sp) * m.cadK * dt;
       record(f, i);
     }
@@ -436,17 +542,22 @@ export function createBattle({ units = [], plans = {}, from = 0, to = 10, fps = 
     // away (0.25 rad over 2 s, to the side its rider fell from); steered, not laid on a line, so the spacing below keeps it out
     // of the other horses
     for (const i of horseIdx) { const s = st[i], u = s.unseated; if (!u || t < u.t - 1e-9) continue;
-      if (!s.h) s.h = { x: u.from[0], z: u.from[1], vx: u.dir[0] * u.v0, vz: u.dir[1] * u.v0, yaw: yawOf(...u.dir), ph: s.ph };
+      if (!s.h) { s.h = { x: u.from[0], z: u.from[1], vx: u.dir[0] * u.v0, vz: u.dir[1] * u.v0, yaw: yawOf(...u.dir), ph: s.ph }; loose.push(i); }
       const e = t - u.t, turn = u.side * .25 * smooth(e / 2), d = [u.dir[0] * Math.cos(turn) - u.dir[1] * Math.sin(turn), u.dir[0] * Math.sin(turn) + u.dir[1] * Math.cos(turn)];
-      const sp = e < 1.5 ? u.v0 : e - 1.5 < 3 ? lerp(u.v0, 3.2, (e - 1.5) / 3) : 3.2, h = s.h, ax = d[0] * sp - h.vx, az = d[1] * sp - h.vz, a = Math.hypot(ax, az), lim = 6 * dt;
+      const bo = u.kind !== 'dismount' ? men[i].plan.bolt : null, bk = bo ? e - (bo.after ?? .4) : -1;   // (plan.bolt, opt-in: it wheels and runs back a few lengths)
+      let sp = u.stands ? 0 : e < 1.5 ? u.v0 : e - 1.5 < 3 ? lerp(u.v0, 3.2, (e - 1.5) / 3) : 3.2, bd = null; const h = s.h;
+      if (bk > 0) { const ty = yawOf(...bo.dir), dy = wrap(ty - h.yaw), TR = (bo.turn ?? 2.4) * dt, turned = clamp(dy, -TR, TR); h.yaw = wrap(h.yaw + turned); h.ph += Math.abs(turned) * 1.4;
+        if (u.boltAt === undefined && Math.abs(wrap(ty - h.yaw)) < .5) u.boltAt = t; bd = dirOf(h.yaw); sp = u.boltAt !== undefined && t - u.boltAt < (bo.run ?? 2.4) ? (bo.speed ?? 3.4) : 0; }
+      const dd = bd ?? d, ax = dd[0] * sp - h.vx, az = dd[1] * sp - h.vz, a = Math.hypot(ax, az), lim = 6 * dt;
       if (a > lim) { h.vx += ax / a * lim; h.vz += az / a * lim; } else { h.vx += ax; h.vz += az; }
-      h.x += h.vx * dt; h.z += h.vz * dt; const v = Math.hypot(h.vx, h.vz); h.ph += v * dt; if (v > .3) h.yaw = yawOf(h.vx, h.vz); }
+      h.x += h.vx * dt; h.z += h.vz * dt; const v = Math.hypot(h.vx, h.vz); h.ph += v * dt; if (v > .3 && !(bk > 0)) h.yaw = yawOf(h.vx, h.vz); }
     // no two men in one place: two living men on their feet nearer than 0.56 m are set apart, half the shortfall each, on
     // the frame (what the pulls of two fights' marks and a press of ranks can squeeze together that the steering does not undo)
-    for (let it = 0; it < 2; it++) { let moved = 0;
-      for (let i = 0; i < N; i++) { const s = st[i]; if ((s.down && t >= s.down.t) || men[i].kind === 'horse') continue;
-        near(s.x, s.z, 1, j => { if (j <= i) return; const o = st[j]; if ((o.down && t >= o.down.t) || men[j].kind === 'horse') return; const dx = o.x - s.x, dz = o.z - s.z, d = Math.hypot(dx, dz); if (d >= .56 || d < 1e-6) return; const k = (.56 - d) / 2 / d, step = (.56 - d) / 2; s.x -= dx * k; s.z -= dz * k; o.x += dx * k; o.z += dz * k; s.ph += PI * step / .6; o.ph += PI * step / .6; moved++; }); }   // (a man set apart steps: his feet go on with the ground he is moved, a shuffle of 0.6 m a step)
-      if (!moved) break; }
+    const apart = () => { let moved = 0;
+      for (let i = 0; i < N; i++) { const s = st[i]; if ((s.down && t >= s.down.t) || isHorse(i)) continue;
+        near(s.x, s.z, 1, j => { if (j <= i) return; const o = st[j]; if ((o.down && t >= o.down.t) || isHorse(j)) return; const dx = o.x - s.x, dz = o.z - s.z, d = Math.hypot(dx, dz); if (d >= .56 || d < 1e-6) return; const k = (.56 - d) / 2 / d, step = (.56 - d) / 2; s.x -= dx * k; s.z -= dz * k; o.x += dx * k; o.z += dz * k; s.ph += PI * step / .6; o.ph += PI * step / .6; moved++; }); }   // (a man set apart steps: his feet go on with the ground he is moved, a shuffle of 0.6 m a step)
+      return moved; };
+    for (let it = 0; it < 2; it++) if (!apart()) break;
     // no two horses inside each other: a horse is a capsule on the ground (its length along its heading, its width across);
     // two ridden horses whose capsules come nearer than their half-widths and 0.15 m are set apart, half the shortfall each
     // (round-02's first bundle: 68 pairs of horses inside each other, at the meeting of the riders and in the troops that wait)
@@ -458,7 +569,26 @@ export function createBattle({ units = [], plans = {}, from = 0, to = 10, fps = 
           const c = capsules(s.x, s.z, s.yaw, bi, o.x, o.z, o.yaw, bj), need = (bi.width + bj.width) / 2 + .15; if (c.d >= need) return;
           const k = (need - c.d) / 2; s.x += c.nx * k; s.z += c.nz * k; o.x -= c.nx * k; o.z -= c.nz * k; s.ph += k; o.ph += k; moved++; }); }
       if (!moved) break; }
-    for (let i = 0; i < N; i++) { const o = f * N + i; X[o] = st[i].x; Z[o] = st[i].z; }
+    // (arrowUnseats) nobody on his feet is inside a riderless horse: the horse is a capsule along its heading, and a man nearer its side than its half-width,
+    // his own and 0.3 m (film/README.md: hooves 0.3 m from every body) is set out to that, stepping as a man set apart steps; then the men are set apart again,
+    // and so on while anyone moves (a man set out of a horse into his neighbour is no better off)
+    // (solid) last of all, nobody on his feet stands inside any horse's body (ridden or not, at any speed; a drum): a man whose figure is still inside one (wedged
+    // between two or three, pressed in by the crowd, run into by a horse) is set at the nearest place within 2.6 m where his figure is inside none (out to the side of a horse that is going on)
+    const outOfBodies = () => { const B_ = []; for (const j of horseIdx) { const b = horseBody(j); if (!b) continue; const bd = men[j].u.body, [fx, fz] = dirOf(b.yaw); const v = Math.hypot(b.vx ?? 0, b.vz ?? 0), k = bd.length / 3.45, reach = v < .3 ? 0 : Math.min(1.05, .66 + .025 * v) * k;   // (its hooves reach about 0.6-1 m fore and aft of its legs at a walk to a gallop: the ride kit's stride, a 1.68 horse)
+        B_.push({ j, x: b.x, z: b.z, fx, fz, L: Math.max(bd.length / 2 + .32, (.85 + .16) * k + reach + .6), W: bd.width / 2 + .37, v, cap: v < SOL ? [Math.max(0, bd.length / 2 - .45) + SOL_END, bd.width / 2 + .57] : null }); }   // (0.3 m from the legs and the hooves' reach, for a man 0.5 by 0.3 m turned any way)
+      const inAny = (x, z, i, caps) => { for (const q of B_) { if (q.j === i && men[i].afoot && t < men[i].afoot.t + DISMOUNT_S) continue; const rx = x - q.x, rz = z - q.z; if (Math.abs(rx) > 3 || Math.abs(rz) > 3) continue; const al = rx * q.fx + rz * q.fz; if (Math.abs(al) < q.L && Math.abs(-rx * q.fz + rz * q.fx) < q.W) return q;
+          if (caps && q.cap) { const a = clamp(al, -q.cap[0], q.cap[0]); if (Math.hypot(rx - q.fx * a, rz - q.fz * a) < q.cap[1]) return q; } } return null; };   // (caps: the place he is set at is outside the capsules keepOut holds men out of too, or the next frame's keepOut pushes him back in)
+      for (let i = 0; i < N; i++) { if (isHorse(i)) continue; const s = st[i]; if (s.down && t >= s.down.t) continue; const q0 = inAny(s.x, s.z, i); if (!q0) continue; let best = null;
+        const side = q0.v > 1;   // (a horse going on: out to its side, never ahead of it, or he is pushed along in front of it)
+        for (let d = .05; d <= 2.6 && !best; d += .05) for (let k = 0; k < 16; k++) { const a = k * PI / 8, cx = Math.cos(a), cz = Math.sin(a); if (side && Math.abs(cx * q0.fx + cz * q0.fz) > .5) continue; const x = s.x + cx * d, z = s.z + cz * d; if (!inAny(x, z, i, true)) { best = [x, z, d]; break; } }
+        if (best) { const u = Math.min(1, .3 / best[2]), dx = (best[0] - s.x) * u, dz = (best[1] - s.z) * u; s.x += dx; s.z += dz; s.ph += PI * best[2] * u / .6; s.vx = dx / dt; s.vz = dz / dt; s.outT = t; } } };   // (at most 0.3 m a frame, and his speed is that step's: he scrambles out over a few frames, never a jump or a slide, and does not walk straight back in)
+    const keepOut = () => { let moved = 0; for (const i of (SOL ? bodiesNow() : loose)) { const h = st[i].h ?? st[i], [fx, fz] = dirOf(h.yaw), bd = men[i].u.body, HL = Math.max(0, bd.length / 2 - .45) + (SOL ? SOL_END : 0), R = bd.width / 2 + .57;
+      near(h.x, h.z, HL + R + .6, j => { if (isHorse(j) || (j === i && men[j].afoot && t < men[j].afoot.t + DISMOUNT_S)) return; const o = st[j]; if (o.down && t >= o.down.t) return; if (o.outT !== undefined && t - o.outT < 1.5 * dt) return;   // (solid: a man the last frame began to shove out of a wedge goes on out his own way)
+        const rx = o.x - h.x, rz = o.z - h.z, a = clamp(rx * fx + rz * fz, -HL, HL), px = rx - fx * a, pz = rz - fz * a, d = Math.hypot(px, pz); if (d >= R - .01) return;
+        const nx = d > 1e-6 ? px / d : -fz, nz = d > 1e-6 ? pz / d : fx, step = R - d; o.x += nx * step; o.z += nz * step; o.ph += PI * step / .6; moved++; }); } return moved; };
+    if ((AU || DIS || SOL) && (loose.length || solids.length)) { for (let it = 0; it < 5; it++) { if (!keepOut()) break; if (!apart()) break; } if (SOL) keepOut(); }   // (solid: the bodies have the last word: a man the press pushed back into one is set out of it again)
+    if (SOL) outOfBodies();
+    for (let i = 0; i < N; i++) { const o = f * N + i; X[o] = st[i].x; Z[o] = st[i].z; if (st[i].outT === t) { SPD[o] = Math.hypot(st[i].vx, st[i].vz); PH[o] = st[i].ph; } }   // (solid: a man set out of a body this frame steps out: his speed and stride are that step's)
     for (const i of horseIdx) { const h = st[i].h; if (!h) continue; const o = f * NH + hk.get(i); HX[o] = h.x; HZ[o] = h.z; HYAW[o] = h.yaw; HSPD[o] = Math.hypot(h.vx, h.vz); HPH[o] = h.ph; }
   }
   function record(f, i) { const o = f * N + i, s = st[i]; X[o] = s.x; Z[o] = s.z; YAW[o] = s.yaw; SPD[o] = Math.hypot(s.vx, s.vz); PH[o] = s.ph; }
@@ -529,7 +659,7 @@ export function createBattle({ units = [], plans = {}, from = 0, to = 10, fps = 
     //  face; the man who strikes, on foot or from the saddle, the battle cry from his wind-up through the blow: the user, 2026-11-28, "this
     //  raider got shot by an arrow and still his facial expression is very calm")
     const hx = !hurt ? undefined : d && t >= d.t - 1e-6 ? (dead < .97 ? 'pain' : 'dead') : (ct || (attackOf(i, t) ?? 0) > .05) ? 'fierce' : undefined;
-    return { id: m.id, idx: i, unit: m.unit, side: m.side, kind: m.kind, x, z, yaw, speed: sp, phase: ph, stride: dead > 0 ? 0 : run, attack: dead > 0 ? 0 : attackOf(i, t), guard: dead > 0 ? 0 : (rc ? Math.max(guardOf(i, t), rc.k) : guardOf(i, t)), blowAt: dead > 0 ? null : blowOf(i, t)?.t ?? null, dead, fallDir: d?.fallDir ?? 1, lift, lean: rc ? lean + rc.lean : lean, tall: m.tall, hidden: hid, fighting, down: d && t >= d.t ? d : null, unseated: m.kind === 'horse' && st[i].unseated && t >= st[i].unseated.t ? st[i].unseated : null,
+    return { id: m.id, idx: i, unit: m.unit, side: m.side, kind: m.kind, x, z, yaw, speed: sp, phase: ph, stride: dead > 0 ? 0 : run, attack: dead > 0 ? 0 : attackOf(i, t), guard: dead > 0 ? 0 : (rc ? Math.max(guardOf(i, t), rc.k) : guardOf(i, t)), blowAt: dead > 0 ? null : blowOf(i, t)?.t ?? null, dead, fallDir: d?.fallDir ?? 1, lift, lean: rc ? lean + rc.lean : lean, tall: m.tall, hidden: hid, fighting, down: d && t >= d.t ? d : null, unseated: m.kind === 'horse' && st[i].unseated && t >= st[i].unseated.t ? st[i].unseated : null, ...(m.afoot ? { afoot: t >= m.afoot.t ? { t: m.afoot.t, side: m.afoot.side, k: clamp((t - m.afoot.t) / DISMOUNT_S) } : null } : {}),
       ...(m.plan.react ? { react: rc } : {}), ...(hx ? { expr: hx } : {}), ...(startles ? { startle: sk, ...(sp_ && !hx ? { expr: sk.k > .35 ? sk.face : undefined, guard: Math.max(dead > 0 ? 0 : (rc ? Math.max(guardOf(i, t), rc.k) : guardOf(i, t)), sp_.guard), lean: (rc ? lean + rc.lean : lean) + sp_.lean, roll: sp_.roll, crouch: sp_.crouch, headYaw: sp_.headYaw, headPitch: sp_.headPitch, x: x + sp_.dx, z: z + sp_.dz, phase: ph + sp_.phase, stride: Math.max(dead > 0 ? 0 : run, sp_.stride) } : {}) } : {}), ...(m.plan.swing && m.kind === 'horse' ? { cut: ct ? ct.f : null, cutSide: ct ? ct.side : 1 } : {}) };
   }
   const listOf = (unit, t, { all = false } = {}) => { const out = []; for (const m of men) if (m.unit === unit) { const s = state(m.idx, t); if (all || !s.hidden) out.push(s); } return out; };
@@ -745,7 +875,7 @@ export function auditArmy(battle, { from = battle.from, to = battle.to, clashes 
   for (let i = 0; i < N; i++) for (let f = f0; f + 10 <= f1; f += 10) {
     const t = tOf(f), s0 = battle.state(i, t), s1 = battle.state(i, t + 10 * dt); if (s0.down || s1.down) continue;
     const d = Math.hypot(s1.x - s0.x, s1.z - s0.z), steps = (s1.phase - s0.phase) / PI, kind = men[i].kind;
-    if (kind === 'horse') continue; // (a horse's footfalls are cineRide's: auditRide)
+    if (kind === 'horse' && !(s0.afoot?.k >= 1 && s1.afoot)) continue; // (a horse's footfalls are cineRide's: auditRide; a rider who has got down is a man on foot)
     if (d > .5 && steps < .25) add('slide', men[i].id, t, t + 10 * dt, `${d.toFixed(2)} m in 10 frames on still feet`);
     else if (steps >= .5) { const len = d / steps; if (d > .3 && (len < L.stepLen[0] || len > L.stepLen[1])) add('slide', men[i].id, t, t + 10 * dt, `steps of ${len.toFixed(2)} m`); }
   }
@@ -759,7 +889,7 @@ export function auditArmy(battle, { from = battle.from, to = battle.to, clashes 
     for (const s of S) { const cx = Math.floor(s.x / 3), cz = Math.floor(s.z / 3);
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const o of cell.get((cx + a) + ',' + (cz + b)) ?? []) {
         if (o.idx <= s.idx) continue; const d = Math.hypot(o.x - s.x, o.z - s.z);
-        const horse = s.kind === 'horse' || o.kind === 'horse';
+        const horse = (s.kind === 'horse' && !(s.afoot?.k >= 1)) || (o.kind === 'horse' && !(o.afoot?.k >= 1));
         if (!horse && d < L.overlap) add('overlap', `${s.id} / ${o.id}`, t, t, `${(d * 100).toFixed(0)} cm apart`);
         if (d < L.near && s.attack > 0 && o.attack > 0) { const cs = clockOf(s.idx, t), co = clockOf(o.idx, t); if (cs !== null && co !== null && Math.abs(cs - co) < .5) add('same-pose?', `${s.id} / ${o.id}`, t, t, 'one moment of one blow'); }
         if (!horse && d < 2.5 && s.unit === o.unit && s.stride > .8 && o.stride > .8) { pairsRun++; const dph = Math.abs(wrap((s.phase - o.phase) % TAU)); if (dph < L.stepPhase) inStep++; const u = unitsSeen.get(s.unit) ?? [0, 0]; u[0]++; if (dph < L.stepPhase) u[1]++; unitsSeen.set(s.unit, u); }
@@ -830,7 +960,7 @@ export function saddleCut(f, side = 1) {
 export const STARTLE_FACES = ['fear', 'shock', 'angry', 'grim'], STARTLE_BODIES = ['board', 'dodge', 'flinch', 'back', 'look'];
 function startlesOf({ startle: o, men, N, NF, X, Z, YAW, from, fps, downs, arrows, st, hiddenOf }) {
   const dt = 1 / fps, frameAt = t => Math.max(0, Math.min(NF - 1, Math.round((t - from) * fps))), out = new Array(N).fill(null), src = [];
-  for (const e of o.events ?? []) src.push({ t: e.t, x: e.at[0], z: e.at[1], r: e.r ?? 6, kind: e.kind ?? 'blast', side: e.side ?? null, who: -1 });
+  for (const e of o.events ?? []) src.push({ t: e.t, x: e.at[0], z: e.at[1], r: e.r ?? 6, kind: e.kind ?? 'blast', side: e.side ?? null, who: -1, ...(e.faces ? { faces: e.faces } : {}), ...(e.bodies ? { bodies: e.bodies } : {}) });
   if (o.downs !== false) for (const d of downs) { const f = frameAt(d.t); src.push({ t: d.t, x: X[f * N + d.idx], z: Z[f * N + d.idx], r: o.downReach ?? 3, kind: 'down', side: d.side, who: d.idx }); }
   if (o.arrows !== false) for (const a of arrows) src.push({ t: a.hitAt, x: a.to[0], z: a.to[2], r: a.into === 'body' ? 2.5 : 1.6, kind: 'arrow', side: null, who: a.who ? men.findIndex(m => m.id === a.who) : -1 });
   src.sort((a, b) => a.t - b.t);
@@ -857,7 +987,7 @@ function startlesOf({ startle: o, men, N, NF, X, Z, YAW, from, fps, downs, arrow
  * answered, nor both of anyone within 2.6 m.
  */
 export function startleAnswers(near, e, ei, seed = 1) {
-  const F_ = STARTLE_FACES, B_ = STARTLE_BODIES, dt = 1 / FPS, order = near.map((q, k) => [q, k]).sort((a, b) => a[0].dist - b[0].dist), done = [], res = [];
+  const F_ = e.faces ?? STARTLE_FACES, B_ = e.bodies ?? STARTLE_BODIES, dt = 1 / FPS, order = near.map((q, k) => [q, k]).sort((a, b) => a[0].dist - b[0].dist), done = [], res = [];
   {
     for (const [q, qk] of order) {
       const m = q, h = k => rnd(m.seed, 900 + ei * 7 + k, seed), f0 = Math.floor(h(0) * F_.length), b0 = Math.floor(h(1) * B_.length), boards = () => q.board !== false;
@@ -870,7 +1000,7 @@ export function startleAnswers(near, e, ei, seed = 1) {
         if (close.some(o2 => o2.face === face && o2.body === body)) continue;
         pick = { face, body };
       }
-      if (!pick) pick = { face: F_[f0], body: boards(m) ? B_[b0] : B_[1 + (b0 % (B_.length - 1))] };
+      if (!pick) pick = { face: F_[f0], body: boards(m) ? B_[b0] : e.bodies ? (B_.find(b => b !== 'board') ?? B_[0]) : B_[1 + (b0 % (B_.length - 1))] };
       const delay = (1 + Math.floor(h(2) * 6) + (e.kind === 'down' ? 2 : 0)) * dt, t0 = e.t + delay, rise = 4 + Math.floor(h(3) * 5), hold = t0 + rise * dt + .8 + .8 * h(4);
       const dl = Math.max(.01, q.dist), dir = [(e.x - q.x) / dl, (e.z - q.z) / dl];
       const rec = { t0, rise, hold, end: hold + .45, face: pick.face, body: pick.body, dir, kind: e.kind, strength: 1 - q.dist / e.r, side: h(5) < .5 ? -1 : 1 };
@@ -883,7 +1013,8 @@ export function startleAnswers(near, e, ei, seed = 1) {
 export function startlePose(r, yaw) {
   // (the head turned by h faces (-sin(yaw + h), -cos(yaw + h)): toward is the turn that faces the event, within 63 degrees either way)
   const k = r.k, rel = wrap(Math.atan2(-r.dir[0], -r.dir[1]) - yaw), toward = Math.max(-1.1, Math.min(1.1, rel)), away = rel ? -.5 * Math.sign(rel) : .5 * r.side, o = { guard: 0, lean: 0, roll: 0, crouch: 0, headYaw: 0, headPitch: 0, dx: 0, dz: 0, phase: 0, stride: 0 };
-  if (r.body === 'board') Object.assign(o, { guard: k, crouch: .25 * k, lean: .1 * k, headYaw: .5 * toward * k, headPitch: .08 * k });
+  if (r.body === 'board' && r.kind === 'volley') Object.assign(o, { guard: k, crouch: (.3 + .3 * (r.strength ?? .5)) * k, lean: .12 * k, headPitch: .3 * k });   // (a volley seen coming: under the board, each to his own height; the film lifts a full figure's board over his head)
+  else if (r.body === 'board') Object.assign(o, { guard: k, crouch: .25 * k, lean: .1 * k, headYaw: .5 * toward * k, headPitch: .08 * k });
   else if (r.body === 'dodge') Object.assign(o, { crouch: .65 * k, roll: -.3 * Math.sign(rel || r.side) * k   /* (a roll leans the body to its left: away from an event on the left is a negative roll) */, lean: .28 * k, headYaw: .3 * toward * k, guard: .3 * k });
   else if (r.body === 'flinch') Object.assign(o, { lean: -.2 * k, crouch: .15 * k, guard: .55 * k, headYaw: away * k, headPitch: .12 * k });
   else if (r.body === 'back') { const u = Math.min(1, k * 1.2); Object.assign(o, { lean: -.24 * k, crouch: .12 * k, guard: .35 * k, headYaw: .6 * toward * k, dx: -r.dir[0] * .38 * u, dz: -r.dir[1] * .38 * u, phase: Math.PI * u, stride: .35 * Math.sin(Math.PI * u) }); }

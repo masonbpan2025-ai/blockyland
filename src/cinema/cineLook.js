@@ -29,6 +29,7 @@
 // ?look=off on the page, or the L key, turns every look off (the film's own light() then lights every shot).
 import * as T from 'three';
 import { focalLengthMm } from './cineLens.js';
+import { headCovering } from './cineFocus.js';
 import { frameStats, acutance, rimStats, offShare, roughness, edgeTeeth, judgeLook, LOOK_LIMITS } from './cineLookMetrics.js';
 
 const DEG = Math.PI / 180;
@@ -54,8 +55,11 @@ const DEG = Math.PI / 180;
  *   ambient { sky, ground, intensity }          the hemisphere light: the colour of everything the lights miss
  *   sky    { zenith, mid, horizon, glow, anti, glowWide, clouds, cloud, disc }   glow: toward the key; anti: away from
  *                                               it; disc: the sun's own disc and halo (1; 0 for a fire, a night, cloud)
- *   haze   { color, start, reach, hills, from } start: where haze begins, in subject distances (from: in blocks from the
- *                                               lens instead, for a subject that walks away); reach: blocks to full
+ *   haze   { color, start, reach, hills, from, terrain } start: where haze begins, in subject distances (from: in blocks from the
+ *                                               lens instead, for a subject that walks away); reach: blocks to full;
+ *                                               terrain: true keeps this haze as the scene's fog over the game's land, which
+ *                                               K.gameLook (cineGameLand.js) otherwise overwrites with the game's own fog
+ *                                               at every render: the land's far ridges then take the shot's haze; default off)
  *   air    { strength, density, g, reach }      the lit air (the renderer's light shafts): the key's light scattered
  *                                               toward the lens by haze, from the subject outward, brightest looking
  *                                               toward the key (g: how forward) and cut by the key's shadows; density
@@ -415,14 +419,23 @@ export function shadowBox(tall, { steps = [5, 7, 10, 14, 19, 24], pad = 2, k = 2
   return steps.find(h => h >= pad + k * tall) ?? steps.at(-1);
 }
 
+/** The most a head's near side may be blurred, in pixels of a 1080-high frame (a diameter), when the lens is focused on the eyes. */
+export const FACE_BLUR_PX = 2.5;
+/** How much nearer than the eyes the near side of a head lies, in head scales: the nose, the cheeks and the brim. */
+export const FACE_DEPTH = .25;
 /**
  * The lens for a shot under a look: focused on the subject, with the f-number that blurs the far background by the
  * look's `blur[size]` pixels (on a 1080-high frame). From the renderer's optics (cineLens.js): the blur of a point at
  * infinity is focal / fstop / 2000 · p11 · 1080 / focus pixels. A film lens could not open this far on a medium shot;
  * the renderer can, and the reference's backgrounds are that soft.
  */
-export function lookLens(look, fovDeg, distance, size = shotSize(fovDeg, distance)) {
-  const blur = look.blur?.[size] ?? 0;
+export function lookLens(look, fovDeg, distance, size = shotSize(fovDeg, distance), depth = 0) {
+  let blur = look.blur?.[size] ?? 0;
+  // a face is not a plane: the near side of a head (a cheek, the nose, a crown) lies `depth` blocks nearer than the eyes the lens is focused on, and a
+  // lens opened for a 40-52 px background blur at 1-3 m puts that side 4-8 px out of focus: the whole face reads soft (clip 9's close-ups, clip 5's Wylan, B-51).
+  // So the blur of the background at infinity is capped where the head's near side would be blurred by more than FACE_BLUR_PX; the far background keeps
+  // its softness from the look's `far` blur (settings.farBlur, set by the rig), which grows with depth behind the focus.
+  if (blur && depth > 0 && distance > depth) blur = Math.min(blur, FACE_BLUR_PX * (distance - depth) / depth);
   if (!blur) return { fstop: 0, size };
   const p11 = 1 / Math.tan(fovDeg * DEG / 2);
   return { fstop: +(focalLengthMm(fovDeg) * p11 * 1080 / (2000 * blur * Math.max(.3, distance))).toFixed(2), size };
@@ -881,6 +894,7 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch(), d
     SU.lookRampG.value = mute.model ? 0 : look.key.ramp ?? (look.key.az >= 120 ? 0 : (size ?? shotSize(camera.fov ?? 40, dist)) === 'close' ? 1.1 : 1); SU.lookSpecCap.value = look.specCap ?? .55;
     { const n = Math.hypot(kd[0], kd[2]) || 1; SU.lookKeyXZ.value.set(kd[0] / n / .3, kd[2] / n / .3); } // the ramp runs its whole range over 0.3 blocks either side of a part's middle
     const sizeNow = size ?? shotSize(camera.fov ?? 40, dist);
+    scene.userData.keepLookFog = false;
     if (!look.own) { // (an own-light look keeps the film's ambient light, sky, haze, hills, clouds, exposure and reflections)
     hemi.color.set(look.ambient.sky); hemi.groundColor.set(look.ambient.ground); hemi.intensity = look.ambient.intensity;
     // the sky, its glow on the key's side
@@ -889,7 +903,7 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch(), d
     u.glowWide.value = k.glowWide; u.clouds.value = k.clouds; u.disc.value = k.disc ?? 1; u.drift.value = t * .004; u.sunDir.value.set(kd[0], Math.max(.02, kd[1]), kd[2]).normalize();
     sky.visible = true; if (stage.sky) stage.sky.visible = false;
     // haze: from just beyond the subject, in the colour of the sky near the horizon
-    scene.fog.color.set(look.haze.color);
+    scene.fog.color.set(look.haze.color); scene.userData.keepLookFog = look.haze.terrain === true; // (opt-in: gameLook leaves this fog alone for the shot)
     scene.fog.near = look.haze.from ?? Math.max(2, dist * (sizeNow === 'close' ? look.haze.close ?? look.haze.start : look.haze.start)); scene.fog.far = scene.fog.near + look.haze.reach;
     tmp.set(look.haze.color);
     // drawn straight to the screen (Theater Mode's Fast preset, ?cine=off) there is no lit air: a backlit look would lose
@@ -948,7 +962,7 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch(), d
     const c = stage.cineRenderer;
     if (c && cineBase) { c.bloom.strength = cineBase.strength; c.bloom.radius = cineBase.radius; c.bloom.threshold = cineBase.threshold; Object.assign(c.settings, { saturation: cineBase.saturation, contrast: cineBase.contrast, sunAngle: cineBase.sunAngle, lift: cineBase.lift, gain: cineBase.gain, grain: cineBase.grain, lensFill: cineBase.lensFill, lensTaps: cineBase.lensTaps, farBlur: cineBase.farBlur, shafts: cineBase.shafts, shaftDensity: cineBase.shaftDensity, shaftG: cineBase.shaftG, shaftDistance: cineBase.shaftDistance, shaftStart: cineBase.shaftStart }); }
     if (stage.clouds) stage.clouds.visible = true;
-    current.on = false; current.look = null; current.name = null;
+    scene.userData.keepLookFog = false; current.on = false; current.look = null; current.name = null;
   }
 
   /** A shot's look as { look, subject, size, side, keyDir }: its name, an object, or { name | look, ...options, ...changes }. */
@@ -975,7 +989,9 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch(), d
   const HEAD = new T.Vector3();
   /** The point a subject is lit and focused at: an actor's head, the middle of several heads, a point. */
   function subjectPoint(subject, out) {
-    const list = (Array.isArray(subject) && subject[0]?.isObject3D ? subject : [subject]).filter(Boolean);
+    // an empty list ("no figure to light") is no subject: kept as one point it was NaN, and Cinema drew the shot black
+    const list = (Array.isArray(subject) && subject[0]?.isObject3D ? subject : [subject])
+      .filter(a => a && !(Array.isArray(a) && !a.length));
     if (!list.length) return null;
     out.set(0, 0, 0);
     for (const a of list) {
@@ -1044,6 +1060,21 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch(), d
     current.sourceBehind = nat ? nat.motivated : sourceBehind(spec.look, stage.camera.position, where);
     current.rimExpected = !nat;
   }
+  const OC = new T.Vector3();
+  /** The face the picture shows where another figure's head hides the subject's (one subject only): the nearest such head's face
+   *  point, else null (cineFocus.js headCovering). A figure is anything in the scene with a head; the subject's own are left out. */
+  function coveringFace(subject, eyes, camPos) {
+    const list = Array.isArray(subject) ? subject : [subject];
+    if (list.length !== 1 || !list[0]?.isObject3D) return null;
+    const heads = [];
+    for (const o of scene.children) {
+      if (!o.head || !o.visible || list.includes(o)) continue;
+      const k = o.scale?.x ?? 1; o.head.getWorldPosition(OC); heads.push({ at: { x: OC.x, y: OC.y + .3 * k, z: OC.z }, r: .3 * k, ref: o });
+    }
+    const hit = heads.length ? headCovering(camPos, eyes, heads) : null;
+    return hit ? facePoint(hit.ref, new T.Vector3()) : null;
+  }
+
   /** Each shot that names a look gets the look's lens (focused on the subject, the background blurred by the look's
    *  amount for the shot's size), unless the shot or its camera sets a lens of its own. */
   function shots(list) {
@@ -1055,8 +1086,10 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch(), d
         cam: (t, k) => {
           const c = cam(t, k); if (c.lens) return c;
           const spec = rigApi.enabled ? specOf(shot, t) : null; if (!spec) return c;
-          const focus = (facePoint(spec.subject, F) ?? subjectPoint(spec.subject, F))?.clone() ?? c.look.clone(), d = focus.distanceTo(c.pos);
-          return { ...c, lens: { fstop: lookLens(spec.look, c.fov, d, spec.size).fstop, focus } };
+          let focus = (facePoint(spec.subject, F) ?? subjectPoint(spec.subject, F))?.clone() ?? c.look.clone();
+          focus = coveringFace(spec.subject, focus, c.pos) ?? focus;   // (one face shown is sharp: the head that hides the subject's, cineFocus.js)
+          const d = focus.distanceTo(c.pos), one = !Array.isArray(spec.subject) || spec.subject.length === 1 ? (Array.isArray(spec.subject) ? spec.subject[0] : spec.subject) : null;
+          return { ...c, lens: { fstop: lookLens(spec.look, c.fov, d, spec.size, one?.head ? FACE_DEPTH * (one.scale?.x ?? 1) : 0).fstop, focus } };
         },
       };
     });

@@ -115,6 +115,16 @@ export function arrowCam(posFn, velFn, { mode = 'side', dist = 1.6, side = .7, u
   };
 }
 
+/** When a line's burned-in subtitle goes, the same rule as cineTheater.js subtitleAt: its voice and a .45 s tail, never
+ *  into the next line. Opt-in, story.subsEndAtCut (with the film's shots, each with `at`): the tail also ends at the first
+ *  cut after the voice has ended; a line still spoken across a cut keeps its subtitle over it. */
+export function subtitleEnd(story, l, i, shots) {
+  const voice = l.start + l.duration;
+  let end = Math.min(voice + .45, (story.lines[i + 1]?.start ?? 999) - .05);
+  if (story.subsEndAtCut && Array.isArray(shots)) for (const sh of shots) if (sh.at >= voice && sh.at < end) { end = sh.at; break; }
+  return end;
+}
+
 /**
  * story: { id, title, englishTitle, tagline, basedOn?, duration, lines, moral, brand?, label?, storybook? }
  * stage: { scene, camera, renderer, groundAt }
@@ -270,10 +280,12 @@ export async function createDirector({ story, stage, cast, audioDir, voiceScript
     stage.cineRenderer = cine || null; // for a look rig (cineLook.js): the bloom, grade and sun softness of each shot
     // The lens of a shot: shot.lens = { fstop, focus } (focus: world units, an actor whose head to hold sharp, or a
     // point), a camera may return its own; by default the film's lens, focused on the point the camera looks at.
+    let lastLens = null;
     function lensFor(shot, c, t) {
       const lens = { ...story.lens, ...shot.lens, ...c.lens }, focus = typeof lens.focus === 'function' ? lens.focus(t) : lens.focus;
       const point = focus?.isObject3D ? (focus.face ? headPos(focus) : focus.getWorldPosition(new T.Vector3())) : focus?.isVector3 ? focus : null;
-      return { fstop: lens.fstop, focus: typeof focus === 'number' ? focus : (point ?? c.look).distanceTo(camera.position) };
+      lastLens = { fstop: lens.fstop, focus: typeof focus === 'number' ? focus : (point ?? c.look).distanceTo(camera.position), backgroundBlur: lens.backgroundBlur, point: point ? point.clone() : null };   // (the render check reads where the lens was focused: pilot.lastLens)
+      return lastLens;
     }
     // ?draw=off (a film check run with --nodraw: film/README.md, "Running the checks fast"): a frame is posed and its
     // lens placed as always, but not drawn. A check that reads no picture (motion, solids, bodies, story, grips) finds
@@ -330,6 +342,7 @@ export async function createDirector({ story, stage, cast, audioDir, voiceScript
       return c;
     }
 
+    if (stage.onShots) await stage.onShots({ shots, poseFrame }); // (a film's own work that needs every shot's lens: the game's land round a place, drawn only where a shot looks; opt-in, set by cineGameLand gameLook)
     if (theaterWanted) {
       let pendingAudio;
       const buildAudio = () => pendingAudio ??= soundtrack().then(r => { window.pilot.audioReport = r.report; return r.buffer; });
@@ -345,6 +358,7 @@ export async function createDirector({ story, stage, cast, audioDir, voiceScript
         ready: true, story, renderFrame: th.renderFrame, buildAudio, mixSoundtrack: soundtrack, // mixSoundtrack: a fresh mix every call (export-soundtrack-fast.mjs mixes it in segments)
         shots: () => shots.map(s => ({ at: s.at, end: s.end, name: s.name, scene: s.scene })),
         theater: th,
+        camera, renderer, scene, THREE: T, // the lens as the last frame left it, the page's renderer and scene, and the page's own three.js, for a tool that draws with the page's renderer (the scout's FLICKER passes, film/scripts/flickerPass.mjs)
       };
       return window.pilot;
     }
@@ -366,7 +380,7 @@ export async function createDirector({ story, stage, cast, audioDir, voiceScript
     // The cold open (story.coldOpen = { length, clips: [{ at, from, to, subs }] }): the film opens on moments flashed
     // forward from later in it, each clip the film's own frames of [from, to] shown from `at`, cut hard with a white
     // flash on each cut, ending in black; the film proper (title and all) starts at coldOpen.length. Its sound is copied
-    // from the same moments by the film's soundtrack. (outputs/broken-blocks/GUIDELINE.md, "Hook the viewer")
+    // from the same moments by the film's soundtrack. (src/cinema/broken-blocks/GUIDELINE.md, "Hook the viewer")
     const coldOpen = story.coldOpen;
     const URLQ = new URLSearchParams(globalThis.location?.search ?? ''), CHROME = URLQ.get('chrome') !== 'off' && story.chrome !== false, SUBS_OFF = URLQ.get('subs') === 'off';
     function coldOpenFrame(t) {
@@ -419,7 +433,7 @@ export async function createDirector({ story, stage, cast, audioDir, voiceScript
         ink.globalAlpha = 1;
       }
       // subtitles: Chinese above English (story.english: English above the Chinese); voice-over in italics
-      const line = story.lines.find((l, i) => t >= l.start && t < Math.min(l.start + l.duration + .45, (story.lines[i + 1]?.start ?? 999) - .05));
+      const line = story.lines.find((l, i) => t >= l.start && t < subtitleEnd(story, l, i, shots));
       if (line && t < endCard && !story.hideSubtitles && !SUBS_OFF) { // ?subs=off: no burned-in subtitles (a clean master; subtitles go in a sidecar)
         const g = ink.createLinearGradient(0, 560, 0, 720 - BAR); g.addColorStop(0, 'rgba(6,10,7,0)'); g.addColorStop(1, 'rgba(6,10,7,.78)'); ink.fillStyle = g; ink.fillRect(0, 560, 1280, 720 - BAR - 560);
         // a long line may be subtitled part by part (line.parts: [{ at: seconds into the line, en, zh }]), as the voice says each
@@ -467,7 +481,9 @@ export async function createDirector({ story, stage, cast, audioDir, voiceScript
       checkMotion: (o = {}) => checkMotion(o),
       checkSubtitles: () => checkSubtitles(),
       checkBodies: (o = {}) => checkBodies(o),
+      get lastLens() { return lastLens; }, // the lens of the last frame drawn: { fstop, focus (blocks), point (the world point it is focused on, or null) }, for check-film-render.mjs
       camera, cast, // for check-film-camera.mjs: the lens and the bodies as the last renderFrame left them
+      renderer, scene, THREE: T, // the page's renderer and scene and its own three.js, for a tool that draws with them (the scout's FLICKER passes, film/scripts/scout-shots.mjs)
     };
     /**
      * Is every body in one piece (cineBodies.js)? At the middle of every shot and every `step` seconds, renders the

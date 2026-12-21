@@ -2,7 +2,7 @@
 // VII: brokenStoryEp2.js `n-coalition` to `n-turn2`), the Qi alliance against Chu, as the tactical simulator's
 // Fire-and-Shock Penetration (outputs/broken-blocks/combined_arms_tactical_simulator.html, STRATEGIES[1]): massed arrows
 // blast a gap in Chu's centre, a cavalry wedge punches through it, the foot pours in behind and splits Chu in two. The
-// user (2026-11-28, outputs/skill-tests/magic-vfx/round-03/user/NOTE.md): the alliance attacks and Chu defends; "At
+// user (2026-11-28, film/guides/tests/MAGIC_VFX/user-notes/round-03.md): the alliance attacks and Chu defends; "At
 // beginning Chu army archer shoot and the witch use lightning to attack, then Qi alliance archer block with shield and
 // shoot back, and then infantry move on, and cavalry rush to smash the enemy", with every skill used as its own test
 // uses it. Earlier rules that hold: no beast; one wide of a meeting, then the single fights at knee height; every close

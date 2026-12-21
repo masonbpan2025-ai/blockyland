@@ -9,6 +9,9 @@ bends at the waist, a head on a pivot just above the shoulders, and props fixed 
 armour are `CHARACTER_SURFACE.md`; its face is `FACIAL_ACTING.md`; how it poses and moves is `BODY_ACTING.md`. This guide
 covers what those leave out: the design of the figure itself.
 
+Every person's face is their own and fits the character (the user, 2026-12-04: "the faces should fit the setup of the
+character"): make it from the setup with `faceFor` and check the cast with `auditCastVariety` (`FACIAL_ACTING.md`, section 2b).
+
 Before you build or change a figure, read the four sections below. When it is built, look at it on the film's cast page
 (`cast.html` beside the film's clips: `film/README.md`, "Every film has a cast page and a structure page"). Turn its head,
 make it walk, and play its face through every emotion. Do this before any clip it is in is rebuilt.
@@ -95,6 +98,28 @@ trident, but not for every picture:
 
 Episode 1's `GRIP` table (`brokenDressGemini4.js`) names the picture's pixel to hold for each, and turns the crossbow
 so its stock is its length, front up. Before a new item goes in a hand, look at its picture and say where the hand goes.
+
+### In the fist, never beside it
+
+The user, 2026-12-15, on episode 2's clip 20, where two envoys rode in with their banner poles standing in the air a
+hand's width and more beside their fists: "there are multiple scenes where flags are floating instead of being held in
+hand. this kind of issue should never happen" (B-36). Some part of what a hand holds goes through the hand's own box
+(the cast kit's 0.22 x 0.12 x 0.22 m; the grip a prop hangs on is inside it):
+
+- **Hang a prop on the grip at its handle**, with no offset of its own along the grip. The carries (`carryHeld`) turn a
+  prop about its own origin: a banner hung 0.5 m down the grip (`g.position.y = -.5`) stands 0.5 m from the fist the
+  moment the forearm is level, as a rider's on the reins is. To carry a pole lower, build its geometry lower in its own
+  group (the pole's foot further below the origin), so the origin, and the fist, stay on the pole.
+- **Hold it as the cast page holds it**, by the kit's own hold (`castHold` keeps the figure's carry).
+- **A thing of the world moved to the hand** each frame (deeds, a letter) says whose fist it is in while it is there:
+  `prop.userData.heldBy = { fig, hand: 'L' | 'R' }`, null when it is put down. One that floats over the palm by the
+  story (a spell's light) says so: `userData.floats = '<why>'`.
+- **The scout's GRIP** (`src/cinema/cineGrip.js`: no part of the thing within 3 cm of the fist's box) and the grips
+  check's `not-in-fist` find a thing beside the fist; `film/scripts/grip-sweep.mjs` sweeps an episode.
+- **What is worn stays out of the floor and the seat.** A sword sheathed at the hip is shorter than the leg under it or
+  rides tilted back from the belt; a quiver, a shield on the back or a horn clears the bench a figure sits on. The
+  scout's WORN (`src/cinema/cineInto.js` wornInSolid: a prop on the body, not in a hand, 3 cm or more in a block or a
+  seat) found two swords hanging straight down through the floor all through episode 2's clips 23 and 26.
 
 ### One carry: the spear's
 
@@ -236,5 +261,7 @@ game's own (a pillager, a piglin, a witch) keeps it, and carries his rank in his
   back or the shoulder are built yet.
 - **Not yet measured**: whether an army's instanced copies take the carry from their template. Look at a marching army
   in stills.
-- **Hair is flat paint**, like Steve's: no locks, no volume. Long hair stands off the head as the figure's own pieces,
-  under section 3's rule.
+- **Hair is flat paint**, like Steve's: no locks, no volume. **A head is one box** (the user, 2026-12-04, on a queen
+  whose hair was built as boxes round her head: "let's make sure we don't make the head using more than one piece"):
+  long hair is paint on the head's sides and down the face's edge columns, never pieces standing off the head
+  (FACIAL_ACTING.md, section 2b; `auditFaceClosed` says `PIECES` and `NOTCH`). Only what is worn stands off it.

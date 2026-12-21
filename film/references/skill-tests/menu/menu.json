@@ -1,0 +1,120 @@
+{
+ "ARCHERY": {
+  "title": "ARCHERY  ·  skilltest-archery.html  ·  archeryFilm.js / archeryMoves.js  ·  21 shots, S1-S9",
+  "story": "archery",
+  "scenes": [["S1",0,6.2],["S2",6.2,11.53],["S3",11.53,14.93],["S4",14.93,18.83],["S5",18.83,20.03],["S6",20.03,21.63],["S7",21.63,25.83],["S8",25.83,27.23],["S9",27.23,31.54]],
+  "cap": {"take":"Arrow from the quiver","loose1":"Drawn, held, loosed","hit1":"Arrow strikes the board","again":"Bow down, next arrow","draw":"Lens pushes in on the draw","slow":"Slow-motion release, pull-out","hit2":"The arrow arrives","rank":"Rank looses, each his moment","order":"Captain's straight-arm order","sky":"The volley under the arc","rain":"Shield wall takes the arrows","peek":"A peek over the rim","walk":"Archers walk while aiming","duck":"Runner's board takes arrows","comes":"The champion comes on","line":"Kneeling line looses, profile","through":"Through arrow after arrow","knee":"To his knees, and up","last":"Captain's finishing shot","falls":"Falls back, axe flies","after":"The still ground afterwards"},
+  "pick": {"falls":0.25}
+ },
+ "HORSE_RIDING": {
+  "title": "HORSE_RIDING  ·  skilltest-horse-riding.html  ·  horseRidingFilm.js / horseRidingMoves.js  ·  50 shots, S1-S14",
+  "story": "horseRiding",
+  "scenes": [["S1",0,5.47],["S2",5.47,12.47],["S3",12.47,17.47],["S4",17.47,26.47],["S5",26.47,35.07],["S6",35.07,40.07],["S7",40.07,42.33],["S8",42.33,46.33],["S9",46.33,51.13],["S10",51.13,56.33],["S11",56.33,62.43],["S12",62.43,70.07],["S13",70.07,73.67],["S14",73.67,81.07]],
+  "cap": {"on":"Walks up to his horse","onSeat":"Stirrup, spring, leg over","hurry":"Runs and vaults into saddle","hurry2":"Vaults onto a walking horse","sizes":"Three horses, three sizes","pace":"One pace, three gaits","walk":"Walk into the trot","trot":"Trot into the canter","canter":"Canter into the gallop","gallop":"The gallop","hooves":"Low at the hooves","start":"Gathered, pushed off","charge":"Gallop at the lens","turn":"The turn, leaning in","stop":"Sliding stop on the haunches","rear":"The rear, held","hunted":"A hunted rider gallops","glance":"He looks back","drawn":"Pursuer draws and looses","duck":"Ducks beside the neck","stuck":"Arrow in the ground","draw3":"Draw over a galloping horse","loose3":"Loosed at the stride's top","hit3":"In the mark","rear3":"The shot to the rear","struck4":"Pursuer shot from his horse","down4":"Down; the horse runs on","ahead4":"Ahead of the troop","under4":"Among the hooves","above4":"From above, into the wheel","wheel4":"The troop wheels","closing6":"Two riders at each other","face6":"The board comes up","pass6":"The blow on the board","fall6":"Back over the croup","on6":"His horse runs on","groups7":"Southern riders come on","fronts7":"The northern front rank","first7":"The first to meet","clash7":"Through each other, riders fall","after7":"The ground afterwards","line5":"A line of boards","arrow5":"Arrow in a board","cut5":"The cut from the saddle","bowl8":"Bowled over by the horse","held5":"Pulled up to a rear","off":"Leg back over the croup","offClose":"Down, stands by his horse","hurryOff":"Off a moving horse, running","hurryOff2":"Captain slides down, sword out"}
+ },
+ "ARMY_RUSH_BATTLE": {
+  "title": "ARMY_RUSH_BATTLE (round 15, Two Hosts on the Snow)  ·  skilltest-army-rush-battle.html  ·  armyRushBattle*.js  ·  42 shots, S1-S26",
+  "story": "armyRushBattle",
+  "scenes": [["S1",0,3],["S2",3,5.9],["S3",5.9,6.9],["S4",6.9,10.4],["S5",10.4,12],["S6",12,14],["S7",14,15.4],["S8",15.4,18.8],["S9",18.8,19.7],["S10",19.7,21.4],["S11",21.4,25],["S12",25,27.7],["S13",27.7,29.4],["S14",29.4,30.2],["S15",30.2,30.8],["S16",30.8,31.87],["S17",31.87,34.93],["S18",34.93,36.7],["S19",36.7,37.7],["S20",37.7,39.3],["S21",39.3,40.9],["S22",40.9,41.9],["S23",41.9,43.1],["S24",43.1,45.7],["S25",45.7,48.6],["S26",48.6,51.43]],
+  "cap": {"plan":"Both hosts from high up","haldor":"General's sword-up order","chief":"Raider chief's axe order","stepOff":"The foot steps off","cavGo":"Archers make ready","volley1":"Captain's sword drops: loose","anvilAdv":"Boards up over heads","rdFollow":"The volley in the sky","rdCav":"Volley lands on the boards","cavRide":"Champion rides out","cavMeet":"Champions ride at each other","joustFace":"His board comes up","joust":"Blade ridden into the board","unseat":"Back over the croup","cavLens":"The hammer charges the lens","ridersAfter":"Cavalries ride through each other","driven":"Horse-archers on the flank","chaseDraw":"Drawn over the gallop","chaseHit":"Shot from his horse","chaseDown":"Down; his horse runs on","archers":"Rank looses on the order","struck":"Men crouch under boards","footMeet":"Single men meet","mass":"Guards circle","f1a":"Diagonal on an upright blade","f1b":"Level cut, backhand parried","f2a":"Cut across the board","f2b":"Level cut, leant out of","f2c":"Sweep at the legs","f2d":"The shield bash","f2e":"The kick throws him","f3a":"Head cut, ducked","f3b":"Cut across his chest","f3c":"Slow: down where he stands","turn":"A raider turns, worried","wheel":"The hammer wheels in","strike":"Cut from the saddle","strikeBowl":"Bowled over by a horse","rear":"Pulled up to a rear","rout":"The blocks break, from above","wide":"Rout: three run at the lens","end":"The general holds his sword"}
+ },
+ "MAGIC_VFX": {
+  "title": "MAGIC_VFX (the battle of Reedford)  ·  skilltest-magic-vfx.html  ·  magicVfx*.js  ·  48 shots, S1-S29",
+  "story": "magicVfx",
+  "scenes": [["S1",0,2.7],["S2",2.7,3.9],["S3",3.9,5.4],["S4",5.4,6.9],["S5",6.9,8.37],["S6",8.37,10.77],["S7",10.77,12.57],["S8",12.57,16.9],["S9",16.9,18.4],["S10",18.4,19.8],["S11",19.8,20.9],["S12",20.9,26.37],["S13",26.37,28.67],["S14",28.67,30.47],["S15",30.47,33.17],["S16",33.17,38.9],["S17",38.9,40.2],["S18",40.2,41.2],["S19",41.2,42.4],["S20",42.4,43.6],["S21",43.6,44.5],["S22",44.5,45.4],["S23",45.4,46.6],["S24",46.6,49.3],["S25",49.3,53.83],["S26",53.83,58.33],["S27",58.33,61.47],["S28",61.47,64.17],["S29",64.17,66.4]],
+  "cap": {"open":"Both hosts drawn up","shamans":"Shamans draw glowing arrows","arc":"Glowing volley over the field","glowhit":"Glowing arrows strike boards","staff":"Witch's staff: arc, rays","strike":"Lightning among the archers","throw":"Fire thrown","follow":"With the fireball","face":"One face, slow motion","landing":"Thrown, lands; fire column","behind":"Behind boards, peering over","galen":"Sword up, then down: order","loose":"Rank looses, each his moment","draw":"One archer draws","slow":"His arrow, slow motion","hit2":"Into a man's chest","sky":"A sky full of arrows","land":"Struck: front man kneels","volleys":"Volley after volley, fire behind","thin":"From above: ranks loose","march":"Foot runs past the scorch","files":"Halted in the lanes","horse":"The wedge pushes off","above":"From above, into the gallop","atlens":"Gallop at the lens","into":"Shock: rider cuts one down","saddle":"Cut from the saddle","bowled":"Bowled over by a horse","through":"Rider rears in the centre","pour":"Foot pours into the breach","runin":"At the knee, with runners","grass":"Man meets man: cut, kick","runners":"With the runners","duel":"Diagonal on an upright blade","duel1":"Level cut, backhand","duel5":"Apart","duel6":"Overhead into a bind","duel7":"Thrown off, rising cut","duel2":"Head cut, ducked","duel3":"Cut across the chest","duel4":"Slow: down where he stands","board":"Cut across the board","board2":"Level cut, leant out of","board3":"Sweep at the legs","board4":"The shield bash","board5":"The kick throws him","split":"From above: army split","last":"The hero stands"}
+ },
+ "SWORD_FIGHT": {
+  "title": "SWORD_FIGHT  ·  skilltest-sword-fight.html  ·  swordFightFilm.js / swordFightMoves.js  ·  28 shots, S1-S10",
+  "story": null,
+  "scenes": [["S1",0,3.6],["S2",3.6,6.27],["S3",6.27,7.33],["S4",7.33,8.87],["S5",8.87,10.2],["S6",10.2,13.07],["S7",13.07,15.2],["S8",15.2,20],["S9",20,22.17],["S10",22.17,26.6]],
+  "cap": {"#1":"One swing into guard","#2":"Guards low, circling","#3":"His face before the duel","#4":"The raider's face","#5":"Diagonal on an upright blade","#6":"Level cut, backhand parried","#7":"Apart","#8":"Overhead caught: a bind","#9":"Thrown off, rising cut","#10":"One thrust, swept up","#11":"The raider gives ground","#12":"Behind the board","#13":"Cut across the board","#14":"Level cut, leant out of","#15":"Sweep at the legs","#16":"The shield bash","#17":"The kick throws him","#18":"On his back","#19":"The run in","#20":"Leap, skid, board-breaking strike","#21":"On his back, and up","#22":"His face","#23":"The raider's face","#24":"Head cut, ducked","#25":"Cut across his chest","#26":"Slow: folds where he stands","#27":"The man on the ground","#28":"The victor steps over him"}
+ },
+ "BODY_ACTING": {
+  "title": "BODY_ACTING  ·  skilltest-body-acting.html  ·  bodyActingMoves.js / bodyActingBasics.js  ·  19 shots, S1-S17 (BEFORE controls left out)",
+  "story": null,
+  "scenes": [["S1",2.4,7.8],["S2",7.8,10.2],["S3",10.2,11.8],["S4",11.8,14.6],["S5",16.6,18.9],["S6",20.9,25.3],["S7",27.1,28.8],["S8",28.8,29.9],["S9",29.9,31.65],["S10",31.65,33.1],["S11",33.1,36.1],["S12",36.1,38.77],["S13",38.77,40.43],["S14",40.43,42.77],["S15",42.77,44.57],["S16",45.63,46.9],["S17",46.9,49.24]],
+  "skip": ["#1","#8","#10","#12","#22"],
+  "cap": {"#2":"Five stances, living idles","#3":"Line-up, closer, other way","#4":"Flourish, then the order","#5":"Four men, four answers","#6":"Heavy run at the lens","#7":"Sprint, leap, two-hand slam","#9":"Drop in, skid, hero rise","#11":"Thrust, raise, strike, press","#13":"Salute: sword at the sky","#14":"A beckon: come on","#15":"Straight-arm thrust","#16":"Two-handed overhead lift","#17":"Shove, then forearm grab","#18":"A point beside a cut","#19":"Four cuts, four planes","#20":"Lean, turn, step from a mace","#21":"Duck, step in, kick","#23":"Down where he stands: folded","#24":"Down where he stands: backwards"}
+ },
+ "FIGHT_SCENES": {
+  "title": "FIGHT_SCENES (older test: read the guide's Known limits; a man thrown by a sword is never copied)  ·  skilltest-fight-scenes.html  ·  fightScenesFilm.js / fightScenesMoves.js  ·  26 shots",
+  "story": null,
+  "scenes": [],
+  "cap": {"#1":"Three fights in one yard","#2":"A cut in the middle fight","#3":"Whip to the next fight","#4":"A thrust on his board","#5":"Man thrown toward the next fight","#6":"One against three: the first","#7":"A cut ends the first","#8":"The second runs in","#9":"A bash ends the second","#10":"The third, from the side","#11":"A thrust ends the third","#12":"The axe on the board","#13":"Again: the board splits","#14":"The answer","#15":"The axe man, folded","#16":"They walk round","#17":"Shove with the empty hand","#18":"Steps back from the axe","#19":"Through the fence","#20":"A duel in the melee","#21":"A cut on his board","#22":"The board in his face","#23":"Caught on the blade","#24":"Blow breaks his board","#25":"The cut that ends it","#26":"Held, with the field"}
+ },
+ "CAMERA_SHOTS": {
+  "title": "CAMERA_SHOTS  ·  skilltest-camera-shots.html  ·  cameraShotsFilm.js / cameraShotsFight.js / cameraShotsAttack.js  ·  S1-S23 (BEFORE controls left out)",
+  "story": "cameraShots",
+  "scenes": [["S1",0,2.6],["S2",2.6,5.4],["S3",5.4,7.7],["S4",7.7,9],["S5",9,9.8],["S6",9.8,11.4],["S7",11.4,13.9],["S8",13.9,15.1],["S9",15.1,16.17],["S10",16.17,18.23],["S11",18.23,19.43],["S12",19.43,20.63],["S13",20.63,26.63],["S14",26.63,28.63],["S15",29.7,30.77],["S16",30.77,32.1],["S17",35.23,38.63],["S18",40.23,42.3],["S19",42.3,43.77],["S20",43.77,46.17],["S21",46.17,47.97],["S22",47.97,50.03],["S23",50.03,52.3]],
+  "cap": {"watch":"Two-shot push-in, rack focus","line":"Shin-level line-up dolly","crowd":"Overhead company crane","hero":"Knee-height low hero","answer":"Low tilted answer dolly","whip":"Whip-pan onto a face","travel":"Runner close-up, side travel","inside":"Ahead of the front rank","atLens":"Tilted run at the lens","duel":"One-shot orbit round a blow","snap":"Snap zoom on the heavy","flashA":"Flash: the sword up","flashB":"Flash: the mace down","flashC":"Flash: the thrust","flashD":"Flash: the shield up","aim":"Archer and his mark","draw":"Lens goes in on the draw","loose":"Slow release, pull-out","hit":"The arrow arrives","last":"Tilted close-up push-in","#22":"Both sharp: the twoSharp two-shot","#23":"Before the whip: her face","#24":"Whip onto him, smeared","#27":"Fight pace: her wind-up","#28":"The clash","#29":"His cut, from behind her","#30":"The board, from the side","#31":"The blow that decides, slow","#34":"Blade across a board, angle seen","#35":"The witch's staff","#36":"Lightning among the archers","#37":"Fire thrown","#38":"With the fireball","#39":"One face, slow motion","#40":"The landing"},
+  "skip": ["#21","#25","#26","#32","#33"]
+ },
+ "CROWD_SHOTS": {
+  "title": "CROWD_SHOTS (camera-shots skill, second test)  ·  skilltest-crowd-shots.html  ·  crowdShotsFilm.js  ·  10 shots, S1-S12",
+  "story": "crowdShots",
+  "scenes": [["S1",0,6.23],["S2",6.23,7.57],["S3",7.57,10.1],["S4",10.1,12.83],["S5",12.83,14.77],["S6",14.77,15.97],["S7",15.97,18.5],["S8",18.5,21.1],["S9",21.1,22.43],["S10",22.43,25.23],["S11",25.23,26.83],["S12",26.83,29.24]],
+  "pick": {"standArc":[0.25,0.75],"marchCrane":[0.25,0.5,0.75]},
+  "cap": {"standArc":["Host standing: pass along rank","Out and up: the whole host"],"standFace":"Hard cut onto one face","standThree":"Three who lead: the order","rushWide":"Two hosts closing, high","rushGrass":"Cut to the grass: five","rushOne":"Behind the wipe: one man","chaseOver":"Horse after a rout, overtaking","chaseFace":"Whip onto a face; three run","chaseRider":"One rider","marchCrane":["Column on the march, high","Crane down into a few","The three at the head"]}
+ },
+ "DRUMMING": {
+  "title": "DRUMMING  ·  skilltest-drumming.html  ·  drummingFilm.js / drummingMoves.js  ·  16 shots, S1-S16 (BEFORE control left out)",
+  "story": "drumming",
+  "scenes": [["S1",0,3],["S2",3,4.5],["S3",4.5,6.5],["S4",9,11.5],["S5",11.5,14.5],["S6",14.5,16.17],["S7",16.17,18.5],["S8",18.5,20.5],["S9",20.5,23.5],["S10",23.5,26.5],["S11",26.5,30],["S12",30,31.5],["S13",31.5,34.2],["S14",34.2,37.3],["S15",37.3,41.3],["S16",41.3,44.4]],
+  "skip": ["#4"],
+  "cap": {"#1":"One drummer, her drum","#2":"Sticks on the skin","#3":"Her face, a shout","#5":"Same beat, between neighbours","#6":"A corps before its host","#7":"Commander's order: fist, shout","#8":"Doubled down the line","#9":"Two of them, doubled","#10":"First drum: full strokes","#11":"Second drum: flatter","#12":"Third drum: late, spent","#13":"Commander sees it: fury","#14":"Cloth off the great drum","#15":"Commander beats it himself","#16":"The drums answer as one","#17":"The host, swords up"}
+ },
+ "HAMMER_ANVIL": {
+  "title": "HAMMER_ANVIL (army-rush-battle skill)  ·  skilltest-hammer-anvil.html  ·  hammerAnvil*.js  ·  46 shots (ids are the CUT's)",
+  "story": "hammerAnvil",
+  "scenes": [],
+  "cap": {"plan":"Both hosts, lines of attack","haldorFace":"The general's face","order":"The general's order","chief":"Raider chief: they stand","stepOff":"The anvil steps off","archersReady":"Archers make ready","firstVolley":"Loose! The first volley","anvilMarch":"Anvil comes on, boards up","volleySky":"The volley in the sky","volleyLands":"It lands on their line","peek":"Under the boards","champOut":"Champion rides out","champsClose":"Champions ride at each other","champFace":"His board comes up","champPass":"Blade ridden into a board","champFall":"Back over the croup","hammerCharge":"The hammer charges","cavClose":"Two troops close","cavClash":"Through each other","raiderBreak":"Horse-archers on the flank","chaseDraw":"Drawn over the gallop","chaseHit":"Shot from his horse","chaseDown":"Down; his horse runs on","archersOrder":"Loose again on the order","volley2Lands":"Into the outer blocks","footCharge":"The anvil's charge","footMeet":"Man against man on snow","circle":"Guards that circle","f1a":"Diagonal on an upright blade","f1b":"Level cut, backhand: parried","f2a":"Cut across the board","f2b":"Level cut, leant out of","f2c":"Sweep at the legs","f2d":"The shield bash","f2e":"The kick throws him","f3a":"Head cut, ducked","f3b":"Cut across his chest","f3c":"Slow: down where he stands","turner":"A man at the back turns","wheel":"Hammer rounds their line","saddleCut":"Cut from the saddle","bowl":"Bowled over by a horse","pullUp":"Pulled up among them","rout":"The raider blocks break","lastOfRout":"The last of the rout","haldorEnd":"The general at the end"}
+ },
+ "ALLIANCE_RUSH": {
+  "title": "ALLIANCE_RUSH (army-rush-battle skill, round 02)  ·  skilltest-alliance-rush.html  ·  allianceRush*.js  ·  36 shots (ids are the CUT's)",
+  "story": "allianceRush",
+  "scenes": [],
+  "cap": {"chuHost":"Host comes on, dragon behind","staff":"Staff set down: host stops","rollCall":"Allies and their beasts","heroFace":"The captain's face","order":"Staff levelled, dragon roars","crest":"He leaps the bank","surge":"He goes","chuRun":"At the run, man after man","stream":"Allies stream past, a hoglin","chuDragon":"Front rank; dragon down bank","hoglinOver":"A hoglin over the lens","chuLift":"The dragon takes wing","cavalry":"Horse at the gallop","aerial":"From above: the gap closes","meet":"The meeting: blades cross","clashB":"Cut on parry, cut on parry","apart":"Apart, and in again","bind":"Overhead into a bind","breath":"Under dragon fire: boards up","bash":"The board in his chest","kick":"The kick throws him","back":"Behind a man's back: two again","duck":"Head cut, ducked","cut":"Cut across his chest","slow":"Slow: down where he stands","tossed":"Hoglin throws men over","tossedDown":"Where he fell","leap":"Piglin leaps: axe on board","onBack":"Board in planks, over him","saddleCut":"Cut from the saddle","bowl":"Bowled over by a horse","archers":"Archers loose at the dragon","dragonHit":"Arrows in its hide","dragonLands":"It comes down among them","dragonGround":"Rears; a hoglin thrown","end":"They go at it"}
+ },
+ "FACIAL_ACTING": {
+  "title": "FACIAL_ACTING  ·  skilltest-facial-acting.html  ·  facialActingFilm.js / facialActingCast.js  ·  S1-S9 (BEFORE controls left out)",
+  "story": null,
+  "scenes": [["S1",3.2,7.2],["S2",7.2,9.5],["S3a",9.5,10.55],["S3b",10.55,14.5],["S3c",14.5,16.3],["S3d",16.3,17.1],["S3e",17.1,19.5],["S4",19.5,33.5],["S5",37.5,41.5],["S6",41.5,45.5],["S7",45.5,49.5],["S8",49.5,53.5],["S9",53.5,57.5]],
+  "skip": ["#1","#10"],
+  "pick": {"#9":[0.25,0.5,0.75]},
+  "cap": {"#2":"Groggy, notices, alarm","#3":"Cocked brow, scowl drops","#4":"Over the shoulder: she speaks","#5":"He listens: doubt","#6":"She is sure","#7":"He smiles","#8":"The two of them","#9":["Emotion catalogue","Emotion catalogue","Emotion catalogue"],"#11":"Court of eight, faces own","#12":"Emperor and chancellor","#13":"Queen and consort","#14":"Veteran and recruit","#15":"Regent and lord"}
+ },
+ "ARM_ACTING": {
+  "title": "ARM_ACTING (body-acting skill, arm gestures)  ·  skilltest-arm-acting.html  ·  armActingMoves.js / cineGesture.js  ·  G1-G21",
+  "story": null,
+  "scenes": [["G1",0,3.05],["G2",3.05,5.5],["G3",5.5,8.2],["G4",8.2,10.5],["G5",10.5,14],["G6",14,15.75],["G7",15.75,18.8],["G8",18.8,20.25],["G9",20.25,21.85],["G10",21.85,24.3],["G11",24.3,27.3],["G12",27.3,29.25],["G13",29.25,31.5],["G14",31.5,32.65],["G15",32.65,34.7],["G16",34.7,38.5],["G17",38.5,40.4],["G18",40.4,43.5],["G19",43.5,46],["G20",46,49.7],["G21",49.7,52.9]],
+  "cap": {"#1":"Wave and a small answer","#2":"Big wave from far off","#3":"Point at a far thing","#4":"Point at a near thing","#5":"Hand over the eyes","#6":"Reach and pick up","#7":"Handed over, set down","#8":"The cup taken","#9":"The drink","#10":"Mouth wiped, cup down","#11":"Toss and two-hand catch","#12":"Overarm throw, from the side","#13":"The throw, from the front","#14":"Guard and jab","#15":"The cross","#16":"Hands over head in fear","#17":"Hand on the shoulder","#18":"Pats; the hand stays","#19":"Prayer, head bowed","#20":"Three pray, not together","#21":"Three fists raised"}
+ },
+ "ARCHERY_PIGLIN": {
+  "title": "ARCHERY_PIGLIN (archery skill: a crossbow, the game's mobs)  ·  skilltest-archery-piglin.html  ·  archeryPiglinFilm.js  ·  13 shots",
+  "story": null,
+  "scenes": [],
+  "pick": {"#11":0.75},
+  "cap": {"#1":"Golem advances","#2":"Piglin raises the crossbow","#3":"Over the shoulder: bolt 1","#4":"Impact 1: shoved back","#5":"Reload","#6":"Aim past the head: bolt 2","#7":"Impact 2","#8":"Reverse past the golem","#9":"Long aim","#10":"Over the shoulder: bolt 3","#11":"Impact 3 and the fall","#12":"Celebration","#13":"Victor and fallen"}
+ },
+ "CINEMATIC_LOOK": {
+  "title": "CINEMATIC_LOOK  ·  skilltest-cinematic-look.html  ·  cinematicLookFilm.js  ·  one frame a look: L1-L6 named, N1-N7 natural (start with natural)",
+  "story": null,
+  "scenes": [["L1",2,8.6],["L2",8.6,14.8],["L3",14.8,20.8],["L4",22.6,28.6],["L5",28.6,34.6],["L6",34.6,39],["N1",39,43],["N2",43,47],["N3",47,51],["N4",51,55],["N5",55,59],["N6",59,63],["N7",67.4,71.4]],
+  "only": ["#2","#5","#8","#12","#15","#19","#22","#24","#26","#28","#29","#32","#36"],
+  "cap": {"#2":"goldenHour, medium","#5":"pinkDusk, low two-shot","#8":"backlitFire: rank against fire","#12":"blueNight: the rank","#15":"overcastBattle: into the fog","#19":"neutral, medium","#22":"natural: a plain day","#24":"natural: an overcast day","#26":"natural: dusk","#28":"natural: a plain night","#29":"natural: night, one torch","#32":"natural: a room by a window","#36":"natural: the film's own light"}
+ },
+ "CHARACTER_SURFACE": {
+  "title": "CHARACTER_SURFACE  ·  skilltest-character-surface.html  ·  characterSurfaceFilm.js / characterSurfaceCast.js  ·  one frame a part, S1-S6",
+  "story": null,
+  "scenes": [["S1",0,4.4],["S2",4.4,8.8],["S3",11,15.4],["S4",17,20.4],["S5",22,26],["S6",27.8,32]],
+  "only": ["#1","#3","#6","#9","#11","#13"],
+  "cap": {"#1":"Skin, hair shell, circlet","#3":"Plaid cloth, hood, cape","#6":"Bevelled steel armour","#9":"Three against the set","#11":"A rank of fourteen","#13":"Series cast, one call each"}
+ },
+ "HORSE_ARCHERY": {
+  "title": "HORSE_ARCHERY (horse-riding and archery: a canyon chase, Mounts of Mayhem)  ·  skilltest-horse-archery.html  ·  horseArcheryFilm.js  ·  17 shots, acts I-III",
+  "story": null,
+  "scenes": [["I",0,6.35],["II",6.35,16.2],["III",16.2,25]],
+  "cap": {"#1":"Hooves at a walk, low","#2":"Ambush archer nocks","#3":"Two-shot: the bow drawn","#4":"Anchor, hold, release","#5":"Following the arrow, side-on","#6":"Behind the arrow's tail","#7":"Hero gallops, arrows thud","#8":"Side-on gallop","#9":"Rider's shoulder, close","#10":"Mounted raider draws in pursuit","#11":"He turns; the board blocks it","#12":"Gallop hooves at the ground","#13":"Opposing riders approach","#14":"Cross-pass: one knocked off","#15":"Side by side, a clash","#16":"Braking stop, heroic rear","#17":"Sunset crane, silhouette"}
+ }
+}

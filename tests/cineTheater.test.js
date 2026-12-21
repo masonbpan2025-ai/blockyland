@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseTheaterConfig, buildChapters, subtitleAt, orbitStep, formatTime } from '../src/cinema/cineTheater.js';
+import { subtitleEnd } from '../src/cinema/claudeDirector.js';
 
 test('parseTheaterConfig parses clip window, quality, subtitle mode, and global config fallback', () => {
   const fromUrl = parseTheaterConfig('?theater&from=0&to=180&quality=fast&subs=en', null, 570);
@@ -62,6 +63,34 @@ test('subtitleAt resolves normal lines, multipart lines, and cold open clips cle
   assert.equal(p2.en, 'Part 2');
 
   assert.equal(subtitleAt(story, 198), null); // inside end card
+});
+
+test('subtitleAt with story.subsEndAtCut ends a finished line\'s tail at the next cut, never a line still spoken', () => {
+  const story = { duration: 100, noEndCard: true, lines: [
+    { start: 10, duration: 2, en: 'A', face: 'x' },
+    { start: 20, duration: 3, en: 'B', face: 'x' },
+  ] };
+  const shots = [{ at: 0 }, { at: 12.2 }, { at: 21 }, { at: 40 }];
+  assert.equal(subtitleAt(story, 12.3, shots).en, 'A'); // off (the default): the .45 s tail runs over the cut
+  story.subsEndAtCut = true;
+  assert.equal(subtitleAt(story, 12.1, shots).en, 'A'); // the tail before the cut
+  assert.equal(subtitleAt(story, 12.3, shots), null);   // ended at the cut, the voice over by 12.0
+  assert.equal(subtitleAt(story, 22.0, shots).en, 'B'); // spoken across the cut at 21: kept
+  assert.equal(subtitleAt(story, 23.3, shots).en, 'B'); // its tail, no cut in it
+  assert.equal(subtitleAt(story, 12.3).en, 'A');        // no shots given: unchanged
+});
+
+test('the rendered video (claudeDirector.js subtitleEnd) shows the Theater\'s subtitle at every moment, with and without subsEndAtCut', () => {
+  const shots = [{ at: 0 }, { at: 12.2 }, { at: 21 }, { at: 23.1 }, { at: 40 }];
+  for (const key of [false, true]) {
+    const story = { duration: 100, noEndCard: true, subsEndAtCut: key, lines: [
+      { start: 10, duration: 2, en: 'A', face: 'x' }, { start: 12.3, duration: 1, en: 'B' }, { start: 20, duration: 3, en: 'C', face: 'x' },
+    ] };
+    for (let t = 9; t < 25; t += .01) {
+      const film = story.lines.find((l, i) => t >= l.start && t < subtitleEnd(story, l, i, shots));
+      assert.equal(film?.en ?? null, subtitleAt(story, t, shots)?.en ?? null, `t ${t.toFixed(2)}, subsEndAtCut ${key}`);
+    }
+  }
 });
 
 test('orbitStep orbits around look target, zooms with wheel, and pans with WASD', () => {

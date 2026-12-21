@@ -48,8 +48,9 @@ and sections 4 and 6 came of it.
 
 ## The user's review of 2026-11-27, and the rules that came of it (round 03)
 
-The user watched a melee built on this skill and rejected how its swords were used. Word for word (the note and its
-five screenshots: `outputs/skill-tests/sword-fight/round-03/user/`):
+The user watched a melee built on this skill and rejected how its swords were used. Word for word (the note in full,
+in git: `film/guides/tests/SWORD_FIGHT/user-notes/round-03.md`; its five screenshots:
+`outputs/skill-tests/sword-fight/round-03/user/`):
 
 > "it make sense if a strong hit on the shield with weapon knock the person fly away like here, but it doesn't make
 > sense that a sword hit a person and still knock the person fly away. There is too many thrust in sword fight and
@@ -63,6 +64,11 @@ five screenshots: `outputs/skill-tests/sword-fight/round-03/user/`):
 > references\herobrine-vs-steve, from 0:01:00 to 0:01:15. Note that at the end Herobrine cut a big wound on Steve.
 > For a regular soldier, this person should be down and not fighting any more. Fighting can only continue if the
 > figure is a hero in the story and is supposed to be especially strong based on the story setup"
+
+What "variety" asks of every fight (as `AGENTS.md` put it from 2026-11-27 to 2026-12-04): **bodies vary and every
+posture makes sense.** Dodges (a duck under a cut, a lean, a sidestep, a jump back), turns, crouches, changes of level
+and of side, a foot used (a kick, a trip), the body moving with the sword. No two exchanges alike, and no pose a real
+fighter could not be in.
 
 A critic read both fights at 30 frames a second, every action by frame
 (`outputs/skill-tests/sword-fight/round-03/critic/REFERENCE-STUDY.md`; HR = herobrine-revenge, HS =
@@ -219,6 +225,14 @@ By what a viewer sees first:
     that breaks, a sword that is dropped) passes `skipHidden: true` (`compactCast(cast, { rig, skipHidden: true })`,
     added to `cineCompact.js` on 2026-11-27: a hidden piece's runs are not drawn) or keeps that prop as its own meshes;
     `userData.compact = false` also for a piece whose picture or shape changes. The test does not use `skipHidden` yet.
+11f. **The board in the man it bashed** (2026-12-16, the scout's INTO, `film/scripts/grip-sweep.mjs`): gathering for the kick
+    on the kit's own place (0.19 of his height behind where he kicks from), the bearer stepped in while the bashed man was
+    still doubled over, and the board he holds up before him went 11-25 cm into the man's chest and head for the 4
+    frames before the kick. `createMoves(..., { act3Back: .4 })` has him gather 0.4 m further back and come in onto the
+    kick; the sword-fight, army-rush-battle, hammer-anvil and alliance-rush tests pass it (the kit's default is as the test
+    was closed, for the episodes that play it). What is left is the kick's own reach, 8-11 cm of the kicked man's sword
+    hand on the kicker in the 3 frames before the sole lands: declared with the kick (`pilot.solidsAllow`, from 0.1 s
+    before it to 0.2 s after).
 12. **`cineMelee.js` (several fighters at once) has not been moved onto any of this**: it still builds on the kit's
     older entry points (`kit.blows.cut` / `rise` / `overhead`, `kit.takes`, `knockdown` for a cut), which are kept so
     that it loads and are the picture the user rejected. Do not build on them (`kit.deprecated` lists them).
@@ -759,7 +773,7 @@ nobody's face, both men soft, the lens standing still. What the test does now, w
   the figures posed a fraction of a frame from the time asked for, and a contact reads short. (The test, 2026-11-26: with
   six samples `no-contact` 6 cm on one blow and every cut's blade 7-11 degrees off its forearm on the contact frame;
   with one sample `clean` and 0.2-0.5 degrees.)
-- **The film checks** (`AGENTS.md`): `check-film-solids`, `-motion`, `-bodies`, `-grips`, `-acting`, `-camera`,
+- **The film checks** (`film/README.md`, general guideline 5): `check-film-solids`, `-motion`, `-bodies`, `-grips`, `-acting`, `-camera`,
   `-crowdcam`, `-outfits`, `-weapons`, each through `film/scripts/heavy.mjs`. **Run `check-film-solids` and
   `check-film-grips` on the first draft of a fight**, not last. A film's own `checkSolids` should allow a declared hit
   8 cm inside on its contact and hold frames and nothing more (the test's does, by `contact`).

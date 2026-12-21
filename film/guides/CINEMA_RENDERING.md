@@ -37,8 +37,12 @@ shutter) can still show steps at 16 samples: raise `samples` for that shot's ren
 
 Everything above leans on the average. A frame of one render has none, so the pieces the average smooths must be drawn
 smooth by themselves. Each is a setting that is off unless something turns it on; Theater Mode's presets do
-(`THEATER_MODE.md`, "One render a frame"), an export does not, and an export frame is the same pixels with this code as
-without it (`outputs/skill-tests/cinematic-look/round-04/DELIVERY.md`).
+(`THEATER_MODE.md`, "One render a frame"). One of them, `settings.lensGather`, is on by default for every frame, an
+export's sixteen renders too (2026-12-09): an export that blurred each of its sixteen renders with the fill's eight taps
+showed a close-up's background as sixteen offset copies, a grid with streaks ("like tainted glass", the user on a
+rendered Broken Blocks clip), where Theater drew it smooth. On that frame the gather blur gave the same sharp subject and
+a smooth background at no cost (2.3 s a frame against 2.7). `cine: { lensGather: false }` or `?cine.lensGather=0` asks
+for the old fill.
 
 | Setting | What it draws | Notes |
 | --- | --- | --- |
@@ -68,7 +72,7 @@ without it (`outputs/skill-tests/cinematic-look/round-04/DELIVERY.md`).
 | --- | --- |
 | `?cine` / `?cine=off` | force the cinematic renderer on or off |
 | `?samples=N` | renders averaged per frame (default 16 for an export, 1 for the live preview) |
-| `?cine.<setting>=<number>` | override one setting, e.g. `cine.aoIntensity=0`, `cine.grain=0`, `cine.debugAO=1` (shows the AO buffer), `cine.lensGather=1` (the gather blur on a page that is not Theater Mode) |
+| `?cine.<setting>=<number>` | override one setting, e.g. `cine.aoIntensity=0`, `cine.grain=0`, `cine.debugAO=1` (shows the AO buffer), `cine.lensGather=0` (the fill's eight taps instead of the gather blur, which is on by default) |
 
 `node scripts/render-film.mjs --movie=test-reel --query=cine=off` renders to `outputs/cinema-lab/test-reel--cine=off/`, so a
 before-and-after pair never overwrites itself. `node film/scripts/probe-film.mjs <page> "<query>" <t1,t2> <outDir>` saves a
@@ -165,7 +169,27 @@ on the ground. A break must hold for the rest of the film: see *Physical continu
     face breathers so foreground fighters pop sharply against the blurred army behind them, and use rack-focus pulls
     (`focus: { pull: [prop, actor], from, to }`) on fallen/broken weapons.
 
-The reel takes `?gi=off`, `?surfaces=off` and `?cine.shafts=0` to compare.
+The reel takes `?gi=off`, `?surfaces=off` and `?cine.shafts=0` to compare. (A look rig rewrites `cine.shafts`, the bloom and the grade every frame:
+a query that sets one of them is overwritten. To compare, freeze the value in the page after the rig has set it.)
+
+## Wash and focus: the two faults the export has and the Fast frames never show (2026-12-18)
+
+The export (the cinematic renderer on) can draw what Theater Mode's Fast preset and its scout do not. Two faults reached the user in episode 2's
+full-movie render (NOTES B-47, B-49, B-50); both are now fixed in the shared code, and checked by `film/scripts/check-film-render.mjs`.
+- **A milky wash over a white set** (clip 3's hall: black point 0.23-0.30, 10% of the picture over 0.44). Cause: UnrealBloomPass's high-pass keeps the
+  whole colour of every pixel over the threshold, and in a white quartz hall under a noon sun nearly every pixel is over 1.05 (HDR). The blur of the
+  picture itself was laid over the picture. Not the light shafts, not GI: freezing the bloom at 0 gave the crisp picture. Fix (`cineBloom.js`, in
+  `present` of `cineRender.js`): the threshold is never under 1.6 times the frame's median luminance (read back from a 48x27 block pass), and
+  the bloom strength is scaled down where what passes the threshold has a mean over 0.2 of the frame. A frame with a dark middle and a few lamps
+  blooms exactly as before. `?cine.bloomAdaptive=0` turns it off to compare. A film needs to do nothing.
+- **One face shown, out of focus** (clip 4's `bors2`: Bors's head, between the lens and the subject Haldor, filled the frame soft; the lens was focused
+  on Haldor's eyes behind it). Fix (`cineFocus.js`, `shots` of `cineLook.js`): the lens focuses on the subject's eyes unless another figure's head covers
+  them, and then on that head's face: the face the picture shows is sharp. Better framed in the first place: an over-the-shoulder single puts the other
+  head at the picture's edge (13 degrees or more off the line to the subject), not on it.
+- **A single face soft all over (B-51)**: the focus was on the eyes, but the lens was opened for a 40-52 px background blur, so at 1-3 m the near side of the head (nose, cheek, crown) was 4-8 px out of focus. Fix (`lookLens` `depth`, cineLook.js): for one figure the background blur is capped where the head's near side (0.25 block nearer than the eyes) would be blurred by more than 2.5 px; the far background keeps its softness from the look's `far` blur.
+- **The check** (`check-film-render.mjs`, `deliver.sh` step `render`): draws the middle of every shot with the cinematic renderer and reports WASH (luma 2nd
+  percentile >= 0.20 and 10th >= 0.40, off the letterbox and the subtitle band) and SOFT (the edge sharpness at the lens's focus point under 0.43, or over the whole picture where there is no focus point: "nothing in the picture is sharp"). The sharpness is contrast-relative (`cineFrameLook.js` `edgeSharpness`: a pixel's gradient over the step across it, so a dark sharp face in a night hall passes; the plain gradient flagged 15 of them): blurred frames 0.34-0.40, the sharp ones 0.46-0.98. Keep `--png` frames
+  and look at the findings: a bright white wall behind a face is not a veil.
 
 ## The edit as data, and the studio (`cineTracks.js`, `cineStudio.js`)
 

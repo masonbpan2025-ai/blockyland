@@ -159,6 +159,8 @@ import * as AR from './cineArchery.js';
 // 1. an archer: any rigged figure (the cast kit's person(), ironFigure.makeFigure). hand: the BOW hand
 //    ('L': right-handed). pose: however this film poses a figure with pose keys. root: where arrows in the world go.
 const archer = AR.createArcher(fig, { hand: 'L', root: scene, pose: q => { const { x, z, yaw, phase = 0, stride = 0, run, ...rest } = q; director.act(fig, { x, z, yaw, phase, stride, run }, tNow, rest); } });
+// createArcher's readyCant (2026-12-12): the bow's lean while it is held low, nocked or being nocked, 52 degrees by default. A figure with a
+// wide sleeve may need less so the string at rest stands clear of its forearm (episode 2 clip 7: Galen at 40 degrees; check-film-grips says).
 
 // 2. the body: everything but the arms and the aim, as pose keys, WITH the hips' yaw in the world.
 //    Standing: legs from a stance, solved once (side-on, feet a shoulder apart on the line of fire) ...

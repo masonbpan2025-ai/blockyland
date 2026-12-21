@@ -8,7 +8,7 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-const FILMS = { 'broken-blocks-gemini4': () => import('./broken-blocks/episode-1/brokenStructuresGemini4.js') };
+const FILMS = { 'broken-blocks-gemini4': () => import('./broken-blocks/episode-1/brokenStructuresGemini4.js'), 'broken-blocks-2': () => import('./broken-blocks/episode-2/brokenStructuresEp2.js'), 'broken-blocks-ep2': () => import('./broken-blocks/episode-2/structures.js'), 'broken-blocks-ep3': () => import('./broken-blocks/episode-3/structures.js'), 'broken-blocks-ep4': () => import('./broken-blocks/episode-4/structures.js') };
 const q = new URLSearchParams(location.search);
 const key = window.__INSPECT_FILM__ ?? q.get('film') ?? Object.keys(FILMS)[0];
 // the page's own markup: an entry page holds nothing but this module (film/scripts/build-inspectors.mjs writes one)
@@ -68,6 +68,14 @@ function chunksFor(s, margin = 10) {
 }
 function aim(kind = 'around') {
   if (!cur) return;
+  // a place whose own ground is too close to a neighbour (the canyon beside the citadel) gives its own lens: the page
+  // defaults to it, while Around it and From above stay available
+  if (kind === 'view' && cur.view) {
+    camera.position.fromArray(cur.view.eye);
+    controls.target.fromArray(cur.view.target);
+    controls.update();
+    return;
+  }
   // (a structure off the ground's level, a beacon on its peak, says its own height: s.y; the lens was in the mountain)
   const [x0, z0, x1, z1] = cur.box, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, size = Math.max(x1 - x0, z1 - z0), gy = cur.y ?? G0;
   controls.target.set(cx, gy + 4, cz);
@@ -77,7 +85,7 @@ function aim(kind = 'around') {
 }
 function show(id) {
   cur = STRUCTURES.find(s => s.id === id) ?? STRUCTURES[0]; whole = false; $('world').classList.remove('on');
-  const n = chunksFor(cur); aim('around');
+  const n = chunksFor(cur); aim(cur.view ? 'view' : cur.above ? 'above' : 'around');
   $('card').innerHTML = `<h2>${cur.name}</h2><div>${cur.note}</div><div style="color:#a9b8ca;font-size:12px;margin-top:4px">blocks x ${cur.box[0]} to ${cur.box[2]}, z ${cur.box[1]} to ${cur.box[3]} · ${n} chunks drawn · the world built in ${(built / 1000).toFixed(1)} s</div>`;
   for (const b of document.querySelectorAll('.place')) b.classList.toggle('sel', b.dataset.id === id);
   if (location.hash.slice(1) !== id) history.replaceState(null, '', '#' + id);

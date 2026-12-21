@@ -18,7 +18,7 @@ the foot pours in behind it. The magic is this skill's; everything else is anoth
 | a blade in a body, a man thrown | `SWORD_FIGHT.md` | `cineSwordFight.js`: `standCut`, `goDown`, `knockdown` |
 | the cavalry | `HORSE_RIDING.md` | `cineRide.js`: `createRideHorse`, `ridePath` (the heroes on their copies' tracks), `createMount`; act VIII's cut and the man bowled over |
 | the light of a shot | `CINEMATIC_LOOK.md` | `cineLook.js`: `natural` with `sources` |
-| crowds | `ARMY_RUSH_BATTLE.md`, `CHARACTER_SURFACE.md` (the character guide was removed on 2026-11-27; its rules are in AGENTS.md) | `cineArmy.createModelArmy` (with `faceSets` and `expressions`), `cineFigureSurface.createSurfacedArmy` (a copy's `key`) |
+| crowds | `ARMY_RUSH_BATTLE.md`, `CHARACTER_SURFACE.md` (the character guide was removed on 2026-11-27; its rules are in `film/README.md`, "Removed" and general guidelines 2 and 6) | `cineArmy.createModelArmy` (with `faceSets` and `expressions`), `cineFigureSurface.createSurfacedArmy` (a copy's `key`) |
 | the frame rate | `THEATER_MODE.md` | `cineCompact.compactCast`, `check-theater-draws` |
 | a bolt or a fireball that lands among many, filmed so that at most five people are read (a lens that goes with the fire, the burst white, slow motion on one face) | `CAMERA_SHOTS.md` section 21 | the attack act of the camera-shots test, 42.3-52.3 s (`skillTests/cameraShotsAttack.js`); `fireFlight`, and for a lens within a few metres of an effect `fx.fire({ ball, cast, show })`, `fx.bolt({ flash, cast })` |
 
@@ -187,7 +187,7 @@ short", has the ranked list):
 > where Qi alliance army is the offensive side and Chu army is the defensive side. At beginning Chu army archer shoot
 > and the witch use lightning to attack, then Qi alliance archer block with shield and shoot back, and then infantry
 > move on, and cavalry rush to smash the enemy. Again you must use all our skills to do it like in army-rush-battle"
-> (2026-11-28, round 03: `outputs/skill-tests/magic-vfx/round-03/user/NOTE.md`)
+> (2026-11-28, round 03: `film/guides/tests/MAGIC_VFX/user-notes/round-03.md`)
 
 > "currently in magic-vfx, when the two armies meet, they don't start battle but more like start a wrestling. It is hard to
 > film how so many soldiers battle. look at the camera of the reference video outputs\references\fight-reference\frames30\9m5{5|6|7}s.jpg,
@@ -196,7 +196,7 @@ short", has the ranked list):
 > BODY_ACTING skill to show the battle. same for the cavalry, you should use the skills in HORSE_RIDING. You need to use
 > those skills as much as possible instead of inventing new things. You can remove the ravanger completely from magic-vfx
 > since that's something new not in the skill" · "You should invtent as little things as possible and use skill as much
-> as you can" (2026-11-27, the review of round 02: `outputs/skill-tests/magic-vfx/round-02/user/NOTE.md`)
+> as you can" (2026-11-27, the review of round 02: `film/guides/tests/MAGIC_VFX/user-notes/round-02.md`)
 
 ## 1. The reference, frame by frame (PI = pillager-invasion, 30 fps)
 

@@ -9,7 +9,7 @@ the earlier rounds. Where the plan and `STORY.md` differ, section 1 says why.
 
 - Written 2026-12-01 from `STORY.md` (18:58), the current film's code as it stood that evening, the last loop reviews
   (`outputs/skill-tests/magic-vfx/round-16/REVIEW.md`, `GEMINI_REVIEW.md`) and the user's notes
-  (`round-10/user/NOTE.md`, `round-16/user/NOTE.md`).
+  (`user-notes/round-10.md`, `user-notes/round-16.md`).
 - Scratch tools that produced the numbers below (node, no browser): `outputs/skill-tests/magic-vfx/annotated/`
   (`newcut.mjs`: this plan's cut list and clocks; `dump.mjs` / `dump.txt`: every lens and every figure's place in the
   current film, read from its box-figure study).
@@ -456,7 +456,7 @@ comrade of `behind` at film 17.767; nothing else. No video-game sounds.
 ## 3. The shot list
 
 49 shots, 2006 frames. "In focus" is the number of acting figures that are readable and sharp, which the shot aims
-at. A model scene is given with its time in its own test (`outputs/references/skill-tests/<SKILL>/NOTES.md`,
+at. A model scene is given with its time in its own test (`film/references/skill-tests/<SKILL>/NOTES.md`,
 `frames30/t<ms>.jpg`). **NEW** marks a shot or a staging the current film does not have.
 
 | # | id | Frames | Film s | Story beat | Model scene (its time in its test) | In focus |
@@ -1611,10 +1611,10 @@ For each sheet the delivery says: at its model's level, or what is short.
 
 ## 7. Build order
 
-1. **Read** this plan; `AGENTS.md`'s film sections; `film/guides/CAMERA_SHOTS.md` sections 17, 19, 20, 20b, 21;
+1. **Read** this plan; `film/README.md`'s general guidelines (the film sections of `AGENTS.md` until 2026-12-04); `film/guides/CAMERA_SHOTS.md` sections 17, 19, 20, 20b, 21;
    `film/guides/SKILL_BUILDER_CRITIC.md` section 6.4; "Known limits" at the top of `ARCHERY.md`, `SWORD_FIGHT.md`,
    `HORSE_RIDING.md`, `BODY_ACTING.md`, `FACIAL_ACTING.md`, `CINEMATIC_LOOK.md`, `MAGIC_VFX.md`; `THEATER_MODE.md`
-   "Keeping the frame rate"; the model scenes of section 3 in `outputs/references/skill-tests/<SKILL>/NOTES.md`, and
+   "Keeping the frame rate"; the model scenes of section 3 in `film/references/skill-tests/<SKILL>/NOTES.md`, and
    the user's four screenshots (`round-10/user/`, `round-16/user/`).
 2. **Copy** the five files, the page and the study (1.1). Run the study unchanged
    (`node film/guides/tests/MAGIC_VFX/study-reedford-battle.mjs`): it must print the current film's shots with no

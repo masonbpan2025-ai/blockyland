@@ -6,6 +6,10 @@
 // not pass through it: cineBodies.js neckClashes, film/README.md general guideline 8), a walk, a turntable. Each figure
 // is built when it is first chosen. film/scripts/build-inspectors.mjs packs the page into one file beside the film's
 // Theater clips (cast.html), opened with a double-click.
+// Every entry is checked as it is built (castChecks.js; the user's complaints about this page, each made a check): a
+// person has hair or a covered head, or its entry says why the story leaves it without; a beast is the game's own mob,
+// its legs move on Walk and its head turns on "Turn the head" (a beast of cineRide.js walks in place from a route of its
+// own: a frog hops). The card shows what was found; window.inspector.checks() returns it for build-inspectors.mjs.
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { poseFigure } from './ironFigure.js';
@@ -13,8 +17,10 @@ import { EMOTIONS, emotionPose } from './cineFaceAct.js';
 import { EXPRESSIONS } from './claudeFace.js';
 import { neckClashes, carryClashes, faceClear, HEAD_RANGE } from './cineBodies.js';
 import { watchLayers } from '../outfitLayers.js';
+import { castFindings, headCover, poseMount, COVERED } from './castChecks.js';
+import { beastsReady } from './cineRide.js';
 
-const FILMS = { 'broken-blocks-gemini4': () => import('./broken-blocks/episode-1/brokenCastIndexGemini4.js') };
+const FILMS = { 'broken-blocks-gemini4': () => import('./broken-blocks/episode-1/brokenCastIndexGemini4.js'), 'broken-blocks-2': () => import('./broken-blocks/episode-2/brokenCastIndexEp2.js'), 'broken-blocks-ep2': () => import('./broken-blocks/episode-2/castIndex.js'), 'broken-blocks-ep3': () => import('./broken-blocks/episode-3/castIndex.js'), 'broken-blocks-ep4': () => import('./broken-blocks/episode-4/castIndex.js') };
 const q = new URLSearchParams(location.search);
 const key = window.__INSPECT_FILM__ ?? q.get('film') ?? Object.keys(FILMS)[0];
 // the page's own markup: an entry page holds nothing but this module (film/scripts/build-inspectors.mjs writes one)
@@ -87,7 +93,9 @@ function drawList(filter = '') {
 }
 $('find').oninput = e => drawList(e.target.value);
 
-const heightOf = f => f.height ? f.height * f.scale.y : new T.Box3().setFromObject(f).getSize(new T.Vector3()).y;
+// (a mount of cineRide.js gives its height in metres already, at its size: measured from its box, not scaled again;
+//  the card said 3.67 m for the 3.06 m ravager, and 5.5 m for the 2.3 m wolf, until 2026-12-03)
+const heightOf = f => f.height && !(f.isMount || f.isHorse) ? f.height * f.scale.y : new T.Box3().setFromObject(f).getSize(new T.Vector3()).y;
 // a figure its film poses its own way says so (fig.userData.castPose: an archer of the archery kit carries its bow by
 // archer.carry); the page and its audits pose it that way, every other figure by poseFigure
 const poseOf = f => f.userData?.castPose ?? (q => poseFigure(f, q));
@@ -101,6 +109,9 @@ async function build(id) {
   const b = { entry, figure, faceDesign, person, acting: !!figure.face?.acting, painted: !figure.face?.acting && typeof figure.face?.set === 'function',
     neck: person ? neckClashes(figure) : null, carry: person ? carryClashes(figure, poseOf(figure)) : null,
     faceHid: person ? faceClear(figure, poseOf(figure)) : null, height: heightOf(figure) };
+  if (figure.isMount || figure.isHorse) await beastsReady(); // (the hides the game paints for its ravager and hoglin)
+  b.checks = castFindings(entry, figure); b.cover = person ? headCover(figure) : null; b.yaw = 0;
+  if (person) poseOf(figure)({ x: 0, z: 0, yaw: 0, phase: 0, stride: 0 }); else poseMount(figure, {});
   built.set(id, b); return b;
 }
 
@@ -117,7 +128,7 @@ $('emotion').onchange = e => { state.emotion = e.target.value; };
 
 function card(b) {
   const e = b.entry, c = $('card'), m = n => n.toFixed(2);
-  const face = b.acting ? 'an acting face (FACIAL_ACTING.md)' : b.painted ? 'a painted face (its own expressions)' : 'no face that acts';
+  const face = b.acting ? 'an acting face (FACIAL_ACTING.md)' : (b.figure.isMount || b.figure.isHorse) ? "the game's own head" : b.painted ? 'a painted face (its own expressions)' : 'no face that acts';
   const neck = !b.person ? '' : b.neck.length
     ? `<div class="bad">The head passes through what the shoulders wear:<ul>${b.neck.map(n => `<li>${n.piece}: ${(n.depth * 100).toFixed(1)} cm (turned ${(n.yaw * 180 / Math.PI).toFixed(0)}°, nod ${n.pitch})</li>`).join('')}</ul></div>`
     : `<div class="ok">The head turns ±${Math.round(HEAD_RANGE.yaw * 180 / Math.PI)}° and nods clear of what the shoulders wear</div>`;
@@ -132,9 +143,15 @@ function card(b) {
   const faceHid = !b.person || !inHand.length || !b.faceHid ? '' : b.faceHid.length
     ? `<div class="bad">What it holds hides its face:<ul>${b.faceHid.map(c => `<li>${c.prop}: ${(c.covered * 100).toFixed(0)}% of the face from ${c.angle}° (${c.gait})</li>`).join('')}</ul></div>`
     : '<div class="ok">What it holds stays off its face from the front and 30° and 45° to each side</div>';
+  // the page's own checks (castChecks.js): hair, and a beast that is the game's and walks and turns its head
+  const bad = b.checks?.length ? `<div class="bad">${b.checks.map(x => x.text).join('<br>')}</div>` : '';
+  const cc = b.figure.userData?.castCheck, gm = b.figure.isHorse ? { kind: 'horse', from: 'src/horseModel.js' } : b.figure.userData?.gameMob;
+  const okBeast = !b.checks?.length && cc ? `<div class="ok">The game's ${gm?.kind ?? 'mob'} (${gm?.from ?? ''}): on Walk its legs turn ${cc.legMove}°${b.figure.hop ? ' (it hops)' : ''}; its head turns and nods ${cc.headMove}°; its lowest point ${cc.ground} mm from the ground (standing, turning, walking)</div>` : '';
+  const hair = !b.person || b.checks?.length ? '' : b.cover?.hair ? `<div class="ok">Hair (${b.cover.hair === 'shell' ? 'a hair shell' : "painted like Steve's"})</div>`
+    : b.cover?.covered >= COVERED ? `<div class="ok">Its head is covered (${b.cover.by.join(', ')})</div>` : e.bald ? `<div class="ok">No hair: ${e.bald}</div>` : '';
   c.innerHTML = `<div class="g">${e.group}</div><h2>${e.name}</h2>${e.note ? `<div>${e.note}</div>` : ''}`
     + `<div>${m(b.height)} m tall · ${face}${e.lord ? (b.acting ? ' · a lord: his face carries a bearing under every expression (narrower eyes, full brows, heavier lids)' : ' · a lord (his own painted face: the bearing is for acting faces)') : ''}</div>`
-    + (wears.length ? `<div>Holds or wears: ${wears.map(named).join(', ')}</div>` : '') + neck + carry + faceHid + design;
+    + (wears.length ? `<div>Holds or wears: ${wears.map(named).join(', ')}</div>` : '') + bad + hair + okBeast + neck + carry + faceHid + design;
 }
 
 function frame(kind = 'full') {
@@ -159,7 +176,7 @@ toggle('turnHead', 'turn'); toggle('walk', 'walk'); toggle('spin', 'spin');
 async function show(id) {
   const b = await build(id);
   if (cur) scene.remove(cur.figure);
-  cur = b; curId = id; scene.add(b.figure); b.figure.position.set(0, 0, 0);
+  cur = b; curId = id; scene.add(b.figure); b.figure.position.set(0, 0, 0); b.yaw = 0;
   fillEmotions(b); card(b); drawList($('find').value); frame('full');
   if (location.hash.slice(1) !== id) history.replaceState(null, '', '#' + id);
   return b;
@@ -172,6 +189,12 @@ function tick(now) {
   if (cur) {
     const f = cur.figure;
     if (state.spin) f.rotation.y += dt * .6;
+    // a beast of cineRide.js (the game's horse, wolf, pig, ravager, hoglin, frog): standing, or walking in place from a
+    // route of its own (a frog hops), its head turned and nodded through the same sweep as a person's
+    if (!cur.person && (f.isMount || f.isHorse)) {
+      if (state.spin) cur.yaw += dt * .6;
+      poseMount(f, { t, walk: state.walk, turn: state.turn ? t * .9 / (2 * Math.PI) : null, yaw: cur.yaw });
+    }
     if (cur.person) {
       const ep = cur.acting ? emotionPose(state.emotion) : {};
       const yaw = f.rotation.y;
@@ -195,5 +218,16 @@ drawList();
 const first = CAST.find(e => e.id === location.hash.slice(1)) ?? CAST.find(e => e.lord) ?? CAST[0];
 await show(first.id);
 // for film/scripts/build-inspectors.mjs: build every figure once, so every texture the page needs is fetched
-window.inspector = { kind: 'cast', ids: CAST.map(e => e.id), show, async all() { for (const e of CAST) await build(e.id); await show(first.id); return CAST.length; } };
+window.inspector = { kind: 'cast', ids: CAST.map(e => e.id), show,
+  /** The page's view, for probes that draw it frame by frame (the flicker probe of 2026-12-03): the scene, its sun, the ground and the figure shown. */
+  view: () => ({ T, scene, renderer, camera, controls, sun, ground, grid, state, cur }),
+  async all() { for (const e of CAST) await build(e.id); await show(first.id); return CAST.length; },
+  /** Every entry's checks (castChecks.js): { findings: [{ kind, id, text }], people, beasts: [{ id, game, legMove, headMove }], hair: [{ id, hair, covered, by, bald }] } */
+  async checks() {
+    const findings = [], beasts = [], hair = [];
+    for (const e of CAST) { const b = await build(e.id); findings.push(...b.checks);
+      if (b.person) hair.push({ id: e.id, hair: b.cover.hair, covered: +b.cover.covered.toFixed(2), by: b.cover.by.slice(0, 2), bald: e.bald ?? null });
+      else if (b.figure.userData?.castCheck || b.checks.some(x => x.kind.startsWith('beast'))) beasts.push({ id: e.id, ...(b.figure.userData?.castCheck ?? {}) }); }
+    return { findings, hair, beasts };
+  } };
 window.__inspectorReady = true;

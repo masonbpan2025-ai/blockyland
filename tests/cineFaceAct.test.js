@@ -20,6 +20,7 @@ import {
   createActingFace, installActingFace, emotionPose, EMOTIONS, faceTrack, applyFace, faceScript, auditFaces,
   poseFromExpression, eyeDirection, eyePoint, nearestEmotion, skinPixels, faceKeySide, faceKey, faceLook, auditPaintedFaces,
   replacePaintedFace, WHITE_CAP, auditFaceDesign, hairMask, beardColour, browColour, luma, contrastFaults, FACE_TIMING, FACE_RULES, saturationOf, hueGap,
+  faceFor, faceDistance, auditCastVariety, VARIETY_RULES, ORIGINS, auditFaceClosed, facePieces, headPieces, CLOSED,
 } from '../src/cinema/cineFaceAct.js';
 import { lightDirection } from '../src/cinema/cineLook.js';
 import { EXPRESSIONS, mixExpression } from '../src/cinema/claudeFace.js';
@@ -686,19 +687,24 @@ describe('a face that can act: the design audit and what the check sees on scree
 
   // a film for the check: two faces to the lens (as in the audit tests above), posed by a script
   const lines = [{ id: 'A', face: 'ann', start: 2, duration: 2, emotion: 'fear', to: 'ben', react: [{ who: 'ben', emotion: 'resolve', at: .8 }] }];
-  function film({ pop = false, still = false, hold = false, hand = false, push = .06, beats = [], cut = null, tell = false } = {}) {
+  function film({ pop = false, still = false, hold = false, hand = false, push = .06, beats = [], cut = null, tell = false, block = false, spin = 0 } = {}) {
     const c = { ann: figure('ann', [-.5, 0, 0], -.5), ben: figure('ben', [.5, 0, 0], .5) };
     const sc = faceScript({ cast: c, lines, beats: [{ t: 0, who: 'ann', emotion: 'calm', look: new T.Vector3(0, 1.6, -4) }, ...beats], ...(still || hold ? { micro: 0 } : {}), ...(cut && tell ? { cuts: [cut] } : {}) }); // hold: the heads do not drift, the camera still moves
     const camera = new T.PerspectiveCamera(30, 16 / 9, .1, 100); camera.position.set(0, 1.6, -1.9); camera.lookAt(0, 1.6, 0); camera.updateMatrixWorld(true);
     const fist = new T.Mesh(new T.BoxGeometry(.22, .22, .22), new T.MeshBasicMaterial()); fist.name = 'fist'; c.ben.add(fist); fist.position.set(0, 1.62, -.5); fist.visible = hand; // in front of his mouth and eyes
     const snap = emotionPose('resolve'), calm = emotionPose('listening');
+    // a third man's head between the lens and ann's face, for 0.45 s round her line's beat (2 s: the fear has arrived by
+    // 2.6 s): under the half second OCCLUDED waits for
+    const other = new T.Mesh(new T.BoxGeometry(.4, .4, .4), new T.MeshBasicMaterial()); other.name = "the third man's head"; other.position.set(-.16, 1.65, -1.35); other.visible = false;
     const renderFrame = t => {
       if (!still) { camera.position.z = -1.9 + push * t; camera.updateMatrixWorld(true); }
       for (const f of Object.values(c)) f.reset(); sc.apply(t);
       if (pop) c.ben.face.pose(t < 2.8 + 2 * F ? calm : snap); // the whole change between two frames
+      if (spin) c.ben.head.rotation.y += Math.sin(t * spin) * 1.2; // a head turned by something that is not a person's turn
+      other.visible = block && t >= 2.3 && t < 2.75; other.updateMatrixWorld(true);
       for (const f of Object.values(c)) f.updateMatrixWorld(true);
     };
-    return auditFaces({ script: sc, renderFrame, camera, duration: 9, fps: 24, ...(cut ? { shotAt: t => (t >= cut ? cut : 0) } : {}) });
+    return auditFaces({ script: sc, renderFrame, camera, duration: 9, fps: 24, occluders: [other], ...(cut ? { shotAt: t => (t >= cut ? cut : 0) } : {}) });
   }
   const got = (r, kind, who) => r.findings.filter(f => f.kind === kind && (!who || f.actor === who));
 
@@ -729,6 +735,21 @@ describe('a face that can act: the design audit and what the check sees on scree
     const r = film({ hand: true }), o = got(r, 'OCCLUDED', 'ben');
     assert.ok(o.some(f => /mouth/.test(f.text) && /fist/.test(f.text)), JSON.stringify(r.findings.map(f => f.kind + ' ' + f.text)));
     assert.equal(got(r, 'OCCLUDED', 'ann').length, 0);
+  });
+  it('BLOCKED: another head between the lens and the face when its beat arrives is reported, though it is gone within half a second', () => {
+    // the user, 2026-12-04, on act IV of the test: "this person's head is blocking the other person's facial expression test"
+    const r = film({ block: true }), b = got(r, 'BLOCKED', 'ann');
+    assert.ok(b.length === 1 && /third man's head/.test(b[0].text) && /fear/.test(b[0].text), JSON.stringify(r.findings.map(f => f.kind + ' ' + f.text)));
+    assert.equal(got(r, 'OCCLUDED').length, 0, 'under half a second: OCCLUDED alone did not see it');
+    assert.equal(got(film(), 'BLOCKED').length, 0);
+  });
+  it('TURN: a head turning faster than a person can is reported; a look round at a person\'s rate is not', () => {
+    // the user, 2026-12-04: "this person's head is still in the view and is turning crazy". A head swung 1.2 rad either
+    // way: at 6 rad a second of phase it turns up to 7.2 rad a second (410 degrees), at 2 rad 2.4 (138 degrees)
+    const fast = got(film({ spin: 6 }), 'TURN', 'ben');
+    assert.ok(fast.length >= 1 && +fast[0].text.match(/turns (\d+) degrees/)[1] > FACE_RULES.turnMax, JSON.stringify(fast));
+    assert.equal(got(film({ spin: 2 }), 'TURN').length, 0);
+    assert.equal(got(film(), 'TURN').length, 0);
   });
   it('faceLook: the piece of a look for a face: the rig\'s own side and the angle past the face', () => {
     const fig = figure('a', [0, 0, 0], 27 * Math.PI / 180); fig.updateMatrixWorld(true);
@@ -970,5 +991,301 @@ describe('a bearing: how a face carries itself under every expression (the lords
       lord.pose(emotionPose(e));
       assert.equal(nearestEmotion(lord.metrics(), { layout: LORD }).name, e);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Every face its own, fitted to the character (round 04; the user, 2026-12-04: "The faces of different people are too
+// similar ... the emperor and the person next to him has almost the same face ... Selene and Queen Maren, they are the
+// same face just with a different outfit. You need to have more variations in faces and the faces should fit the setup
+// of the character"). Expected values come from the rules written here and from the reference trailer measured in face
+// pixels (outputs/skill-tests/facial-acting/round-04/ref-frames; FACIAL_ACTING.md "Every face its own").
+describe('every face its own: old faces are unchanged', () => {
+  it('a look with none of the new fields builds the face it built before round 04: metrics in every emotion, every skin pixel', async () => {
+    const { readFileSync } = await import('node:fs');
+    // written from the module before round 04 (outputs/skill-tests/facial-acting/round-04/snapshot-old-faces.mjs): the
+    // test's Wren and Bram, episode 1's emperor, Vesper, Selene, Maren and a lord, a square head, every old skin field
+    const snap = JSON.parse(readFileSync(new URL('./fixtures/actingFaces-before-round04.json', import.meta.url), 'utf8')).faces;
+    const asJson = v => JSON.parse(JSON.stringify(v)); // exactly as the fixture holds it (no rounding; -0 is 0)
+    assert.ok(Object.keys(snap).length >= 9);
+    for (const [name, s] of Object.entries(snap)) {
+      const face = createActingFace(s.look, { size: s.size });
+      for (const [e, m] of Object.entries(s.metrics)) { face.pose(emotionPose(e)); assert.deepEqual(asJson(face.metrics()), m, `${name} ${e}`); }
+      assert.deepEqual(skinPixels(s.look)(s.skin.length), s.skin, `${name}: skin pixels`);
+      assert.deepEqual(hairMask(s.look)(s.skin.length).map(r => r.map(Number).join('')), s.hair, `${name}: hair`);
+    }
+  });
+});
+
+describe('a face is one closed shape on one head (auditFaceClosed, headPieces)', () => {
+  // the user, 2026-12-04, on the queen at 0:47: "some people's face has noticeable gap in there face like this one. This
+  // needs to be avoided ... I think it is caused by the head is made using more than one piece ... let's make sure we
+  // don't make the head using more than one piece"
+  const HEAD = [.5, .625, .5];
+  // the hair shell of the 03:53 bundle, as hairShell built it then (a hand description of its boxes): a cap 2.5 cm proud
+  // all round, side pieces 5.5 cm wide centred 3.5 mm inside the head's side, 0.66 of the head's height under the cap
+  const shell = len => [{ name: 'the cap of hair', size: [.55, .115, .55], at: [0, .5725, 0] }, ...[-1, 1].map(s => ({ name: 'a side lock', size: [.055, .625 * len, .509], at: [s * .2465, .625 - .09 - .625 * len / 2 + .01, 0] }))];
+  it("the queen's head as the bundle built it fails: side locks 0.38 px outside her face that end at row 7.9, beside her mouth", async () => {
+    const { COURT_FACES } = await import('../src/cinema/skillTests/facialActingCast.js');
+    const f = auditFaceClosed(COURT_FACES.queen, { pieces: facePieces(HEAD, shell(.66)) }), kinds = f.map(x => x.kind);
+    assert.ok(kinds.includes('PIECES'), 'more than one piece');
+    const notch = f.filter(x => x.kind === 'NOTCH');
+    assert.equal(notch.length, 2, JSON.stringify(f)); assert.match(notch[0].text, /0\.38 px outside/); assert.match(notch[0].text, /row 7\.88 of 10/); // (0.09 - 0.01 + 0.4125) / 0.0625
+  });
+  it('the court, Wren and Bram as the test builds them now: one head each, only worn things round it, and closed', async () => {
+    const { COURT_FACES, FACES } = await import('../src/cinema/skillTests/facialActingCast.js');
+    // what each wears above the brows: the queen's and the consort's bands (7 cm under the head's top, 4.5 and 3.5 cm
+    // tall, 4 cm proud), Wren's red band
+    const band = (h, low = .07, w = .58) => ({ name: 'a band', worn: true, size: [w, h, .58], at: [0, .625 - low + h / 2, 0] });
+    const wear = { queen: [band(.045)], consort: [band(.035)], wren: [band(.04, .07, .565)] };
+    const cast = Object.fromEntries([...Object.entries(COURT_FACES), ['wren', FACES.wren], ['bram', FACES.bram]].map(([n, look]) => [n, { look, pieces: facePieces(HEAD, wear[n] ?? []) }]));
+    const found = auditCastVariety(cast).filter(f => f.kind !== 'ALIKE');
+    assert.deepEqual(found.map(f => f.text), []);
+  });
+  it('a thing worn that stands outside the face and ends on the cheek is a notch; one above the brows or down to the jaw is not', () => {
+    const look = { skin: '#c98f66', hair: ['#2a1b15', 1] }, at = (y1, y0 = -.5) => [{ name: 'a hood', worn: true, x0: -.5, x1: 8.5, y0, y1 }];
+    assert.equal(auditFaceClosed(look, { pieces: at(1.2) }).length, 0, 'a brim over the brows');
+    assert.equal(auditFaceClosed(look, { pieces: at(10.3) }).length, 0, 'down past the jaw');
+    assert.deepEqual(auditFaceClosed(look, { pieces: at(6) }).map(f => f.kind), ['NOTCH']);
+    assert.equal(auditFaceClosed(look, { pieces: [{ name: 'a lock inside', worn: true, x0: -.05, x1: .5, y0: 1, y1: 6 }] }).length, 0, 'inside the outline (a layer off the head)');
+  });
+  it('headPieces reads a built head: its box, its skin and its acting face are the head; a box beside it is a piece; a band is worn', () => {
+    const fig = figure('a'); assert.deepEqual(headPieces(fig), []);
+    const lock = new T.Mesh(new T.BoxGeometry(.06, .3, .5), new T.MeshBasicMaterial()); lock.name = 'a side lock'; lock.position.set(.26, .3, 0); fig.head.add(lock);
+    const band = new T.Mesh(new T.BoxGeometry(.56, .04, .56), new T.MeshBasicMaterial()); band.position.set(0, .45, 0); band.userData.worn = true; fig.head.add(band);
+    const got = headPieces(fig);
+    assert.deepEqual(got.map(p => [p.name, p.worn]), [['a side lock', false], ['a box', true]]);
+    assert.deepEqual(auditFaceClosed({ skin: '#d9a47c' }, { size: [.5, .5], pieces: got }).map(f => f.kind).sort(), ['NOTCH', 'PIECES']);
+  });
+  it('no face faceFor makes has a hole or a pixel cut from its edge; a narrow jaw is a shade that keeps 0.91 of the pixel inside', () => {
+    let n = 0;
+    for (const role of ['emperor', 'chancellor', 'queen', 'lord', 'regent', 'veteran', 'recruit', 'soldier']) for (const origin of Object.keys(ORIGINS)) for (const age of [17, 45, 75]) for (const sex of ['m', 'f']) {
+      const l = faceFor({ role, origin, age, sex, life: age > 40 ? 'war' : 'court' }, { seed: n++ % 3 + 1 });
+      assert.deepEqual(auditFaceClosed(l).map(f => f.text), [], JSON.stringify(l));
+    }
+    const lum = c => { const v = parseInt(c.slice(1), 16); return .299 * (v >> 16) + .587 * (v >> 8 & 255) + .114 * (v & 255); };
+    const plain = skinPixels({ skin: '#c98f66', nose: { w: 2, len: 1 } })(10), narrow = skinPixels({ skin: '#c98f66', nose: { w: 2, len: 1 }, jaw: -1 })(10);
+    assert.ok(lum(narrow[9][0]) < lum(plain[9][0]) - 3, 'the jaw is narrower: its corners darker');
+    assert.ok(lum(narrow[9][0]) >= CLOSED.keep * lum(narrow[9][1]) - 1 && lum(narrow[9][0]) >= CLOSED.keep * lum(narrow[8][0]) - 1, 'and still the face: not a pixel cut away');
+  });
+  it("an old man's stubble is whole: the hollows under his eyes and a scar stop where it starts", () => {
+    const l = { skin: '#d1a48d', hair: ['#1a1410', 1], nose: { w: 2, len: 1 }, age: 2, mouthY: .745, stubble: '#5a4a40', scar: 'L' };
+    const g = skinPixels(l)(10), row = 6; // the stubble's first row (0.745 + 0.035 of 10, less one) is the hollows' row
+    const lum = c => { const v = parseInt(c.slice(1), 16); return .299 * (v >> 16) + .587 * (v >> 8 & 255) + .114 * (v & 255); };
+    const spread = Math.max(...g[row].map(lum)) - Math.min(...g[row].map(lum));
+    assert.ok(spread < 22, `row ${row} under the stubble: ${g[row].join(' ')}`);
+    assert.deepEqual(auditFaceClosed(l), []);
+  });
+});
+
+describe('every face its own: the cast check (auditCastVariety)', () => {
+  // the user's failing pairs, as episode 1 builds them today (brokenDressGemini4.js actingLookOf on the kit's figures;
+  // round-04/verify-lead.mjs prints them): one layout, the same skin rule, colours apart
+  const EPISODE = {
+    emperor: { skin: '#be8e6e', iris: '#1e562c', hair: ['#684830', 1], age: 1 },
+    vesper: { skin: '#cbb8ae', iris: '#2f6485', hair: ['#2a1c14', 1], goatee: '#2a2a36' },
+    selene: { skin: '#cfa894', iris: '#7c42bc', hair: ['#181216', 1], lashes: true },
+    maren: { skin: '#cfa894', iris: '#345b95', hair: ['#5a3418', 1], lashes: true },
+  };
+  // The trailer's own people, measured on full frames (round-04/ref-frames) in pixels of the face's grid (8 x 8): the
+  // white of an eye at rest (eyeH is the wide-open height, rest / 0.7), the eye centres from the middle, the eye line
+  // down the face, the iris and where it sits, the brow, the nose, the mouth line, the skin in the frame's light
+  const REFERENCE = {
+    // shot 1 (2.40 s) and shot 8 (17.20 s): tan (206,100,108 at 17.2), eyes 1.8 x 1.0 at rest, 1.9 out, 0.6 down under
+    // the helmet, violet irises 1 x 1 on the inner side, brows 1.9 x 0.4, a painted nose 2 x 1 a fifth darker, a mouth
+    // line of 2 px, the lower face stubbled
+    steve: { skin: '#ce646c', iris: '#5a10a0', eyeW: 1.8, eyeH: 1.45, eyeDX: 1.9, eyeY: .6, irisW: 1, irisH: 1.05, irisIn: .4, browW: 1.9, browThick: .4, mouthScale: 1, mouthY: .86, nose: { w: 2, len: 1, tone: .8 }, stubble: '#5a3020' },
+    // shots 1 and 8: fair (242,162,171 at 17.2: 1.46 x his luma in the same frame), eyes 2.2 x 1.6, 2.1 out, 0.55 down,
+    // green irises 1.3 x 1.5, brows of her orange hair 2 x 0.3, no nose, a mouth line of 1.4 px, a slanted fringe
+    alex: { skin: '#f2a2ab', iris: '#106020', hair: ['#d86a30', 2], fringe: [3, 3, 2, 2, 1, 1, 1, 3], eyeW: 2.2, eyeH: 2.25, eyeDX: 2.1, eyeY: .55, irisW: 1.3, irisH: 1.5, irisIn: .3, browW: 2, browThick: .3, mouthScale: .7, nose: false, lashes: true },
+    // shot 8 (17.20 s), the back row: eyes 2 x 2 white and iris side by side, 1.55 out, low (0.64 down) under a fringe of
+    // 4 rows, no nose, no mouth drawn
+    blond: { skin: '#b97b86', iris: '#4040d0', hair: ['#8a6a3a', 4], eyeW: 2, eyeH: 2.6, eyeDX: 1.55, eyeY: .64, irisW: 1, irisH: 1.8, irisIn: .5, browW: 1.6, browThick: .3, mouthScale: .5, nose: false },
+    // shot 7 (14.00 s): ruddy (134,64,72; the goggled man beside him 221,116,135), small eyes 2 x 1, 2.2 out (a gap of
+    // 2.7), high (0.42 down), a nose 2 px wide and 2 long, an open grin 3 px wide, hair down the sides of the face
+    red: { skin: '#864048', iris: '#201010', hair: ['#5a2a20', 2], fringe: [7, 7, 2, 2, 2, 2, 7, 7], eyeW: 2, eyeH: 1.45, eyeDX: 2.2, eyeY: .42, irisW: 1, irisH: 1, irisIn: .5, browW: 1.6, browThick: .3, mouthScale: 1.5, mouthY: .7, nose: { w: 2, len: 2, tone: .78 } },
+    // shot 7 (14.00 s): goggles over the brow, eyes 2 x 0.8, blue irises, a nose 2 x 2, a short line of a mouth
+    goggles: { skin: '#dd7487', iris: '#2050c0', hair: ['#3a2a22', 3], eyeW: 2, eyeH: 1.15, eyeDX: 2, eyeY: .5, irisW: 1, irisH: .8, irisIn: .5, browW: 1.6, browThick: .3, mouthScale: .8, nose: { w: 2, len: 2, tone: .8 } },
+    // shot 8 (17.20 s): grey (96,89,117), eyes 2 x 1 set wide (2.5 out) either side of a nose 2 px wide and 4 long, heavy
+    // brows 3 x 1 stepped down at the inner end
+    pillager: { skin: '#605975', iris: '#203a50', eyeW: 2, eyeH: 1.45, eyeDX: 2.5, eyeY: .45, irisW: 1, irisH: 1, browW: 3, browThick: 1, mouthScale: .5, nose: { w: 2, len: 4, tone: .75 }, bearing: { browTilt: 14 } },
+  };
+  it("reports the user's pairs as one face: Selene and Maren, the emperor and Vesper", () => {
+    const found = auditCastVariety(EPISODE);
+    const pair = (a, b) => found.find(f => (f.a === a && f.b === b) || (f.a === b && f.b === a));
+    assert.ok(pair('selene', 'maren'), 'Selene and Maren');
+    assert.ok(pair('emperor', 'vesper'), 'the emperor and Vesper');
+    // the same layout, so nothing of shape between Selene and Maren; colour alone does not count
+    assert.equal(pair('selene', 'maren').shape.length, 0);
+    assert.ok(pair('selene', 'maren').colour.includes('hair') && pair('selene', 'maren').colour.includes('iris'));
+  });
+  it("the trailer's people come out as different people", () => {
+    const found = auditCastVariety(Object.fromEntries(Object.entries(REFERENCE).map(([k, look]) => [k, { look, size: [.5, .5] }])));
+    assert.deepEqual(found.map(f => f.text), []);
+  });
+  it("the skill test's court passes it, every pair, and each face passes the design audit under its hair; the same people on one layout do not", async () => {
+    const { COURT_FACES, BEFORE_FACES } = await import('../src/cinema/skillTests/facialActingCast.js');
+    assert.ok(Object.keys(COURT_FACES).length >= 6);
+    assert.deepEqual(auditCastVariety(COURT_FACES).map(f => f.text), []);
+    for (const [name, look] of Object.entries(COURT_FACES)) assert.deepEqual(auditFaceDesign(look, { size: [.5, .625], hairline: 1.45 }).map(f => f.text), [], name);
+    // the user's own pairs among them, on today's one layout: the emperor and the man at his shoulder, the two women
+    const before = auditCastVariety(BEFORE_FACES), has = (a, b) => before.some(f => (f.a === a && f.b === b) || (f.a === b && f.b === a));
+    assert.ok(has('emperor', 'chancellor') && has('queen', 'consort'), JSON.stringify(before.map(f => f.a + '/' + f.b)));
+  });
+  it('the same face in another skin, hair and iris colour is reported: colour is the last lever, never the only one', () => {
+    const a = { skin: '#cf9670', iris: '#00468c', hair: ['#2a1b15', 1], eyeDX: 2.2, nose: { w: 4, len: 2 }, jaw: .6 };
+    const b = { ...a, skin: '#9c6a48', iris: '#4a1a8a', hair: ['#a86838', 1] };
+    assert.equal(auditCastVariety({ a, b }).length, 1);
+  });
+});
+
+describe('every face its own: from a setup to a face (faceFor)', () => {
+  const SOLDIER = { role: 'soldier', age: 28, sex: 'm', life: 'war', origin: 'south' };
+  it('two soldiers of one setup are two people; a squad made apart passes the cast check', () => {
+    const a = faceFor(SOLDIER, { seed: 1 }), b = faceFor(SOLDIER, { seed: 2 });
+    assert.ok(faceDistance(a, b).shape.length >= VARIETY_RULES.minShape, JSON.stringify(faceDistance(a, b)));
+    const squad = {};
+    for (let i = 0; i < 6; i++) squad['s' + i] = faceFor(SOLDIER, { seed: 10 + i, apart: Object.values(squad) });
+    assert.deepEqual(auditCastVariety(squad).map(f => f.text), []);
+  });
+  it('an older face carries its lines and greyer hair (the same person at 30 and at 70)', () => {
+    const at = age => faceFor({ role: 'lord', age, sex: 'm', life: 'court', origin: 'heartland' }, { seed: 4 });
+    const young = at(30), old = at(70), rows = 10, eye = Math.round(rows * (old.eyeY ?? .45));
+    const corner = look => { const g = skinPixels(look)(rows), lum = g.flat().map(luma).sort((x, y) => x - y), med = lum[40]; return luma(g[eye][0]) / med; };
+    // crow's feet: the outer pixel of the eye row a tenth darker against the face's own skin
+    assert.ok(corner(old) < corner(young) - .06, `${corner(old)} against ${corner(young)}`);
+    assert.ok(luma(old.hair[0]) > luma(young.hair[0]) + 30 && saturationOf([...old.hair[0].slice(1).match(/../g)].map(h => parseInt(h, 16))) < .3, 'grey hair');
+    assert.ok(!old.hair || old.fringe.slice(2, 6).every(n => n === 0) || old.fringe.reduce((s, n) => s + n) < young.fringe.reduce((s, n) => s + n), 'a hairline that recedes');
+  });
+  it("a ruler's eyes are narrower than a recruit's, with no glint, and the chin carried up (film/README.md guideline 9)", () => {
+    const ruler = faceFor({ role: 'emperor', age: 40, sex: 'm', life: 'court', origin: 'heartland' }, { seed: 3 });
+    const recruit = faceFor({ role: 'recruit', age: 17, sex: 'm', life: 'war', origin: 'heartland' }, { seed: 3 });
+    const open = l => { const f = createActingFace(l, { size: [.5, .625] }); f.pose(emotionPose('neutral')); return f.metrics().eyeOpen; };
+    assert.ok(open(ruler) < open(recruit) - .3, `${open(ruler)} against ${open(recruit)}`);
+    assert.equal(ruler.glint, false);
+    assert.ok(ruler.bearing.headPitch > 0);
+  });
+  it('a life outdoors darkens and warms the skin; a court life does not', () => {
+    const one = { skin: ['#c08a64'], hair: ['#2a1b15'], iris: ['#00468c'] }; // one skin to choose from: the life makes the difference
+    const veteran = faceFor({ role: 'veteran', age: 44, sex: 'm', life: 'war', origin: one }, { seed: 5 });
+    const courtier = faceFor({ role: 'courtier', age: 44, sex: 'm', life: 'court', origin: one }, { seed: 5 });
+    // the bare forehead (rows 2-3, the middle four columns): the base skin 146.7 of luma; at court x1.04 + 3: 155.6; weathered
+    // (0.85: 6 % darker, 8.5 % of the way to a warm red of luma 129): 137.1 (hand calculation; the pixels' own shading is the same on both)
+    const forehead = l => { const g = skinPixels(l)(10), m = hairMask(l)(10), v = []; for (let y = 2; y < 4; y++) for (let x = 2; x < 6; x++) if (!m[y][x]) v.push(luma(g[y][x])); return v.reduce((a, b) => a + b, 0) / v.length; };
+    const red = l => { const c = skinPixels(l)(10)[3][3], n = parseInt(c.slice(1), 16); return (n >> 16) / (n >> 8 & 255); };
+    assert.ok(veteran.weathered > .5 && !courtier.weathered);
+    assert.ok(forehead(veteran) < forehead(courtier) - 12, `${forehead(veteran)} against ${forehead(courtier)}`);
+    assert.ok(red(veteran) > red(courtier) + .02, 'warmer');
+    assert.ok(veteran.scar, 'a veteran of the wars carries a scar');
+  });
+  it("the temperament shows at rest: a schemer's mouth is up at one corner, a grim man's brows sit low, a wary one's lids narrow the eye, an eager one's open it", () => {
+    // each face at rest against the same face with no bearing (the temperament is all that differs)
+    const base = { role: 'common', age: 35, sex: 'm', life: 'field', origin: 'heartland' };
+    const rest = look => { const f = createActingFace(look, { size: [.5, .625] }); f.pose(emotionPose('neutral')); return f.metrics(); };
+    const pair = t => { const look = faceFor({ ...base, temperament: t }, { seed: 2 }); return [rest(look), rest({ ...look, bearing: undefined })]; };
+    const [cun, cun0] = pair('cunning'), [grim, grim0] = pair('grim'), [kind, kind0] = pair('kind'), [wary, wary0] = pair('wary'), [eager, eager0] = pair('eager');
+    assert.ok(cun.mouthCurve > cun0.mouthCurve + .05 && Math.abs(cun.mouthSkew) > .1, 'a thin smile, to one side');
+    assert.ok(grim.browHeight < grim0.browHeight - .15 && grim.eyeOpen < grim0.eyeOpen * .8, 'brows down, a squint');
+    assert.ok(kind.mouthCurve > kind0.mouthCurve + .03 && kind.browHeight > kind0.browHeight, 'a smile at rest, brows up');
+    assert.ok(wary.eyeOpen < wary0.eyeOpen * .9, 'lids drawn in');
+    assert.ok(eager.eyeOpen > eager0.eyeOpen * 1.05 && eager.browHeight > eager0.browHeight, 'eyes and brows up');
+  });
+  it("a woman's brows are finer than a man's of the same setup, and she has lashes and no facial hair", () => {
+    for (const seed of [1, 2, 3]) {
+      const s = { role: 'lord', age: 40, life: 'court', origin: 'east' }, m = faceFor({ ...s, sex: 'm' }, { seed }), f = faceFor({ ...s, sex: 'f' }, { seed });
+      assert.ok(f.browThick < m.browThick, `${f.browThick} against ${m.browThick}`);
+      assert.ok(f.lashes && !f.beard && !f.moustache && !f.stubble && !f.goatee);
+    }
+  });
+  it('every face it makes can act: the design audit passes for every role, age and origin', () => {
+    const roles = ['emperor', 'queen', 'consort', 'chancellor', 'lord', 'regent', 'veteran', 'recruit', 'farmer'];
+    for (const role of roles) for (const origin of Object.keys(ORIGINS)) for (const [age, sex] of [[18, 'm'], [34, 'f'], [58, 'm'], [75, 'f']]) {
+      const look = faceFor({ role, origin, age, sex }, { seed: age });
+      assert.deepEqual(auditFaceDesign(look, { size: [.5, .625] }).map(f => f.text), [], `${role} ${origin} ${age} ${sex}`);
+    }
+  });
+  it("a painted nose ends above the mouth's line: one that runs into its row is reported, and faceFor's long noses bring the mouth down", () => {
+    // a tall face: the eye row is 5 (0.45 of 10 rows), the nose starts a row under it, the mouth's line is in row 7 (0.765)
+    const kinds = l => auditFaceDesign(l, { size: [.5, .625] }).map(f => f.kind);
+    assert.ok(kinds({ skin: '#c98f66', hair: ['#2a1b15', 1], nose: { w: 2, len: 3 } }).includes('NOSE'), 'rows 6-8 over the line in row 7');
+    assert.ok(!kinds({ skin: '#c98f66', hair: ['#2a1b15', 1], nose: { w: 2, len: 1 } }).includes('NOSE'), 'row 6 only');
+    assert.ok(!kinds({ skin: '#c98f66', hair: ['#2a1b15', 1], nose: { w: 2, len: 3 }, eyeY: .425, mouthY: .83 }).includes('NOSE'), 'rows 5-7, the line in row 8');
+    const long = [1, 2, 3, 4, 5, 6].map(seed => faceFor({ role: 'chancellor', age: 50, sex: 'm', life: 'study', origin: 'heartland' }, { seed })).filter(l => l.nose.len >= 2);
+    assert.ok(long.length >= 2, 'counsel asks for a long nose');
+    for (const l of long) assert.ok(!kinds(l).includes('NOSE') && l.mouthY > .765, JSON.stringify([l.nose, l.eyeY, l.mouthY]));
+  });
+  it('the iris rests toward the nose (irisIn) and never leaves the white, whatever the gaze', () => {
+    const f = createActingFace({ irisIn: .4, eyeW: 2 }, { size: [.5, .625] });
+    for (const gazeX of [-1, -.5, 0, .5, 1]) {
+      f.pose({ gazeX });
+      for (const s of [-1, 1]) { const w = boxOf(f, 'white' + s), i = boxOf(f, 'iris' + s); assert.ok(i.x0 >= w.x0 - 1e-6 && i.x1 <= w.x1 + 1e-6, `gaze ${gazeX}, eye ${s}`); }
+    }
+    f.pose({}); const l = boxOf(f, 'iris-1'), wl = boxOf(f, 'white-1');
+    assert.ok((l.x0 + l.x1) / 2 > (wl.x0 + wl.x1) / 2 + .3, 'at rest the left iris sits toward the nose');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Episode 1 of The Age of Broken Blocks, its faces redesigned (2026-12-04). The user, after round 04: "Now re-design the
+// faces of the characters"; the note that started round 04: "the emperor and the person next to him has almost the same
+// face ... Selene and Queen Maren, they are the same face just with a different outfit ... the faces should fit the setup
+// of the character"; and on the queen of the test: "let's make sure we don't make the head using more than one piece".
+// The cast is built as its cast page builds it (buildEntry), and its extras as the clips build them (a copy's own index).
+describe('episode 1: every face its own, on a head of one box', () => {
+  // a canvas that takes the paint and keeps nothing, and item pictures that load blank: the cast builds without a browser
+  class Ctx { getImageData(x, y, w, h) { return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h }; } createImageData(w, h) { return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h }; } measureText() { return { width: 1 }; } }
+  class Canvas { constructor() { this.width = 300; this.height = 150; this.style = {}; } getContext() { return this._c ??= new Proxy(new Ctx(), { get: (t, k) => (k in t ? t[k] : typeof k === 'string' ? () => {} : undefined), set: (t, k, v) => { t[k] = v; return true; } }); } toDataURL() { return ''; } }
+  class Img { constructor() { this.width = this.naturalWidth = 16; this.height = this.naturalHeight = 16; } set src(u) { this._u = u; setTimeout(() => this.onload?.()); } get src() { return this._u; } addEventListener(k, f) { if (k === 'load') this.onload = f; if (k === 'error') this.onerror = f; } removeEventListener() {} decode() { return Promise.resolve(); } }
+  let built = null;
+  async function cast() {
+    if (built) return built;
+    const prev = [globalThis.document, globalThis.Image];
+    globalThis.document = { createElement: () => new Canvas(), createElementNS: () => new Canvas() }; globalThis.Image = Img;
+    try {
+      const { CAST, buildEntry } = await import('../src/cinema/broken-blocks/episode-1/brokenCastIndexGemini4.js');
+      const D = await import('../src/cinema/broken-blocks/episode-1/brokenDressGemini4.js'), C = await import('../src/cinema/brokenCastGemini4.js');
+      const figs = {};
+      for (const e of CAST) { if (e.id === 'florinNight' || e.id === 'florinPig') continue; const { figure } = await buildEntry(e); if (figure.userData.actingLook) figs[figure.name] = figure; }
+      // six copies of each of the extras' templates (the clips: praetorians, courtiers, Qin's crossbowmen, Qi's mariners, Yan's scouts, Jin's wardens)
+      for (const make of [k => C.citadelGuard(k, 'sword'), C.courtier, C.qinSoldier, C.qiMariner, C.yanScout, C.jinWarden]) for (let k = 0; k < 6; k++) {
+        const f = await make(k); if (figs[f.name]) continue; await D.gameItems(f); D.dressFigure(f); if (f.userData.actingLook) figs[f.name] = f;
+      }
+      return (built = figs);
+    } finally { [globalThis.document, globalThis.Image] = prev; }
+  }
+  it('no two people share a face (4+ features of shape apart, colour aside), and every head is closed', async () => {
+    const figs = await cast(), names = Object.keys(figs);
+    assert.ok(names.length >= 50, `${names.length} faces`);
+    const found = auditCastVariety(Object.fromEntries(names.map(n => [n, { look: figs[n].userData.actingLook, size: figs[n].spec.head.size.slice(0, 2), pieces: headPieces(figs[n]) }])));
+    assert.deepEqual(found.map(f => f.text), []);
+    // the two pairs the user named, by name
+    for (const [a, b] of [['emperor', 'vesper'], ['consort', 'maren']]) assert.ok(faceDistance(figs[a].userData.actingLook, figs[b].userData.actingLook).shape.length >= 4, `${a} / ${b}`);
+  });
+  it('a head is one box: hair painted on it (Selene and Maren to the jaw, Old Pell grey), nothing on it but what is worn', async () => {
+    const figs = await cast();
+    for (const n of ['consort', 'maren', 'pell', 'emperor', 'vesper', 'george']) {
+      assert.deepEqual(headPieces(figs[n]).filter(p => !p.worn).map(p => p.name), [], `${n}: pieces of its head's shape`);
+      assert.ok(figs[n].userData.hairOnBox, `${n}: hair painted on the box`);
+    }
+    // long hair is painted the whole way down the head's sides, a man's cropped hair a quarter of the way (the game's Steve)
+    assert.equal(figs.consort.userData.hairOnBox.rows, 10); assert.equal(figs.maren.userData.hairOnBox.rows, 10);
+    assert.ok(figs.emperor.userData.hairOnBox.rows <= 4, `the emperor's hair: ${figs.emperor.userData.hairOnBox.rows} rows`);
+  });
+  it('the rulers and the lords look like they rule (N-02): no glint, eyes no taller than 1.6 px, full brows, brows low, lids heavy', async () => {
+    const figs = await cast();
+    for (const n of ['emperor', 'maren', 'mordrek', 'florin', 'aaron', 'george']) {
+      const l = figs[n].userData.actingLook;
+      assert.equal(l.glint, false, n); assert.ok(l.eyeH <= 1.6, `${n}: eyeH ${l.eyeH}`); assert.ok(l.browThick >= .45, `${n}: brows ${l.browThick}`);
+      assert.ok((l.bearing?.browY ?? 0) <= -.1 && (l.bearing?.lidU ?? 0) >= .12, `${n}: bearing ${JSON.stringify(l.bearing)}`);
+    }
+  });
+  it('the faces fit the people: the old are lined and the young are not; the boy archer and the small prince have the widest eyes of their ranks', async () => {
+    const figs = await cast(), L = n => figs[n].userData.actingLook;
+    for (const n of ['pell', 'george', 'mordrek']) assert.ok((L(n).age ?? 0) >= 2, `${n} (over 65): age ${L(n).age}`);
+    for (const n of ['emperor', 'consort', 'princeIlian', 'princeValen', 'praetorian11']) assert.ok(!L(n).age, `${n} (under 25): age ${L(n).age}`);
+    // the young archer of the west wall (praetorian11) among the guards; Prince Valen among the royal house
+    const guards = Object.keys(figs).filter(n => /^praetorian\d+$/.test(n) && n !== 'praetorian11');
+    assert.ok(guards.length >= 4 && guards.every(n => L(n).eyeH < L('praetorian11').eyeH), 'the boy archer');
+    assert.ok(['emperor', 'maren', 'consort', 'princeIlian'].every(n => L(n).eyeH < L('princeValen').eyeH), 'the small prince');
   });
 });

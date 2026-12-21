@@ -50,3 +50,14 @@ test('the count sees the army left behind the few: soft men in view are counted,
   assert.equal(r.copies, 0, 'none of the rank behind is readable');
   assert.ok(r.soft >= 8, `the rank is in view as a soft band (${r.soft} counted)`);
 });
+
+test('a few who are out of the picture do not pull the focus (clip 13 `under`: the lead rider dives over a lens on the ground)', () => {
+  const ground = { pos: V(0, .1, 0), look: V(0, 1.4, -14), fov: 50, roll: 0 };            // on the ground, looking back along the troop
+  const over = V(0, 2.5, -.9);                                                              // the lead's head 2.5 m up, nearly over the lens: 70 degrees above the axis
+  const c = fewSharp(ground, [over], { behind: 6 });
+  assert.ok(c.lens.focus.isVector3 || c.lens.focus > 8, `the focus is the camera's look (14 m), not the head overhead: ${c.lens.focus.isVector3 ? 'point' : c.lens.focus}`);
+  const seen = fewSharp(ground, [V(0, 1.5, -7)], { behind: 6 });                           // the same lens with a head in the picture: focused on it
+  assert.ok(Math.abs(seen.lens.focus - 7) < .5, `a head in frame is the focus: ${seen.lens.focus}`);
+  const both = fewSharp(ground, [over, V(0, 1.5, -7)], { behind: 6 });
+  assert.ok(Math.abs(both.lens.focus - 7) < .5 && both.lens.near > 6, 'with one in frame and one overhead the in-frame one is the focus');
+});

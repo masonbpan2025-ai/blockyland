@@ -4,7 +4,7 @@
 // craters and skid marks). Times are seconds from the start of the fight (s0), which the film sets just after
 // Raditz's "Impossible!".
 //
-// Built after a study of a professional blocky fight (outputs/references/fight-reference/NOTES.md): bursts of 3-4 s cut every
+// Built after a study of a professional blocky fight (film/references/fight-reference/NOTES.md): bursts of 3-4 s cut every
 // 0.5-1 s, then a beat of stillness; a bind held 0.8 s before a big knockback; knockbacks of three to seven body
 // heights, into craters; a relay where one partner attacks while the other is in the air; low wide-lens angles,
 // a cut from a tight clash to an extreme wide, fighters flying past the lens, the partner waiting in the background.

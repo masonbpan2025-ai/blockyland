@@ -31,7 +31,8 @@ export const chaseHidden = (from, to) => [CHASE.archer, CHASE.victim].map(id => 
  *   -> { draw(t), hide(), seq, fall, paths, events, audit: { mounts, fallen }, impacts, hit, spot }
  * The archer's rider has no sword (his bow is the archery kit's); the victim carries his sword out (cineRide.armedCarry).
  */
-export function createChase({ archer, victim, battle, from, to, groundAt = () => 3, pose, root, carryFrom = null }) {
+// (2026-12-16, settle: (fig, q, redo) after cineRide's fall has rolled him (finishFall), for a test that lays its fallen on the ground; none by default)
+export function createChase({ archer, victim, battle, from, to, groundAt = () => 3, pose, root, carryFrom = null, settle = null }) {
   let now = 0;
   const poser = fig => q => { const { x, z, yaw, ...rest } = q; pose(fig, { x, z, yaw, phase: 0, stride: 0 }, now, rest); };
   const MA = R.createMount(archer.horse, archer.rider, poser(archer.rider)), MV = R.createMount(victim.horse, victim.rider, poser(victim.rider));
@@ -60,7 +61,7 @@ export function createChase({ archer, victim, battle, from, to, groundAt = () =>
   const BOWARM = { armL: [.42, -.6], elbowL: 1.0 };
   const carry = s => { const st = PA.at(s); archer.horse.pose(st); const q = MA.keys(st, { hands: 'knot', path: PA }); KA.carry({ ...q, ...BOWARM }); R.finishSeat(archer.horse, archer.rider, q); };
   let fall = null;
-  const victimAt = s => { const st = PV.at(s); if (fall && s >= fall.at) { victim.horse.pose(st); const q = fall(s); poser(victim.rider)(q); R.finishFall(victim.rider, q); return; }
+  const victimAt = s => { const st = PV.at(s); if (fall && s >= fall.at) { victim.horse.pose(st); const q = fall(s); poser(victim.rider)(q); R.finishFall(victim.rider, q); settle?.(victim.rider, q, q2 => { poser(victim.rider)(q2); R.finishFall(victim.rider, q2); }); return; }
     victim.horse.pose(st); MV.put(MV.keys(st, { hands: 'left', path: PV, extra: (VCARRY ??= cutPoses(victim.rider, [1, 0, 0]).carry) })); };   // (his sword up, as the riders carry theirs)
   let VCARRY = null;
   const depthOf = fig => fig.spec?.torso?.size?.[2] ?? .3, V0 = PA.sample(REL).v;

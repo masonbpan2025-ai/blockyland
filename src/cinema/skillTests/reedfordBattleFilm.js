@@ -3,7 +3,7 @@
 // What the plan changes in this file is marked "the annotated build".
 //
 // Skill test for film/guides/MAGIC_VFX.md: the battle of Reedford (The Age of Broken Blocks, episode 2, section VII) as the
-// tactical simulator's Fire-and-Shock Penetration (the user, 2026-11-28: outputs/skill-tests/magic-vfx/round-03/user/NOTE.md):
+// tactical simulator's Fire-and-Shock Penetration (the user, 2026-11-28: film/guides/tests/MAGIC_VFX/user-notes/round-03.md):
 // Chu strikes first with its shamans' glowing volley, the witch's staff and her bolt and the fire; the alliance's archers take it
 // behind their boards and answer on Chu's centre; the foot moves on; a cavalry wedge punches through the softened centre and the
 // foot pours in behind it and splits Chu in two (magicVfxStory.js has the shots). The effects are src/cinema/cineMagicFx.js; the

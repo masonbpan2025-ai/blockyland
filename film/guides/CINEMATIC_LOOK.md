@@ -65,10 +65,11 @@ With care: `duskSmoke` (a red line on dark hair), `blueNight` (lamps behind the 
 11. **Watch in Theater's Cinema preset.** In Fast the fire has no gold air, the fog is a third darker, and the rim's
     line is hard. Since round 04 (2026-11-27) Cinema draws a close-up's background and shadows smooth with one render,
     and a paused frame is refined to sixteen (section 8). What is still short there: a figure IN FRONT of the focus
-    keeps a firm outline (it is blurred inside its own shape only); the export's own background blur is rougher
-    than Theater's now (0.010-0.012 against 0.004 on the same patch, and 0.003 for the reference) because an export
-    still uses the eight-tap fill and the look's full grain: `?cine.lensGather=1` on an export page draws it with the
-    gather blur, and making that the export's default is a decision for the films' owner.
+    keeps a firm outline (it is blurred inside its own shape only). The export draws its background with the same
+    gather blur since 2026-12-09 (`settings.lensGather` is on by default): with the eight-tap fill a rendered
+    close-up's background was sixteen offset copies, a grid with streaks the user called "tainted glass" (it measured
+    0.010-0.012 against Theater's 0.004 on the same patch, and 0.003 for the reference). The export keeps the look's
+    full grain, which is made for a 1080p video.
 12. **The check does not see** the rim's line, a black plane, a violet shade, any face but the subject's, or a hot
     cheek in a medium shot. Its `flat-face` in medium shots and `no-silhouette` on a large near figure cannot be
     believed. Nor can `shadow-teeth` on a medium shot whose face is wholly in the key's shade (round 04: it reported
@@ -683,6 +684,9 @@ bundle's own frames too, since that is what is watched first.
   on 3 x 3 cells now, and the reference's close shots moved from "2.7-3.1" to 5.5-9.3.
 
 ## 10. Checking
+
+(2026-12-18: the look's bloom is relative to the frame in the export: a white set no longer gets a veil from it, and the lens focuses on the face the picture shows;
+`CINEMA_RENDERING.md`, "Wash and focus". `node film/scripts/check-film-render.mjs` reads the export's own frames for both.)
 
 ```powershell
 node film/scripts/heavy.mjs node film/scripts/check-film-look.mjs <page.html> [--from= --to=] [--stills=<dir>] [--json=<file>] [--query=look=off]

@@ -654,3 +654,138 @@ describe('the game\'s wolf and pig as mounts', () => {
     }
   });
 });
+
+// The game's ravager, hoglin and frog (the user, 2026-12-03, of episode 1's cast page: "Ravager can't walk or turn head";
+// the story: "All of them are the game's: the pig, wolves, ravagers, giant frogs, hoglins"), built as vanilla builds
+// them (the user, 2026-12-03: their real textures, "parity to the wiki"). The expected measures are vanilla's models,
+// read off the client's RavagerModel and HoglinModel and written here in texels: the ravager's body top 36 texels up
+// (its body box, 16 deep, turned upright on a pivot 23 up), its legs 37 long from pivots 37 up; the hoglin's body top 24
+// up (a box 14 tall on a pivot 17 up), its fore legs 14 long from pivots 14 up; the frog 0.5 wide (the wiki's 0.5 by
+// 0.5). A frog hops (the game's src/quadrupedMotion.js HOPPING_QUADRUPEDS).
+describe('the game\'s ravager, hoglin and frog', () => {
+  const ridden = (kind, size, v, o = {}) => { const beast = R.createRideBeast({ kind, size }), rider = figure('rider'), path = R.ridePath([[0, 0, 0], [6, v * 6, 0]], { horse: beast }), mount = R.createMount(beast, rider, q => poseFigure(rider, { phase: 0, stride: 0, ...q }));
+    return { beast, rider, path, at: t => { mount.ride(path.at(t), { path, ...o }); beast.updateMatrixWorld(true); rider.updateMatrixWorld(true); } }; };
+  it('is vanilla\'s model at its size: the ravager\'s back 36 texels up on legs of 37, the hoglin\'s 24 up on fore legs of 14', () => {
+    const px = 1 / 16;
+    for (const [kind, size, back, leg] of [['ravager', 1, 36 * px, 37 * px], ['ravager', 1.2, 36 * px * 1.2, 37 * px * 1.2], ['hoglin', 1, 24 * px, 14 * px], ['hoglin', 1.25, 24 * px * 1.25, 14 * px * 1.25]]) {
+      const b = R.createRideBeast({ kind, size });
+      assert.equal(b.userData.gameMob.kind, kind);
+      assert.ok(Math.abs(b.measure.barrelTop - back) < .01, `${kind} ${size}: back ${b.measure.barrelTop.toFixed(3)} m, the game's ${back.toFixed(3)}`);
+      assert.ok(Math.abs(b.legLen * size - leg) < .01, `${kind} ${size}: legs ${(b.legLen * size).toFixed(3)} m, the game's ${leg.toFixed(3)}`);
+      // standing, every sole is on the ground and nothing of it is under it
+      b.updateMatrixWorld(true); const box = new T.Box3().setFromObject(b);
+      for (const s of b.soles()) assert.ok(Math.abs(s.p.y) < .01, `${kind}: a sole ${(s.p.y * 100).toFixed(1)} cm off the ground`);
+      assert.ok(box.min.y > -.02, `${kind}: ${(-box.min.y * 100).toFixed(1)} cm of it under the ground`);
+    }
+  });
+  it('walks from a route: every leg planted on its spot while it bears weight, and the walk is a walk', () => {
+    for (const [kind, v] of [['ravager', 2], ['hoglin', 1.6]]) {
+      const b = R.createRideBeast({ kind }), path = R.ridePath([[0, 0, 0], [6, v * 6, 0]], { horse: b }); let last = null, moved = 0;
+      const q0 = b.limbs.map(L => L.g.quaternion.clone());
+      for (const t of frames(1, 2.5)) { b.pose(path.at(t)); b.updateMatrixWorld(true); const soles = b.soles();
+        soles.forEach((s, i) => { if (!s.planted) return; assert.ok(Math.abs(s.p.y) < R.RIDE_LIMITS.float, `${kind} ${s.leg} ${(s.p.y * 100).toFixed(1)} cm off the ground`);
+          if (last?.[i].planted) assert.ok(Math.hypot(s.p.x - last[i].p.x, s.p.z - last[i].p.z) < R.RIDE_LIMITS.slide, `${kind} ${s.leg} slides`); });
+        b.limbs.forEach((L, i) => { moved = Math.max(moved, 2 * Math.acos(Math.min(1, Math.abs(L.g.quaternion.dot(q0[i]))))); });
+        last = soles.map(s => ({ planted: s.planted, p: s.p.clone() })); }
+      assert.equal(path.at(2).gait.name, 'walk', `${kind} at ${v} m/s`);
+      assert.ok(moved > 10 * DEG, `${kind}: its legs turn ${(moved / DEG).toFixed(1)} degrees as it walks`);
+    }
+  });
+  it('turns and nods its head from the state, as every mount does', () => {
+    for (const kind of ['ravager', 'hoglin', 'frog']) {
+      const b = R.createRideBeast({ kind }), st = R.ridePath([[0, 0, 0, { stop: true }], [1, 0, 0, { stop: true }]], { horse: b }).at(.5);
+      b.pose({ ...st, headYaw: 0, headDown: .56 }); const q0 = b.head.quaternion.clone();
+      b.pose({ ...st, headYaw: .8, headDown: .56 }); const turned = 2 * Math.acos(Math.min(1, Math.abs(b.head.quaternion.dot(q0))));
+      b.pose({ ...st, headYaw: 0, headDown: 1 }); const nodded = 2 * Math.acos(Math.min(1, Math.abs(b.head.quaternion.dot(q0))));
+      assert.ok(turned > 25 * DEG && nodded > 10 * DEG, `${kind}: turned ${(turned / DEG).toFixed(0)}, nodded ${(nodded / DEG).toFixed(0)} degrees`);
+    }
+  });
+  it('seats a rider on the ravager\'s and the hoglin\'s broad backs in the game\'s riding pose: hips on the back, legs forward over it and out of it', () => {
+    for (const [kind, v] of [['ravager', 2], ['hoglin', 1.6]]) {
+      const { beast, rider, at } = ridden(kind, null, v, { hands: 'none' }), barrel = beast.solids()[0], box = new T.Box3(V(...barrel.min), V(...barrel.max));
+      for (const t of frames(1.5, 2.3)) { at(t);
+        const d = W(rider.hips).sub(beast.seatWorld()), up = V(0, 1, 0).applyQuaternion(beast.body.getWorldQuaternion(new T.Quaternion())), off = d.clone().addScaledVector(up, -d.dot(up)).length();
+        assert.ok(Math.abs(d.dot(up) - .1) < .05 && off < .05, `${kind}: hips ${(d.dot(up) * 100).toFixed(0)} cm over its back, ${(off * 100).toFixed(0)} cm off its middle`);
+        for (const k2 of ['L', 'R']) {
+          for (let i = 0; i <= 8; i++) assert.ok(!box.containsPoint(barrel.part.worldToLocal(rider['shin' + k2].localToWorld(V(0, -.375 * i / 8, 0)))), `${kind}: the ${k2} shin is in the barrel`);
+          // the legs lie forward: the ankle ahead of the hip by most of the leg's length
+          const fwd = V(0, 0, -1).applyQuaternion(beast.body.getWorldQuaternion(new T.Quaternion())), ahead = rider['shin' + k2].localToWorld(V(0, -.375, 0)).sub(W(rider.hips)).dot(fwd);
+          assert.ok(ahead > .5, `${kind}: the ${k2} foot is ${(ahead * 100).toFixed(0)} cm ahead of the hips`);
+        } }
+    }
+  });
+  it('the riding audit finds nothing wrong with Tusker\'s hoglin ridden at a trot, or a ravager at a walk', async () => {
+    for (const [kind, v] of [['hoglin', 3.2], ['ravager', 2]]) {
+      const { beast, rider, at } = ridden(kind, null, v, { hands: 'none' });
+      const found = await R.auditRide({ render: t => at(t), mounts: [{ name: kind, horse: beast, rider, hands: 'none' }], from: 1, to: 3 });
+      assert.deepEqual(found.map(f => `${f.kind}: ${f.text}`), []);
+    }
+  });
+  it('the frog sits on its legs and hops along its route: a crouch, an arc, a landing, never sliding on the ground', () => {
+    const fr = R.createRideBeast({ kind: 'frog' }), path = R.ridePath([[0, 0, 0, { stop: true }], [6, 0, -10, { stop: true }]], { horse: fr });
+    fr.updateMatrixWorld(true); const box = new T.Box3().setFromObject(fr);
+    assert.ok(Math.abs(box.min.y) < .01, `sitting, its lowest point is ${(box.min.y * 100).toFixed(1)} cm off the ground`);
+    assert.ok(Math.abs(fr.measure.width - .5 * 2.4) < .25 * 2.4, `its width ${fr.measure.width.toFixed(2)} m, the game's 0.5 times 2.4`);
+    const seen = new Set(); let last = null, high = 0;
+    for (const t of frames(0, 6)) { const st = path.at(t), h = st.hop; fr.pose(st); seen.add(h.phase); high = Math.max(high, h.y);
+      // on the ground it does not move; in the air it is never under the ground
+      if (last && h.phase !== 'air' && last.phase !== 'air') assert.ok(Math.hypot(h.x - last.x, h.z - last.z) < 1e-6, `it slides on the ground at ${t.toFixed(2)} s`);
+      assert.ok(h.y >= 0); last = h; }
+    assert.deepEqual([...seen].sort(), ['air', 'crouch', 'land', 'sit']);
+    assert.ok(high > .3 && high < 1.5, `its hops are ${high.toFixed(2)} m high`);
+    // it ends within a hop of where the route ends
+    const end = path.at(6).hop; assert.ok(Math.hypot(end.x, end.z + 10) < fr.hop.len * .5, `it stops ${Math.hypot(end.x, end.z + 10).toFixed(2)} m from the route's end`);
+  });
+});
+
+// The cast page's checks (src/cinema/castChecks.js), each one of the user's complaints about episode 1's cast page
+// (2026-12-03): "Qin soldier doesn't have hair", "Ravager can't walk or turn head".
+describe('the cast page\'s checks', () => {
+  it('finds a beast that is not the game\'s, cannot walk or cannot turn its head, and nothing on the game\'s beasts', async () => {
+    const K = await import('../src/cinema/castChecks.js');
+    // a stand-in: four box legs under a box body, as the kit's beasts were, with no route and no pose
+    const stand = new T.Group(); stand.legs = [0, 1, 2, 3].map(i => { const l = new T.Mesh(new T.BoxGeometry(.3, 1, .3)); l.position.set(i % 2 ? .4 : -.4, .5, i < 2 ? .6 : -.6); stand.add(l); return l; });
+    assert.deepEqual(K.beastFindings({ id: 'stand-in' }, stand).map(f => f.kind).sort(), ['beast-head', 'beast-model', 'beast-walk']);
+    for (const kind of ['wolf', 'pig', 'ravager', 'hoglin', 'frog']) assert.deepEqual(K.beastFindings({ id: kind }, R.createRideBeast({ kind })), [], kind);
+    assert.deepEqual(K.beastFindings({ id: 'horse' }, R.createRideHorse({ size: 1.68 })), []);
+    // a game beast whose legs are held still on its walk is found
+    const stiff = R.createRideBeast({ kind: 'hoglin' }), pose = stiff.pose.bind(stiff);
+    stiff.pose = st => { pose(st); stiff.limbs.forEach(L => { L.g.rotation.set(0, 0, 0); L.low?.rotation.set(0, 0, 0); }); };
+    // (its legs, held straight down from where the walk put their tops, also reach into the ground: castChecks.js groundReach)
+    assert.deepEqual(K.beastFindings({ id: 'stiff' }, stiff).map(f => f.kind).sort(), ['beast-ground', 'beast-walk']);
+  });
+  it('finds a person with a bare head and no hair, unless something covers the head or the entry says why', async () => {
+    const K = await import('../src/cinema/castChecks.js');
+    const bare = figure('bare');
+    assert.deepEqual(K.hairFindings({ id: 'bare' }, bare).map(f => f.kind), ['hair']);
+    assert.deepEqual(K.hairFindings({ id: 'bare', bald: 'the game\'s pillagers have no hair' }, bare), []);
+    const helmeted = figure('helmeted'), helm = new T.Mesh(new T.BoxGeometry(.56, .2, .56)); helm.position.y = .58; helmeted.head.add(helm);
+    assert.deepEqual(K.hairFindings({ id: 'helmeted' }, helmeted), []);
+    // a cap over a third of the top does not cover the head
+    const capped = figure('capped'), cap = new T.Mesh(new T.BoxGeometry(.2, .1, .2)); cap.position.y = .6; capped.head.add(cap);
+    assert.deepEqual(K.hairFindings({ id: 'capped' }, capped).map(f => f.kind), ['hair']);
+    const haired = figure('haired'); haired.userData.kit = { hair: '#2e221c' };
+    assert.deepEqual(K.hairFindings({ id: 'haired' }, haired), []);
+  });
+});
+
+// The ground under a beast (the lead's review of episode 1's cast page, 2026-12-03: the giant frog hopped with its feet
+// 23 cm under the ground; film/README.md guideline 2: nothing passes through anything solid). castChecks.js groundReach measures every
+// vertex drawn, standing, turning the head and over 3 s of the walk (the frog: a whole hop); more than 5 mm under is a
+// finding.
+describe('a beast stays on the ground', () => {
+  it('the giant frog\'s hop (crouch, push, flight, landing) never goes under the ground, and stands on it', async () => {
+    const { groundReach } = await import('../src/cinema/castChecks.js');
+    const g = groundReach(R.createRideBeast({ kind: 'frog' }));
+    assert.ok(g.lowest > -.0005, `the frog reaches ${(-g.lowest * 1000).toFixed(1)} mm under the ground ${g.at} (${g.part})`);
+    assert.ok(g.lowest < .0005, `the frog never touches the ground (${(g.lowest * 1000).toFixed(1)} mm over it at its lowest)`);
+  });
+  it('the check names a beast set 5 cm into the ground', async () => {
+    const { beastFindings } = await import('../src/cinema/castChecks.js');
+    const frog = R.createRideBeast({ kind: 'frog' }), pose = frog.pose;
+    frog.pose = st => { pose(st); frog.position.y -= .05; frog.updateMatrixWorld(true); };
+    const f = beastFindings({ id: 'frog' }, frog).filter(x => x.kind === 'beast-ground');
+    assert.equal(f.length, 1);
+    assert.match(f[0].text, /goes 50 mm under the ground/);
+  });
+});

@@ -71,7 +71,8 @@ test('every figure of episode 1, carrying as the film dresses it, keeps what it 
 
 // who has no hair, and why (the story's, not an accident of the build): the game's illagers, piglins, endermen and
 // wither skeletons have none; a hood, a helmet or a cap covers the head
-const HAIRLESS = { ignis: 'a pillager', qinCrossbow: 'a pillager', qinPike: 'a pillager', tusker: 'a piglin', piglinBrute: 'a piglin', vexAhl: 'the End-Walkers\' lord',
+// (the Qin soldiers had 'a pillager' here until the user, 2026-12-03, on the cast page: "Qin soldier doesn't have hair")
+const HAIRLESS = { ignis: 'a pillager', tusker: 'a piglin', piglinBrute: 'a piglin', vexAhl: 'the End-Walkers\' lord',
   endWalker: 'an End-Walker', witherCultist: 'a hooded wither cultist', bram: 'a helmet', guardSpear: 'a helmet', guardSword: 'a helmet', aaron: 'a hood', bogAssassin: 'a hood',
   bogArcher: 'a hood', bogBoatman: 'a hood', jester: 'a jester\'s cap', vira: 'a witch\'s hat' };
 test('every person of episode 1 has hair like Steve\'s, on the head and across the top of the face, unless the story says otherwise', () => {

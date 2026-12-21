@@ -448,18 +448,19 @@ const FIRE_GAIN = .55;   // (round 03: .62 left fire A at 255, 255, 154 on frame
 
   // ---------------------------------------------------------------- what is left burning, and how the rain puts it out
   function drawBurn(e, t, cands) {
+    const R_ = e.ramp ?? RAMP;   // (opt-in: this burn's own colours, as a fire's e.ramp: a green fire leaves a green burn)
     const S = e.size ?? 1, [x, y0, z] = arr(e.at), seed = e.seed ?? 17;
     if (t < e.from || t > e.until + 3) { e.source.light.intensity = 0; return; }
     const out = smooth(e.until - 1.4, e.until, t), grow = smooth(e.from, e.from + .5, t), k = grow * (1 - out);
     for (let i = 0; i < 9; i++) {
       const a = h(seed, i) * 6.283, r = .55 * S * h(seed, i, 2), fl = .5 + .5 * Math.sin(t * (9 + 5 * h(seed, i, 3)) + i * 2.1), life = (t * (1.8 + h(seed, i, 4)) + h(seed, i, 5)) % 1;
       const py = y0 + .15 + life * (.9 + .5 * fl) * S * k;
-      fire.push([x + Math.cos(a) * r, py, z + Math.sin(a) * r], (.32 + .3 * fl) * S * k * (1 - life * .6), fireLin(9 + 5 * life), k * (1 - life * .8), a + t, 0);
+      fire.push([x + Math.cos(a) * r, py, z + Math.sin(a) * r], (.32 + .3 * fl) * S * k * (1 - life * .6), fireLin(9 + 5 * life, R_), k * (1 - life * .8), a + t, 0);
     }
-    if (k > .02) glow.push([x, y0 + .4 * S, z], 1.6 * S * k, fireGlow(10), .45 * k, seed, 0, 1.3);
+    if (k > .02) glow.push([x, y0 + .4 * S, z], 1.6 * S * k, fireGlow(10, R_), .45 * k, seed, 0, 1.3);
     // the steam: white-grey, rising as the flames go down under the rain (the story: "the witches' fire hissed out in the rain")
     if (t > e.until - 1.4) for (let i = 0; i < 12; i++) { const a2 = t - (e.until - 1.4) - h(seed, i, 6) * 1.2; if (a2 <= 0 || a2 > 3) continue; smoke.push([x + (h(seed, i, 7) - .5) * 1.2 * S, y0 + .3 + a2 * 1.1, z + (h(seed, i, 8) - .5) * 1.2 * S], (.6 + a2 * .7) * S, C.steam, .5 * (1 - a2 / 3), i + a2 * .3, 0); }
-    const L = fault === 'no-light' ? 0 : 10 * S * k; e.source.at.set(x, y0 + .8, z); e.source.light.intensity = L; if (L > .01) cands.push({ e, p: [x, y0 + .8, z], i: L, c: 0xff9a40 });
+    const L = fault === 'no-light' ? 0 : 10 * S * k; e.source.at.set(x, y0 + .8, z); e.source.light.intensity = L; if (L > .01) cands.push({ e, p: [x, y0 + .8, z], i: L, c: e.ramp ? 0x6aff70 : 0xff9a40 });
   }
 
   // ---------------------------------------------------------------- what stays: clods and scars

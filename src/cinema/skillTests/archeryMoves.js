@@ -17,6 +17,7 @@ import { route } from '../cineGait.js';
 import { impactCam } from '../cineCamera.js';
 import { archerShot, archerShotTimes } from '../cineArcherShot.js';
 import { T as AT, CUT, SHOT2 } from './archeryStory.js';
+import { lowestBody } from './bodyGround.js';
 // Round 02 (the fix round after the one review, outputs/skill-tests/archery/round-01/critic/REVIEW.md): every arrow's `stick` names the solid it
 // goes into (cineArchery seats it there); nobody answers before he is struck; a shot poses only who it shows; the champion's axe stays out of the
 // ground and leaves his hand when he falls; he goes to his knees once; "The line looses" is filmed down the rank.
@@ -100,7 +101,7 @@ export function createMoves({ wei, archers, sentry, shields, gor }, { GY = 3, po
   const T_SEE = T_ORD + .95;                                                                                  // they see it coming
   const shieldMan = shields.map((f, j) => { const P = PSH[j], up = T_SEE + (10 + 3 * ((j * 5) % 4)) * F;
     return A.act(f, { base: A.idle(41 + j * 7, { base: [P.restStand, P.heroStand, P.hunch, P.restStand][j], kinds: ['shiftFoot', 'glance'], period: 1.3 + .15 * j }), beats: [
-      { name: 'the board up', at: up, wind: P.ready, hit: P.shieldBrace, anticipation: 3, top: 0, strike: 6, hold: 8, settle: 6, then: A.blendPose(P.shieldBrace, P.shieldCrush, .5 + .1 * (j % 2)), show: false }] }); });
+      { name: 'the board up', at: up, wind: P.ready, hit: P.shieldBrace, anticipation: 3, top: 0, strike: 6, hold: 8, settle: 6, then: A.idle(42 + j * 7, { base: A.blendPose(P.shieldBrace, P.shieldCrush, .5 + .1 * (j % 2)), kinds: ['shiftFoot', 'glance'], period: 1.4 + .15 * j }), show: false }] }); });   // (braced for 1.6 s with no joint turning: the scout's FROZEN, 2026-12-17; idle(seed) over the held board)
   const T_PEEK = AT.peek + 14 * F;
   function shieldAt(j, s, t = s) {
     const st = stagger(hitsOn[j], s, { mass: 1, facing: WEST }), peek = j === 1 ? smooth(T_PEEK, T_PEEK + 8 * F, s) : 0;
@@ -200,7 +201,12 @@ export function createMoves({ wei, archers, sentry, shields, gor }, { GY = 3, po
     if (k <= 0) { axeHome(); gorStand(s, t); return; }
     axeDrop(s);
     const g = gorRoute(s), wa = WA.at(s), st = stagger(gorHits, s, { mass: 3 / (1 + .12 * wa.wounds), facing: WEST }), fb = AR.fallBackward(k, gor), { yLift, down, ...keys } = fb;
-    pose(gor, { x: g.x + st.push[0], z: g.z, yaw: WEST, phase: 0, stride: 0 }, t, { ...keys, y: GY + yLift, freeR: true });
+    // (lying on his back his head is level, not nodding: fallBackward's pitch of .12 hangs the back of a head that is already a box deeper than his trunk 8 cm further down)
+    const mark = { x: g.x + st.push[0], z: g.z, yaw: WEST, phase: 0, stride: 0 }, q = { ...keys, ...(keys.lie ? { headPitch: Math.min(keys.headPitch ?? 0, 0) } : {}), y: GY + yLift, freeR: true };
+    pose(gor, mark, t, q);
+    // (2026-12-16, the scout's SUNK: fallBackward lays him on his back with his head 23 cm into the ground; he is lifted by the lowest of any part of him, his head allowed the rig's own 9 cm: bodyGround.js)
+    gor.updateMatrixWorld(true); const under = GY - lowestBody(gor, { headSink: 'rig' }).y;
+    if (under > .012) pose(gor, mark, t, { ...q, y: GY + yLift + under - .005 });
   }
   const champShot = (a, n) => {
     const hit = V0 + a.f * F, isWei = a.by === 'wei', k = isWei ? KW : KA[a.by], body = isWei ? capBody : WALK.some(w => w.i === a.by) ? flankBody[a.by] : rankBody[a.by], b0 = body(hit);

@@ -10,7 +10,75 @@ asked for it on 2026-11-28, after the first build-critic over all 16 clips of *T
 issues like weird posture, too dark, unnatural body movement, etc, and most importantly, apply skills whenever
 possible. The skills are very high quality and we must use them whenever possible."
 
+## 0. No script-based checks in this process (the user, 2026-12-13)
+
+The user, 2026-12-13: "change the builder critic guidelines so that no script based checks will be run in such process. script
+based check will only be run in the end when I ask to render the full movie, as the script based checks are more about polishing
+details". So, in a builder-critic round:
+
+- **Not run, by the builder or the critic:** every `film/scripts/check-film-*.mjs`, `check-theater-shimmer.mjs`, `measure-look.mjs`,
+  the scout (`scout-shots.mjs`), the delivery job's check steps (`deliver.sh <n> scout measure draws solids motion scenery background
+  grips-* sound shimmer`), `skill-gaps.mjs`, `check-film-skills.mjs`, the films' own `pilot.check*()` audits, and any script written to
+  judge a picture or a sound against a number. A round never waits for one, never pastes one's output, and never reports "clean" from one.
+- **What a round does instead is look and listen:** the critic watches the clips as a viewer (frames drawn every 1-1.5 s and every
+  0.1-0.33 s through an action, contact sheets, beat sheets, full frames), holds them beside the skills' test frames, reads the story,
+  the plan and the code, and writes findings from what it sees and reads. The builder rebuilds the bundle, draws frames of what it changed,
+  looks at every frame through every changed action, and hands over what it saw. Building the bundle, drawing and viewing frames,
+  `node --check` on a file, and the unit tests of a shared kit file that was changed (`AGENTS.md`) are not checks in this sense and run.
+- **The skill inventory is made by reading** (section 1): `film/guides/SKILL_CALLS.md` against the story, the plan's "Skill scene"
+  column against the story, the code read for which kits it calls, and the frames against the test's.
+- **When the scripts do run:** once, at the end, when the user asks to render the full movie (the render's pass: `README.md`, "Running
+  the checks fast", and sections 5 and 6 below, which are kept for it). They polish details; their findings are then fixed or reported
+  as that pass says. Until then, a script's finding that nobody has asked for is not a finding of the round.
+- Where the rest of this file says "run", "the checks", "the scout" or names a script, it means that end pass, not a round.
+
 ## 1. The rule above the others: use the skills
+
+**The critic's first job is to make the clip use the skills as much as they can be used.** The user, 2026-12-08, after
+the clip 12 re-make's camera focus was wrong: "when this process is used, critic should also check to maximize
+@film/guides skill usage. The clip 12's issue is clearly related to not using the camera shot skill properly, and when
+we build the clip using this more detailed process with builder critic, we must use the skills much better".
+- **What went wrong.** Clip 12's lenses typed their blur, focus and f-stop by hand: a `backgroundBlur` smearing a wall
+  half a metre behind Florin, focus on the middle of a head instead of the face, and a focus recomputed every frame. The
+  camera-shots skill's own tools (`frameFor`, `fewSharp`, `twoSharp`, `rackFocus`, `CAMERA_SHOTS.md` §11, §15, §18,
+  §21) would have kept every face sharp and the background still (B-36).
+- **Before anything else, the critic's review gives:**
+  - the skills' inventory;
+  - every shot's "which skill should have made this, and did it, as its test does?";
+  - every place a skill was left unused or used below its test.
+
+  Its other findings come after.
+- **The builder answers the skill findings first,** with the skill's own calls, before any polish.
+- **The critic does not rely on remembering the skills; it works from a list made from the clip's own story, by reading** (the
+  user, 2026-12-12: the critics should point out where a scene could use a skill and did not, using the skill index and the plan
+  table; 2026-12-13: no script-based checks in a round). Before it looks at a frame it does these five things, in this order:
+  1. **Reads the story's lines against `film/guides/SKILL_CALLS.md`.** For every verb of the beat that a skill makes (a bow held or
+     shot, a fall from a horse, a slip, a duel, a wave, a face, a host) it writes down the skill row, the scene and the call, then
+     reads the clip's code (`clipNN.js`, its `timeline.js`) for whether that kit is called at all, and for code that does by hand what
+     a skill does (a lens focus typed in, arm keys typed in, a fall written by hand, the cast's prop bow). The index gives the answer;
+     no script is run.
+  2. **Reads the plan's "Skill scene" column against the story, row by row.** The questions: does every verb of the story have a row
+     that names a scene? Is the scene the one whose result matches the user's own words (a rider hit by an arrow from the front falls
+     backwards, `unseat` kind `'back'`, not the side fall)? Are the extras and the background figures covered, or only the hero? A row
+     with no scene is a finding against the plan.
+  3. **Opens each named scene's code and 30 fps frames** (`src/cinema/skillTests/`,
+     `film/references/skill-tests/<NAME>/NOTES.md`) and holds the clip's frame beside the test's at the same beat:
+     the way a bow is held, where the hands are, the fall's direction and length, the gait. A clip that calls the kit
+     and still looks unlike the scene is "used below the test".
+  4. **Names, for every shot, a skill that could have made it and was not asked** (the question is "what does the
+     skill index have for this beat?", not "is anything wrong?"). A beat with a place in `SKILL_CALLS.md` and no call is
+     a finding at major severity, even if it looks passable.
+  5. **Reads the plan's menu pass and looks at the contact sheets for scenes left out** (`SKILL_CALLS.md` rule 0; the
+     user, 2026-12-14: "use the scenes in the skill tests as much as possible"). For the clip's kinds it opens
+     `film/guides/SCENE_MENU.md`'s groups and their sheets (`film/references/skill-tests/menu/<TEST>.jpg`): a scene that
+     fits a beat and is missing from the table, or is turned down for a weak reason, or a shot marked `invented` where
+     a scene exists, is a skill finding.
+- **A skill finding is written in one form,** so the builder can act on it at once:
+  `S-NN | shot, film time | the story's words | the skill row and scene (e.g. ARCHERY S3) | the call to use (e.g.
+  archer.carry(poseKeys)) | what the clip does instead (the frame, with numbers) | the test's frame it is held against`.
+  A finding with no scene and no call is not yet a finding.
+- **A re-review closes a skill finding only when** the code calls the scene's kit as the test does, the plan row names the scene, and
+  the clip's frame stands beside the test's at the same beat.
 
 **Every action, pose, shot, face, light, fight, ride and shot of an arrow in a movie is made with a skill from
 `guides/` wherever a skill covers it.** The skills are closed by the user and are of a quality nothing written for one
@@ -39,13 +107,13 @@ skill should have made this, and did it?".
   movie actually used those skills as much as possible, especially those in the tests, and ask builder to use them as
   much as possible too"). Every closed skill's test is drawn at 30 fps in `outputs/references/skill-tests/<NAME>/`:
   `frames30/t<ms>.jpg`, contact sheets in `sheets/`, and a scene-by-scene reuse guide in
-  **`outputs/references/skill-tests/<NAME>/NOTES.md`**, all indexed by movie situation in the master routing table
-  **`outputs/references/skill-tests/NOTES.md`** (`film/scripts/theater-samples.mjs` draws the frames/sheets; the `NOTES.md`
+  **`film/references/skill-tests/<NAME>/NOTES.md`**, all indexed by movie situation in the master routing table
+  **`film/references/skill-tests/NOTES.md`** (`film/scripts/theater-samples.mjs` draws the frames/sheets; the `NOTES.md`
   files break every test into separate reusable scenes `S1..Sn` / `N1..N7` with exact frame ranges, "when to use"
   triggers, code API calls, critic bars, and separated `BEFORE` anti-pattern controls never to copy). **Both builder and
-  critic MUST consult `outputs/references/skill-tests/NOTES.md` and each applicable `<NAME>/NOTES.md` and use these
+  critic MUST consult `film/references/skill-tests/NOTES.md` and each applicable `<NAME>/NOTES.md` and use these
   skills and their reusable scenes whenever possible:**
-  - **The builder**, before it builds, starts from `outputs/references/skill-tests/NOTES.md` ("Find a Reusable Scene by
+  - **The builder**, before it builds, starts from `film/references/skill-tests/NOTES.md` ("Find a Reusable Scene by
     Movie Situation") and reads the `<NAME>/NOTES.md` + `frames30/` of every closed skill its clips have a place for,
     scene by scene, filling an **inventory** of every reusable scene (`ARCHERY` S1–S9: walking while aiming, the
     kneeling flank line, the captain's order, the arrows in the air, the shield wall & peek, the big target;
@@ -55,7 +123,7 @@ skill should have made this, and did it?".
     L1–L6; `CHARACTER_SURFACE` S1–S6) against the moment in its clips that could show it, and uses it there, called the
     way the test calls it (never copying any `BEFORE` control). A reusable scene with a place in the story and not used
     is a finding.
-  - **The critic** reads `outputs/references/skill-tests/NOTES.md`, each relevant `<NAME>/NOTES.md`, and the 30 fps
+  - **The critic** reads `film/references/skill-tests/NOTES.md`, each relevant `<NAME>/NOTES.md`, and the 30 fps
     frames carefully before it looks at the clips, and judges whether the clips used the closed skills and their
     reusable scenes as much as possible: its review carries the same scene inventory (used as the test does / used below
     the test / not used though the story has a place / no place), holds each used scene's frames beside the sample's at
@@ -66,6 +134,32 @@ skill should have made this, and did it?".
   `INVENTIONS.md` saying why.
 
 ## 2. The roles and the round
+
+**A movie clip is now made by one agent, with no AI critic** (the user, 2026-12-06: "drop the critic as the codex does.
+It turns out the the quality is mostly acceptable. The number of mistakes I find is not too many and I need to look at
+it and find some issues, and the faster iteration brings more benefit"). By default it follows the speed process,
+`film/CLIP_SPEED_PROCESS.md` (2026-12-07); the full order is `film/CLIP_PROCESS.md` §4. Either way, one clip agent makes
+the picture and the sound, the scout and the delivery job's checks (the speed process's own, not this file's rounds: section 0) stand in for a critic's eye, and the user reviews.
+**The delivery's scout must have no GRIP, WORN, INTO, SUNK (or FLOAT), JITTER, STOP or FROZEN before a clip is handed back** (2026-12-15: three user notes
+the delivery scout did not catch became its findings: banners floating beside the fists, B-36; two bodies' arms in each other at a
+hand-over, B-37; a body lying under the floor, B-38; and the sweep's sheathed swords through the floor, WORN; 2026-12-16: a high wide
+whose lens followed a median of running men taken afresh every frame, "the camera shakes in an unnatural way here", B-40, JITTER; in the same clip a travelling lens stopped dead in two frames, STOP;
+clip 24's raiders frozen on their ladders, "a bunch of raiders on the ladder not moving. Just don't show them", B-42, FROZEN). These are not polish: each is a fault a viewer sees at once. A finding is fixed
+(the prop hung at its handle, the marks set from the measured reach, the body laid on its floor's top, the lens put on a smooth path:
+a route through keys, or the mean of a set fixed for the shot, followed with a lag, and braked over 8-12 frames; the frozen man given
+a living pose or kept out of the picture) or, when it is meant, declared
+(`userData.heldBy`, `userData.floats`, `pilot.solidsAllow`, `pilot.sunkAllow`, `pilot.impacts()` for impactCam's blows,
+`pilot.lensAllow` for a hand-held lens, `pilot.stillAllow` for a corpse, a statue or a sleeper, each with its why), and the scout run again.
+**In the full order (`film/CLIP_PROCESS.md` §4) this file's critic round is always used** (the user, 2026-12-08:
+"when we build the clip using this more detailed process with builder critic, we must use the skills much better"):
+1. the clip agent builds and delivers;
+2. a fresh critic (Opus 5.5 `xhigh`, and Gemini 4 Neon `xhigh` beside it when it has usage) reviews, the skills
+   first (§1);
+3. the same clip agent fixes;
+4. the user reviews.
+
+In the speed process there is no critic, but §3's list of what to look for and §4's builder rules still apply to the
+clip agent.
 
 **The annotated story and the code are one piece** (the user, 2026-12-01; `film/README.md`, "From a plain story to
 code: the annotated story comes first"; how to write one: `film/guides/CREATE_ANNOTATED_STORY.md`).
@@ -90,6 +184,10 @@ code: the annotated story comes first"; how to write one: `film/guides/CREATE_AN
   brief (`round-NN/CRITIC-BRIEF-<group>.md`), neither reads the other's review before writing its own, and Gemini's is
   skipped when it is out of usage. How Gemini is started, and how the builder works from both reviews:
   `guides/SKILL_BUILDER_CRITIC.md` section 2 ("Two critics each round"). Example: `outputs/skill-tests/army-rush-battle/round-05/GEMINI_REVIEW.md`.
+  **Nobody waits for the second review** (the user, 2026-12-13: "do not wait and you should never wait"): the builder's fix
+  round starts on the first review in; the other is sent to the builder as an addendum when it lands, and its findings join
+  the same round where they still can, or the next. Never stop or delay a job, an agent or a critic because memory is low:
+  the user manages memory (`AGENTS.md`).
 - **The builder** fixes its group's clips from the review (section 4).
 - **One builder owns the shared kit**: the movie's cast, dressing, faces and sets, which every clip shows. It is normally
   the builder of the first group. Another group's need there is a request in its delivery, carried by the lead.
@@ -98,6 +196,29 @@ code: the annotated story comes first"; how to write one: `film/guides/CREATE_AN
   last builder round, the user reviews the clips.
 - **Everything is recoverable from disk.** Each agent keeps "If I stop now" at the top of its review or delivery, current
   as it works, so another agent can take over when one stops (a usage limit, a closed window).
+- **A movie made one clip at a time keeps its agents few and long-lived.** The user, 2026-12-04, after the breakdown
+  of clip 3's tokens: "implement everything you suggested". The details are in `README.md`, "Keeping a clip's token
+  cost down".
+  - **The procedure, step by step, for any agent:** `film/CLIP_PROCESS.md`.
+  - **The order of a clip:**
+    1. the builder builds the clip;
+    2. the sound agent makes its soundtrack;
+    3. one critic reviews picture and sound together, once the soundtrack is in the bundle;
+    4. the same builder, resumed with `SendMessage`, makes the fix;
+    5. the sound agent, resumed, follows the new times;
+    6. the user reviews.
+  - **No fresh fixer** unless the builder is gone.
+  - **One builder and one sound agent for the whole film, a fresh critic for every clip** (the user, 2026-12-04: "do
+    that and document this practice"). The next clip's builder and sound agent are the last clip's, resumed with
+    `SendMessage` and the next clip's brief; they read the new clip's own files first and take numbers from files,
+    not memory. The critic is started fresh each clip, for a read not anchored on earlier verdicts. A kept agent that
+    cannot be resumed is replaced by a fresh one of its type, from the clip's "If I stop now" (`README.md`, "Keeping a
+    clip's token cost down", rule 5).
+  - **The agents are the project's types** (`.claude/agents/`): `film-builder` and `film-critic` at `xhigh`, and
+    `film-sound` at `high`. A fresh fixer, when one is needed, is a `film-builder` started at `high`. Each type's system
+    prompt holds the working rules (one call per step, sections, `wait-job`, sheets), so the brief need not repeat them.
+  - **Every brief names the sections to read** (`film/scripts/md-sections.mjs`) and the clip's `CONTEXT.md` slice, not
+    whole files.
 
 ### Before the first round: the bars, the notes ledger, the hardest part
 
@@ -132,9 +253,10 @@ Before any critic or builder starts, the lead writes down what "good" means.
 
 1. Reads the brief, this file, `README.md` (the first rule, the general guidelines), the guides of the skills its clips
    need ("Known limits" first), its clips' `story_brief.md`, the movie's `BARS.md` and `NOTES.md`, and the last round's
-   deliveries. **It does not read the code of the scenes yet.**
-2. Watches the skills' tests, to hold the clips to them: reads the master routing index
-   `outputs/references/skill-tests/NOTES.md`, each relevant skill's scene-by-scene `outputs/references/skill-tests/<NAME>/NOTES.md`,
+   deliveries. **It does not read the code of the scenes yet** (the two skill scripts of step 2 read the code only for which kits it calls).
+2. Runs the skill inventory from the clip's own story (section 1: `SKILL_CALLS.md` against the story, the plan's
+   "Skill scene" column read against the story, by reading), then watches the skills' tests, to hold the clips to them: reads the master routing index
+   `film/references/skill-tests/NOTES.md`, each relevant skill's scene-by-scene `film/references/skill-tests/<NAME>/NOTES.md`,
    and the 30 fps frames (`frames30/`, section 1) before it looks at a clip, checking that every applicable skill and
    reusable scene is used whenever possible.
 3. **Watches first: frames only, as a viewer.** It draws frames of every clip (section 6): about every 1-1.5 s, and
@@ -144,8 +266,8 @@ Before any critic or builder starts, the lead writes down what "good" means.
      see on current frames is marked "(confirm)".
    - It scores each shot 0-10 against its bars. The bar's reference counts as 8.5. The question for every frame is the
      user's: "would the user stop on this?".
-4. **Reads the code second**, to name each fix: the skill, the function, the place. When it runs a check to settle a
-   doubt, it runs it the fast way (`README.md`, "Running the checks fast": `--nodraw`, only the stretch in doubt).
+4. **Reads the code second**, to name each fix: the skill, the function, the place. To settle a doubt it draws more frames of
+   the stretch in doubt (a beat sheet, every 0.1-0.33 s); it does not run a check (section 0).
 5. Checks every note in `NOTES.md` on current frames: the open ones, and the closed ones again.
 6. **Looks for a stall.** It compares this round with the last delivery's "Values changed". A finding that survived a
    builder round with only its numbers changed is a stall. So is a value moved back towards one it had before, and so
@@ -156,12 +278,12 @@ Before any critic or builder starts, the lead writes down what "good" means.
 ### The patterns behind the user's notes
 
 On 2026-11-28 the user watched the clips of *The Age of Broken Blocks* episode 1 and found thirty problems in one
-evening (`theater_mode_clips/NOTES.md`, N-01 to N-30). Each is one case of a few patterns. The critic tests every shot
+evening (`src/cinema/broken-blocks/episode-1/clips/NOTES.md`, N-01 to N-30). Each is one case of a few patterns. The critic tests every shot
 for every pattern. The builder fixes each by the method in its row, never by turning a number.
 
 | # | The pattern | How it showed (episode 1) | What the critic asks of every shot | The method that fixes it |
 | --- | --- | --- | --- | --- |
-| 1 | **Typed by hand where a skill makes it.** A pose, a gesture, a walk, a crowd, a ride or a lens written as numbers in the film | The cocoa sip swung by a `sin()` (N-19); the horde moved by `lerp`, then standing (N-30); wolf riders on the film's own `ride()` (N-21); bows carried as poles (N-22); lenses typed into walls and heads | "Which skill's function moves this?" If the answer is numbers typed in the film, it is a finding | The skill's own call, as its test uses it (section 1) |
+| 1 | **Typed by hand where a skill makes it.** A pose, a gesture, a walk, a crowd, a ride or a lens written as numbers in the film | The cocoa sip swung by a `sin()` (N-19); the horde moved by `lerp`, then standing (N-30); wolf riders on the film's own `ride()` (N-21); bows carried as poles (N-22); lenses typed into walls and heads; episode 2 (2026-12-12): archers not holding their bows as `archer.carry` holds them (clip 14), a rider hit by an arrow from the front not falling backwards (clip 13: `unseat` kind `'back'`), cavalry with no weapons in one clip and swords in the next (clips 12, 13), a slip on wet ground with no line said about it (clip 13) | "Which skill's function moves this?" If the answer is numbers typed in the film, it is a finding | The skill's own call, as its test uses it (section 1) |
 | 2 | **The action does not do what the words say.** The line names an act, and the picture shows something near it | "Sipping cocoa" with the arm over the head (N-19); "fell upon the walls" with the horde standing (N-30); "the burning sky" shown as an invented machine (N-28); "Jin rides!" on foot | Read the line, write down what bodies, hands, armies and things must physically do, then find each on screen | `STORY_CONSISTENCY.md`, and the action by the skill that makes it |
 | 3 | **The face does not feel the moment.** The wrong emotion declared, a face at rest in action, a face that drops to rest after its line, a crowd that reacts alike | A smirk on a furious line (N-24); a calm archer as the horde arrives (N-27); a smile just after "will anyone come?" (N-29); calm soldiers beside a blast | For every face big enough to read: does it feel what this moment holds? Before, during and after each line, speakers and listeners alike | `FACIAL_ACTING.md`: the right emotion, an `after` for every line, a script for faces with no line, reactions that differ |
 | 4 | **A figure's look drifts from its design.** A second outfit, a new prop, a lost weapon, or a crowd copy changing in view | Florin's nightshirt a flat cream (N-20); his carrot on a stick blown up (N-23); a guard's sword hidden for a lever (N-28); a soldier changing outfit in view | Compare each figure in each scene with its card on `cast.html` | The look kept, or a new look designed with the skills and added to the cast page (section 3, "A cast figure's look") |
@@ -219,6 +341,18 @@ nobody looked where they were. So:
 - Is a waiting body a statue where `idle` or `lineup` would make it live?
 - Is a walk moved by `lerp` where a route would carry it?
 - Is a lens placed by hand where `frameFor` would find it?
+- Does any figure hold a bow, a sword or a staff, or sit a horse, that its kit did not pose (the cast page's prop left in
+  a hand; extras and background figures with no kit while the hero has one)? Is a fall written by hand where `unseat`,
+  `fallBackward`, `goDown` or `collapse` makes it, and does its direction match the story's words?
+- Does `film/guides/SKILL_CALLS.md` have a row for this beat that the clip's code does not call? (the question is asked of every shot.)
+- Is a focus, an f-stop or a blur typed by hand where `fewSharp`, `twoSharp` or `rackFocus` would set it? Is each
+  face meant to be sharp sharp on its frames, the background still within a shot, and nothing blurred but by the
+  lens? (Clip 12, B-36: a hand-made `backgroundBlur`, focus on the head's middle, a focus recomputed every frame.)
+- Is an arm move the story names typed by hand where the arm-gestures test has its recipe? The recipes are in
+  `src/cinema/cineGesture.js`: a point, a reach, a hand-over, a drink, a throw, a hand on a shoulder, a prayer, cowering
+  and a cheer. Hold the move's frames beside its G-scene in `film/references/skill-tests/ARM_ACTING/NOTES.md`: the
+  hand's path, the arm off the body, no arm through the body. (B-40, 2026-12-08: "Be sure to use all skills as much as
+  possible and use them well".)
 - Is a face that should act a frozen one?
 - Is a fight on an old table instead of the sword kit?
 - Is an archer hand-posed instead of `createArcher`?
@@ -324,7 +458,7 @@ nobody looked where they were. So:
   effect: follow what flies, a white burst, slow motion on one face, the blast clearing the frame
   (`CAMERA_SHOTS.md` section 21, from *Tricky Trials* 1:37-1:41 and 1:57-1:59). Five in focus is the rule for every
   shot. The only exception is a short wide of a large group all doing one thing (rushing, running, standing), where no
-  man can be picked out and the camera turns on every frame (`fight-reference` 9:53.167-9:55.867). The model, approved by the user: `CAMERA_SHOTS` S19–S23 (`outputs/references/skill-tests/CAMERA_SHOTS/NOTES.md`, the camera-shots test at 42.30–52.30 s). How the exception itself is filmed, and the ways from it to a few (a hard cut to a face, a cut to the grass, a whip that lands on a face, a crane down): `CROWD_SHOTS` S1–S12 (`outputs/references/skill-tests/CROWD_SHOTS/NOTES.md`; the user on its Theater bundle, 2026-11-30: "looks reasonable"; no critic has read it).
+  man can be picked out and the camera turns on every frame (`fight-reference` 9:53.167-9:55.867). The model, approved by the user: `CAMERA_SHOTS` S19–S23 (`film/references/skill-tests/CAMERA_SHOTS/NOTES.md`, the camera-shots test at 42.30–52.30 s). How the exception itself is filmed, and the ways from it to a few (a hard cut to a face, a cut to the grass, a whip that lands on a face, a crane down): `CROWD_SHOTS` S1–S12 (`film/references/skill-tests/CROWD_SHOTS/NOTES.md`; the user on its Theater bundle, 2026-11-30: "looks reasonable"; no critic has read it).
 - **A wide shot of many.** "we should try not to use broad angle view which take a lot of character in the view ...
   because it would be very difficult to ensure every character has good reaction, body movement and facial expression
   that is consistent with the story. When we use such broad angle view which includes many characters, we need to try
@@ -378,11 +512,29 @@ nobody looked where they were. So:
   for, or one the cast page does not show, is a finding.
 - **The words not on screen.** A line that names an action, an object, a place, an order or an outcome is shown as it is
   said (`STORY_CONSISTENCY.md`): "Jin rides!" needs a rider; "polished" needs polishing.
+- **A copy that is not the test's.** Every shot the plan marks `copy of <TEST> <S-id>` (`guides/SKILL_CALLS.md` rule 0)
+  gets its parity sheet, the shot's start, middle and end over the same moments of the test scene
+  (`scripts/parity-from-plan.mjs <page> <bundle> <ANNOTATED_STORY.md>`: one page load, sheets and `PARITY.md` in
+  `build-critic/<clipNN>/parity/`), and the critic looks at each beside the test: a lens, a timing, a pose or a detail
+  the test has and the shot lacks is a finding, written as one line in `PARITY.md`'s "Falls short" column (the 2026-12-15
+  finding: copies made loosely, caught only when a person looked at frames). The sheets are frames to look at, not a
+  check script (section 0).
+- **The share and the invented list.** The clip's share (copies / shots), its invented shots and the menu rows not made,
+  by reason, come from `scripts/skill-share.mjs <clips dir>` (the episode's `SHARE.md`), not from a count by hand; an
+  unmarked shot, a copy whose scene the menu cannot find, or an invented shot another test scene could make is a
+  finding against the plan.
+- **A conversation only heard.** A line of dialogue that tells of a deed, a place, a plan, a promise or a past event,
+  told over the speakers' faces instead of cutting away to a scene of it (`STORY_CONSISTENCY.md` rule 15; episode 2's
+  clip 11 is the model the user praised). A finding unless the line is about the speakers themselves.
+- **A first appearance with no caption.** An important person or place on screen for the first time in the episode
+  with no caption naming it and its role, in both languages (rule 16); or a caption repeated later, or shown over the
+  wrong shot.
 - **The action shown the wrong way.** "they are drinking cocoa but their arms are flipped over their head instead of
   sending the drink to their mouth" (episode 1, 5:56). A drink goes to the mouth, food to the mouth, a wave and a point
   go where they mean to go: each one is a `BODY_ACTING` beat that reaches its target, never an arm angle swung by a
   `sin()` of the clock. A gesture typed as angles driven by a sine wave is a finding wherever it is found.
-- **Fights that do not follow the user's rules** (`AGENTS.md`, "Fight scenes"):
+- **Fights that do not follow the user's rules** (`guides/SWORD_FIGHT.md`, "The user's review of 2026-11-27"; `README.md`,
+  general guideline 12):
   - The fight should be on the sword kit: "the battle part could use much more skill from SWORD_FIGHT to make the fight
     much more interesting".
   - Swings, not thrusts. A blade in a body puts a regular soldier down where he stands; a sword throws nobody; only a
@@ -429,6 +581,8 @@ form:
   - the still or the sheet that shows it;
   - a concrete fix: the skill, its guide section, its function, and how its test uses it.
 - The user's earlier notes, confirmed or reopened.
+- **The skill findings first, in the form of section 1** (`S-NN`, with the scene and the call), each from the story, the plan, the
+  code and the frames, with the sheet that shows it. No script output (section 0).
 - **The inventory of the skills' acts** (section 1): each act of each test with a place in these clips, marked used as
   the test does, used below the test, or not used, with the time and the sample's frames it is held against.
 - A fix list sized for one builder round, most visible first, with the fixes for the shared kit marked. Then what will
@@ -441,9 +595,11 @@ form:
 1. Reads the brief, this file, both of its critics' reviews (`REVIEW-<group>.md` and, when there is one,
    `GEMINI_REVIEW-<group>.md`: a finding in either is a finding; where they disagree on a fact it measures it on frames
    and says which was right), the master skill-scene routing index
-   (`outputs/references/skill-tests/NOTES.md`), and the guides, `<NAME>/NOTES.md`, 30 fps samples, and test code of
+   (`film/references/skill-tests/NOTES.md`), and the guides, `<NAME>/NOTES.md`, 30 fps samples, and test code of
    every skill its clips can use, filling the reusable-scene inventory of section 1 (each reusable scene against the
    moment in its clips that could show it) and applying those skills wherever possible instead of hand-coding.
+   **It answers each skill finding (`S-NN`) first**: opens the named scene's code in `src/cinema/skillTests/`, copies its
+   calls (`film/guides/SKILL_CALLS.md` names the call), and draws frames of the changed beat beside the test's; its delivery says, for each `S-NN`, the scene and the call now used.
 2. Works through the fix list in order. Every fix is made with the skill's own calls (section 1), by the method its
    pattern names (section 3, "The patterns behind the user's notes"). A fix of one case is checked for the pattern's
    other cases in its clips: a sine-driven gesture found once is looked for everywhere. Before any new
@@ -461,9 +617,9 @@ form:
    demands it. When it must, it designs the new look as the first was designed, adds it to the cast page as a look of
    its own, and gives the story's reason in its delivery and in `INVENTIONS.md` if anything in it is made by hand.
 5. Rebuilds its clips, draws frames of everything it changed, and looks at every frame through every changed action
-   beside the critic's stills. It runs the checks the change can reach (section 6, speed-up 2), the fast way: `--nodraw`
-   on every check proven for it, all of them in one detached hold (`README.md`, "Running the checks fast"). Then it fixes what the
-   frames and checks show and looks again. "The check says clean" is not "done": the frames are.
+   beside the critic's stills. It runs no check (section 0). It fixes what the frames show and looks again. The frames are what is done, and what
+   the user sees.
+   **Nobody vanishes or pops in** (`film/README.md`, "Nobody vanishes or pops in"; the user, 2026-12-14): it looks at both sides of every cut on the same place, and through every crowd shot every 3-5 frames; `find-popins.mjs` runs at the full-movie render with the other checks, not in a round.
    **It looks for the critic's list (section 3, B) on its own frames** before it hands over, the user's notes of
    2026-11-28 above all ("Both builder and critic should ensure ..."): every readable figure acting the story, both
    sides running and reacting, faces that answer an attack and differ, no look that changes in view, and few wide
@@ -509,7 +665,7 @@ Episode 1 of *The Age of Broken Blocks* shows why:
   and forth.
 - **Methods changed**: for each finding that survived a round, the method that replaced the old one.
 - The user's notes it closed, each with the still that shows it (for `NOTES.md`).
-- The checks and tests run, with their output, saying plainly which ran and which did not.
+- What was run: the build, the frames drawn, `node --check`, and the unit tests of any shared kit file changed. No check script (section 0); the delivery says so.
 - "Invented here, and why no skill has it", one line each, each also in `INVENTIONS.md`.
 - The inventory of the skills' acts (section 1), as the builder left it: each act used where, or why it has no place.
 - "Asked of" the kit owner, the lead or another group.
@@ -519,17 +675,19 @@ A round is short. A delivery that says what is still short is worth more than an
 
 ## 5. The shared machine
 
-- **Every page load runs through `film/scripts/heavy.mjs`** (two jobs at a time machine-wide, each started only with
-  enough free memory): a rebuild, frames, a check, a probe.
+- **Every page load (a rebuild, frames, a check, a probe) is started at once as a detached process.** `heavy.mjs` is
+  retired (2026-12-07, `AGENTS.md`), and the user makes sure there is enough memory.
 - **Heavy jobs run detached, with a progress log** (the user, 2026-11-28: "I ask all render jobs to be run as detached
   process ... and I ask detached process to generate progress logs and you should just monitor the progress log").
   - A job is a bash script that echoes a timestamped line for each step.
   - It is started outside Claude Code (PowerShell `Start-Process`, through a launcher whose path has no spaces, because
     `Start-Process` does not quote its arguments), with its output appended to its log.
-  - The log is read from time to time with a foreground command, never by sleeping in a loop.
+  - It is waited on in one call: `node film/scripts/wait-job.mjs --log=<log>`. It returns when the log says
+    `ALL DONE`, when a step's `(exit N)` is above 0, or after 170 s (Claude Code backgrounds a call at 180 s); call it
+    again while it says `RUNNING`. Never read the log every minute, and never sleep in a loop.
   - A background shell is not used for a page load: Claude Code stops those when memory is low.
 - At most one heavy job per agent is queued or running at a time.
-- **Every check is run the fast way, by the builder and by the critic alike: `README.md`, "Running the checks fast".**
+- **In a round no check runs (section 0). At the render pass, every check is run the fast way: `README.md`, "Running the checks fast".**
   `--nodraw` on every check proven for it (the film poses its frames without drawing them: the same findings, 6-15 times
   faster); only the checks a change can reach while building; several checks in one hold, never one hold per check.
   Read that section before running any `check-film-*.mjs`.
@@ -537,6 +695,8 @@ A round is short. A delivery that says what is still short is worth more than an
 - Output goes under the movie's folder (`outputs/<theme>/<film>/...`).
 
 ## 6. Rebuilding, frames and checks, and how they are kept fast
+
+**Section 0 applies: the checks below are for the render pass the user asks for at the end of the movie, not for a builder-critic round. A round rebuilds and draws frames (the commands below), and runs no check.**
 
 **How to run the checks: `README.md`, "Running the checks fast".** It has the rules, the commands, a hold's script, and
 the list of checks that take `--nodraw` (speed-up 3 below). This section says why, and what was measured.
@@ -653,7 +813,7 @@ of checks it is proven on, and how to run it are in `README.md`, "Running the ch
 
 On 2026-11-28 the user asked for a study of an experiment: the same model, Claude Fable 5.2, from the same poor scene,
 either told "make it more realistic" 100 times with no skills, or given one long task with a 3D skill pack and a human
-director. The study is in `outputs/references/yt-L539v-9AzX8/STUDY.md`.
+director. The study is in `film/references/yt-L539v-9AzX8/STUDY.md`.
 
 - **The plain run** improved in rounds 1 and 17, then turned knobs for 80 rounds. The ribs went wide, then thin, then
   wide again. Seven of the last nine rounds of a second test only made the light brighter, then darker, then brighter.

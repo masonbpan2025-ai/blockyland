@@ -184,7 +184,7 @@ export function aimBoard(fig, pose, { side = 'L', normal = [0, 0, 1], up = [0, 1
  * A left-hander (hand: 'L') gets the same poses mirrored. reach(name): how far ahead of the mark the point of that
  * blow's hit lands (m): stand the fighters that far apart, less what the blade should bite.
  */
-export function swordKit(fig, { hand = 'R', shield = false, tall = .62, flat = [1, 0, 0] } = {}) {
+export function swordKit(fig, { hand = 'R', shield = false, tall = .62, flat = [1, 0, 0], edge = false } = {}) {
   const P = A.posesFor(fig), R = (pose, o) => armed(fig, pose, { flat, ...o }), add = A.addPose;
   // --- guards: folded, the point at the other's face; the free arm (or the board) forward of the body
   const READY = add(P.ready, { lean: .06 });
@@ -250,7 +250,10 @@ export function swordKit(fig, { hand = 'R', shield = false, tall = .62, flat = [
   // hand it to blowKeys (stopped: true on a blade or a board) and stand the pair with standCut.
   const PLANE = { diagonal: 'diagonalR', diagonalBack: 'diagonalL' }, cache = new Map(), boardArm = shield ? Object.fromEntries(['armL', 'elbowL', 'wristL'].filter(k => braced[k] !== undefined).map(k => [k, braced[k]])) : {};
   const cutBase = { ...READY, ...boardArm };
-  kit.cut = (plane, o = {}) => { const key = plane + JSON.stringify(o); if (!cache.has(key)) cache.set(key, A.swing(fig, { plane: PLANE[plane] ?? plane, side: hand, base: hand === 'L' ? A.mirrorPose(cutBase) : cutBase, free: !shield, ...(plane === 'level' || plane === 'backhand' ? { tall } : {}), ...o })); return cache.get(key); };
+  // (opt-in `edge`: the weapon is turned half a turn about its own length through every cut, so its cutting edge LEADS the blow. A sword's two edges are alike and nothing shows; an axe's one edge
+  // (userData.edgeDir [0, 0, -1]) trailed every blow written for a sword, the grips-facing check's `edge-backward`. Default false: this kit is as it was. The cut is written once, then again with its own flat turned over.)
+  const cutOf = o => { const c = A.swing(fig, o); if (!edge || o.flat) return c; const f = hand === 'L' ? [-c.flat[0], c.flat[1], c.flat[2]] : c.flat; return A.swing(fig, { ...o, flat: f.map(x => -x) }); };
+  kit.cut = (plane, o = {}) => { const key = plane + JSON.stringify(o); if (!cache.has(key)) cache.set(key, cutOf({ plane: PLANE[plane] ?? plane, side: hand, base: hand === 'L' ? A.mirrorPose(cutBase) : cutBase, free: !shield, ...(plane === 'level' || plane === 'backhand' ? { tall } : {}), ...o })); return cache.get(key); };
   kit.cuts = {}; for (const plane of ['overhead', 'diagonal', 'diagonalBack', 'level', 'backhand', 'low', 'rising']) Object.defineProperty(kit.cuts, plane, { enumerable: true, get: () => kit.cut(plane) });
   /** A parry of this fighter's: kit.parry(kind, { point, mark }) (parryPose). */
   kit.parry = (kind, o = {}) => parryPose(fig, kind, { hand, ...o });

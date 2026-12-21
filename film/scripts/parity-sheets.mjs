@@ -6,7 +6,7 @@
 // pairs.json: [{ "shot": "duel2", "model": "SWORD_FIGHT S3", "film": ["<frame.jpg>", ...], "ref": ["<frame.jpg>", ...],
 //   "note": "what to compare" }], 1-4 frames a row. Paths are relative to the working directory. A reference frame is a
 // skill test's 30 fps sample, outputs/references/skill-tests/<SKILL>/frames30/t<ms>.jpg; its scenes and their times are
-// in that folder's NOTES.md and in outputs/references/skill-tests/NOTES.md, "Find a Reusable Scene by Movie Situation".
+// in that folder's NOTES.md and in film/references/skill-tests/NOTES.md, "Find a Reusable Scene by Movie Situation".
 // Writes <out>/NN-<shot>.jpg and <out>/PARITY.md (out defaults to the folder of pairs.json). No browser: ffmpeg only.
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';

@@ -45,6 +45,7 @@ import { createMagicFx, blastThrow, twirlTurn, fireFlight } from '../cineMagicFx
 import { frameFor, timeRamp, whipSmear, impactCam, toScreen, camAxes, LETTERBOX } from '../cineCamera.js';
 import { arrowCam } from '../claudeDirector.js';
 import { ATTACK_FRAMES } from './cameraShotsStory.js';
+import { lowestBody } from './bodyGround.js';
 
 const PI = Math.PI, F = 1 / 30, D2R = PI / 180;
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -88,12 +89,15 @@ export function createAttack(C, { GY = 3, pose, at: T0, root = null, frames: LEN
   /** ... and lifted by whatever of it is under the ground on this frame (cineActing.collapse on a man struck in a wide stance: BODY_ACTING.md, Known limits). */
   // (upright: by `crouch`, so the body rises over feet that stay where they are. On its side or tipping over backwards the whole body is raised or
   //  lowered: collapse()'s 'side' rolls a wide stance's lower leg 24 cm into the ground, and its 'back' carries the heels 15 cm off it on the last frames of the tip)
-  const grounded = (fig, p, t) => { const r = placed(fig, p, t); if (p.airborne) return r; fig.updateMatrixWorld(true); const low = A.lowestOf(fig) - GY;
-    if (Math.abs(p.roll ?? 0) > .3 || (p.fly && !p.lie)) { if (low < -.012 || low > .03) placed(fig, { ...p, y: (p.y ?? GY) - low + .004 }, t); }
+  // (2026-12-16, the scout's SUNK: A.lowestOf reads the legs only. A man lying is grounded by the lowest of ANY part, his head allowed the 9 cm the rig's own lie
+  //  puts under the trunk's line, as bodyActingBasics.js does: the blown leader propped on his forearms had one 15 cm in the grass.)
+  const grounded = (fig, p, t) => { const r = placed(fig, p, t); if (p.airborne) return r; fig.updateMatrixWorld(true); const low = (p.lie ? Math.min(A.lowestOf(fig), lowestBody(fig, { headSink: .09 }).y) : A.lowestOf(fig)) - GY;
+    if (p.lie) { if (low < -.012) placed(fig, { ...p, y: (p.y ?? GY) - low + .004 }, t); }   // (a landing's bounce is left: it is raised only)
+    else if (Math.abs(p.roll ?? 0) > .3 || (p.fly && !p.lie)) { if (low < -.012 || low > .03) placed(fig, { ...p, y: (p.y ?? GY) - low + .004 }, t); }
     else if (low < -.012) placed(fig, p, t, { crouch: (r.q.crouch ?? 0) - (-low - .008) });
     return r; };
   const FACE_ARMS = { armL: [-.22, -.3], elbowL: .08, armR: [-.22, .3], elbowR: .08, twist: 0 };
-  const lain = p => (p.lie === 'front' ? { ...p, ...FACE_ARMS, kneeL: Math.max(p.kneeL ?? 0, .34), kneeR: Math.max(p.kneeR ?? 0, .26) } : p.lie === 'back' ? { ...p, kneeL: 0, kneeR: 0 } : p);   // (bodyActingBasics.js: on his back his legs are straight; on his face his arms lie beside him)
+  const lain = p => (p.lie === 'front' ? { ...p, ...FACE_ARMS, lean: 0, spine: 0, headPitch: 0, kneeL: Math.max(p.kneeL ?? 0, .34), kneeR: Math.max(p.kneeR ?? 0, .26) } : p.lie === 'back' ? { ...p, kneeL: 0, kneeR: 0, headPitch: Math.min(p.headPitch ?? 0, 0) } : p);   // (2026-12-16: the fall's lean, spine and nod left a head 40 cm under the ground; level, he lies on it)   // (bodyActingBasics.js: on his back his legs are straight; on his face his arms lie beside him)
   /** A collapse played: flat on the frame its last tip would stand it on its head, lain, kept on the ground. */
   // (... and a man who goes over sideways brings his legs together as he rolls: the spread of the stance he stood in would point one of them down)
   const downed = (fig, fall, s, t) => { let p = fall(s); p = lain(!p.lie && Math.abs(p.fly ?? 0) > 1.1 ? fall(Math.max(s + F, fall.flat + 1e-4)) : p);

@@ -1,5 +1,5 @@
 // Skill test story for film/guides/CAMERA_SHOTS.md (the shot grammar of src/cinema/cineShots.js, exported by
-// cineCamera.js). The reference is outputs/references/pillager-invasion (NOTES.md; read at 30 fps in frames30/ and
+// cineCamera.js). The reference is outputs/references/pillager-invasion (film/references/pillager-invasion/NOTES.md; read at 30 fps in frames30/ and
 // measured on full-size frames: the guide's section 10). Sixteen shots in 22.6 s, cut at the reference's pace (median
 // 1.2 s; three holds of 2.4 s or more; four flashes of 9 frames), each paired with one of its shots and filmed the
 // way that shot is: the same size, lens height, tilt, move and length, with our own company on our own field.

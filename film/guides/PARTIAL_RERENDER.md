@@ -151,7 +151,7 @@ everything changed since, or `--fresh`.
   lines, so a renumbered piece shows it at the old time. Tie moments to lines.
 - **Deleting `segments/manifest.json`.** Without it the renderer cannot match the pieces and renders every frame.
 - **Committing the output.** Rendered pieces and films stay in `outputs/` (`outputs/<theme>/<film>/`, scripts/outputDirs.mjs) and are never committed or deployed
-  (AGENTS.md, "Commit, push and deploy").
+  (`docs/SHIPPING.md`, "Commit, push and deploy").
 
 ## Files
 

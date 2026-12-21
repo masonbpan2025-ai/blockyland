@@ -1,6 +1,6 @@
 // Body acting (src/cinema/cineActing.js, film/guides/BODY_ACTING.md): what a viewer would measure on a figure that
 // acts. The expected numbers are the reference's, counted frame by frame at 30 fps in
-// outputs/references/pillager-invasion (NOTES.md shots 16, 18, 19, 23), or physics written out in the test:
+// outputs/references/pillager-invasion (film/references/pillager-invasion/NOTES.md shots 16, 18, 19, 23), or physics written out in the test:
 //   shot 19: a two-handed raise of 8-9 frames (frames 1180-1188), held high for 4-5 (1188-1192), a strike of 3
 //            (1193-1195), then the pose held
 //   shot 23: a fall of 2.7 m in the last 7-8 frames, the lowest point 2 frames after contact with the head near

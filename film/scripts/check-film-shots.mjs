@@ -19,7 +19,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1360, height: 960 } });
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto(`${server.resolvedUrls.local[0]}${page_}?${clipQuery()}samples=1`, { waitUntil: 'commit', timeout: 300000 });
-  await page.waitForFunction(() => window.pilot?.checkShots, null, { timeout: 600000 }).catch(e => { console.error(errors.join('\n')); throw e; });
+  await page.waitForFunction(() => window.pilot?.checkShots, null, { timeout: +process.env.CHECK_LOAD_MS || 600000 }).catch(e => { console.error(errors.join('\n')); throw e; });
   const problems = await page.evaluate(isComic => {
     let times;
     if (isComic && window.pilot?.story?.lines) {

@@ -349,15 +349,15 @@ export function createMinecraftShield(hand, {
     g.add(slat);
   }
 
-  // Iron perimeter border frame (top, bottom, left, right rails)
+  // Iron perimeter border frame (top, bottom, left, right rails). Proud of the planks by 1 cm a side (was 3.6 mm: from 15 m the rail and the plank faces fought for the depth and the top edge flickered; B-12, clip 16 F-09)
   const rail = 0.055;
-  const topRail = new T.Mesh(new T.BoxGeometry(width, thickness * 1.04, rail), trimMat);
+  const topRail = new T.Mesh(new T.BoxGeometry(width, thickness + .02, rail), trimMat);
   topRail.position.set(0, boardY, -height * 0.5 + rail * 0.5);
-  const botRail = new T.Mesh(new T.BoxGeometry(width, thickness * 1.04, rail), trimMat);
+  const botRail = new T.Mesh(new T.BoxGeometry(width, thickness + .02, rail), trimMat);
   botRail.position.set(0, boardY, height * 0.5 - rail * 0.5);
-  const leftRail = new T.Mesh(new T.BoxGeometry(rail, thickness * 1.04, height - rail * 2), trimMat);
+  const leftRail = new T.Mesh(new T.BoxGeometry(rail, thickness + .02, height - rail * 2), trimMat);
   leftRail.position.set(-width * 0.5 + rail * 0.5, boardY, 0);
-  const rightRail = new T.Mesh(new T.BoxGeometry(rail, thickness * 1.04, height - rail * 2), trimMat);
+  const rightRail = new T.Mesh(new T.BoxGeometry(rail, thickness + .02, height - rail * 2), trimMat);
   rightRail.position.set(width * 0.5 - rail * 0.5, boardY, 0);
   for (const r of [topRail, botRail, leftRail, rightRail]) {
     r.castShadow = r.receiveShadow = true;

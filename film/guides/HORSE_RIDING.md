@@ -47,6 +47,13 @@ round was handed over, with what was and was not looked at in a browser. Standin
 - **Two riders of a troop drift into step and out again** where the troop wheels (the inside horses stride slower):
   the check reports a pair only when it lasts a second and a half.
 - **The game's horse armour is not used** (never drawn in a film; not looked at).
+- **Other mounts** (`createRideBeast`, 2026-11-28 and 2026-12-03): the game's wolf, pig, ravager, hoglin and frog, each
+  its model in `src/mobs.js` (or `src/frogBehavior.js`) at a size of its own, walking from a route as a horse does. The
+  ravager's and the hoglin's backs are wider than a rider's thighs reach: they seat him in the game's own riding pose
+  (`seatPlan`'s `'forward'` seat, `FORWARD_SEAT`: the legs forward over the back, splayed 18 degrees, the boots resting on
+  it), not astride. Getting on and off them, and a rider's fall from them, are not built. The frog does not walk: it hops
+  along its route (`planHops`, `hopAt`; the state's `hop`), and nobody rides it. Its hind feet stay 6 cm (at 2.4) over
+  the ground as it sits: the game's model cannot put them down; it sits on its hands and the backs of its hind legs.
 
 ## The user's notes (the standard; kept as they were given)
 
@@ -243,7 +250,7 @@ the shoulders and of the hips, the pitch, the neck, head, ears, mane and tail (e
 | A turn that leans in | keys on an arc; on 1.12 at 10 m/s on a 6 m circle the lean is the limit, 30 degrees (on size k: k / 1.12 the speed and the circle). The inside legs are shorter by themselves |
 | A stop that sits back | a last key with `stop: true` about 7 m (times k / 1.12) and 1.1 s after the gallop, `skids: [[t0, t1]]` for the last 0.8 s: the hinds slide under the body, the forelegs brace a hand ahead, the croup is 25 cm (times k / 1.12) down, the rider leans back |
 | A rear | `rears: [{ at, up: 9, hold: 16, down: 7 }]` (frames) on a horse that stands: 52-57 degrees on its hind hooves, the forelegs folded and pawing, down onto the same spots |
-| The seat by hand | `style: 'seat' | 'rise'`; `steady: 0..1` stands the rider in the stirrups (section 5) |
+| The seat by hand | `style: 'seat' | 'rise'`; `steady: 0..1` stands the rider in the stirrups (section 5); `stand: 0-.2` (m, 2026-12-11) raises his hips that far over the sitting seat, the legs straightening in the stirrups: a man standing in them on a horse that stands, looking far (the audit allows +20 cm) |
 | Hands | `hands: 'reins'` (a rein in each fist), `'left'` (both in the left: a weapon in the right), `'knot'` (the reins knotted on the neck, the right hand on the knot: a horse-archer between shots), `'none'` (both hands busy: reins on the knot) |
 | A horse with nobody on it | `horse.pose(path.at(t))`: the reins lie on the neck, the stirrups hang |
 | Each horse its own stride | `tempo: 0.96-1.04` on a troop's routes; `phase` for where in the stride it starts; `lead: 'L'` for the other lead |
@@ -298,7 +305,7 @@ const seq = archer.shots([{ release: tLoose, target, speed: R.looseSpeed(path.at
   place them). Riders pass a lane apart (`passLane`: 1.38 m for two horses of 1.12, 1.78 for two of 1.68, 1.72 for a 1.9
   and a 1.4), each with the other on his sword side: a horse does not pass through a horse, and the solver never brings
   them nearer than that; where the blade cannot reach across it (two saddles at different heights) the rider leans out.
-- **What a blow does** (`AGENTS.md`, "Fight scenes"): a blade that reaches a body ends a regular soldier. On foot he
+- **What a blow does** (`SWORD_FIGHT.md`, "What a blow does"): a blade that reaches a body ends a regular soldier. On foot he
   goes down where he stands (`cineActing.collapse`, kind `'back'`: no frame of it in the air); in a saddle he comes
   off his horse (section 6, `'side'`). A sword does not throw a man through the air. A heavy blow on a shield at the
   speed two riders close can knock a rider out of his saddle (section 6, `'back'`), and so can a horse's shoulder a

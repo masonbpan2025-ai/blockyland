@@ -1,5 +1,5 @@
 // Skill test for film/guides/MAGIC_VFX.md: the battle of Reedford (The Age of Broken Blocks, episode 2, section VII) as the
-// tactical simulator's Fire-and-Shock Penetration (the user, 2026-11-28: outputs/skill-tests/magic-vfx/round-03/user/NOTE.md):
+// tactical simulator's Fire-and-Shock Penetration (the user, 2026-11-28: film/guides/tests/MAGIC_VFX/user-notes/round-03.md):
 // Chu strikes first with its shamans' glowing volley, the witch's staff and her bolt and the fire; the alliance's archers take it
 // behind their boards and answer on Chu's centre; the foot moves on; a cavalry wedge punches through the softened centre and the
 // foot pours in behind it and splits Chu in two (magicVfxStory.js has the shots). The effects are src/cinema/cineMagicFx.js; the
@@ -12,6 +12,7 @@
 //   ?fault=<kind>   breaks the effects on purpose, for the check (auditMagicFx): no-source, grey-fire, redraw,
 //                   no-throw, far-throw, loose-arrow (MAGIC_VFX.md section 8)
 import * as T from 'three';
+import { groundFallen } from './groundFallen.js';   // (2026-12-16, the skill tests' own contacts: a man down lies on the ground, never in it: the scout's SUNK found the Qi leader's arm 15 cm, a Qi man's head 49 cm and a bog man's shin 22 cm in it)
 import { BLOCKS as B } from '../../blocks.js';
 import { MAGIC_VFX_STORY as story, CUT, T as ST, FPS, battle as BT, filmAt, ATTACK_IDS } from './magicVfxStory.js';
 import * as P from './magicVfxPlan.js';
@@ -31,6 +32,7 @@ import { holderVolumes, propDepth } from '../cineBodies.js';
 import * as SF from '../cineFigureSurface.js';
 import { createModelArmy, crowdFigures, auditLooks } from '../cineArmy.js';
 import * as AB from '../cineArmyBattle.js';
+import { lookAbout } from '../cineCrowdShots.js';
 import { gameHorse } from '../cineHorse.js';
 import { createEpicSound } from '../epicSound.js';
 import { wavBase64 } from '../claudeSound.js';
@@ -171,7 +173,7 @@ const HIDDEN = [];
 const BATTLE = P.makeBattle({ hidden: HIDDEN });
 const D = await createDirector({ story, stage, cast, audioDir: null });
 let FIG_STARTLE = null;   // (round 05: the full figures' answers to the attacks beside them, filled before the film plays; startleQ below)
-const MV = createMoves({ galen, balin, tusker, archers, shamans, thrower, witch, bogs, allies, jins, riders, horses, attack: { witch, thrower, archers: boltArchers, shields: fireShields } }, { pose: (fig, w, t, q) => D.act(fig, w, t, breathQ(fig, t, startleQ(fig, w, t, q))), root: scene, fault: null, battle: BATTLE });
+const MV = createMoves({ galen, balin, tusker, archers, shamans, thrower, witch, bogs, allies, jins, riders, horses, attack: { witch, thrower, archers: boltArchers, shields: fireShields } }, { pose: (fig, w, t, q) => { D.act(fig, w, t, breathQ(fig, t, startleQ(fig, w, t, q))); groundFallen(fig, { world: stage.world }); }, root: scene, fault: null, battle: BATTLE });
 HIDDEN.push(...MV.hidden);
 // (round 11, Gemini m2: the rank's own arrows standing in the grass before Chu's front, where the board fight is, were white crosses: the dusk-worn tone of the volleys'
 //  arrows, each its own material, once it is in the ground; in flight it keeps the kit's)
@@ -396,6 +398,15 @@ const cullOf = shot => MV.cullOf(shot.id), standInCull = shot => MV.standInCull(
 const _lc = new T.PerspectiveCamera(40, 16 / 9, .1, 600), _fr = new T.Frustum(), _pm = new T.Matrix4(), _sph = new T.Sphere(), _sv = v(0, 0, 0);
 const seen = list => list.some(f => _fr.intersectsSphere(_sph.set(_sv.set(f.x, (f.y ?? G0) + 1, f.z), 3)));
 const showMeshes = (meshes, on) => { for (const m of meshes) m.visible = on && (m.count ?? 1) > 0; };
+// (2026-12-17, the scout's FROZEN: a rider who sat his standing horse and a hero's stand-in who stood were statues, 1.2-2.3 s in view in I, II
+//  and V (fc1-fc3 waiting for the order, the eight archers' copies in 'landing' and 'runners'): each is given the crowd kit's own life, as the
+//  battle's men on foot have it from stateOf: cineArmyBattle.copyPose (his own arm, his weight, his head, a breath; nothing for a rider on the move,
+//  nothing for one lying), and a standing rank's slow look about, cineCrowdShots.lookAbout (standing()'s: copyPose's breath alone turns so slowly
+//  that a man stood a second still at its turn, army-rush-battle III). A drawing archer's arms and head stay his draw's.)
+const riderLife = (f, idx, b) => { const sp = 10 * (f.stride ?? 0), g = AB.copyPose({ ...f, kind: 'horse', speed: sp }, { i: idx, t: b }); if (sp < .6 && g.headYaw === undefined) g.headYaw = lookAbout(idx, b); return g; };
+const SI_SEED = new Map(), siSeed = name => { let h = SI_SEED.get(name); if (h === undefined) { h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 100003; SI_SEED.set(name, h); } return h; };
+const standInLife = (st, name, b) => { if ((st.dead ?? 0) > 0 || st.idx !== undefined) return st; const i = siSeed(name), f = AB.copyPose({ ...st, speed: st.speed ?? 0 }, { i, t: b });
+  if ((f.draw ?? 0) > 0) { delete f.armR; delete f.elbowR; } else if (f.headYaw === undefined) f.headYaw = lookAbout(i, b); return f; };
 function drawCrowds(t, b) {
   const shot = SHOT_OF(t), id = shot.id;
   const lc = MV.cams[id](t, 0); _lc.position.copy(lc.pos); _lc.fov = lc.fov; _lc.up.set(0, 1, 0); _lc.lookAt(lc.look); _lc.updateProjectionMatrix(); _lc.updateMatrixWorld(); _fr.setFromProjectionMatrix(_pm.multiplyMatrices(_lc.projectionMatrix, _lc.matrixWorldInverse));
@@ -414,13 +425,13 @@ function drawCrowds(t, b) {
   for (const u of UNITS) {
     const key = IS.chu(u) ? 'chu' : IS.qi(u) ? 'qi' : IS.archers(u) ? 'archers' : IS.horse(u) ? 'horse' : null; if (!key) continue;
     // (round 04: a rider's copy cuts from the saddle as he strikes a man on foot: the plan's swing, cineArmyBattle.saddleCut through copyPose)
-    if (key === 'horse') { for (const s of BATTLE.list(u, b)) { if (cull.has(s.idx)) continue; let f = lookFor(horseState(BATTLE.men[s.idx], b), s.id);   /* (a horse keeps its coat: cineArmy.coatOf by his id) */ if (s.cut !== null && s.cut !== undefined) f = AB.copyPose({ ...f, kind: 'horse', cut: s.cut, cutSide: s.cutSide }, { i: s.idx, t: b }); lists.horse.push(f); } continue; }
+    if (key === 'horse') { for (const s of BATTLE.list(u, b)) { if (cull.has(s.idx)) continue; let f = lookFor(horseState(BATTLE.men[s.idx], b), s.id);   /* (a horse keeps its coat: cineArmy.coatOf by his id) */ if (s.cut !== null && s.cut !== undefined) f = AB.copyPose({ ...f, kind: 'horse', cut: s.cut, cutSide: s.cutSide }, { i: s.idx, t: b }); else f = riderLife(f, s.idx, b); lists.horse.push(f); } continue; }
     for (const s of BATTLE.list(u, b)) { if (FAULT !== 'unstable-looks' && cull.has(s.idx)) continue; const f = lookFor(stateOf(s, b), s.id); if (FAULT === 'unstable-looks' && !clear(f)) continue;   /* (?fault=unstable-looks: round 04's way, the cull by the frame and the template by the place in the list) */ lists[u === 'fi2' && BATTLE.men[s.idx].row < 2 ? 'jin' : key].push(f); }
   }
   // the heroes this shot does not pose stand where they are as copies (moves' standIns)
   // (round 05: a stand-in is culled for the whole shot, as the battle's men are: culled by the frame they came and went in view, check-film-looks)
   const siCull = standInCull(shot);
-  for (const si of MV.standIns(b)) if (!si.fig.visible && si.state && !siCull.has(si.fig.name)) { const f = lookFor({ ...si.state, y: G0 }, si.state.id ?? si.fig.name, si.fig); lists[si.crowd].push(f); }
+  for (const si of MV.standIns(b)) if (!si.fig.visible && si.state && !siCull.has(si.fig.name)) { const f = lookFor({ ...standInLife(si.state, si.fig.name, b), y: G0 }, si.state.id ?? si.fig.name, si.fig); lists[si.crowd].push(f); }
   // (the frame's cost: an army is 25-32 draws a template and twice that with its shadow. In a shot from the ground an army whose nearest man
   //  in the lens's view is over 90 m off is not drawn (a man there is a few pixels in the haze), and one over 30 m off casts no shadow)
   const far = FAR_SHOTS.has(id);
@@ -684,6 +695,9 @@ const pixel = new Uint8Array(4);
 const sample = (x, y) => { const gl = stage.renderer.getContext(); gl.readPixels(Math.round((x * .5 + .5) * (gl.drawingBufferWidth - 1)), Math.round((y * .5 + .5) * (gl.drawingBufferHeight - 1)), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); return [pixel[0], pixel[1], pixel[2]]; };
 window.pilot.faceReport = (o = {}) => auditFaces({ script, renderFrame: t => window.pilot.renderFrame(t), camera: stage.camera, duration: story.duration, fps: FPS, shotAt: t => CUT.findLast(s => t >= s.at)?.at, sample, ...o });
 window.pilot.fps = FPS; window.pilot.times = { ...TM, ...MV.times };
+// (2026-12-17, the scout's FROZEN counts a stillness on the scene's clock: the battle's (BT: the attack act's face and the fights' blows in slow
+//  motion), and in the archer's shot that shot's own (SEQ2.clock: the release at a fifteenth). A man held 1.5 s of film there is 0.1 s of his own.)
+window.pilot.sceneTime = t => (['draw', 'slow', 'hit2'].includes(SHOT_OF(t).id) ? MV.SEQ2.clock(t) : BT(t));
 window.pilot.lookProbe = createLookProbe({ stage, rig, cast: people, render: t => window.pilot.renderFrame(t) });
 window.pilot.impacts = () => MV.onFilm(MV.impacts);
 // (round 04: the breach's battle window is the grass and the runners; the two fights cut close after them are cut at a sword fight's pace,

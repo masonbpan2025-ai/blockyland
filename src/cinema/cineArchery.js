@@ -230,6 +230,8 @@ const _m4 = new T.Matrix4(), _q = new T.Quaternion(), _q2 = new T.Quaternion(), 
  *     bow, arrow   options of makeBow / makeWarArrow; quiver: false for none; open: how far the chest is turned to the
  *            target from side-on (0.12 rad); cant: the bow's lean at full draw (18 degrees, its top toward the string side);
  *            cheek: how far the string fist stands off the side of the head (0.04 m: clear of hair and a helmet; 0.05 for a hood)
+ *            readyCant: the bow's lean while it is held low, nocked or being nocked (52 degrees, the default; a figure with a
+ *            wide sleeve may need another so the string at rest stands clear of the bow arm's forearm: check-film-grips says)
  * The figure's fists turn with what they hold from then on (ironFigure.wristFists).
  *
  *   archer.apply(body, ctl) -> state     one frame. body: the pose keys of everything but the arms and the aim: where it
@@ -245,7 +247,7 @@ const _m4 = new T.Matrix4(), _q = new T.Quaternion(), _q2 = new T.Quaternion(), 
  * the bow, the string and the arrow are laid on the hands as they really are: the string runs from the tips to the
  * fingers, the arrow from the fingers over the bow fist, and nothing floats when an arm cannot reach.
  */
-export function createArcher(fig, { hand = 'L', pose, root = null, bow: bowO = {}, arrow: arrowO = {}, quiver = true, open = .12, cant = 18 * D2R, maxTwist = 1.15, fists = true, cheek = .04, fault = null } = {}) {
+export function createArcher(fig, { hand = 'L', pose, root = null, bow: bowO = {}, arrow: arrowO = {}, quiver = true, open = .12, cant = 18 * D2R, readyCant = 52 * D2R, maxTwist = 1.15, fists = true, cheek = .04, fault = null } = {}) {
   if (!fig?.poseFn && !pose) throw new Error('createArcher needs a rigged figure and how to pose it: { pose: q => ... }');
   const B = hand, D = hand === 'L' ? 'R' : 'L', sD = D === 'R' ? 1 : -1;   // sD: the string side's sign on the body's x axis
   const s0 = fig.baseScale ?? 1, hs = fig.spec?.head?.size ?? [.5, .625, .5], fistH = .11;
@@ -309,7 +311,7 @@ export function createArcher(fig, { hand = 'L', pose, root = null, bow: bowO = {
     const dAim = Haim.clone().sub(Sb), extAim = dAim.length(); dAim.divideScalar(extAim || 1);
     // (after the release the bow arm stays out for the follow-through: `raise` brings it down again)
     const dirH = slerpDir(dReady, dAim, er), H = Sb.clone().addScaledVector(dirH, lerp(.84 * armL * s, extAim, er));
-    const a = slerpDir(aReady, aim, er), Fb = frame(a, lerp(52 * D2R, cant, er));
+    const a = slerpDir(aReady, aim, er), Fb = frame(a, lerp(readyCant, cant, er));
     const Nbrace = H.clone().addScaledVector(Fb.y, shelf).addScaledVector(a, -brace);
     // ---- the string hand: on the string, drawing it straight back along the arrow; or up at the quiver; or flown back
     const N = Nbrace.clone().lerp(NA, fault === 'short-draw' ? ed * .45 : ed);
@@ -330,7 +332,7 @@ export function createArcher(fig, { hand = 'L', pose, root = null, bow: bowO = {
     const Hb = fig['hand' + B].getWorldPosition(P.H), Hd = fig['hand' + D].getWorldPosition(P.Hd);
     const onString = eq < .02 && after === null && fault !== 'string-off';
     let Nw = onString ? Hd.clone().addScaledVector(a, fistH * s) : null, Fw = Fb;
-    if (onString) for (let i = 0; i < 3; i++) { const dir = Hb.clone().addScaledVector(Fw.y, shelf).sub(Nw); if (dir.length() < .05) break; dir.normalize(); Fw = frame(dir, lerp(52 * D2R, cant, er)); Nw = Hd.clone().addScaledVector(dir, fistH * s); }
+    if (onString) for (let i = 0; i < 3; i++) { const dir = Hb.clone().addScaledVector(Fw.y, shelf).sub(Nw); if (dir.length() < .05) break; dir.normalize(); Fw = frame(dir, lerp(readyCant, cant, er)); Nw = Hd.clone().addScaledVector(dir, fistH * s); }
     // the release: the bow tips forward in the hand (20 degrees in 2 frames, back over 10) and the string hums for 3
     const rock = after !== null ? .36 * Math.exp(-after / .3) * (1 - Math.exp(-after / .025)) : 0;
     _m4.makeBasis(Fw.x, Fw.y, Fw.z); _q.setFromRotationMatrix(_m4); if (rock) _q.multiply(_q2.setFromAxisAngle(V(1, 0, 0), -rock));
@@ -404,7 +406,7 @@ export function createArcher(fig, { hand = 'L', pose, root = null, bow: bowO = {
         const st = apply(body, { aim, look: to, raise: 1, draw: 1, arrow: null });
         const len = sh.mesh.userData.length ?? .98, from = st.nock.clone().addScaledVector(st.shelf.clone().sub(st.nock).normalize(), len / 2);
         const flatTo = V(to.x - from.x, 0, to.z - from.z).normalize(), mid = to.clone().addScaledVector(flatTo, -(len / 2 - (sh.sink ?? .12)));
-        fl = flightArc({ from, to: mid, release: sh.release, time: sh.time ?? null, speed: sh.speed ?? 52, arc: sh.arc ?? 'low' });
+        fl = flightArc({ from, to: mid, release: sh.release, time: sh.time ?? null, speed: sh.speed ?? 52, arc: sh.arc ?? 'low', gravity: sh.gravity ?? 9.8 });
         aim = fl.launch.clone(); to = targetAt(sh, fl.hit);
       }
       sh.flight = fl; sh.aim = aim; sh.to = to;

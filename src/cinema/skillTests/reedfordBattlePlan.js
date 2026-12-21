@@ -4,7 +4,7 @@
 //
 // The battle plan of the magic-vfx skill test (the battle of Reedford) as the tactical simulator's Fire-and-Shock
 // Penetration (outputs/broken-blocks/combined_arms_tactical_simulator.html, STRATEGIES[1]; the user's note of
-// 2026-11-28: outputs/skill-tests/magic-vfx/round-03/user/NOTE.md): the Qi alliance attacks from the east, Chu holds
+// 2026-11-28: film/guides/tests/MAGIC_VFX/user-notes/round-03.md): the Qi alliance attacks from the east, Chu holds
 // the west end of the field. No DOM: film/guides/tests/MAGIC_VFX/plan-map.mjs draws it from above in node, the study
 // checks it against the simulator's tracks, and the film (magicVfxFilm.js) plays it.
 //

@@ -132,7 +132,7 @@ node film/scripts/heavy.mjs node film/scripts/build-theater.mjs skilltest-<name>
 - Rebuild the bundle **in place** after every change; never a new folder per round.
 
 **Unit tests** in `tests/<name>Skill.test.js` (or the tool's own test file), added to the `films` group in
-`scripts/test.mjs` (or the group that fits). `AGENTS.md` "Write tests with signal" applies: they test what a viewer
+`scripts/test.mjs` (or the group that fits). `docs/TESTING.md` "Write tests with signal" applies: they test what a viewer
 would see (a brow's angle at a time, a strike's frames, a rim light's direction against the camera, a streak's length
 at a speed), their expected values come from the reference's measurements or from physics, never from the code under
 test, and they fail on the behaviour before the skill. Run them with `node scripts/test.mjs --files <files>`; never
@@ -156,7 +156,8 @@ What the first reviews found in every skill (2026-11-25), so now rules for every
   found 5 of 12, 9 of 20 and 5 of 17 uncaught.
 - **What the tool does by hand in the test belongs in the tool.** Poses re-aimed in the test film's own file, a call
   every film must remember to make (`softenMetals`), a value tuned for this cast: another film gets none of it.
-- **A section in `AGENTS.md` comes after the critic's `satisfied`**, not before. Until then the most a builder adds is
+- **A skill's entry among `film/README.md`'s "Skills you can use in a movie" (until 2026-12-04, a section in
+  `AGENTS.md`) comes after the critic's `satisfied`**, not before. Until then the most a builder adds is
   a pointer to the guide marked "in review"; a check is "run and reported", not a gate.
 
 **The evidence folder**, `outputs/skill-tests/<name>/round-NN/` (never committed): the review video, stills, side-by-side
@@ -195,8 +196,8 @@ In `outputs/skill-tests/<name>/round-NN/DELIVERY.md`:
    has not finished the round.
 5. What it knows is still short of the reference, and why.
 
-**Before it builds, the builder of a scene skill reads `outputs/references/skill-tests/NOTES.md` and each applicable
-`outputs/references/skill-tests/<NAME>/NOTES.md` + `frames30/`** (section 7), fills the reusable-scene inventory, and
+**Before it builds, the builder of a scene skill reads `film/references/skill-tests/NOTES.md` and each applicable
+`film/references/skill-tests/<NAME>/NOTES.md` + `frames30/`** (section 7), fills the reusable-scene inventory, and
 uses every closed skill and reusable scene its test has a place for, called the way the closed test calls it (never
 copying any `BEFORE` control). The delivery carries the inventory.
 
@@ -291,7 +292,7 @@ The steps of a review:
 2. **Studies the reference shots** for this skill at full frame rate, and writes down its own measurements before
    looking at the test, so the test is held to the reference and not the other way round. For a scene skill (a
    battle, magic, anything made of other skills), it also reads the master routing index
-   **`outputs/references/skill-tests/NOTES.md`** and each applicable skill's **`outputs/references/skill-tests/<NAME>/NOTES.md`**
+   **`film/references/skill-tests/NOTES.md`** and each applicable skill's **`film/references/skill-tests/<NAME>/NOTES.md`**
    + `frames30/` at 30 fps (section 7), judging whether the test used every closed skill and reusable scene whenever
    possible, the tests' scenes above all.
 3. **Watches the test as a viewer**, on the frames the lead drew from the Theater bundle ("How a critic works" above):
@@ -406,7 +407,7 @@ The steps of a review:
      camera must show the effect: follow what flies, a white burst, slow motion on one face, the blast clearing the
      frame (`CAMERA_SHOTS.md` section 21). Five in focus is the rule for every shot. The only exception is a short
      wide of a large group all doing one thing (rushing, running, standing), where no man can be picked out and the
-     camera turns on every frame (`fight-reference` 9:53.167-9:55.867). The model, approved by the user: `CAMERA_SHOTS` S19–S23 (`outputs/references/skill-tests/CAMERA_SHOTS/NOTES.md`, the camera-shots test at 42.30–52.30 s). How the exception itself is filmed, and the ways from it to a few (a hard cut to a face, a cut to the grass, a whip that lands on a face, a crane down): `CROWD_SHOTS` S1–S12 (`outputs/references/skill-tests/CROWD_SHOTS/NOTES.md`; the user on its Theater bundle, 2026-11-30: "looks reasonable"; no critic has read it).
+     camera turns on every frame (`fight-reference` 9:53.167-9:55.867). The model, approved by the user: `CAMERA_SHOTS` S19–S23 (`film/references/skill-tests/CAMERA_SHOTS/NOTES.md`, the camera-shots test at 42.30–52.30 s). How the exception itself is filmed, and the ways from it to a few (a hard cut to a face, a cut to the grass, a whip that lands on a face, a crane down): `CROWD_SHOTS` S1–S12 (`film/references/skill-tests/CROWD_SHOTS/NOTES.md`; the user on its Theater bundle, 2026-11-30: "looks reasonable"; no critic has read it).
    - **A wide shot of many** (the same note, on 0:41): "we should try not to use broad angle view which take a lot of
      character in the view ... because it would be very difficult to ensure every character has good reaction, body
      movement and facial expression that is consistent with the story." Prefer a few figures sharp with the rest a
@@ -459,20 +460,20 @@ camera) and **scenes** (a melee, a charge, magic, archery, riding), and scene sk
   film\guides\tests\ ... and ask critic to look at them carefully and judge whether the movie actually used those
   skills as much as possible, especially those in the tests, and ask builder to use them as much as possible too").
   Each closed skill's test is drawn at 30 fps in `outputs/references/skill-tests/<NAME>/` (`frames30/t<ms>.jpg`,
-  contact sheets in `sheets/`, and a scene-by-scene reuse guide in **`<NAME>/NOTES.md`**), indexed by movie situation
-  in the master routing table **`outputs/references/skill-tests/NOTES.md`** (`film/scripts/theater-samples.mjs` draws
+  contact sheets in `sheets/`), with a scene-by-scene reuse guide in **`film/references/skill-tests/<NAME>/NOTES.md`**, indexed by movie situation
+  in the master routing table **`film/references/skill-tests/NOTES.md`** (`film/scripts/theater-samples.mjs` draws
   the frames and sheets; the `NOTES.md` files break every test into separate reusable scenes `S1..Sn` / `N1..N7` with
   exact frame ranges, "when to use" triggers, code API calls, known limits, critic bars, and clearly separated `BEFORE`
-  anti-pattern controls never to copy). **Both builder and critic MUST consult `outputs/references/skill-tests/NOTES.md`
+  anti-pattern controls never to copy). **Both builder and critic MUST consult `film/references/skill-tests/NOTES.md`
   and each relevant `<NAME>/NOTES.md`, and use these closed skills and their reusable scenes whenever possible:**
-  - **The inventory.** The builder of a scene, before building, starts from `outputs/references/skill-tests/NOTES.md`
+  - **The inventory.** The builder of a scene, before building, starts from `film/references/skill-tests/NOTES.md`
     ("Find a Reusable Scene by Movie Situation") and reads every applicable `<NAME>/NOTES.md` + `frames30/`, listing
     every reusable scene of every closed test (`ARCHERY` S1–S9; `HORSE_RIDING` S1–S14; `SWORD_FIGHT` S1–S10;
     `BODY_ACTING` S1–S17; `CAMERA_SHOTS` S1–S23 (S19–S23: an attack among many, at most five in focus: the caster alone, a bolt among five, a fireball followed to a white burst, one face in slow motion, the landing; S2, S3, S8 and S9 show 6–8 readable heads, over the five); `CROWD_SHOTS` S1–S12 (the camera-shots skill's second test, `CAMERA_SHOTS.md` 20b: the big view of a large group and the switch from it to at most five in focus, in four cases, each copied as a set: a host standing in its layout (S1–S3: a pass along the rank and an arc, a hard cut to one face, the three who lead), two hosts rushing (S4–S6: a turning wide along the gap, a cut to the grass and a runner across the lens, one man), horse after a rout (S7–S9: over the riders, a whip that lands on a face, one rider), a column on the march (S10–S12: high and off the road, a crane down with no cut, the three at its head)); `FACIAL_ACTING` S1–S4; `CINEMATIC_LOOK` N1–N7 & L1–L6;
     `CHARACTER_SURFACE` S1–S6) against the moment of its scene that could show it, uses it there as the test's code
     calls it (never copying a `BEFORE` control), and puts the list in its delivery: used as the test does, or no place
     in the story, and why.
-  - **The critic** reads `outputs/references/skill-tests/NOTES.md`, each relevant `<NAME>/NOTES.md`, and the 30 fps
+  - **The critic** reads `film/references/skill-tests/NOTES.md`, each relevant `<NAME>/NOTES.md`, and the 30 fps
     frames, and checks that list against the test's frames: each used scene beside its sample, frame against frame;
     each reusable scene the story had a place for and the test left out (or used below the test's standard) is a
     finding.

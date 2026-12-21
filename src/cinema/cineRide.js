@@ -14,6 +14,10 @@
 // No DOM: it runs in plain node (film/guides/tests/HORSE_RIDING/study.mjs plays the test film on box figures).
 import * as T from 'three';
 import { createHorseModel, HORSE_COATS as GAME_COATS } from '../horseModel.js';
+import { FROG_COLORS, FROG_MODEL, frogSkinPath } from '../frogBehavior.js';
+import { RAVAGER_MODEL, RAVAGER_SKIN_PATH } from '../ravagerModel.js';
+import { HOGLIN_MODEL, HOGLIN_SKIN_PATH, ZOGLIN_SKIN_PATH } from '../hoglinModel.js';
+import { buildVanillaModel, vanillaFaceRects, vanillaCubeGeometry, vanillaCubeCentre, vanillaTurn } from '../mobVisuals/vanillaModel.js';
 
 const PI = Math.PI;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k;
@@ -189,6 +193,8 @@ export function ridePath(keys, { groundAt = () => 0, phase = 0, skids = [], rear
   PH[0] = 0; for (let i = 1; i < N; i++) PH[i] = PH[i - 1] + dt / (strideTime_(Vs[i]) * tempo);
   { const at = PH[Math.round((tA - t0) * rate)], whole = Math.ceil(at) + 2; for (let i = 0; i < N; i++) PH[i] += phase - at + whole; }   // `phase` is the stride's place at the first key given
   const sample = t => { const f = clamp((t - t0) * rate, 0, N - 1), i = Math.min(N - 2, Math.floor(f)), k = f - i, L = A => A[i] + (A[i + 1] - A[i]) * k; return { x: L(X), z: L(Z), yaw: L(Y), v: L(Vs), turn: L(W), acc: L(AC), phase: L(PH) }; };
+  // (a mount that hops, the game's frog: where it is going is the route's, and it gets there in hops: planHops)
+  const hops = horse?.hop ? planHops(sample, t0, t1, horse.hop) : null;
   const mirror = lead === 'L', landOf = g => (fault === 'no-air' ? GAITS.walk.land : mirror ? [g.land[1], g.land[0], g.land[3], g.land[2]].map(x => frac(x - g.land[3])) : g.land);
   const joints = JOINT(D), CARRY = Math.round(rate * .07), LEGD = (D.upper + D.lower) * .999, TOP = D.stand + .25 * size;
   // the most a hoof on the ground can be passed over (m): what the leg reaches with the body 0.1 m under its standing height
@@ -306,11 +312,45 @@ export function ridePath(keys, { groundAt = () => 0, phase = 0, skids = [], rear
     const tail = [.2 + 1.22 * stream + (b1.Hh - c.Hh) * 2.2 / sz + .5 * ease(c.rear), -.2 * (1 - stream) + (b2.Hh - b1.Hh) * 3.2 / sz, -.12 * (1 - stream) + (b3.Hh - b2.Hh) * 4 / sz];
     const tailSide = clamp(-b1.turn * .16, -.6, .6);
     const mane = [0, 1, 2].map(i => clamp(.06 + .5 * stream + ([b1, b2, b3][i].Hf - c.Hf) * (3 + i) / sz + .2 * brake, -.3, 1.1));
-    return { ...c, hooves: c.legs, neck, headDown, ears, tail, tailSide, mane, headYaw: clamp(c.turn * .22, -.5, .5), D };
+    return { ...c, hooves: c.legs, neck, headDown, ears, tail, tailSide, mane, headYaw: clamp(c.turn * .22, -.5, .5), D, ...(hops ? { hop: hopAt(hops, t) } : {}) };
   }
   /** Every hoof that comes down between two times: [{ t, leg, p, v, gait, slide }] (for the dust and the sound). */
   const footfalls = (from = tA, to = tB) => stances.flatMap((L, leg) => L.filter(s => s.td >= from && s.td <= to).map(s => { const m = sample(s.td); return { t: s.td, leg, p: s.p, v: m.v, yaw: m.yaw, gait: gaitAt_(m.v).name, slide: s.slide ?? null }; })).sort((a, b) => a.t - b.t);
   return { at, core, sample, stances, footfalls, t0: tA, t1: tB, keys: K, D, size, pace, gaitAt: gaitAt_, strideTime: strideTime_, skids, rears: REAR, rearAt, top: Math.max(...Vs) };
+}
+
+// ------------------------------------------------------------------ hops: a mount that hops along its route (the game's frog)
+/**
+ * The hops of a hopper along a route (ridePath does this for a mount with `hop`): the route says where it is going; the
+ * frog sits until the route's point is half a hop ahead of it (or at the route's end), crouches (H.crouch frames), jumps a
+ * hop's length on an arc H.height high (longer when the route runs away from it: it lands where the route will be a whole
+ * hop later), lands and settles (H.land frames). Distances are along the route. H: { len, height (m), crouch, land (frames) }.
+ * -> { list: [{ crouch, t0 (leaves the ground), t1 (lands), settle, a, b ([x, z] it leaves from and lands at), h, yaw }], start, startYaw }
+ */
+export function planHops(sample, t0, t1, H, rate = 120) {
+  const g = 9.8, N = Math.max(2, Math.ceil((t1 - t0) * rate) + 1), ts = i => t0 + i / rate, P = [], S = new Float64Array(N);
+  for (let i = 0; i < N; i++) { const p = sample(ts(i)); P.push(p); S[i] = i ? S[i - 1] + Math.hypot(p.x - P[i - 1].x, p.z - P[i - 1].z) : 0; }
+  const end = S[N - 1], at = d => { let lo = 0, hi = N - 1; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (S[mid] < d) lo = mid; else hi = mid; } const k = S[hi] > S[lo] ? clamp((d - S[lo]) / (S[hi] - S[lo])) : 0; return [lerp(P[lo].x, P[hi].x, k), lerp(P[lo].z, P[hi].z, k)]; };
+  const Sat = t => S[clamp(Math.round((t - t0) * rate), 0, N - 1)], Tc = H.crouch / FPS, Tl = H.land / FPS, Ta0 = 2 * Math.sqrt(2 * H.height / g), list = [];
+  let sf = 0, free = -Infinity;
+  for (let i = 0; i < N; i++) {
+    const t = ts(i), left = end - sf;
+    if (left < .2 * H.len || t < free + Tc || t < t0 + Tc || S[i] - sf < Math.min(H.len / 2, left) - 1e-6) continue;
+    const len = Math.min(left, Math.max(H.len, Sat(t + Ta0 + Tc + Tl) - sf)), h = H.height * clamp(len / H.len, .5, 1.4), Ta = 2 * Math.sqrt(2 * h / g), a = at(sf), b = at(sf + len);
+    list.push({ crouch: t - Tc, t0: t, t1: t + Ta, settle: t + Ta + Tl, a, b, h, len, yaw: headingOf(b[0] - a[0], b[1] - a[1]) });
+    sf += len; free = t + Ta + Tl;
+  }
+  return { list, start: at(0), startYaw: P[0].yaw };
+}
+/** Where a hopper is at t: { x, z, y (over the ground), yaw, phase: 'sit' | 'crouch' | 'air' | 'land', k (0-1 through the phase), h (the hop's height) }. */
+export function hopAt(H, t) {
+  const L = H.list; let k = -1; while (k + 1 < L.length && L[k + 1].crouch <= t) k++;
+  const cur = k >= 0 ? L[k] : null, yaw0 = k > 0 ? L[k - 1].yaw : L[0]?.yaw ?? H.startYaw;
+  if (!cur) return { x: H.start[0], z: H.start[1], y: 0, yaw: yaw0, phase: 'sit', k: 0, h: 0 };
+  if (t < cur.t0) { const u = (t - cur.crouch) / (cur.t0 - cur.crouch); return { x: cur.a[0], z: cur.a[1], y: 0, yaw: yaw0 + wrap(cur.yaw - yaw0) * ease(u), phase: 'crouch', k: u, h: cur.h }; }
+  if (t < cur.t1) { const u = (t - cur.t0) / (cur.t1 - cur.t0); return { x: lerp(cur.a[0], cur.b[0], u), z: lerp(cur.a[1], cur.b[1], u), y: 4 * cur.h * u * (1 - u), yaw: cur.yaw, phase: 'air', k: u, h: cur.h }; }
+  if (t < cur.settle) return { x: cur.b[0], z: cur.b[1], y: 0, yaw: cur.yaw, phase: 'land', k: (t - cur.t1) / (cur.settle - cur.t1), h: cur.h };
+  return { x: cur.b[0], z: cur.b[1], y: 0, yaw: cur.yaw, phase: 'sit', k: 0, h: 0 };
 }
 
 // ------------------------------------------------------------------ the horse: the game's own
@@ -505,8 +545,9 @@ const _plans = new Map();
  */
 export function seatPlan(size, rider = CAST_RIDER, { pad = null, frame = null } = {}) {
   // frame: a back that is not the game's horse's (createRideBeast), in metres: { half (the barrel's half width), seatHalf (the saddle's, or the back's flat top), over (the saddle's top over the barrel's) }
-  const L = legsOf(rider), key = `${size}|${pad}|${L.scale}|${L.legLen}|${L.legJoint}|${L.hipX}|${L.legHalf}${frame ? `|${frame.half}|${frame.seatHalf}|${frame.over}` : ''}`;
+  const L = legsOf(rider), key = `${size}|${pad}|${L.scale}|${L.legLen}|${L.legJoint}|${L.hipX}|${L.legHalf}${frame ? `|${frame.half}|${frame.seatHalf}|${frame.over}|${frame.legs ?? ''}` : ''}`;
   if (_plans.has(key)) return _plans.get(key);
+  if (frame?.legs === 'forward') { const plan = forwardSeat(L, frame, pad ?? 0, size); _plans.set(key, plan); return plan; }
   const s = L.scale, a = L.legLen * L.legJoint * s, b = L.legLen * (1 - L.legJoint) * s, hx = L.hipX * s, r = L.legHalf * s, gap = L.gap * s;
   const W = frame ? frame.half : MODEL.barrelHalf * size, sig = frame ? 1 : Math.min(size, SADDLE_SIZE), Sw = frame ? frame.seatHalf : MODEL.seatHalf * sig, over0 = frame ? frame.over : (MODEL.seatTop - MODEL.barrelTop) * sig, D2R = PI / 180, phi = SEAT.thighDown * D2R;
   let best = null;
@@ -524,6 +565,31 @@ export function seatPlan(size, rider = CAST_RIDER, { pad = null, frame = null } 
   }
   if (!best) throw new Error(`cineRide.seatPlan: a rider whose legs are ${(L.legLen * s).toFixed(2)} m cannot sit a horse of size ${size}: his shins cannot hang clear of a barrel ${(2 * W).toFixed(2)} m wide${pad !== null ? ` on a pad of ${pad.toFixed(2)} m` : ` on a pad of up to ${SEAT.padMax} m`} (SEAT, SIZE_RANGE)`);
   delete best.cost; _plans.set(key, best); return best;
+}
+/**
+ * The seat on a back far wider than a rider's thighs reach (the game's ravager and hoglin, createRideBeast's
+ * `seat.legs: 'forward'`): the game's own riding pose, in which every rider of the game sits (vanilla's HumanoidModel
+ * `riding`: the legs out in front, splayed pi/10 to each side, nearly level). Here the legs lie forward over the back:
+ * splayed 18 degrees, the knee bent 8, dropped just enough that the boot rests on the back (pressing it 4 cm at most),
+ * level when the hips sit lower than that. Same measures as seatPlan's (lateral, up from the back's top, forward). A
+ * back too narrow for the boots at 18 degrees closes the splay a degree at a time, down to 12 (vanilla's hoglin, 16
+ * texels wide, under a big rider: build-critic round 02 of episode 1, Tusker-Khan).
+ */
+export const FORWARD_SEAT = { out: 18, outMin: 12, knee: 8, dropMax: 30 };
+function forwardSeat(L, frame, p, size) {
+  let err = null;
+  for (let o = FORWARD_SEAT.out; o >= FORWARD_SEAT.outMin; o--) { try { return forwardSeatAt(L, frame, p, size, o); } catch (e) { err = e; } }
+  throw err;
+}
+function forwardSeatAt(L, frame, p, size, outDeg) {
+  const D2R = PI / 180, s = L.scale, a = L.legLen * L.legJoint * s, b = L.legLen * (1 - L.legJoint) * s, hx = L.hipX * s, r = L.legHalf * s, gap = L.gap * s;
+  const hs = frame.over + p, hipY = hs + gap, out = outDeg * D2R, bend = FORWARD_SEAT.knee * D2R;
+  // the chord from the hip to the ankle drops so that the boot's underside meets the back (a boot may press SEAT.press into it)
+  const drop = Math.asin(clamp((hipY - r + SEAT.press) / (a + b), 0, Math.sin(FORWARD_SEAT.dropMax * D2R)));
+  const dir = phi => [Math.sin(out) * Math.cos(phi), -Math.sin(phi), Math.cos(out) * Math.cos(phi)];
+  const t = dir(drop - bend / 2), sh = dir(drop + bend / 2), knee = [hx + a * t[0], hipY + a * t[1], a * t[2]], ankle = [knee[0] + b * sh[0], knee[1] + b * sh[1], knee[2] + b * sh[2]];
+  if (ankle[0] + r > frame.half) throw new Error(`cineRide.seatPlan: the back (${(2 * frame.half).toFixed(2)} m wide) is too narrow for a rider whose legs lie forward over it (${(2 * (ankle[0] + r)).toFixed(2)} m from boot to boot)`);
+  return { size, saddle: 1, pad: p, seatOver: hs, hips: [hx, hipY, 0], knee, ankle, thighFwd: 90, shinOut: 0, kneeBend: FORWARD_SEAT.knee, clear: +(ankle[1] - r).toFixed(4), legs: 'forward', drop: +(drop / D2R).toFixed(1), out: outDeg };
 }
 /**
  * The heights and lengths a lens needs of a horse and (optionally) a rider seated on it, standing, in metres over the
@@ -552,20 +618,21 @@ export function passLane(a, b, { riderA = CAST_RIDER, riderB = CAST_RIDER, room 
  *   style: 'seat' (sits: the walk, the canter, the gallop as the reference rides it), 'rise' (rises to the trot once
  *          a stride), 'steady' (stands a little in the stirrups so the horse moves under a still upper body: an aim),
  *          or null: by the gait (rise at the trot, seat otherwise)
+ *   stand: 0-.2 m: he stands in the stirrups, his hips this far over the sitting seat (a horse standing still, a man looking far; 2026-12-11)
  *   hands: 'reins' (a rein in each fist), 'left' (both in the left fist: the right hand has a weapon), 'none' (both
  *          hands busy: the reins lie knotted on the neck)
  *   look: a world point the head turns to; extra: pose keys laid over (twist, headYaw, an arm)
  * Returns pose keys { x, y, z, yaw, roll, lean, legL, legR, kneeL, kneeR, legLz, legRz, ikL?, ikR?, ride: true, ... }
  * plus `_seat` (what finishSeat needs). Pose the figure with them, then call finishSeat(horse, rider, q).
  */
-export function seatRider(horse, rider, st, { style = null, steady: steadyK = style === 'steady' ? 1 : 0, hands = 'reins', extra = {}, path = null } = {}) {
+export function seatRider(horse, rider, st, { style = null, steady: steadyK = style === 'steady' ? 1 : 0, hands = 'reins', extra = {}, path = null, stand = 0 } = {}) {
   const k = horse.size, s = rider.baseScale ?? 1, D = HORSE, g = st.gait, w = g.w;
   horse.updateMatrixWorld(true);
   const seatW = horse.seatWorld(), bq = horse.body.getWorldQuaternion(new T.Quaternion()), up = V(0, 1, 0).applyQuaternion(bq), fwd = V(0, 0, -1).applyQuaternion(bq), right = V(1, 0, 0).applyQuaternion(bq);
   // (a mount with no stirrups, createRideBeast: nothing to rise from, he sits its trot)
   const mode = steadyK > .02 ? 'steady' : style && style !== 'steady' ? style : w.trot > .6 && !horse.rideDims ? 'rise' : 'seat';
   // how far the hips are over the saddle's top: sitting, the thighs' underside is on it
-  let gap = .1 * s, steady = null;
+  let gap = (.1 + stand) * s, steady = null;   // (stand: m the hips are raised over the sitting seat, the legs straightening in the stirrups: standing in them, 0-.2; the rider audit allows +20 cm)
   if (mode === 'rise' || (steadyK > 0 && w.trot > .6)) gap += (1 - steadyK) * .075 * s * w.trot * (.5 - .5 * Math.cos(2 * PI * (st.phase - g.land[1]) + .6));
   if (steadyK > 0 && path) { // the hips ride six tenths of the way up to where the saddle is highest in this stride: the legs take the rest, and the hips never go under the saddle
     let high = -Infinity; const n = 10; for (let i = 0; i < n; i++) { const c = path.core(st.t + (i / n - .5) * g.T); high = Math.max(high, lerp(c.Hh, c.Hf, .48)); }
@@ -1046,15 +1113,20 @@ export function quickOn(horse, rider, path, { at, from = at - .8, side = 'L', st
  *   first step), fn.slide, fn.drop (m), fn.speed (m/s, as he lands), fn.spot (where he lands), fn.track(t), fn.footfalls;
  *   fn.horse, fn.finish.
  * Throws when the horse is going faster than he can land and run (QUICK.run) as he lets go.
+ * { side: 'R' } (opt-in, 2026-12-12, Longspoon clip 13: a duke gets down into the gap between two standing horses): off the
+ * off (right) side, the same moves mirrored: the near hand and the near leg are his right ones, the far leg goes over the croup.
+ * Not with `armed` (the sword hand would be the one on the pommel).
  */
 export function quickOff(horse, rider, path, { at, side = 'L', groundAt = () => 0, run = {}, armed = false } = {}) {
-  if (side !== 'L') throw new Error('cineRide.quickOff: to the near (left) side only, so far');
+  if (side !== 'L' && side !== 'R') throw new Error('cineRide.quickOff: side is \'L\' (the near side) or \'R\'');
+  const OFF = side === 'R';
+  if (OFF && armed) throw new Error('cineRide.quickOff: armed off the right side: his sword hand would be the one on the pommel');
   const s = rider.baseScale ?? 1, leg = rider.legLen * s, k = leg / .75, F = 1 / FPS, plan = quickPlan(horse, rider, { climb: false }), P = seatPlan(horse.size, rider, { pad: horse.pad }), gx = Math.abs(rider.legL.position.x) * s, QF = QUICK_FRAMES.off;
   const st0 = path.at(at), G = groundAt(st0.x, st0.z);
   if (plan.hang - plan.stand > QUICK.drop * k + 1e-9) throw new Error(`cineRide.quickOff: a horse of size ${horse.size} is too tall to get off in a hurry: hanging from its saddle his soles are ${(plan.hang - plan.stand).toFixed(2)} m up (QUICK.drop ${(QUICK.drop * k).toFixed(2)} m): getOff`);
   const tLean = at + QF.lean * F, tRise = tLean + QF.rise * F, tRel = tRise + QF.swing * F, aS = (1 - .5) * GRAV, tauS = plan.slide > 0 ? Math.sqrt(2 * plan.slide / aS) : 0, tDrop = tRel + tauS;
   /** The horse as he leaves it: it rolls a little from him as he swings over, and back as he pushes off. */
-  const horseAt = (st, t) => { const k1 = Math.sin(PI * span(t, at, tRel + 4 * F)), e = span(t, at, tRel + 1); return { ...st, roll: st.roll - .03 * k1, headDown: st.headDown - .08 * Math.sin(PI * e), ears: [st.ears[0] - .4 * Math.sin(PI * e), st.ears[1]] }; };
+  const horseAt = (st, t) => { const k1 = Math.sin(PI * span(t, at, tRel + 4 * F)), e = span(t, at, tRel + 1); return { ...st, roll: st.roll - (OFF ? -.03 : .03) * k1, headDown: st.headDown - .08 * Math.sin(PI * e), ears: [st.ears[0] - .4 * Math.sin(PI * e), st.ears[1]] }; };
   // where he is as he lets go of the saddle: beside its near edge (slid down the horse's side, from a big horse), carried at the horse's speed, and pushing himself out from it
   const Kat = t => { horse.pose(horseAt(path.at(t), t)); return sideOf(horse, side, { stirrup: 0 }, G); }, yTop = Kat(tRel).seat.y + .05 * s, Kd = Kat(tDrop), sd = path.sample(tDrop);   // (yTop: his hips over the saddle's edge as he lets go of its far side)
   const vH = V(-Math.sin(sd.yaw), 0, -Math.cos(sd.yaw)).multiplyScalar(sd.v), vRel = vH.clone().addScaledVector(Kd.near, 1.1 * s), yRel = yTop - plan.slide, vy0 = plan.slide > 0 ? -aS * tauS : .45 * s;
@@ -1081,7 +1153,7 @@ export function quickOff(horse, rider, path, { at, side = 'L', groundAt = () => 
     if (t < tLean) {
       // both hands to the saddle's front, the feet out of the stirrups
       const u = ease(span(t, at, tLean)); H = hipsSeat.clone(); yaw = yawRide; lean = lerp(seatKeys.lean, .45, u); aL = nearA.clone().addScaledVector(K.near, .05 * u); aR = farA.clone().addScaledVector(K.near, -.05 * u);
-      hL = V(...seatKeys.ikL).lerp(K.pommel, u); hR = V(...seatKeys.ikR).lerp(K.farPommel, u); phase = 'lean';
+      hL = V(...(OFF ? seatKeys.ikR : seatKeys.ikL)).lerp(K.pommel, u); hR = V(...(OFF ? seatKeys.ikL : seatKeys.ikR)).lerp(K.farPommel, u); phase = 'lean';   // (hL, hR, aL, aR: the near and the far hand and foot until he lets go; side 'R' swaps them below)
     } else if (t < tRise) {
       // up on his arms, the body straight
       const u = ease(span(t, tLean, tRise)); H = hipsSeat.clone().setY(lerp(hipsSeat.y, up + .06 * s, u)); yaw = yawRide; lean = .45 + .1 * u;
@@ -1118,8 +1190,10 @@ export function quickOff(horse, rider, path, { at, side = 'L', groundAt = () => 
     if (armed) hR = armedCarry(rider, H, yaw, ease(span(t, tLand, tLand + .3)));
     poleL ??= seated ? H.clone().addScaledVector(K.near, 1).addScaledVector(K.fwd, .4) : H.clone().addScaledVector(fw, 1).addScaledVector(K.near, .2);
     poleR ??= seated ? H.clone().addScaledVector(K.near, -1).addScaledVector(K.fwd, .4) : H.clone().addScaledVector(fw, 1).addScaledVector(K.near, .2);
+    // (side 'R': until he lets go of the saddle, the near hand, foot and knee are his right ones; from the drop on everything is his own left and right already)
+    if (OFF && t < tDrop) { [aL, aR] = [aR, aL]; [hL, hR] = [hR, hL]; [poleL, poleR] = [poleR, poleL]; }
     const q = bodyKeys(rider, H, yaw, [aL, aR], [poleL, poleR], { lean, spine: .1 * lean, headPitch: .15 * lean, ikL: hL.toArray(), ikR: hR.toArray(), ...(squash !== 1 ? { squash } : {}) });
-    q._onoff = { phase, kind: 'off', quick: true, holds: t < tRel ? { L: hL, R: armed ? null : hR } : t < tDrop ? { L: hL, R: null } : { L: null, R: null }, stirrup: null, footOn: t < tLean, weight: false, reinHand: t < tDrop ? 'L' : null, seatedFar: t < tLean,
+    q._onoff = { phase, kind: 'off', quick: true, holds: t < tRel ? { L: hL, R: armed ? null : hR } : t < tDrop ? (OFF ? { L: null, R: hR } : { L: hL, R: null }) : { L: null, R: null }, stirrup: null, footOn: t < tLean, weight: false, reinHand: t < tDrop ? (OFF ? 'R' : 'L') : null, seatedFar: t < tLean,
       feet: [{ p: aL, planted: planted[0], id: ids[0] }, { p: aR, planted: planted[1], id: ids[1] }], air, carry, grounded: t >= tLand, afoot: t >= tLand };
     return q;
   };
@@ -1441,6 +1515,14 @@ export function strideTable(path, near, fps = FPS) {
 //   const wolf = R.createRideBeast({ kind: 'wolf', name: 'wolfAaron', size: 2.4 });   // a dire-wolf: 2.4 times the game's
 //   const path = R.ridePath(keys, { horse: wolf, groundAt });                          // its legs, its gaits
 //   const mount = R.createMount(wolf, rider, pose); mount.ride(path.at(t), { path });  // seated, the fists on the reins
+// (build-critic round 02 of episode 1, the user on its cast page, 2026-12-03: "Ravager can't walk or turn head"; the
+// story: "All of them are the game's: the pig, wolves, ravagers, giant frogs, hoglins, a slime, horses") The game's
+// ravager and hoglin (vanilla's models and sheets, as src/mobs.js spawnRavager and spawnHoglin build them from
+// src/ravagerModel.js and src/hoglinModel.js) walk from a route as the wolf and the pig do, and seat a rider in the
+// game's own riding pose (seatPlan's 'forward' seat: their backs are wider than a rider's thighs reach). The game's frog
+// (vanilla's model on its variant's sheet, src/frogBehavior.js FROG_MODEL, as src/mobs.js spawnFrog builds it) hops: the route gives where it is going, and it gets there in hops (planHops): a crouch, a jump on an
+// arc with its hind legs out, a landing; it turns and nods its head like the others. Nothing of the wolf's, the pig's or
+// the horse's is changed by them.
 /** A sheet's box faces in three's order (+x, -x, +y, -y, +z, -z) from vanilla's layout at [u, v] for a box of [w, h, d] pixels, as src/mobs.js lays each model's. */
 const SHEET_FACES = {
   wolf: (u, v, w, h, d) => [{ x: u + d + w, y: v + d, w: d, h }, { x: u, y: v + d, w: d, h }, { x: u + d, y: v, w, h: d }, { x: u + d + w, y: v, w, h: d }, { x: u + d, y: v + d, w, h }, { x: u + d + d + w, y: v + d, w, h }],
@@ -1481,12 +1563,65 @@ export const BEASTS = {
     // the game saddles a pig to ride it (its pig_saddle sheet is not in this project's assets: a leather seat in its place)
     saddle: { box: [.6, .05, .42], at: [0, .825, -.05], colour: '#5a3a22' }, knot: [0, .86, .2],
   },
+  // The game's ravager, hoglin and frog are vanilla's own models (the user, 2026-12-03: "apply Ravager and hoglin
+  // textures"; "the hoglin has a weird texture and has no eyes ... achieve parity to the wiki"; "why use flag color? The
+  // Minecraft frog has texture"): `vanilla` is the model the game builds them from (src/ravagerModel.js,
+  // src/hoglinModel.js, src/frogBehavior.js FROG_MODEL: the client's own boxes and texture layout), `sheet` vanilla's
+  // picture laid on it, so the film's beast and the game's mob are the same boxes on the same sheet. Its measures are
+  // the model's, in texels (px 1/16). `head`: the part that turns (as vanilla turns it); `legs`: the four leg parts,
+  // LF, RF, LH, RH (each cut at its middle here, and laid from its pivot to its hoof by the route); `paw`: the hoof's
+  // height in texels. A `seat` in texels on the back's top (the forward seat: their backs are wider than a rider's
+  // thighs reach). A `variant` names another sheet of the same model (the hoglin's 'zoglin').
+  // The ravager: 2.2 blocks tall (the Minecraft Wiki; its head's top 35 texels up), its legs 37 texels from pivots above
+  // its body's top. Nobody rides one in episode 1 (they are "led out snorting", V.5); it seats a rider on its shoulders
+  // as a raid's pillagers ride it. size 1.2: the cast's people are 1.18 times the game's player.
+  ravager: {
+    from: 'src/ravagerModel.js RAVAGER_MODEL (src/mobs.js spawnRavager)', vanilla: RAVAGER_MODEL, sheet: RAVAGER_SKIN_PATH.slice(1), coat: '#59636b', size: 1.2, px: 1 / 16,
+    head: 'head', legs: ['left_front_leg', 'right_front_leg', 'left_hind_leg', 'right_hind_leg'], paw: 1,
+    seat: { back: 36, z: 0, half: 7, flat: 6, over: 0, legs: 'forward' }, solid: { barrel: 'body', head: 'head' }, knot: [0, 33, 12],
+  },
+  // The hoglin (and, as `variant: 'zoglin'`, the zoglin: the same model on its own sheet): its head tilted 50 degrees
+  // nose-down as vanilla holds it, the eyes on the sheet's face of it that the tilt turns forward, the tusks, the ears
+  // and the mane. Its front legs are 14 texels from pivots 14 up, its hind ones 11 from 11 up. Tusker-Khan rides one
+  // (V.9-V.10: "a great hoglin"): size 1.25, its back 1.875 m up; he sits behind the mane (the mane stands up between
+  // his knees), in the game's riding pose.
+  hoglin: {
+    from: 'src/hoglinModel.js HOGLIN_MODEL (src/mobs.js spawnHoglin)', vanilla: HOGLIN_MODEL, sheet: HOGLIN_SKIN_PATH.slice(1), variants: { zoglin: ZOGLIN_SKIN_PATH.slice(1) }, coat: '#9c5b45', size: 1.25, px: 1 / 16,
+    head: 'head', legs: ['left_front_leg', 'right_front_leg', 'left_hind_leg', 'right_hind_leg'], paw: 1,
+    seat: { back: 24, z: -8, half: 8, flat: 7, over: 0, legs: 'forward' }, solid: { barrel: 'body', head: 'head' }, knot: [0, 30, 14],
+  },
+  // The frog, as vanilla draws it (src/frogBehavior.js FROG_MODEL, which src/mobs.js spawnFrog builds): the upper jaw
+  // with its eyes over the lower one, the arms with flat hands, the hind legs with flat feet, on its variant's sheet
+  // (vanilla's three: temperate, warm, cold). Episode 1's giant frogs of Chu are cold frogs (the user: "In the story the
+  // frog should be green with texture like https://minecraft.wiki/w/Frog#Cold"), size 2.4. It hops, as the game's frog
+  // does (src/quadrupedMotion.js HOPPING_QUADRUPEDS; poseFrog: the hind legs folded 0.5 to launch, 0.6 and the arms
+  // -0.4 in the air). A frog has no neck: its head turn is its front half (both jaws, the eyes, the arms) turning about
+  // its hips, its arms folding to keep its hands down. Nobody rides one.
+  frog: {
+    from: 'src/frogBehavior.js FROG_MODEL (createFrogModel, src/mobs.js spawnFrog)', vanilla: FROG_MODEL, variant: 'cold', size: 2.4, px: 1 / 16,
+    front: 'body', arms: ['left_arm', 'right_arm'], hands: ['left_hand', 'right_hand'], hind: ['left_leg', 'right_leg'], feet: ['left_foot', 'right_foot'],
+    // a hop at the game's size: 1 m long and 0.25 m high (the game's frog jumps 2 m/s forward for 0.6 s); crouch and landing in frames
+    hop: { len: 1.0, height: .25, crouch: 5, land: 4 }, solid: { barrel: 'body', head: 'head#1' },
+  },
 };
+/** A beast's sheet: vanilla's picture for its variant (the frog's three, the hoglin's zoglin), or its own. */
+const sheetOf = (B, variant) => (B.vanilla === FROG_MODEL ? frogSkinPath(variant ?? B.variant).slice(1) : B.variants?.[variant] ?? B.sheet);
+/** A box's material from BEASTS' colour: none, the skin; '#rrggbb', the game's flat colour; { color, basic, hidden }; a palette's name ('base', 'belly', 'eye': the frog's variant). */
+const PAINTS = new Map();
+function paintOf(p, skin, palette = null) {
+  if (p === null || p === undefined) return skin;
+  const o = typeof p === 'string' ? { color: p } : p, c = palette?.[o.color] ?? o.color, key = `${c}|${!!o.basic}`;
+  if (!PAINTS.has(key)) { const mat = o.basic ? new T.MeshBasicMaterial({ color: c }) : new T.MeshLambertMaterial({ color: c }); PAINTS.set(key, mat); }
+  return PAINTS.get(key);
+}
+/** Resolves when every beast's sheet asked for so far has loaded (a page waits for it before it draws them for good). */
+const SHEET_LOADS = [];
+export const beastsReady = () => Promise.all(SHEET_LOADS).then(() => null);
 const BEAST_TEX = {};
-function beastSkin(B, { coat = null, tint = null } = {}) {
+function beastSkin(B, { coat = null, tint = null, sheet = B.sheet } = {}) {
   if (coat || typeof document === 'undefined' || typeof T.TextureLoader !== 'function') return new T.MeshLambertMaterial({ color: coat ?? B.coat });
-  const url = (import.meta.env?.BASE_URL ?? '/') + B.sheet;
-  let map; try { map = BEAST_TEX[url] ??= (() => { const t = new T.TextureLoader().load(url); t.magFilter = t.minFilter = T.NearestFilter; t.generateMipmaps = false; t.colorSpace = T.SRGBColorSpace; return t; })(); } catch { return new T.MeshLambertMaterial({ color: B.coat }); } // (no image loader: the coat's colour)
+  const url = (import.meta.env?.BASE_URL ?? '/') + sheet;
+  let map; try { map = BEAST_TEX[url] ??= (() => { let done; SHEET_LOADS.push(new Promise(r => { done = r; })); const t = new T.TextureLoader().load(url, () => done(), undefined, () => done()); t.magFilter = t.minFilter = T.NearestFilter; t.generateMipmaps = false; t.colorSpace = T.SRGBColorSpace; return t; })(); } catch { return new T.MeshLambertMaterial({ color: B.coat }); } // (no image loader: the coat's colour)
   const mat = new T.MeshLambertMaterial({ map, transparent: true, alphaTest: .5 }); if (tint) mat.color.set(tint); return mat;
 }
 /**
@@ -1500,8 +1635,10 @@ function beastSkin(B, { coat = null, tint = null } = {}) {
  * shins hang beside its barrel (seatPlan with its back's own measures; a pelt, or the saddle, raised by `pad` where his
  * legs need it).
  */
-export function createRideBeast({ kind = 'wolf', name = kind, size = null, tint = null, coat = null, collar = '#9e2b25', reins = kind === 'wolf', saddle = !!BEASTS[kind]?.saddle } = {}) {
+export function createRideBeast({ kind = 'wolf', name = kind, size = null, tint = null, coat = null, collar = '#9e2b25', reins = kind === 'wolf', saddle = !!BEASTS[kind]?.saddle, variant = null } = {}) {
   const B = BEASTS[kind]; if (!B) throw new Error(`createRideBeast: no mount "${kind}" (${Object.keys(BEASTS).join(', ')})`);
+  if (B.hop) return createHopper(kind, B, { name, size, variant, coat, tint });
+  if (B.vanilla) return createVanillaBeast(kind, B, { name, size, tint, coat, variant });
   const s = size ?? B.size, m = v => v * B.px, skin = beastSkin(B, { coat, tint }), faces = SHEET_FACES[kind];
   const Lg = m(B.leg.box[1]), top = m(B.leg.top), paw = m(B.leg.paw);
   const D = { upper: Lg / 2, lower: Lg / 2 - paw, hoof: paw, jx: m(B.leg.x), fz: -m(B.leg.fore), hz: -m(B.leg.hind), stand: top * .985, floor: top * .6, pivot: m(B.pivot), under: m(B.under) };
@@ -1509,21 +1646,24 @@ export function createRideBeast({ kind = 'wolf', name = kind, size = null, tint 
   const body = new T.Group(); body.name = name + ' body'; body.rotation.order = 'ZXY'; fig.add(body);
   // the legs' pivots are the body's origin (as the horse's); the model is hung under it, turned to face -z as the film's figures do
   const shell = new T.Group(); shell.name = name + ' shell'; shell.rotation.y = PI; shell.position.y = -top; body.add(shell);
-  const box = (parent, nm, sz, at, rx, sh, mat = skin) => { const g = sh ? sheetBox(sz.map(m), faces(...sh), B.tex) : new T.BoxGeometry(...sz.map(m)), me = new T.Mesh(g, mat); me.name = nm; me.position.set(...at.map(m)); me.rotation.x = rx; me.castShadow = me.receiveShadow = true; parent.add(me); return me; };
-  const parts = {}; for (const [nm, sz, at, rx, sh] of B.boxes) parts[nm] = box(shell, nm, sz, at, rx, sh);
+  // (a box: [name, size, centre, turn about x or [x, y, z], sheet rectangle or null (the box's own faces, as the game's own boxes take a picture), colour or null (the skin)])
+  const box = (parent, nm, sz, at, rx, sh, mat = skin) => { const g = sh ? sheetBox(sz.map(m), faces(...sh), B.tex) : new T.BoxGeometry(...sz.map(m)), me = new T.Mesh(g, mat); me.name = nm; me.position.set(...at.map(m)); if (Array.isArray(rx)) me.rotation.set(...rx); else me.rotation.x = rx; me.castShadow = me.receiveShadow = true; parent.add(me); return me; };
+  const parts = {}; for (const [nm, sz, at, rx, sh, paint] of B.boxes) parts[nm] = box(shell, nm, sz, at, rx, sh, paintOf(paint, skin));
   const head = new T.Group(); head.name = 'head'; head.position.set(...B.head.at.map(m)); shell.add(head);
-  for (const [nm, sz, at, rx, sh] of B.head.boxes) parts[nm] = box(head, nm, sz, at, rx, sh);
+  for (const [nm, sz, at, rx, sh, paint] of B.head.boxes) parts[nm] = box(head, nm, sz, at, rx, sh, paintOf(paint, skin));
   let tailG = null; if (B.tail) { tailG = new T.Group(); tailG.name = 'tail'; tailG.position.set(...B.tail.at.map(m)); shell.add(tailG); parts.tail = box(tailG, 'tail', B.tail.box, [0, -B.tail.box[1] / 2, 0], 0, B.tail.sheet); }
   if (B.collar && collar) parts.collar = box(shell, 'collar', B.collar.box, B.collar.at, 0, null, new T.MeshLambertMaterial({ color: collar }));
   // the seat: a rider's shins must hang clear of the barrel (seatPlan with this back's measures); where they need the hips higher, a pelt (or the saddle) raises them
-  const frame = { half: m(B.seat.half) * s, seatHalf: m(B.seat.flat) * s, over: m(B.seat.over) * s }, plan0 = seatPlan(1, CAST_RIDER, { frame }), pad = plan0.pad;
+  const frame = { half: m(B.seat.half) * s, seatHalf: m(B.seat.flat) * s, over: m(B.seat.over) * s, ...(B.seat.legs ? { legs: B.seat.legs } : {}) }, plan0 = seatPlan(1, CAST_RIDER, { frame }), pad = plan0.pad;
   if (saddle && B.saddle) { const sd = box(shell, 'saddle', B.saddle.box, B.saddle.at, 0, null, new T.MeshLambertMaterial({ color: B.saddle.colour })); sd.scale.y = 1 + pad / s / m(B.saddle.box[1]); sd.position.y += pad / s / 2; parts.saddle = sd; }
   else if (pad > .005) { const pe = new T.Mesh(new T.BoxGeometry(m(B.seat.flat) * 2.1, pad / s, m(B.seat.flat) * 2.4), new T.MeshLambertMaterial({ color: '#5e4a36' })); pe.name = 'pelt'; pe.position.set(0, m(B.seat.back) + pad / s / 2, m(B.seat.z)); pe.castShadow = pe.receiveShadow = true; shell.add(pe); parts.pelt = pe; }
   const anchor = (parent, p, nm) => { const o = new T.Object3D(); o.name = nm; o.position.set(...p); parent.add(o); return o; };
   const seat = anchor(shell, [0, m(B.seat.back + B.seat.over) + pad / s, m(B.seat.z)], 'seat'), knot = anchor(shell, B.knot.map(m), 'rein knot');
   const bits = B.bits ? [1, -1].map(sx => anchor(shell, [sx * m(B.bits[0]), m(B.bits[1]), m(B.bits[2])], 'bit')) : [knot, knot];
   // the legs: each one box of the model's, cut at its middle (its sides show the top or the bottom half of their patch)
-  const halfLeg = upper => { const [w, h, d] = B.leg.box, rects = faces(...B.leg.sheet).map((q, f) => (f === 2 || f === 3 ? q : { ...q, y: q.y + (upper ? 0 : q.h / 2), h: q.h / 2 })); const me = new T.Mesh(sheetBox([m(w), m(h) / 2, m(d)], rects, B.tex), skin); me.castShadow = me.receiveShadow = true; return me; };
+  // (a leg the game draws with no sheet of its own: each half a plain box, in the leg's colour or the skin)
+  const legMat = B.leg.paint ? new T.MeshLambertMaterial({ color: B.leg.paint }) : skin;
+  const halfLeg = upper => { const [w, h, d] = B.leg.box; if (!B.leg.sheet) { const me = new T.Mesh(new T.BoxGeometry(m(w), m(h) / 2, m(d)), legMat); me.castShadow = me.receiveShadow = true; return me; } const rects = faces(...B.leg.sheet).map((q, f) => (f === 2 || f === 3 ? q : { ...q, y: q.y + (upper ? 0 : q.h / 2), h: q.h / 2 })); const me = new T.Mesh(sheetBox([m(w), m(h) / 2, m(d)], rects, B.tex), skin); me.castShadow = me.receiveShadow = true; return me; };
   const joints0 = [[-D.jx, D.fz], [D.jx, D.fz], [-D.jx, D.hz], [D.jx, D.hz]];
   const legs = joints0.map(([x, z], i) => {
     const g = new T.Group(); g.name = 'leg ' + LEGS[i]; g.position.set(x, 0, z); body.add(g);
@@ -1539,7 +1679,8 @@ export function createRideBeast({ kind = 'wolf', name = kind, size = null, tint 
   const headTop = Math.max(...B.head.boxes.map(([, sz, at]) => m(B.head.at[1] + at[1] + sz[1] / 2)));
   const along = ([, sz, at, rx], k) => m(at[2] + k * (rx ? sz[1] : sz[2]) / 2);
   Object.assign(fig, { body, shell, head, skull: head, neck: head, tail: tailG ? [tailG] : [], legs: legs.map(l => l.g), limbs: legs, seat, bits, knot, reins: reinMesh, stirrups: [], parts,
-    legLen: Lg, baseScale: s, size: paceSize, rideDims: D, rideScale: s, pad, model: { mesh: shell }, height: headTop * s, dims: D });
+    legLen: Lg, baseScale: s, size: paceSize, rideDims: D, rideScale: s, pad, model: { mesh: shell }, height: headTop * s, dims: D, walkSpeed: 1.4 * paceOf(paceSize) });
+  fig.userData.gameMob = { kind, from: B.from ?? (kind === 'wolf' ? 'src/mobs.js WOLF_MODEL' : 'src/mobs.js spawnPig') };
   fig.measure = { size: paceSize, scale: s, length: (Math.max(...B.boxes.map(b => along(b, 1)), m(B.head.at[2]) + .2) - Math.min(...B.boxes.map(b => along(b, -1)))) * s, width: m(Math.max(...B.boxes.map(([, sz]) => sz[0]))) * s, top: headTop * s, belly: (top - D.under) * s, barrelTop: m(B.seat.back) * s, back: m(B.seat.back + B.seat.over) * s + pad, barrelHalf: m(B.seat.half) * s };
   fig.scale.setScalar(s);
   fig.seatPlanFor = rider => seatPlan(paceSize, rider, { pad, frame });
@@ -1554,13 +1695,13 @@ export function createRideBeast({ kind = 'wolf', name = kind, size = null, tint 
     const hh = (st.Hh - G) / s, cr = Math.cos(st.roll), sr = Math.sin(st.roll);
     body.rotation.set(st.pitch, 0, st.roll); _p.set(0, 0, D.hz).applyEuler(body.rotation); body.position.set(-hh * sr - _p.x, hh * cr - _p.y, D.hz - _p.z);
     // (in the model's frame a turn about x by a positive angle lowers the nose)
-    head.rotation.set(clamp(.55 * (st.headDown - .56) + .3 * (st.neck - .72) - .6 * st.pitch, -.5, .6), st.headYaw * .7, 0);
+    head.rotation.set(clamp(.55 * (st.headDown - .56) + .3 * (st.neck - .72) - .6 * st.pitch, -.5, .6) + (B.head.rest ?? 0), st.headYaw * .7, 0);
     if (tailG) tailG.rotation.set(B.tail.rest + .55 * (st.tail[0] - .2), 0, -st.tailSide);
     fig.updateMatrixWorld(true);
     const bodyInv = _q3.copy(body.quaternion).invert();
-    st.hooves.forEach((hf, i) => {
-      const L = legs[i], fore = L.fore, a = D.upper, b = D.lower;
-      const target = body.worldToLocal(_p.set(hf.p[0], hf.p[1] + D.hoof * s, hf.p[2]).clone());
+    st.hooves.forEach((hf, i) => { const L = legs[i], solve = lift => {
+      const fore = L.fore, a = D.upper, b = D.lower;
+      const target = body.worldToLocal(_p.set(hf.p[0], hf.p[1] + lift + D.hoof * s, hf.p[2]).clone());
       // a leg that bears weight is straight and its top goes up into the barrel; a carried one hangs from its pivot and folds (the horse's way)
       const home = _h.set(joints0[i][0], 0, joints0[i][1]), tele = hf.pawed ? 0 : hf.planted ? 1 : hf.u < .2 ? 1 - ease(hf.u / .2) : hf.u > .8 ? ease((hf.u - .8) / .2) : 0;
       if (tele > 0) { const up = _p.set(joints0[i][0], D.pivot, joints0[i][1]).sub(target).normalize(); L.g.position.copy(target).addScaledVector(up, (a + b) * .999).lerp(home, 1 - tele); } else L.g.position.copy(home);
@@ -1570,7 +1711,7 @@ export function createRideBeast({ kind = 'wolf', name = kind, size = null, tint 
       L.low.rotation.set(fore ? -bend : bend, 0, 0);
       const flat = _q.copy(L.g.quaternion).multiply(_q2.setFromEuler(_e.set(L.low.rotation.x, 0, 0))).invert().multiply(bodyInv), hang = hf.planted ? 0 : Math.sin(PI * hf.u) ** .7;
       L.hoof.quaternion.identity().slerp(flat, 1 - .65 * hang);
-    });
+    }; solve(0); keepLegOver(L, hf.planted ? hf.p[1] : G, solve); });
     fig.updateMatrixWorld(true); restTack();
     { const w = seat.getWorldPosition(_p); fig.userData.seatX = w.x; fig.userData.seatY = w.y; fig.userData.seatZ = w.z; fig.userData.seatPitch = st.pitch; }
   };
@@ -1580,8 +1721,225 @@ export function createRideBeast({ kind = 'wolf', name = kind, size = null, tint 
   /** The reins from the collar to two points in the world (a rider's fists, or knotWorld()); a beast has no stirrups. */
   fig.setTack = ({ reinEnds = null } = {}) => { if (reinEnds && reinMesh.length) { fig.userData.reinEnds = reinEnds.map(p => p.clone()); reinMesh.forEach((r, i) => lay(r, W(bits[i]), reinEnds[i])); } };
   fig.seatWorld = () => W(seat); fig.bitWorld = i => W(bits[i]); fig.knotWorld = () => W(knot); fig.restStirrup = () => W(seat);
-  fig.soles = () => legs.map((L, i) => ({ p: L.hoof.localToWorld(V(0, -D.hoof, 0)), planted: !!fig.userData.ride?.hooves[i].planted, slide: !!fig.userData.ride?.hooves[i].slide, leg: LEGS[i] }));
+  fig.soles = () => legs.map((L, i) => ({ p: soleOf(L, V(0, -D.hoof, 0)), planted: !!fig.userData.ride?.hooves[i].planted, slide: !!fig.userData.ride?.hooves[i].slide, leg: LEGS[i] }));
   /** The solids a rider must stay out of, in each part's own frame: its barrel and its head. */
+  const extent = nm => { const g = parts[nm].geometry; g.computeBoundingBox(); return { min: g.boundingBox.min.toArray(), max: g.boundingBox.max.toArray() }; };
+  fig.solids = () => [{ name: 'barrel', part: parts[B.solid.barrel], ...extent(B.solid.barrel) }, { name: 'head', part: parts[B.solid.head], ...extent(B.solid.head) }];
+  fig.poseFn = (f, q) => { if (q.ride) fig.pose(q.ride); };
+  fig.pose(ridePath([[0, 0, 0, { stop: true }], [1, 0, 0, { stop: true }]], { horse: fig }).at(.5));
+  return fig;
+}
+
+/**
+ * One of the game's beasts built from vanilla's own model (BEASTS[kind].vanilla: the ravager, the hoglin) on vanilla's
+ * sheet, as a film's mount (createRideBeast({ kind }) makes it; variant: another sheet of the model, the hoglin's
+ * 'zoglin'): the model hung in the shell as the game builds it, its four legs taken out of it and cut at their
+ * middles, each laid from its own pivot to its hoof by the route (a hoglin's hind legs are shorter than its fore legs
+ * and hang from lower pivots, as vanilla's do). The head turns on vanilla's own head part, from its own rest (the
+ * hoglin's 50-degree tilt). Everything else is createRideBeast's (see there): the seat, the measures, the solids.
+ */
+function createVanillaBeast(kind, B, { name = kind, size = null, tint = null, coat = null, variant = null } = {}) {
+  const s = size ?? B.size, m = v => v * B.px, model = B.vanilla, skin = beastSkin(B, { coat, tint, sheet: sheetOf(B, variant) });
+  const built = buildVanillaModel(model, { material: skin, name: name + ' model' }), P = built.parts;
+  // (measured in the model's own frame, y up from the ground, +z its front: the group has no parent yet)
+  built.group.updateMatrixWorld(true);
+  const full = new T.Box3().setFromObject(built.group), barrel = new T.Box3(); for (const me of built.cubes.body) barrel.expandByObject(me);
+  const legSpec = B.legs.map(pn => { const part = model.parts.find(p => p.name === pn); return { part, cube: part.cubes[0], at: P[pn].getWorldPosition(V()), len: m(part.cubes[0].size[1]) }; });
+  for (const pn of B.legs) P[pn].removeFromParent();
+  const top = Math.max(...legSpec.map(l => l.at.y)), paw = m(B.paw), F = legSpec[0], Hd = legSpec[2], Lg = F.len;
+  const D = { upper: Lg / 2, lower: Lg / 2 - paw, hoof: paw, jx: Math.abs(F.at.x), fz: -F.at.z, hz: -Hd.at.z, stand: top * .985, floor: top * .6, pivot: (barrel.min.y + barrel.max.y) / 2 - top, under: top - barrel.min.y };
+  const fig = new T.Group(); fig.name = name; fig.isMount = true; fig.beast = kind; fig.props = {}; fig.face = { set() {} };
+  const body = new T.Group(); body.name = name + ' body'; body.rotation.order = 'ZXY'; fig.add(body);
+  // the legs' pivots are the body's origin (the front ones'; as the horse's); the model is hung under it, turned to face -z as the film's figures do
+  const shell = new T.Group(); shell.name = name + ' shell'; shell.rotation.y = PI; shell.position.y = -top; body.add(shell); shell.add(built.group);
+  const parts = {}; for (const [pn, list] of Object.entries(built.cubes)) if (!B.legs.includes(pn)) for (const me of list) { me.castShadow = me.receiveShadow = true; parts[me.name] = me; }
+  const head = P[B.head], headRest = vanillaTurn(model.parts.find(p => p.name === B.head)).x;
+  // the seat: a rider's shins must hang clear of the barrel (seatPlan with this back's measures); where they need the hips higher, a pelt raises them
+  // (a beast too small for the cast's rider is still built, to walk and turn: seatPlanFor says why when someone is seated on it)
+  const frame = { half: m(B.seat.half) * s, seatHalf: m(B.seat.flat) * s, over: m(B.seat.over) * s, ...(B.seat.legs ? { legs: B.seat.legs } : {}) };
+  let pad = 0; try { pad = seatPlan(1, CAST_RIDER, { frame }).pad; } catch { pad = 0; }
+  if (pad > .005) { const pe = new T.Mesh(new T.BoxGeometry(m(B.seat.flat) * 2.1, pad / s, m(B.seat.flat) * 2.4), new T.MeshLambertMaterial({ color: '#5e4a36' })); pe.name = 'pelt'; pe.position.set(0, m(B.seat.back) + pad / s / 2, m(B.seat.z)); pe.castShadow = pe.receiveShadow = true; shell.add(pe); parts.pelt = pe; }
+  const anchor = (parent, p, nm) => { const o = new T.Object3D(); o.name = nm; o.position.set(...p); parent.add(o); return o; };
+  const seat = anchor(shell, [0, m(B.seat.back + B.seat.over) + pad / s, m(B.seat.z)], 'seat'), knot = anchor(shell, B.knot.map(m), 'rein knot'), bits = [knot, knot];
+  // the legs: each vanilla's one box, cut at its middle and above its hoof (each slice's sides show its rows of the
+  // patch on the sheet; the hoof is its bottom row (paw), kept flat on the ground), turned as the shell is
+  const slice = (L, r0, r1, nm) => {
+    const [w, h, d] = L.cube.size, rects = vanillaFaceRects(L.cube.uv[0], L.cube.uv[1], w, h, d, !!L.cube.mirror).map((q, f) => (f === 2 || f === 3 ? q : { ...q, y: q.y + r0, h: r1 - r0 }));
+    const me = new T.Mesh(vanillaCubeGeometry({ size: [w, r1 - r0, d], grow: L.cube.grow }, model.texture, B.px, rects), skin), c = vanillaCubeCentre(L.cube, B.px);
+    me.name = L.part.name + ' ' + nm; me.rotation.y = PI; me.position.set(-c[0], 0, -c[2]); me.castShadow = me.receiveShadow = true; return me;
+  };
+  // (each joint: [x, z, y] in the body's frame; the model's +x is its left, and the shell turns it to -x)
+  const joints0 = legSpec.map(L => [-L.at.x, -L.at.z, L.at.y - top]);
+  const legs = legSpec.map((L, i) => {
+    const a = L.len / 2, b = L.len / 2 - paw, g = new T.Group(); g.name = 'leg ' + LEGS[i]; g.position.set(joints0[i][0], joints0[i][2], joints0[i][1]); body.add(g);
+    const h = L.cube.size[1], up = slice(L, 0, h / 2, 'upper'); up.position.y = -a / 2; g.add(up);
+    const low = new T.Group(); low.position.y = -a; g.add(low);
+    const dn = slice(L, h / 2, h - B.paw, 'lower'); dn.position.y = -b / 2; low.add(dn);
+    const hoof = new T.Group(); hoof.position.y = -b; low.add(hoof);
+    const hv = slice(L, h - B.paw, h, 'hoof'); hv.position.y = -paw / 2; hoof.add(hv);
+    return { g, low, hoof, fore: i < 2, a, b };
+  });
+  const paceSize = Lg * s / (HORSE.upper + HORSE.lower + HORSE.hoof);
+  Object.assign(fig, { body, shell, head, skull: head, neck: head, tail: [], legs: legs.map(l => l.g), limbs: legs, seat, bits, knot, reins: [], stirrups: [], parts, vanillaParts: P,
+    legLen: Lg, baseScale: s, size: paceSize, rideDims: D, rideScale: s, pad, model: { mesh: shell }, height: full.max.y * s, dims: D, walkSpeed: 1.4 * paceOf(paceSize) });
+  fig.userData.gameMob = { kind, from: B.from, sheet: sheetOf(B, variant), ...(variant ? { variant } : {}) };
+  fig.measure = { size: paceSize, scale: s, length: (full.max.z - full.min.z) * s, width: (barrel.max.x - barrel.min.x) * s, top: full.max.y * s, belly: barrel.min.y * s, barrelTop: m(B.seat.back) * s, back: m(B.seat.back + B.seat.over) * s + pad, barrelHalf: m(B.seat.half) * s };
+  fig.scale.setScalar(s);
+  fig.seatPlanFor = rider => seatPlan(paceSize, rider, { pad, frame });
+  // (seatPlan's points: [out from the middle, up from the back's top, forward from the seat]; the model's +x is its left)
+  fig.seatPoint = (p, side) => shell.localToWorld(V(-side * p[0] / s, m(B.seat.back) + p[1] / s, m(B.seat.z) + p[2] / s));
+  const _p = V(), _h = V(), _q = new T.Quaternion(), _q2 = new T.Quaternion(), _q3 = new T.Quaternion(), _e = new T.Euler(), DOWN = V(0, -1, 0), XA = V(1, 0, 0);
+  /** Lay it as a ridePath state of its own says (ridePath(keys, { horse: this })): the body over its pivots, every leg from its pivot to its hoof, the head turned and nodded from its rest. */
+  fig.pose = st => {
+    if (st.size !== undefined && Math.abs(st.size - paceSize) > 1e-9) throw new Error(`cineRide: "${name}" was given a route of another mount (make its route with ridePath(keys, { horse: it }))`);
+    fig.visible = true; fig.userData.ride = st; fig.userData.gait = { legL: 0, legR: 0, ride: true };
+    const G = st.G; fig.position.set(st.x, G, st.z); fig.rotation.set(0, st.yaw, 0); fig.scale.setScalar(s);
+    const hh = (st.Hh - G) / s, cr = Math.cos(st.roll), sr = Math.sin(st.roll);
+    body.rotation.set(st.pitch, 0, st.roll); _p.set(0, 0, D.hz).applyEuler(body.rotation); body.position.set(-hh * sr - _p.x, hh * cr - _p.y, D.hz - _p.z);
+    // (in the model's frame a turn about x by a positive angle lowers the nose)
+    head.rotation.set(clamp(.55 * (st.headDown - .56) + .3 * (st.neck - .72) - .6 * st.pitch, -.5, .6) + headRest, st.headYaw * .7, 0);
+    fig.updateMatrixWorld(true);
+    const bodyInv = _q3.copy(body.quaternion).invert();
+    st.hooves.forEach((hf, i) => { const L = legs[i], solve = lift => {
+      const fore = L.fore, a = L.a, b = L.b, j = joints0[i];
+      const target = body.worldToLocal(_p.set(hf.p[0], hf.p[1] + lift + paw * s, hf.p[2]).clone());
+      // a leg that bears weight is straight and its top goes up into the barrel; a carried one hangs from its pivot and folds (the horse's way)
+      const home = _h.set(j[0], j[2], j[1]), tele = hf.pawed ? 0 : hf.planted ? 1 : hf.u < .2 ? 1 - ease(hf.u / .2) : hf.u > .8 ? ease((hf.u - .8) / .2) : 0;
+      if (tele > 0) { const up = _p.set(j[0], j[2] + D.pivot, j[1]).sub(target).normalize(); L.g.position.copy(target).addScaledVector(up, (a + b) * .999).lerp(home, 1 - tele); } else L.g.position.copy(home);
+      const v = target.sub(L.g.position), dist = clamp(v.length(), Math.abs(a - b) + .005, (a + b) * .999); v.normalize();
+      const alpha = Math.acos(clamp((a * a + dist * dist - b * b) / (2 * a * dist), -1, 1)), bend = PI - Math.acos(clamp((a * a + b * b - dist * dist) / (2 * a * b), -1, 1));
+      L.g.quaternion.setFromUnitVectors(DOWN, v).multiply(_q.setFromAxisAngle(XA, fore ? alpha : -alpha));
+      L.low.rotation.set(fore ? -bend : bend, 0, 0);
+      const flat = _q.copy(L.g.quaternion).multiply(_q2.setFromEuler(_e.set(L.low.rotation.x, 0, 0))).invert().multiply(bodyInv), hang = hf.planted ? 0 : Math.sin(PI * hf.u) ** .7;
+      L.hoof.quaternion.identity().slerp(flat, 1 - .65 * hang);
+    }; solve(0); keepLegOver(L, hf.planted ? hf.p[1] : G, solve); });
+    fig.updateMatrixWorld(true);
+    { const w = seat.getWorldPosition(_p); fig.userData.seatX = w.x; fig.userData.seatY = w.y; fig.userData.seatZ = w.z; fig.userData.seatPitch = st.pitch; }
+  };
+  const W = o => o.getWorldPosition(V());
+  fig.userData.reinEnds = [];
+  fig.setTack = () => {};
+  fig.seatWorld = () => W(seat); fig.bitWorld = () => W(knot); fig.knotWorld = () => W(knot); fig.restStirrup = () => W(seat);
+  fig.soles = () => legs.map((L, i) => ({ p: soleOf(L, V(0, -paw, 0)), planted: !!fig.userData.ride?.hooves[i].planted, slide: !!fig.userData.ride?.hooves[i].slide, leg: LEGS[i] }));
+  /** The solids a rider must stay out of, in each part's own frame: its barrel and its head. */
+  const extent = nm => { const g = parts[nm].geometry; g.computeBoundingBox(); return { min: g.boundingBox.min.toArray(), max: g.boundingBox.max.toArray() }; };
+  fig.solids = () => [{ name: 'barrel', part: parts[B.solid.barrel], ...extent(B.solid.barrel) }, { name: 'head', part: parts[B.solid.head], ...extent(B.solid.head) }];
+  fig.poseFn = (f, q) => { if (q.ride) fig.pose(q.ride); };
+  fig.pose(ridePath([[0, 0, 0, { stop: true }], [1, 0, 0, { stop: true }]], { horse: fig }).at(.5));
+  return fig;
+}
+
+/**
+ * A beast's leg of boxes stands ON the ground, never in it (film/README.md guideline 2: nothing passes through anything solid; the lead's
+ * review of episode 1's cast page, 2026-12-03, and castChecks.js groundReach, which found the wolf's, the pig's, the
+ * ravager's and the hoglin's lower legs 41-123 mm under the ground in their walks): a lower leg turned well off the
+ * upright reaches under its ankle by half its depth times the sine of the turn, more than a short paw is high. Once the
+ * leg is solved its lowest point is measured, and it is solved again with its hoof lifted by what it reached under (a
+ * heel coming off the ground at the end of a stride). solve(lift): poses the leg with its hoof `lift` m higher (world);
+ * ground: the world height it stays over. Returns the lift.
+ */
+const _legBox = new T.Box3();
+/** The lowest point of what is drawn of a leg (world y). */
+function legLowest(L) { L.g.updateMatrixWorld(true); let low = Infinity; L.g.traverseVisible(o => { if (o.isMesh) { _legBox.setFromObject(o, true); low = Math.min(low, _legBox.min.y); } }); return low; }
+/** Where a leg meets the ground: under the middle of its sole, at the height of its lowest point (a lower leg turned off the upright stands on the edge of its box, not on the middle of its bottom). */
+function soleOf(L, at) { const p = L.hoof.localToWorld(at); p.y = Math.min(p.y, legLowest(L)); return p; }
+function keepLegOver(L, ground, solve) {
+  // (a hoof lifted bends the leg more, which turns the lower leg further: the sink falls slower than the lift rises, so
+  // the next lift is found along the line through the last two tries)
+  let lift = 0, prev = null;
+  for (let k = 0; k < 8; k++) {
+    const sink = ground - legLowest(L); if (!(sink > 1e-4)) return lift;
+    let next = lift + sink;
+    if (prev && prev.sink - sink > 1e-6) next = Math.max(next, Math.min(lift + sink * (lift - prev.lift) / (prev.sink - sink), lift + 6 * sink));
+    prev = { lift, sink }; lift = next; solve(lift);
+  }
+  return lift;
+}
+
+/**
+ * The game's frog (BEASTS.frog: vanilla's model, src/frogBehavior.js FROG_MODEL, as src/mobs.js spawnFrog builds it, on
+ * its variant's sheet: the cold frog by default) as a film's mount that hops (createRideBeast({ kind: 'frog', variant })
+ * makes it). It sits as vanilla's model sits, its hands and its feet on the ground; its route (ridePath(keys, { horse:
+ * frog })) says where it goes and it gets there in hops (planHops): the hind legs fold 0.5 in the crouch, the body leaves
+ * on an arc with the hind legs out 0.6 and the arms forward 0.4 (the game's poseFrog), and lands with the legs folding
+ * and settling. A frog has no neck: its head (`head`) is its front half (both jaws, the eyes, the arms: vanilla's body
+ * part), turned and nodded about its hips from the state as every beast's head; its arms stay upright under it and
+ * fold to keep its hands down when it looks down. Its tongue is `parts.tongue` and its vocal sac
+ * `parts.croaking_body`, hidden until a film shows them. Nobody rides it.
+ */
+function createHopper(kind, B, { name = kind, size = null, variant = null, coat = null, tint = null } = {}) {
+  const s = size ?? B.size, v = variant ?? B.variant, pal = FROG_COLORS[v] ?? FROG_COLORS.temperate, model = B.vanilla;
+  const skin = beastSkin({ ...B, coat: '#' + pal.base.toString(16).padStart(6, '0') }, { coat, tint, sheet: sheetOf(B, v) });
+  const fig = new T.Group(); fig.name = name; fig.isMount = true; fig.beast = kind; fig.props = {}; fig.face = { set() {} };
+  const body = new T.Group(); body.name = name + ' body'; fig.add(body); // (the game's frog is one group: it moves and pitches whole)
+  const built = buildVanillaModel(model, { material: skin, name: name + ' model' }), P = built.parts;
+  // (measured in the model's own frame before it is hung: y up from the ground, +z its front)
+  built.group.updateMatrixWorld(true);
+  const armAt = P[B.arms[0]].position.clone(), armW = P[B.arms[0]].getWorldPosition(V()), hipW = P[B.hind[0]].getWorldPosition(V());
+  const barrel = new T.Box3().setFromObject(built.cubes[B.front][0]);
+  const shell = new T.Group(); shell.name = name + ' shell'; shell.rotation.y = PI; body.add(shell); shell.add(built.group); // the game's model faces +z; a film's figures face -z
+  const parts = {}; for (const list of Object.values(built.cubes)) for (const me of list) { me.castShadow = me.receiveShadow = true; parts[me.name] = me; }
+  parts.croaking_body.visible = false; parts.tongue.visible = false;
+  const front = P[B.front];
+  // the legs as vanilla hangs them (LF, RF, LH, RH: the arms with their flat hands, the hind legs with their flat feet)
+  const limbs = [[B.arms[0], B.hands[0]], [B.arms[1], B.hands[1]], [B.hind[0], B.feet[0]], [B.hind[1], B.feet[1]]].map(([lg, ft], i) => ({ g: P[lg], mesh: parts[lg], foot: P[ft], fore: i < 2 }));
+  // sitting: pitched about its hands until the hind feet touch the ground as well, then set down on it (vanilla's sits level)
+  const lowest = list => { let y = Infinity; const b = new T.Box3(); for (const o of list) { b.setFromObject(o); y = Math.min(y, b.min.y); } return y; };
+  const hands = limbs.slice(0, 2).map(L => L.g), feet = limbs.slice(2).map(L => L.g);
+  const tryPitch = p => { body.rotation.set(p, 0, 0); body.position.set(0, 0, 0); fig.updateMatrixWorld(true); return lowest(feet) - lowest(hands); };
+  let lo = -.4, hi = .4; for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; if (tryPitch(mid) > 0) lo = mid; else hi = mid; }
+  tryPitch(lo); const REST = { pitch: lo, lift: -Math.min(lowest(hands), lowest(feet)) };
+  // (a hind leg's half depth and its foot's half length, along the body: how far each reaches from its middle when turned; the hips where vanilla hangs them)
+  const cubeOf = nm => model.parts.find(p => p.name === nm).cubes[0], legD = cubeOf(B.hind[0]).size[2] / 2, footL = cubeOf(B.feet[0]).size[2] / 2;
+  const hipY = limbs.map(L => L.g.position.y);
+  const Lg = model.parts.find(p => p.name === B.arms[0]).cubes[0].size[1] * B.px, top = armW.y, paceSize = Lg * s / (HORSE.upper + HORSE.lower + HORSE.hoof);
+  const D = { upper: Lg / 2, lower: Lg / 2 - .01, hoof: .01, jx: Math.abs(armW.x), fz: -armW.z, hz: -hipW.z, stand: top * .985, floor: top * .6, pivot: .02, under: .02 };
+  const hop = { len: B.hop.len * s, height: B.hop.height * s, crouch: B.hop.crouch, land: B.hop.land }, air0 = 2 * Math.sqrt(2 * hop.height / 9.8);
+  const bb = new T.Box3().setFromObject(shell), ext = bb.getSize(V());
+  Object.assign(fig, { body, shell, head: front, skull: front, neck: front, tail: [], legs: limbs.map(l => l.g), limbs, parts, vanillaParts: P, legLen: Lg, baseScale: s, size: paceSize, rideDims: D, rideScale: s, pad: 0,
+    model: { mesh: shell }, height: ext.y * s, dims: D, hop, seat: null, reins: [], stirrups: [], walkSpeed: hop.len / (air0 + (hop.crouch + hop.land) / FPS + .35) });
+  fig.userData.gameMob = { kind, from: B.from, variant: v, sheet: sheetOf(B, v) };
+  fig.measure = { size: paceSize, scale: s, length: ext.z * s, width: (barrel.max.x - barrel.min.x) * s, top: ext.y * s, belly: 0, barrelTop: ext.y * s, back: ext.y * s, barrelHalf: (barrel.max.x - barrel.min.x) * s / 2 };
+  fig.scale.setScalar(s);
+  fig.seatPlanFor = () => { throw new Error(`cineRide: nobody rides the ${kind}`); };
+  fig.seatWorld = () => body.getWorldPosition(V()); fig.knotWorld = fig.seatWorld; fig.bitWorld = fig.seatWorld; fig.restStirrup = fig.seatWorld; fig.setTack = () => {};
+  /** Lay it as a ridePath state of its own says: where its hop has it, crouched, in the air or landing, its front turned and nodded. */
+  fig.pose = st => {
+    if (st.size !== undefined && Math.abs(st.size - paceSize) > 1e-9) throw new Error(`cineRide: "${name}" was given a route of another mount (make its route with ridePath(keys, { horse: it }))`);
+    const h = st.hop ?? { x: st.x, z: st.z, y: 0, yaw: st.yaw, phase: 'sit', k: 0 };
+    fig.visible = true; fig.userData.ride = st; fig.userData.gait = { legL: 0, legR: 0, ride: true }; fig.userData.hop = h;
+    fig.position.set(h.x, st.G ?? 0, h.z); fig.rotation.set(0, h.yaw, 0); fig.scale.setScalar(s);
+    const k = h.k ?? 0, air = h.phase === 'air', env = air ? ease(Math.min(1, k / .2)) * ease(Math.min(1, (1 - k) / .2)) : 0;
+    const fold = h.phase === 'crouch' ? ease(k) : h.phase === 'land' ? 1 - ease(k) : air ? 1 : 0;
+    // the front: turned and nodded about the hips (in the model's frame a turn about x by a positive angle lowers the nose)
+    const nod = clamp(.55 * ((st.headDown ?? .56) - .56), -.35, .3), yaw = (st.headYaw ?? 0) * .7;
+    front.rotation.set(nod, yaw, 0);
+    // the arms upright under it (their shoulders drop as it nods down: they fold shorter, the hands kept on the ground)
+    const drop = nod > 0 ? armAt.y * (1 - Math.cos(nod)) + armAt.z * Math.sin(nod) : 0, armFold = clamp(1 - drop / Lg, .35, 1);
+    // the hind legs: folded 0.5 to launch and as they land, 0.6 out in the air (the game's poseFrog). Nothing of them
+    // under the ground (film/README.md guideline 2: nothing passes through anything solid; the lead's review of 2026-12-03, when this hop
+    // put the feet 23 cm under it): a leg box turned about its top reaches under its own foot at its front edge (by half
+    // its depth times the sine of the turn), so while a foot bears weight it is tipped forward until its toes come down
+    // to that edge (toe: half the leg's depth over half the foot's length), and each leg rises into the hip or the
+    // shoulder (a thigh or an elbow up beside the body, as a crouching frog's) as far as it would go under the ground. The feet trail only as the
+    // flight carries them up (its first and last fifth: env), and the body comes down 0.025 of the model in the crouch
+    // and the landing and goes up out of it with the push.
+    const hind = air ? lerp(.5, .6, env) : .5 * fold, toe = Math.asin(clamp(legD / footL * Math.sin(hind), -1, 1));
+    limbs.forEach((L, i) => { if (i >= 2) { L.g.rotation.x = hind; L.g.position.y = hipY[i]; L.foot.rotation.x = -(hind - toe) * (1 - env); return; } L.g.rotation.x = -.4 * env - nod; L.g.scale.y = armFold; L.g.position.y = hipY[i]; });
+    body.rotation.set(REST.pitch - .22 * (1 - 2 * k) * env, 0, 0);
+    body.position.set(0, REST.lift + h.y / s - .025 * (air ? 1 - env : fold), 0);
+    fig.updateMatrixWorld(true);
+    const G0 = st.G ?? 0;
+    for (const L of limbs) for (let n = 0; n < 4; n++) { const sink = G0 - lowestOf(L.g); if (!(sink > 1e-5)) break; L.g.position.y += sink / s; L.g.updateMatrixWorld(true); }
+    // and whatever else reaches under it (an arm, the belly) lifts the body
+    const sink = G0 - lowestShown();
+    if (sink > 1e-5) { body.position.y += sink / s; fig.updateMatrixWorld(true); }
+  };
+  /** The lowest point of what is drawn of it, or of one of its parts (world y). */
+  const lowestOf = root => { let y = Infinity; const b = new T.Box3(); root.traverseVisible(o => { if (o.isMesh) { b.setFromObject(o); y = Math.min(y, b.min.y); } }); return y; };
+  const lowestShown = () => lowestOf(shell);
+  fig.lowestShown = lowestShown;
+  fig.soles = () => limbs.map((L, i) => ({ p: L.foot.localToWorld(V(0, 0, 0)), planted: fig.userData.hop?.phase !== 'air', slide: false, leg: LEGS[i] }));
   const extent = nm => { const g = parts[nm].geometry; g.computeBoundingBox(); return { min: g.boundingBox.min.toArray(), max: g.boundingBox.max.toArray() }; };
   fig.solids = () => [{ name: 'barrel', part: parts[B.solid.barrel], ...extent(B.solid.barrel) }, { name: 'head', part: parts[B.solid.head], ...extent(B.solid.head) }];
   fig.poseFn = (f, q) => { if (q.ride) fig.pose(q.ride); };

@@ -3,7 +3,9 @@
 How a figure in a Blockyland film stands, strikes, lands, waits and runs so that it reads as a living body with weight,
 and how to check it. The rig's controls (joints, wrists, IK) are `RIG_ANIMATION.md`; holding things is `film/README.md`
 (general guideline 6) and walking along a path is `cineGait.js` (general guideline 2); the blows of a fight are `FIGHT_SCENES.md` and `SWORD_FIGHT.md`. This guide
-is the layer between them: **poses, timing, weight and overlap**, in `src/cinema/cineActing.js`.
+is the layer between them: **poses, timing, weight and overlap**, in `src/cinema/cineActing.js`, and (round 09) **the
+gestures of an empty hand** (a wave, a point, a reach, a drink, a throw, a punch, a hand on a shoulder, a prayer), in
+`src/cinema/cineGesture.js`.
 
 The standard is *The Ultimate Pillager Invasion* trailer (`outputs/references/pillager-invasion/`, `NOTES.md`), read
 **at its full 30 fps** in `frames30/sec_NN.jpg`: a strike is 3 frames long and does not exist at 2 fps. Its shots 7, 16,
@@ -95,6 +97,111 @@ Invasion* trailer (PI). Where the two fights differ from it, both stand, each fo
 | The one a leap lands on | "thrown back half a body's height and off his feet" (shot 18, one reading) | a leaping overhead onto a guard leaves her on her feet (HR 2:17.500); a heavy blow on a raised guard knocks her onto her back where she stood (2:03.967) | the fights': the leap row below is corrected |
 | A lunge's width | 0.55-0.6 of the height | 0.8 and more, the head at 0.5-0.6 (HR 1:57.400, 2:02.533) | the rig's legs are 0.35 of its height: `deepLunge` is 0.6 wide with the head at 0.55 (see "Level and width") |
 
+## The user's fourth note (2026-12-08): arm gestures
+
+"current arm movement in the movie are often weird and stiff. Create a new theater model test in
+@film/guides/tests/BODY_ACTING focus on all kinds of arm movement in a movie, such as pick a cup to drink, wave, put
+hand on other person's shoulder for encouragement, punch, pointing to objects, reaching for objects, throw objects,
+praying, hands on head because of fear, etc, and update @film/guides/BODY_ACTING.md, sample the theater mode test and
+update the corresponding NOTES properly when finished. Make sure the arm movements used proper rig and the movements
+are natural"
+
+Round 09 is the answer: a second test film of this skill, *Arms That Act* (`skilltest-arm-acting.html`, bundle
+`film/guides/tests/BODY_ACTING/skilltest-arm-acting-theater`: 52.9 s, twelve acts, three people round a camp table, no
+weapon in it), and the kit it is made with, `src/cinema/cineGesture.js`. Rounds 04-07 made a WEAPON arm right (a
+point, a thrust, a cut). What a film's people do with empty hands was still written as shoulder and elbow angles
+blended from one pose to the next, and that is where "weird and stiff" comes from: the hand goes wherever the angles
+take it (through the chest, short of the cup, past the shoulder it should lie on), the elbow keeps one plane for the
+whole move, a contact drifts while it is held, and the trunk and the head do nothing. In the kit a gesture is the path
+of the HAND, solved on every frame onto the rig's own arm IK (`RIG_ANIMATION.md`: `ikL/ikR`, `poleL/poleR`,
+`wristL/wristR`, the shoulders' `shrug` and `lift`), with the trunk's, the shoulder's and the head's share on keys of
+their own.
+
+Where it is in this guide: section 1 "Arm gestures"; section 2 "Added in round 09"; section 4 "Round 09"; section 5
+"Round 09's calls". The test at 30 frames a second, scene by scene: `film/references/skill-tests/ARM_ACTING/NOTES.md`.
+
+## The user's fifth note (2026-12-08, on the arm-gestures test): arms off the body
+
+"mostly good. Small issues: some arms are too detached from the body" (with a still of the wave from far at 0:04,
+the root end of the raised arm circled: it stood in the air beside the jaw, with nothing between it and the trunk).
+
+**Cause.** The rig hangs an arm box from a pivot that stands half an arm's width (11.5 cm) outside the trunk's side
+and half a width under its top. Hanging, the box lies against the trunk. Turned out to the side, its root end turns
+away from the trunk, and the gestures carried the pivot up as well (`shrug` + `lift`: 0.11 in that wave, 0.20 in the
+hand over the eyes, 0.28 in the raised fist). Measured on every frame of the film, the root of the arm was 8-11 cm
+off the trunk in the waves, the throw and the hand over the eyes, and 19-21 cm in the three raised fists. Section 2
+already said "a lift of 0.2 opens a gap at a bare shoulder"; round 09's builder did not hold its own recipes to it,
+and its arm check read arms INSIDE a body, never an arm OFF one.
+
+**What it became** (the same day, after the note):
+
+1. **Shoulder caps** (`ironFigure.js` `shoulderCaps(fig)`; `perform(fig)` calls it): the arm's own box carried on back
+   past the pivot into the trunk, by what the pose opens the joint. Half a width as the arm goes out sideways (from
+   12 to 40 degrees out), plus the shrug and the lift as far as the arm points up. Nothing with the arm hanging or
+   swinging in a walk or a run: a figure at rest looks as it did.
+2. **No recipe carries a shoulder up more than 0.12** (shrug and lift together; the raised fist was 0.28, the hand
+   over the eyes 0.20, fear 0.17, the throw 0.14). An arm on a shoulder lifted further reads long even when it is
+   attached.
+3. **A check for it**: `shoulderGap(fig)` (metres between the arm's root end and the trunk), in `study-arms.mjs`, in
+   the page's `checkArms()` and in `tests/cineGesture.test.js` (every recipe, two sizes of figure, under 1 cm).
+4. The bundle was rebuilt in place and the 30 fps frames drawn again (`theater-samples.mjs --redraw`).
+
+Section 1 rule 14; section 2 "Added in round 09"; section 4 "Round 09".
+
+## Known limits: round 09 (2026-12-08; the user has watched it once: "mostly good", one note, answered above; no critic has read it, no page check has been run)
+
+1. **Since the fix for the user's fifth note, nobody but its builder has looked at it.** One builder round, one
+   viewing by the user, one fix. What was run: the kit's own arm check on every one
+   of the film's 1,588 frames, on box figures (`film/guides/tests/BODY_ACTING/study-arms.mjs`) and on the dressed
+   figures in the built page (`window.pilot.checkArms()`, `checkSolids()`), both clean, and `tests/cineGesture.test.js`.
+   **Not run**: `check-film-acting`, `-motion`, `-bodies`, `-solids`, `-grips`, `-heights`, the look's check, a
+   critic (`SKILL_BUILDER_CRITIC.md`: page checks wait for the user's word). `check-film-acting.mjs` knows nothing of
+   gestures: the film declares no `checkActing`, so it would read only stiff stands and matching poses.
+2. **A hand is a block.** A "palm on a shoulder" is a fist laid on it, "palms together" are two fists side by side,
+   a point is a fist on a straight arm, a cup is pinned beside a fist and not gripped. `hand: { palm, fingers }`
+   turns the block; it shows no fingers.
+3. **The crown of the head is out of the arm's reach** on this rig (at scale 1 the arm is 0.80 m, and the head is
+   0.5 m wide and 0.63 m tall above the shoulders): hands "on the head" in fear are beside it above the jaw, the elbows in by the face; the hand
+   that shades the eyes is at the brow on its own side. A hand flat on top of the head cannot be made.
+4. **A hand on someone's shoulder sits beside that person's jaw**: a block figure's shoulder is under the edge of its
+   head. From in front of both people it reads (the test's Act X); from behind the one who is touched it reads as a
+   hand at the neck.
+5. **A block head in profile shows no face.** Two people who turn to each other lose their faces to a lens at their
+   side. The test stages them three-quarters to the lens or side by side, and turns a gesture's own look down
+   (`lookAmt`, `amt` 0.4-0.75) where the lens is on the face. That is staging by hand; nothing checks it.
+6. **The kit moves the arms, the trunk's share and the head. The legs are the body pose's.** A throw's weight (the
+   back foot with the wind-up, the front foot with the release), a punch's stance and a crouch in fear are stances
+   the scene blends under the gesture on the same frames (`THROW_BACK` / `THROW_FWD`, `FIGHT`, `COWER` in
+   `src/cinema/skillTests/armActingMoves.js`). A film that calls `throwOver` on a figure standing square gets an
+   arm that throws and a body that does not.
+7. **Things in hands are moved by the film**, not by the kit: from a gesture's `grab` mark to its `release`, `taken`
+   or `down` mark the film puts the thing at the hand each frame (`things(t)` in `armActingMoves.js`; a cup by
+   `cupPose`), and a thrown thing flies by `flight()` from where the hand is on the release frame. Nothing checks that
+   a film did so.
+8. **One gesture per arm at a time**: `P.add` throws when two overlap. A run of gestures of one hand is chained by
+   the next recipe's `from:` key (the test's loaf: `pickUp`, `give`; the other's `take`, `putDown`), or ended with
+   `toRest`.
+9. **`P.pose` turns the head itself** and hands the point looked at on as `q.gazeAt`. A film whose director turns a
+   head toward `q.look` (`claudeDirector.js` `act` does, fully, after posing) must not also give it the gesture's
+   target: the head turns twice (section 4, round 09).
+10. **Tried on three plain figures 0.94-1.08 tall, 0.50-0.56 wide.** `armThrough` reads the rig's trunk and head
+    boxes: pauldrons, a helmet's brim, a pack, a wide mantle or a body of another build are not read and were not
+    tried. Neither was a gesture on a rider, a kneeling or a walking figure (the hand is solved in the world from the
+    posed body, so it should follow; it has not been looked at).
+11. **Five acts needed a bounce light on a face turned from the sun** (a man who looks down at a cup, at a loaf held
+    out to him, at a bale he hits has no sun on his face: measured, the face's own direction against the sun's was
+    -0.16 to 0.36). `armActingFilm.js` `BOUNCE` is this film's light, set by hand per act, and outside the `natural`
+    look's own fill; the look's check was not run on it.
+12. **The sound is a placeholder** (wind, strings, swishes of cloth, knocks, a thunderclap, a choir pad, three
+    cheers, all synthesised): the test is of arms.
+13. **A shoulder cap is a block, and it is opt-in.** It is the arm's box carried into the trunk, in the sleeve's own
+    painting: a raised arm leaves the trunk's top corner as a square shoulder, with no round joint. A hem painted
+    along a sleeve's top edge shows as one line where the cap begins. Only a figure that `perform()` or
+    `shoulderCaps()` was called on has caps: a film's cast that raises an arm by typed angles (`armR` out to the
+    side, `liftR`) is as it was, with the gap. Tried on the test's three plain figures; not under a pauldron, a
+    mantle or a cape at the shoulder (`perform(fig, { caps: false })` leaves a covered shoulder alone). `shoulderGap`
+    reads the rig's trunk box only. The legs have no such joint and were not looked at.
+
 ## Known limits: the sword in the hand, and arms (after round 06, 2026-11-26; the last review's draft, corrected for what round 06 changed; not yet read by a critic)
 
 1. **A sword on a straight arm is in line on the frame the fist stops.** A point, a thrust, a sword at the sky:
@@ -161,6 +268,15 @@ Invasion* trailer (PI). Where the two fights differ from it, both stand, each fo
    flung at the man who cut him by his arms going over, so it leaves his hand ON the blow there, not two frames after. And
    the `guard` carry's point is in the face of a man a pace away: before a cut at that range the sword is held upright. The
    act's `grounded`, `lain`, `downed`, `bare`, `FACE_ARMS` and `HIGH` are the work-rounds to copy.
+   **Update 2026-12-16 (the scout's SUNK, `cineInto.js bodiesSunk`):** `lowestOf` reads the legs and boots only, so a man laid
+   on his face by `grounded` had his feet on the ground and his head 40-50 cm under it (on his back 12-20 cm; `collapse`'s
+   `fold` ends with `lean .2, spine .1, headPitch .15`, which tips the head end of a face-down man 22 cm down). The skill tests
+   now ground a fallen body by the whole of it: `src/cinema/skillTests/bodyGround.js` `lowestBody(fig, { headSink })` reads
+   every part the scout reads (pelvis, chest, head, thighs, shins, upper arms, forearms) in the world; `headSink` is what the
+   rig's own lie lets the head be under the trunk's line (`'rig'`: half of how much deeper the head box is than the trunk,
+   about 9-10 cm). `lain` lays a man on his face or back with the lean, spine and head pitch level; `grounded` lifts a
+   down body (`y`, not `crouch`, which slides a lying body along its axis) by what is under. Copy these, not `lowestOf`, for
+   anyone who lies. `cineActing.js` itself is unchanged (episodes 1-3 use it).
 2. **A close cut is written for two planes** (`'diagonalR'`, `'level'`); the others throw. It is driven in by the fist
    and the body: it does not sweep in its last frame (a sweep of 55-110 degrees is in the two frames before). **Played
    by `act()` a close diagonal arrives 41 degrees off its own length** (a level one 64): the limit of 60 is met only as
@@ -620,6 +736,85 @@ is the attacker's level, the trunk's turn, the plane of what is swung and the fe
 copied" is about figures side by side; this is about one figure's actions in a row: change the plane, the level or the
 side with every blow.
 
+### Arm gestures: the hand's path, not the arm's angles (round 09, the user's fourth note)
+
+For every arm move that is not a weapon's: a wave, a point, a reach, a thing picked up, handed over, drunk from,
+thrown or caught, a punch, a hand laid on someone, a prayer, hands over the head, a hand over the eyes, a fist raised.
+Each rule has a frame of the test that shows it (`film/references/skill-tests/ARM_ACTING/NOTES.md`, `G1`-`G21`).
+
+1. **Write where the hand is; let the rig find the arm.** A key says where the hand IS (on a spot of a body, at a
+   point of the world, on another figure, or by the shoulder in shares of the arm's length), which way the elbow
+   points and how the hand is turned. The rig's two-bone arm IK finds the shoulder and the elbow on every frame. An
+   arm typed as `armR` and `elbowR` per pose is for a carry and an idle, never for a hand that touches or aims at
+   something.
+2. **A contact is exact, and stays exact.** A hand on a thing, a shoulder, a mouth or another hand is within 2 cm on
+   every frame of its hold, while both bodies breathe and shift: the target is read again each frame (a spot of a
+   figure, an object, a function). "Near" reads as a hand floating by a shoulder.
+3. **Head, trunk, hand, in that order.** The eyes go to the thing 4-7 frames before the hand starts; the trunk's
+   lean and turn arrive a frame before the hand; the shoulder rises with an arm that rises (`shrug`, `lift`); the
+   trunk answers each swing of a wave a frame behind the arm. An arm that moves on a still trunk under a still head is
+   the stiffness the user named.
+4. **Speed has a shape.** A reach leaves slowly, is fastest in the middle and comes onto the thing at under a third
+   of its top speed, then WAITS on it 3-5 frames before the thing moves. A hand laid on a person slows over its last
+   4 frames. A blow and a throw do the opposite: they are still speeding up at their end and fastest on the last
+   frame. Nothing travels at one even speed from key to key.
+5. **The path bows.** A hand goes on a line with a bow of 5-15% of its length, on an arc about the shoulder (a throw,
+   a toss), or through a named point round the body (hands coming up the front for a prayer). It never passes through
+   its own trunk or head: it is pushed round them.
+6. **The elbow points somewhere, and that changes.** It hangs down and a little out at rest, goes out to the side as
+   the hand rises past the shoulder, is high and behind in a throw's wind-up, in beside the face in fear, in by the
+   ribs in a guard. The elbow's direction and the wrist turn as rotations between keys, not as three angles each
+   blended on its own.
+7. **Straight for a far thing, bent for a near one.** A point at something across a field is a straight arm on the
+   line from the shoulder to the thing (under 18 degrees at the elbow through the hold: rounds 04-06's rule). A thing
+   within a pace is pointed at on a bent arm whose FOREARM lies on the line to it (within 6 degrees), the hand at
+   about 0.72 of the arm's length; an elbow hung off that line points somewhere else.
+8. **The wrist keeps what is held.** A cup is level (within 1 degree) from the table to the mouth, whatever the
+   forearm does; then cup and head tip back together (40 degrees of cup, 11-14 of head, over 7 frames). A fist that
+   stays square on the forearm carries a cup that spills.
+9. **Fast is 3-5 frames, never 1.** A jab is drawn in 2 frames, out in 3, on the thing 2, back in 5; a cross winds 3
+   and is out in 4; a throw is 5 frames from the top of its wind-up to the release; hands are at the head 7 frames
+   after a fright; a fist is driven up in 4. No hand moves more than 0.6 m in one frame: past that it is in one place
+   and then in another.
+10. **A hold lives.** Arrived, the hand settles back a little (a point gives 0.5% of the arm, a prayer's hands rise
+    2.5 cm in 6 frames), wobbles 4 mm, or trembles 6 mm in fear; and the body's own idle goes on underneath, because
+    a gesture is added to the body's pose and does not replace it.
+11. **It comes home folded and slower.** An arm returns by folding, the elbow leading, in 13-22 frames: slower than it
+    went out.
+12. **Nobody together, and the answer is smaller.** Three people who pray start 0.65 and 1.55 s apart with their own
+    lengths of hold and depths of bow; three fists go up 0.16-0.2 s apart; a wave is answered by a small one from the
+    elbow.
+13. **The other body answers.** A shoulder drops under a hand as it lands (the trunk tips 2 degrees toward it over 2
+    frames) and comes most of the way back in 6; a catcher's
+    hands are up 9 frames before the thing arrives and give with it toward the chest; a taker's hand comes beside the
+    giver's and both are on the thing for 5 frames before the giver lets go.
+14. **The arm stays on its shoulder** (the user's fifth note). The root end of a raised arm is in or on the trunk on
+    every frame (`shoulderGap` under 1 cm): the figure has shoulder caps (`perform()` gives them), and the shoulder is
+    carried up by no more than 0.12 of a metre, shrug and lift together. A bare arm turned level out to the side
+    stands half its width (11.5 cm) off the trunk, and one lifted 0.2 floats beside the jaw. With caps, a lift past
+    0.12 no longer opens a gap; it makes a long arm (the cap is as long as the lift).
+
+The frames of each recipe at its own tempo (`tempo: 1`; marks in frames from the gesture's start):
+
+| Recipe | Marks | In words |
+| --- | --- | --- |
+| `wave` | up 9, down 38.5, end 51.5 | up in 9; three swings of 5.5 frames, 33 degrees out and 18 in from the elbow; down in 13 |
+| `wave({ high: 0 })` | up 7, down 34, end 44 | the small answer: the forearm only, by the ribs |
+| `point` | out 10, back 40, end 53 | out in 10, a settle of 4, held 26, home in 13; `jab: true` pulls back a fifth and thrusts again inside the hold |
+| `shade` | up 11, down 51, end 65 | the head turns 0.2 rad each way under the hand |
+| `pickUp` | on 17, grab 20, carried 32 | over the thing from above, 3 frames on it, then to a carry |
+| `give` / `take` | out 11, taken 19 / on 11, taken 16 | set the taker's `on` 3-6 frames after the giver's `out`, and the two `taken` marks on one frame |
+| `putDown` | down 15, end 32 | slow onto the surface |
+| `drink` | grab 17, lifted 24, mouth 36, tipped 43, lowered 72, down 96, end 113 | 10 cm straight up first; level to the mouth; tipped 18 frames; a pause at the chest; set down where it stood |
+| `wipe` | on 9, off 15, end 30 | the back of the hand across the mouth, the head turning against it |
+| `toss` / `catchIt` | back 8, release 14 / caught 9 | the catch starts 9 frames before the thing arrives |
+| `throwOver` | wound 12, release 17, through 24, end 40 | hips, trunk, elbow, hand; the arm goes on down across the body |
+| `punch` (`jab: true`) | guard 9, (jab 19,) hit 21 (36), back 23 (38) | the trunk turns 0.84 rad through the cross |
+| `handOn` | on 17, pat1 44, pat2 53, off 69, end 86 | over the shoulder at 13, 9 cm above it, down in 4; a pat is 5.5 cm up in 4 frames and down in 3 |
+| `pray` | met 14.5, bowed 21, up 71, parted 85 | the left hand a frame and a half behind the right; the head comes up before the hands part |
+| `cower` | covered 8, peek 47, down 55, end 77 | the shoulders first; a look out before the hands come down |
+| `cheer` | up 10, down 52, end 69 | drawn in 6, up in 4, two pumps, down folded |
+
 ## 2. The tools (`src/cinema/cineActing.js`)
 
 Everything is a pure function of the film clock. Frame counts are at 30 fps and converted to seconds, so a 24 fps film
@@ -781,7 +976,7 @@ above a lag later, a wave runs down it, and it drapes off a bowed back. One rigi
 | `showToLens(fig, pose, { mark, eye, keep, lift })` | the pose with its weapon arm aimed again so the blade lies across the view from `eye` (the camera's place), its flat to the lens, the fist where it was. For an order, a hero pose, the top of a blow |
 | `posesFor(fig, { aims })` | the library fitted to one body: every aimed pose solved again for this figure's shoulders and weapon (`AIMS`), tipped clear of its own body (`cineBodies.heldClashes`). A body that carries a thing its own way (a mace over a big pauldron) passes `aims` once. Use `posesFor(fig).overheadWind`, not `POSES.overheadWind`, for any figure that is not the plain rig |
 | ankles: `levelBoots(fig, ankles)`, `lowestOf(fig)`, `measure(fig).sunk` | the rig has no ankle: a boot is a box on the shin and tilts with it, 0.2 m into the ground in any crouch. Every pose with a stance now levels the boots on the ground under the shins (the pose key `ankles`, set by `solveStance`; a hook on the figure's `onPose` applies it) and lifts whatever is still under the ground. `sunk` is how far the lowest boot vertex, shin corner or knee corner is under the figure's ground. **Do not use the rig's own `crouch`, `kneel` or `sitFloor` keys for a body in shot**: they have no ankle (0.19-0.27 m under) |
-| `liftL` / `liftR` (pose keys, `ironFigure.js`) | the shoulder carried up to 0.22 m for an arm raised overhead (0 by default: no existing pose changes). `overheadWind` uses 0.1 (fists 0.1 of the body's height above the top of the head, the reference's 0.085); `slamWind` still 0.2. Without it a block figure's fists stay under the top of its head. A lift of 0.2 opens a gap at a bare shoulder: cover it (a pauldron) or use 0.1 |
+| `liftL` / `liftR` (pose keys, `ironFigure.js`) | the shoulder carried up to 0.22 m for an arm raised overhead (0 by default: no existing pose changes). `overheadWind` uses 0.1 (fists 0.1 of the body's height above the top of the head, the reference's 0.085); `slamWind` still 0.2. Without it a block figure's fists stay under the top of its head. A lift of 0.2 opens a gap at a bare shoulder: cover it (a pauldron) or use 0.1. On a figure with `shoulderCaps` (round 09; `cineGesture`'s `perform` gives them) the arm's root follows the lift into the trunk and there is no gap; the arm then reads longer by the lift, so the gesture recipes keep shrug and lift together under 0.12 |
 | `follow(fig, place, t, { parts })` | several hinged things at once, each `{ part, gain, max, period, damping }`: a damped spring that starts late, swings back by the body's speed and, when the body stops, swings on past its rest and back for about 20 frames. A cape is as wide as the shoulders and in 4-5 lengths (`userData.chain`) |
 | `leap({ apexH })` | the height under the feet as a share of the figure's height (default 0.3) |
 | `idle(seed, { alive, energy, rate })` | an always-on layer (breath, sway, the hips a quarter of a breath behind the chest) so that nothing is ever parked; the gestures `glance`, `tap`, `adjust`, `lookDown`, `shiftFoot`, `chinUp`, `hitch` (what is on the left arm lifted), `heft` (the weapon swung off its rest) |
@@ -931,6 +1126,67 @@ const struck = A.act(him, { base: guard, beats: [{ at: tContact, answer: true, h
 // ... or he goes down where he stands (resolve(him, {}, fall(t)), as a landing's pose is used)
 const fall = A.collapse(him, { at: tContact, kind: 'fold', from: guardAt, mark, dir: [1, 0], ground });
 ```
+
+### Added in round 09: arm gestures, `src/cinema/cineGesture.js`
+
+A module of its own beside `cineActing.js`: `act()` plays POSES (a stance, a blow, a landing); `cineGesture` plays the
+PATH OF A HAND over whatever pose the body is in. They are used together: the body's pose first, the gesture on it.
+
+```js
+import * as G from '../cineGesture.js';
+import { wristFists, shoulderCaps } from '../ironFigure.js';
+
+wristFists(fig);                                   // once per figure: the fist is what the wrist turns
+shoulderCaps(fig);                                 // once per figure, before compactCast: a raised arm's root stays in the trunk
+const P = G.perform(fig);                          // one performer per figure: its two arms (it calls shoulderCaps itself; { caps: false } not to)
+const m = P.add(2.0, G.pickUp(fig, { side: 'R', at: loaf }));   // at 2.0 s; m: the marks in film seconds { on, grab, carried, end }
+// every frame:
+const r = A.resolve(fig, mark, body(t));           // the body's own pose (cineActing.js: a stance, an idle); mark = { x, z, yaw, y: the ground }
+director.act(fig, r, t, P.pose(t, r, r.q));        // + the arm's IK keys and the body's share of every gesture
+// the thing itself, from m.grab on:  loaf.position.copy(fig.handR.getWorldPosition(v))
+```
+
+- **`P.pose(t, mark, q)`** returns `q` with, for an arm in a gesture, `ikL/ikR` (the hand's point), `poleL/poleR` (the
+  elbow's way) and `wristL/wristR`, and with the gesture's share of `lean`, `spine`, `twist`, `tilt`, `shrug`, `lift`
+  and the head added to the pose's own. Outside a gesture it returns `q` untouched. While a gesture plays, the pose's
+  own glances are all but stilled (the head is the gesture's). It poses the figure once itself, to read where the
+  chest is; pose the figure with what it returns.
+- **`P.add(seconds, gesture)`** returns the gesture's marks in seconds; it throws if that arm's last gesture has not
+  ended. **`P.busy(t, side)`**; **`P.last.R.short`** (after `pose`: the metres a contact is out of the arm's reach).
+- **The recipes** (each returns `{ L?, R?, body, marks, frames }`; all take `side` and `tempo`): `wave` (`to`,
+  `swings`, `high`: 0 from the elbow, 1 beside the head, 1.6 over it; `size`), `point` (`at`, `hold`, `jab`,
+  `extend`: 0.997 straight, 0.72 a near thing), `shade` (`at`, `hold`, `scan`), `pickUp` (`at`, `carry`, `wait`),
+  `give` (`to`, `from`, `wait`), `take` (`at`, `carry`), `putDown` (`at`, `from`), `toRest` (`from`), `drink` (`cup`,
+  `tip`, `sip`, `pause`), `wipe`, `toss` (`at`), `catchIt` (`at`, `from`: where the thing is seen in the air,
+  `arrive`), `throwOver` (`at`), `punch` (`at`, `jab`), `handOn` (`of`: the other figure, `spot`, `spotSide`, `hold`,
+  `pats`), `pressed` (the other's answer: `side`, `at`: the frames the hand lands), `pray` (`hold`, `bow`, `high`),
+  `cower` (`hold`, `peek`, `tremble`), `cheer` (`pumps`, `hold`), `look` (`at`, `hold`, `amt`: a head that turns with
+  no arm). `hold(P, t, side, key)` and `release` pin and free a hand outside a recipe.
+- **A recipe of one's own** is two lists of keys and a body track. A key is `{ f, where, how }`: where is `rest: true`
+  (the pose's own arm), `arm: [out, up, forward]` (from the shoulder, in shares of the arm, in the chest's frame),
+  `body: [...]` (the same, upright), `toward: point, extend`, `aim: point, extend` (a bent arm whose forearm is on the
+  line), `world: point | Object3D | function` (+ `off`), or `spot: 'mouth', of: figure, side, gap, off`; how is
+  `ease` (`inout` a reach, `soft` a swing, `in` a blow or a throw, `out` an arrival, `land` onto a person, `snap`,
+  `linear`), `path: 'line' | 'arc'`, `bow`, `via`, `elbow` (`'down' | 'out' | 'back' | 'up' | 'fwd' | 'in'` or a
+  direction), `hand` (`{ palm, fingers }` or `{ square }` for a held thing), `drag`, `live`, `shake`, `through`,
+  `max`. The module's header has the whole list.
+- **Places on a body**: `spot(fig, name, { side, by, gap, off })` gives the world point where the middle of `by`'s
+  fist is when it lies on that spot (`SPOT_NAMES`: `mouth chin nose brow forehead crown top temple ear cheek nape
+  sternum heart belly shoulder back hip belt`). `armDims(fig)`: `{ L1, L2, R, s, fist }`.
+- **Things**: `cupFrame(fig, side, tilt)` and `cupPose(cup, fig, side, gesture, t, table)` (a cup that is the table's,
+  then the hand's, level, tipped by the drink, then the table's again); `flight(from, to, { time | speed })` for a
+  thrown thing (`.at(seconds)`, a real arc: `g t^2 / 8` above the chord half-way).
+- **Checks**: `armThrough(fig, { others, slack })` lists each arm that is inside its own or another's trunk or head
+  (the fist and four points down the forearm, as balls). `shoulderGap(fig, { caps })` gives `{ L, R }`: the metres
+  between the root end of each arm (of its cap) and the trunk; 0 is attached, and `caps: false` measures the bare arm.
+- **Shoulders** (`ironFigure.js`): `shoulderCaps(fig, { sides, skip })` gives each arm a cap, a box of the arm's own
+  section and painting that runs from the pivot back into the trunk. Its length is set on every pose: half the arm's
+  width times how far the upper arm is turned out to the side (0 under 12 degrees, all of it from 40), plus the
+  shrug and lift times how far the arm points up. `fig.userData.caps.R.len` is that length. `skip` (0.06) is the share
+  of the sleeve's painting under its top edge that the cap leaves out (a hem). Call it before `compactCast`: the caps
+  stay meshes of their own, one draw each while they show. A figure that never asks is drawn as before.
+- **With the look of the head**: the gesture turns the head toward its `look` by `lookAmt` and leaves the point in
+  `q.gazeAt`; give a face on camera less (`lookAmt` 0.5-0.75 in `give`, `pickUp`, `punch`, `handOn`).
 
 ## 3. With the other skills
 
@@ -1167,6 +1423,27 @@ and paid for it with the framing.
 | A struck man had moved 56 cm by the contact frame | the default leads read the hips ahead of the beat | `answer: true` |
 | The front foot of a strike "landed" while both soles slid 17-27 cm | the mark was still travelling in during the strike | the film has him on his mark 5 frames before the contact (`SWORD_FIGHT.md`) |
 
+### Round 09: what the gestures showed while they were built, and what each became
+
+| What was seen (box strips, `study-arms.mjs`, the film's stills) | Cause | What it became |
+| --- | --- | --- |
+| A hand "on a shoulder" was inside the other man's head | the shoulder's spot was the top corner of the trunk, which on a block figure is under the head's edge | `spot('shoulder')` is the outer top edge of the shoulder, the fist lying on it from outside; Known limits 4 |
+| A bent point at a loaf an arm's length away looked like a point at the far end of the table | the HAND was on the line from the shoulder to the loaf and the elbow hung off it, so the forearm pointed elsewhere | `aim:` keys: the forearm lies on the line (rule 7); `tests/cineGesture.test.js` holds it within 6 degrees |
+| A far point held its arm bent 27 degrees | the settle after the thrust pulled the hand back 2.2% of the arm's length, and on a two-bone arm that little is that much elbow | the settle is 0.5% (under 18 degrees through the hold); found by the unit test, not by eye |
+| The head twitched under every gesture | the idle's own glances went on under the gesture's look | while a gesture plays the pose's head keys are scaled to 15% |
+| A throw went over the top on a straight arm and read as a windmill | the keys were a hand behind the head and a hand out in front, with a line between | the hand passes the head on a bent arm with the elbow leading (`via`), is let go in front at full reach and goes on down across the body |
+| Heads were turned to the side and tipped on the film's figures, not on the box strips | the kit left its target in `q.look`, and the director turned the head toward it again, fully, after posing | the kit hands it on as `q.gazeAt`; Known limits 9 |
+| An arm passed through the trunk coming home from a point; the throw's follow-through and a catch's elbows were 3 cm in a wide trunk; a punch's fist 7 cm in a small figure's jaw on the way to the guard; a wiping forearm 3 cm in a bearded head | lines between keys that were each clear; a guard too near the chin | bows forward on the way home, the follow-through and the guard moved out; each found by `armThrough` on a figure of another size (the unit test runs every recipe at 0.94 and 1.08) |
+| A fist stood in the table for one frame of a toss | the man stood half a pace from it | he stands a pace back; found only on the page (`checkSolids`), the box study has no table edge check |
+| A hand 58 cm short of a shoulder through a whole hold was reported out of reach on one frame only | `short` was set only on the frame a hand arrived | it is reported through the whole hold |
+| A catcher stared at his own hands while the apple was still in the air | the catch looked at where it would be caught | `catchIt({ from })`: the eyes are on the thing in the air, then on the hands |
+| Caught, the apple looked laid on the table | the catch was 16 cm above the table's edge | the catch is at chest height, clear of the table |
+| Pale sleeves burned white in the sun; an arm the trunk's colour vanished against it | cream cloth under bloom; one colour for robe and sleeve | sleeves a mid tone of another hue than the robe, a cuff of a third: an arm is read by its outline against the body |
+| Faces of villagers, one face grey | the cast kit's default face; a skin tone under a blue fill | `FACE_STYLE.human`, another skin; `FACIAL_ACTING.md` |
+| A man's face near black in five acts | he looked down or away from the sun; nothing was between him and it (a ray test on the page) | a warm bounce for those acts (Known limits 11) |
+| **Found by the user, not by the builder**: "some arms are too detached from the body". A raised arm's root end stood in the air beside the jaw: 8-11 cm off the trunk in the waves, the throw and the hand over the eyes, 19-21 cm in the raised fists | the rig's arm is a box hung from a pivot half its width outside the trunk, so it leaves the trunk when it turns out; and the recipes lifted the pivot 0.11-0.28 so that a short block arm would reach (this guide's own table said a lift of 0.2 opens a gap). The builder looked at where the HAND was in every still and never at the shoulder; `armThrough` reads an arm inside a body, and nothing read an arm off one | `shoulderCaps` (the arm carried on into the trunk), no recipe over 0.12 of shrug and lift, `shoulderGap` in the study, the page check and the unit tests (the user's fifth note; rule 14) |
+| The first shoulder cap showed a pale band across the arm at the joint | the cap wore the sleeve's painting mirrored from its top edge, and the cast kit paints a hem along that edge: the hem was drawn twice, side by side | the cap's painting starts 6% of the sleeve under the edge (`skip`); seen on the page's stills, not on box figures |
+
 ## 5. How to check
 
 **Look at every frame, without a browser**: `film/scripts/acting-strip.mjs` draws box figures (the same rig, the game's
@@ -1244,3 +1521,37 @@ every plane's trunk turn, step and free arm; the cut's four numbers; a close cut
 waits; each dodge against a blade swung through where he stood; each collapse; a kick's sole). Numbers on a box figure:
 `node outputs/skill-tests/sword-fight/round-03/tools/probe-acting.mjs`; every frame of each call as a strip, in seconds:
 `node film/scripts/acting-strip.mjs outputs/skill-tests/sword-fight/round-03/tools/acting-study.mjs --out=<dir>`.
+
+### Round 09's calls
+
+```powershell
+node film/guides/tests/BODY_ACTING/study-arms.mjs        # every frame of the arm-gestures film on box figures: an arm inside a body or off its shoulder, a contact out of reach, a hand that jumps
+node film/scripts/acting-strip.mjs film/guides/tests/BODY_ACTING/study-arms.mjs wave,point --out=<dir>    # every frame as a sheet, no browser (names comma-separated)
+node scripts/test.mjs --files src/cinema/cineGesture.js   # tests/cineGesture.test.js: 11 tests
+```
+
+- `study-arms.mjs` must print `clean`. It reads, on every frame: `armThrough` of each figure in view against itself and
+  the others (3 cm slack), `shoulderGap` over 1 cm (an arm whose root end is off the trunk) and a shoulder cap longer
+  than the arm is wide (a shoulder lifted so far that the arm reads long), `P.last[side].short` over 1.5 cm (a contact
+  the arm cannot reach: move the mark), and a hand that travels more than 0.6 m in one frame inside a shot.
+- **Look at the shoulder, not only the hand.** In a still of any raised arm, find where the arm's root end is: on the
+  trunk's top corner, or in the air beside the head. The builder's stills of round 09 showed the gap in six acts and
+  it was not seen, because each still was read for the hand.
+- The page reads the same on its own dressed figures, and that nobody and no lens is in a block:
+  `window.pilot.checkArms()` and `window.pilot.checkSolids()` (`armActingFilm.js`). Run them on the built bundle with
+  frames posed and not drawn (`?export&draw=off`), through `film/scripts/on-bundle.mjs` with a script that calls them,
+  as a detached job. The box study and the page disagreed twice (a wiping arm in a bearded head, a fist in the table):
+  run both.
+- `tests/cineGesture.test.js`: a far point straight and on its line through the hold; a near point's forearm on the
+  line; a hand that stays on a shoulder which moves; a cup level to the mouth with the fist square on it; no recipe
+  with an arm in its own body, on two sizes of figure; no recipe with an arm's root off the trunk or a cap longer than
+  the arm is wide, on the same two (and 5 cm and more of air without the caps: the measure sees what the user saw); a
+  cap that is nothing on a figure that stands, walks or runs; the pose untouched outside a gesture and one gesture per arm;
+  a blow fastest as it lands and under 0.6 m a frame, a reach that arrives at under a third of its top speed; prayer
+  and fear hands where they belong; a thrown thing's arc.
+- **What no check reads**: whether a gesture is in the picture and its face toward the lens, whether a thing moves
+  with the hand that holds it, whether the legs carry a throw or a punch, whether two people start together, and
+  anything about armour on an arm or a body.
+
+The arm-gestures test film is `skilltest-arm-acting.html` (`film/guides/tests/BODY_ACTING/skilltest-arm-acting-theater`;
+`src/cinema/skillTests/armActingStory.js`, `armActingMoves.js`, `armActingFilm.js`).

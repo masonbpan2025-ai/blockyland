@@ -86,7 +86,7 @@ export function createFightScenes(cast, { GY = 3, pose, posePuppet = pose }) {
   const answer = M.createPair(qc, ra, { name: 'III answer', kits: [K.qc0, K.ra], t0: T3B, to: AT.set, start: { a: { x: w3.a.x, z: w3.a.z }, b: { x: w3.b.x, z: w3.b.z } }, ground: GY, play, seed: 12, drift: 14,
     // (the board gone, he tears the axe back up over his shoulder (PI 40.20: the weapon is torn back): brought down to a low guard it went through where the board had been, past the captain's face)
     enter: { a: bare(board.perf.a(T3B)), b: bare(board.perf.b(T3B)) }, rests: { b: K.ra.high }, script: [
-      { f: 26, by: 'a', blow: 'thrust', take: 'fold', hold: 10, name: 'III: the answer' },
+      { f: 26, by: 'a', blow: 'thrust', take: 'fold', hold: 5, name: 'III: the answer' }, // (hold 5, not 10, 2026-12-16 (4 leaves the blade 12 degrees off his forearm: the melee audit): held 10 frames, he folded down over the blade and it stood 19 cm through his head: the scout's INTO)
     ] });
 
   // ================================================================ Act IV: through the set

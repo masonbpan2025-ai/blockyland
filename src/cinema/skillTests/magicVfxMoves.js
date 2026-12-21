@@ -675,7 +675,7 @@ export function createMoves(C, { pose, root = null, fault = null, battle }) {
   const IN_AT = (f, m) => [MK(f - 5, m, { ease: 'smooth' }), MK(f, m)];
   const TT = (m, st) => ({ ...m, turn: st.target.turn });
   const showAt = (f, p, m, at) => placed(f, { ...p, x: m.x, z: m.z, yaw: m.yaw, y: G0 }, at);
-  function bout({ a, b, line, start, t0, end, steps, fall: downKind = 'back', seed = 3, fallDir = null, kickTurn = 0 }) {
+  function bout({ a, b, line, start, t0, end, steps, fall: downKind = 'back', seed = 3, fallDir = null, kickTurn = 0, kickSide = 'R', kickClear = 0 }) {
     const KA = S.swordKit(a, { hand: 'R', shield: !!a.props.shield, ...axeFlat(a) }), KB = S.swordKit(b, { hand: 'R', shield: !!b.props.shield, ...axeFlat(b) });
     const liveA = LIVE(KA, seed), liveB = LIVE(KB, seed + 4), L = line, BK = [-L[0], -L[1]], fr = t => Math.round((t - t0) / F), sT = f => t0 + f * F;
     const off = (m, du, dv = 0) => ({ x: m.x + L[0] * du - L[1] * dv, z: m.z + L[1] * du + L[0] * dv });
@@ -734,10 +734,10 @@ export function createMoves(C, { pose, root = null, fault = null, battle }) {
           sB.key(f1 - 4, setB, 'smooth').key(f1 + 1, setB).key(f1 + 3, KB.takes.bash, 'out').key(f1 + 8, add(KB.takes.bash, { lean: .1, headPitch: -.4 }), 'out');
           rec.push({ f: f1, t: s.t, by: a, to: b, on: 'body', kind: 'bash', drives: 1.0, weight: 2, st: stB }); mA = A_B; mB = B_D; lastA = KA.takes.braced; lastB = add(KB.takes.bash, { lean: .1, headPitch: -.4 }); beats.bash = sT(f1);
         } else if (s.kind === 'kick') {   // S7: his sole on the other's chest; it throws him 2.6 m onto his back (whatBlowDoes: a kick throws; a blade never does)
-          const f1 = s.f, kk = A.kick(a, { side: 'R', tall: .5 }), B_D = mB;
-          const A_K = off(B_D, -(.14 + kk.sole.ahead), -kk.sole.side), S_K = off(A_K, -.19 * (a.height ?? 2) * (a.baseScale ?? 1), .13 * (a.height ?? 2) * (a.baseScale ?? 1));
+          const f1 = s.f, kk = A.kick(a, { side: kickSide, tall: .5 }), B_D = mB;
+          const A_K = off(B_D, -(.14 + kk.sole.ahead), -kk.sole.side + kickClear), S_K = off(A_K, -.19 * (a.height ?? 2) * (a.baseScale ?? 1), (kickSide === 'L' ? -.13 : .13) * (a.height ?? 2) * (a.baseScale ?? 1));   /* (his set-up step on the side of the leg he kicks with) */
           const kicks = kk.keys.slice(1, -1).map(k => ({ ...k, pose: (({ y, airborne, ...q }) => ({ ...q, crouch: -.02, armR: KA.guard.armR, elbowR: KA.guard.elbowR, wristR: KA.guard.wristR }))(k.pose) }));
-          kA.push(MK(f1 - 8, mA), MK(f1 - 5, S_K, { ease: 'smooth' }), MK(f1 - 1, A_K, { ease: 'smooth' }), MK(f1 + 5, A_K), MK(f1 + 9, S_K, { ease: 'smooth' }));
+          kA.push(...(kickClear ? [MK(f1 - 11, mA), MK(f1 - 8, off(mA, 0, kickClear), { ease: 'smooth' })] : [MK(f1 - 8, mA)]), MK(f1 - 5, S_K, { ease: 'smooth' }), MK(f1 - 1, A_K, { ease: 'smooth' }), MK(f1 + 5, A_K), MK(f1 + 9, S_K, { ease: 'smooth' }));   /* (kickClear: he steps that far to the side away from the other's blade before he comes in, and kicks from there: his sole that much off the middle of the chest) */
           kB.push(MK(f1 - 6, B_D), MK(f1, B_D));
           sA.key(f1 - 8, lastA).key(f1 - 3, add(KA.guard, { hips: [0, .02, .05], lean: .06, spine: .02 }), 'smooth').keys(kicks, f1).key(f1 + 9, liveA, 'smooth');
           sB.key(f1 - 6, lastB, 'smooth').key(f1, add(KB.guard, { lean: -.06, hips: [0, -.03, 0] }), 'smooth');
@@ -813,7 +813,7 @@ export function createMoves(C, { pose, root = null, fault = null, battle }) {
   // (the grass: two pairs. Ally 0 takes Bog 8's axe across his board, then cuts him down; Jin 0 takes Bog 9's diagonal on his haft, then kicks him 2.6 m onto his back)
   // (round 12, Opus M3: folded forward, Bog 8 went down onto Ally 0, two bodies in one: down where he stands and back, away from the blade, as SWORD S10's raider)
   const MEET = [boutOf('meetA', C.allies[0], C.bogs[8], [{ kind: 'board', t: FB('meetA')[0].t }, { kind: 'finish', t: FB('meetA')[1].t, plane: 'diagonal' }], { fall: 'back', seed: 11, line: [.8, -.6] }),   // (round 11, Gemini B5: from the grass lens Ally 0's back hid the cut that decides: he comes at Bog 8 from the south-west, side-on to the lens with the lens a little before him on his sword side, as the test's two-shots stand to its winner)
-    boutOf('meetB', C.jins[0], C.bogs[9], [{ kind: 'clash', t: [FB('meetB')[0].t] }, { kind: 'kick', t: FB('meetB')[1].t }], { seed: 15, kickTurn: +(globalThis.process?.env?.KICK_TURN ?? .5) })];   // (round 14, Gemini m3: the kicked man was thrown into the falling man's column of the picture: thrown aside)
+    boutOf('meetB', C.jins[0], C.bogs[9], [{ kind: 'clash', t: [FB('meetB')[0].t] }, { kind: 'kick', t: FB('meetB')[1].t }], { seed: 15, kickTurn: +(globalThis.process?.env?.KICK_TURN ?? .5), kickSide: 'L', kickClear: .15 })];   /* (2026-12-16, the scout's INTO: kicking with his right he stepped in on his left, onto Bog 9's blade held at guard, 11 cm in his upper arm for 6 frames before the kick: with his left, still 12 cm: Bog's blade is held straight out at his left shoulder, so he steps 15 cm to his right, off its line, before he comes in) */   // (round 14, Gemini m3: the kicked man was thrown into the falling man's column of the picture: thrown aside)
   // (the axes, as the test's act II B: his overhead on Tusker's haft held over his head, the knees giving, a bind of 9 frames, thrown off; Tusker's cut through him)
   // (round 12, Opus M6: the axe fight, still typed by hand, is out: its time is the duel's own act II run, the test's apart, bind and off)
   // ================================================================== round 11: the duel and the board fight ARE the sword-fight test's (magicVfxDuels.js)
