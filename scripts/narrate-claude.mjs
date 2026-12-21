@@ -7,15 +7,19 @@
 // With --tts=openai each line is performed from its character's `persona`, its scene's mood (MOODS), the lines just
 // before it and its own acting note (ACT). A line whose text and direction have not changed keeps its clip.
 //   node scripts/narrate-claude.mjs iron-door --tts=gemini   # Gemini 3.8 Flash TTS through OpenRouter (needs OPEN_ROUTER_API):
-// the same direction, spoken as each character's gmAge in its gm voice.
+// the same direction, spoken as each character's gmAge in its gm voice. --tts=openrouter is the same path. A VOICES entry
+// may name another OpenRouter speech model for its character (film/README.md general guideline 14): `model` (the model
+// id) and `voice` (its voice), and how the direction is given, `direct`: 'instructions' (Seed-TTS, Qwen: the written
+// direction), 'tag' (ElevenLabs: the line's ACT note as an inline [tag]) or 'none'. Gemini models take the written
+// direction; an entry without `model` is Gemini 3.8 Flash TTS with its `gm` voice, sent exactly as before.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const FILMS = { 'well-see-claude': ['../src/cinema/claudeLines.js', 'public/cinema-claude/audio'], 'stump-claude': ['../src/cinema/stumpLines.js', 'public/cinema-stump/audio'], 'volume-layers': ['../src/cinema/volumeLines.js', 'public/cinema-volume/audio'], 'civ-1500': ['../src/cinema/civLines.js', 'public/cinema-civ/audio'], 'civ-weddings': ['../src/cinema/wedLines.js', 'public/cinema-weddings/audio'], 'iron-door': ['../src/cinema/ironStory.js', 'public/cinema-iron/audio'], 'warring-states-1': ['../src/cinema/warStory.js', 'public/cinema-war1/audio'], 'broken-blocks-1': ['../src/cinema/brokenStory.js', 'public/cinema-broken1/audio'], 'broken-blocks-gemini4': ['../src/cinema/broken-blocks/episode-1/brokenStoryGemini4.js', 'public/cinema-broken-g4/audio'], 'broken-blocks-2': ['../src/cinema/brokenStoryEp2.js', 'public/cinema-broken-ep2/audio'], 'broken-blocks-3': ['../src/cinema/brokenStoryEp3.js', 'public/cinema-broken-ep3/audio'] };
-const args = process.argv.slice(2), tts = (args.find(a => a.startsWith('--tts=')) ?? '--tts=edge').slice(6);
+const FILMS = { 'well-see-claude': ['../src/cinema/claudeLines.js', 'public/cinema-claude/audio'], 'stump-claude': ['../src/cinema/stumpLines.js', 'public/cinema-stump/audio'], 'volume-layers': ['../src/cinema/volumeLines.js', 'public/cinema-volume/audio'], 'civ-1500': ['../src/cinema/civLines.js', 'public/cinema-civ/audio'], 'civ-weddings': ['../src/cinema/wedLines.js', 'public/cinema-weddings/audio'], 'iron-door': ['../src/cinema/ironStory.js', 'public/cinema-iron/audio'], 'warring-states-1': ['../src/cinema/warStory.js', 'public/cinema-war1/audio'], 'broken-blocks-1': ['../src/cinema/brokenStory.js', 'public/cinema-broken1/audio'], 'broken-blocks-gemini4': ['../src/cinema/broken-blocks/episode-1/brokenStoryGemini4.js', 'public/cinema-broken-g4/audio'], 'broken-blocks-1-clips': ['../src/cinema/broken-blocks/episode-1/clips/voices.js', 'public/cinema-broken-g4/audio'], 'broken-blocks-2-clips': ['../src/cinema/broken-blocks/episode-2/clips/voices.js', 'public/cinema-broken-e2/audio'], 'broken-blocks-3-clips': ['../src/cinema/broken-blocks/episode-3/clips/voices.js', 'public/cinema-broken-e3/audio'], 'broken-blocks-4-clips': ['../src/cinema/broken-blocks/episode-4/clips/voices.js', 'public/cinema-broken-e4/audio'], 'broken-blocks-2': ['../src/cinema/brokenStoryEp2.js', 'public/cinema-broken-ep2/audio'], 'broken-blocks-3': ['../src/cinema/brokenStoryEp3.js', 'public/cinema-broken-ep3/audio'] };
+const args = process.argv.slice(2), ttsArg = (args.find(a => a.startsWith('--tts=')) ?? '--tts=edge').slice(6), tts = ttsArg === 'openrouter' ? 'gemini' : ttsArg; // --tts=openrouter: the same path
 const [film, ...only] = args.filter(a => !a.startsWith('--'));
 if (!FILMS[film]) throw new Error(`Choose a film: ${Object.keys(FILMS).join(', ')}`);
 // SPEAK: 'zh' voices each line's Chinese (the film is spoken in Chinese); STYLE: the film's own first line of direction
@@ -62,26 +66,29 @@ if (tts === 'gemini') {
   const name = who => (VOICES[who].persona ?? who).split(':')[0];
   jobs = jobs.map(job => {
     const i = LINES.findIndex(l => l.id === job.id), line = LINES[i];
-    if (!job.gm) throw new Error(`No Gemini voice (gm) for ${line.who}`);
+    const model = job.model ?? 'google/gemini-3.8-flash-tts', gemini = model.startsWith('google/gemini');
+    if (!(job.model ? job.voice : job.gm)) throw new Error(`No voice for ${line.who} (gm, or model and voice)`);
     const before = LINES.slice(Math.max(0, i - 2), i).filter(l => l.scene === line.scene).map(l => `${name(l.who)}: â€œ${SPEAK === 'zh' ? l.zh : l.en}â€`);
     const instructions = [`Speak ${SPEAK === 'zh' ? 'Mandarin Chinese' : 'English'} as ${job.gmAge ?? 'the character'}, ${GM_STYLE ?? `voice-acting in a lively ${SPEAK === 'zh' ? 'Chinese ' : ''}children's cartoon.`}`,
       `Character: ${job.persona}`, MOODS[line.scene] && `Scene: ${MOODS[line.scene]}`, before.length && `Just before this: ${before.join(' ')}`,
       `Direction: ${ACT[line.id] ?? 'Play it naturally in character, reacting to what was just said.'}`].filter(Boolean).join('\n');
-    const body = { model: 'google/gemini-3.8-flash-tts', voice: job.gm, input: job.text, instructions, response_format: 'pcm' };
-    return { ...job, voice: 'gemini:' + job.gm, body, hash: createHash('sha1').update(JSON.stringify(body)).digest('hex').slice(0, 12) };
+    const direct = job.direct ?? (gemini ? 'instructions' : 'none'), note = ACT[line.id];
+    const body = !job.model ? { model: 'google/gemini-3.8-flash-tts', voice: job.gm, input: job.text, instructions, response_format: 'pcm' } // (unchanged: earlier clips keep their hashes)
+      : { model, voice: job.voice, input: direct === 'tag' && note ? `[${note}] ${job.text}` : job.text, ...(direct === 'instructions' ? { instructions } : {}), response_format: gemini ? 'pcm' : 'mp3' };
+    return { ...job, voice: job.model ? `${model.split('/')[1]}:${job.voice}` : 'gemini:' + job.gm, body, hash: createHash('sha1').update(JSON.stringify(body)).digest('hex').slice(0, 12) };
   }).filter(job => !(old[job.id]?.hash === job.hash && existsSync(path.join(out, job.id + '.wav'))));
-  console.log(`Gemini: ${jobs.length} line(s) to voice`);
+  console.log(`OpenRouter: ${jobs.length} line(s) to voice`);
   let next = 0; // new OpenRouter accounts may ask Gemini TTS 20 times a minute
   const fetchOne = async job => {
     for (let attempt = 0; ; attempt++) {
-      const wait = next - Date.now(); next = Math.max(Date.now(), next) + 3200; if (wait > 0) await new Promise(r => setTimeout(r, wait));
+      if (job.body.model.startsWith('google/gemini')) { const wait = next - Date.now(); next = Math.max(Date.now(), next) + 3200; if (wait > 0) await new Promise(r => setTimeout(r, wait)); }
       const res = await fetch('https://openrouter.ai/api/v1/audio/speech', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify(job.body) });
       if (res.ok) {
-        const pcm = path.join(tmp, job.id + '.pcm'); job.src = path.join(tmp, job.id + '.wav'); writeFileSync(pcm, Buffer.from(await res.arrayBuffer()));
-        execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 's16le', '-ar', '24000', '-ac', '1', '-i', pcm, job.src]); delete job.body;
+        const raw = path.join(tmp, job.id + '.raw'), pcm = job.body.response_format === 'pcm'; job.src = path.join(tmp, job.id + '.wav'); writeFileSync(raw, Buffer.from(await res.arrayBuffer()));
+        execFileSync('ffmpeg', ['-v', 'error', '-y', ...(pcm ? ['-f', 's16le', '-ar', '24000', '-ac', '1'] : []), '-i', raw, job.src]); delete job.body; // (another model's mp3 is read as it is)
         return console.log(`${job.id}: ok`);
       }
-      const err = `${job.id}: Gemini ${res.status} ${(await res.text()).slice(0, 200)}`;
+      const err = `${job.id}: ${job.body.model} ${res.status} ${(await res.text()).slice(0, 200)}`;
       if (attempt === 5 || ![408, 429, 500, 502, 503, 504].includes(res.status)) throw new Error(err);
       console.log(err, '- retrying'); await new Promise(r => setTimeout(r, 5000 * (attempt + 1)));
     }
@@ -136,7 +143,7 @@ async def main():
         f0 = pitch_track(x); voiced = [v for v in f0 if v > 0]
         tail = voiced[-6:]; body = voiced[:-6] or voiced
         rise = (float(np.median(tail[-3:])) / float(np.median(body)) if len(tail) >= 3 and body else 1.0)
-        manifest[job['id']] = { 'hash': job.get('hash'), 'duration': round(len(x) / SR, 3), 'envelope': [round(min(1, v / peak * 1.25), 2) for v in env], 'question': job['question'], 'endPitchRatio': round(rise, 3) }
+        manifest[job['id']] = { 'hash': job.get('hash'), 'duration': round(len(x) / SR, 3), 'envelope': [round(min(1, v / peak * 1.25), 2) for v in env], 'question': job['question'], 'endPitchRatio': round(rise, 3), 'voice': job['voice'] }
         flag = ('  rise ' + str(round(rise, 2))) if job['question'] else ''
         print(f"{job['id']:<13} {job['voice']:<26} {len(x) / SR:5.2f}s{flag}")
         json.dump(manifest, open(manifest_path, 'w', encoding='utf8'))  # after every clip, so a failure keeps the finished ones

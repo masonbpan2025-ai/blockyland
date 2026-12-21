@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { buildModel } from './mobVisuals/modelBuilder.js';
+import { adoptWhenReady } from './mobVisuals/modelBuilder.js';
+import { buildVanillaModel, cube } from './mobVisuals/vanillaModel.js';
 
 /**
  * Frog rules and model.
@@ -235,142 +236,96 @@ export function eatFrogPrey(manager, mob, target) {
   return 'eaten';
 }
 
+/** Each variant's own 48 x 48 sheet (vanilla's entity/frog/<variant>_frog.png; the Minecraft Wiki's "<Variant> Frog (texture).png"). */
+export const FROG_SKIN_PATHS = {
+  temperate: '/assets/entity/frog/temperate_frog.png',
+  warm: '/assets/entity/frog/warm_frog.png',
+  cold: '/assets/entity/frog/cold_frog.png'
+};
+
+/** The sheet of a variant (an unknown one is the temperate frog's). */
+export function frogSkinPath(variant) {
+  return FROG_SKIN_PATHS[variant] ?? FROG_SKIN_PATHS.temperate;
+}
+
 /**
- * Frog model: a wide squat body, a broad head with bulging eyes, and long folded hind legs.
- *
- * The tongue is a separate mesh so the flick can be drawn.
+ * The frog's model, as vanilla lists it: FrogModel.createBodyLayer, read from the 1.20.4 client jar (Fabric
+ * intermediary class_7198) and the 26.1 client jar (net/minecraft/client/model/animal/frog/FrogModel): the same
+ * numbers in both. One definition for the game (createFrogModel, src/mobs.js spawnFrog) and the films
+ * (src/cinema/cineRide.js BEASTS.frog). The head is the upper jaw and the body the lower one, each with a flat layer
+ * inside the mouth; the tongue, the hands and the feet are flat (a size of 0); the croaking body is the vocal sac.
+ * Built by src/mobVisuals/vanillaModel.js (y down, the head toward -z, the root 24 texels up): it stands 0.5 blocks to
+ * the top of its eyes, the wiki's height.
  */
-/** The real 48x48 frog sheet. The model lives in this module, so its texture path does too. */
-const FROG_SKIN_PATH = '/assets/entity/frog/temperate_frog.png';
-const FROG_MODEL = {
-  texture: FROG_SKIN_PATH,
-  textureSize: [48, 48],
-  units: 16,
-  transparent: true,
-  alphaTest: 0.5,
+export const FROG_MODEL = {
+  texture: [48, 48],
   parts: [
-    { name: 'root', box: [0, 0, 0], at: [0, 24, 0] },
-    // Body 7x3x9, with a flat layer above it.
-    { name: 'body', parent: 'root', box: [7, 3, 9], uv: { u: 3, v: 1, tw: 7, th: 3, td: 9 }, at: [0, -2, 4] },
-    { name: 'bodyLayer', parent: 'body', plane: [9, 7], uv: { u: 23, v: 22, tw: 7, th: 9 }, at: [0, 1.5, 0], rotate: [-Math.PI / 2, 0, 0] },
-    // Head 7x3x9, carrying the eyes.
-    { name: 'head', parent: 'body', box: [7, 3, 9], uv: { u: 0, v: 13, tw: 7, th: 3, td: 9 }, at: [0, -2, -1] },
-    { name: 'eyes', parent: 'head', box: [0, 0, 0], at: [-0.5, 0, 2] },
-    { name: 'eyeRight', parent: 'eyes', box: [3, 2, 3], uv: { u: 0, v: 0, tw: 3, th: 2, td: 3 }, at: [-1.5, -3, -6.5] },
-    { name: 'eyeLeft', parent: 'eyes', box: [3, 2, 3], uv: { u: 0, v: 5, tw: 3, th: 2, td: 3 }, at: [2.5, -3, -6.5] },
-    // The croaking throat, which inflates; it is part of the model.
-    { name: 'croak', parent: 'body', box: [7, 2, 3], uv: { u: 26, v: 5, tw: 7, th: 2, td: 3 }, at: [0, -1, -5] },
-    // The tongue is FLAT: 4 wide, 7 deep, no height.
-    { name: 'tongue', parent: 'body', plane: [7, 4], uv: { u: 17, v: 13, tw: 4, th: 7 }, at: [0, -1.01, 1], rotate: [-Math.PI / 2, 0, 0] },
-    // Arms, each with a FLAT hand.
-    { name: 'armLeft', parent: 'body', box: [2, 3, 3], uv: { u: 0, v: 32, tw: 2, th: 3, td: 3 }, at: [4, -1, -6.5] },
-    { name: 'handLeft', parent: 'armLeft', plane: [8, 8], uv: { u: 18, v: 40, tw: 8, th: 8 }, at: [0, 3, -1], rotate: [-Math.PI / 2, 0, 0] },
-    { name: 'armRight', parent: 'body', box: [2, 3, 3], uv: { u: 0, v: 38, tw: 2, th: 3, td: 3 }, at: [-4, -1, -6.5] },
-    { name: 'handRight', parent: 'armRight', plane: [8, 8], uv: { u: 2, v: 40, tw: 8, th: 8 }, at: [0, 3, 0], rotate: [-Math.PI / 2, 0, 0] },
-    // Legs, each with a FLAT foot.
-    { name: 'legLeft', parent: 'root', box: [3, 3, 4], uv: { u: 14, v: 25, tw: 3, th: 3, td: 4 }, at: [3.5, -3, 4] },
-    { name: 'footLeft', parent: 'legLeft', plane: [8, 8], uv: { u: 2, v: 32, tw: 8, th: 8 }, at: [2, 3, 0], rotate: [-Math.PI / 2, 0, 0] },
-    { name: 'legRight', parent: 'root', box: [3, 3, 4], uv: { u: 0, v: 25, tw: 3, th: 3, td: 4 }, at: [-3.5, -3, 4] },
-    { name: 'footRight', parent: 'legRight', plane: [8, 8], uv: { u: 18, v: 32, tw: 8, th: 8 }, at: [-2, 3, 0], rotate: [-Math.PI / 2, 0, 0] }
+    { name: 'root', parent: null, pivot: [0, 24, 0] },
+    { name: 'body', parent: 'root', pivot: [0, -2, 4], cubes: [cube(3, 1, [-3.5, -2, -8], [7, 3, 9]), cube(23, 22, [-3.5, -1, -8], [7, 0, 9])] },
+    { name: 'head', parent: 'body', pivot: [0, -2, -1], cubes: [cube(23, 13, [-3.5, -1, -7], [7, 0, 9]), cube(0, 13, [-3.5, -2, -7], [7, 3, 9])] },
+    { name: 'eyes', parent: 'head', pivot: [-0.5, 0, 2] },
+    { name: 'right_eye', parent: 'eyes', pivot: [-1.5, -3, -6.5], cubes: [cube(0, 0, [-1.5, -1, -1.5], [3, 2, 3])] },
+    { name: 'left_eye', parent: 'eyes', pivot: [2.5, -3, -6.5], cubes: [cube(0, 5, [-1.5, -1, -1.5], [3, 2, 3])] },
+    { name: 'croaking_body', parent: 'body', pivot: [0, -1, -5], cubes: [cube(26, 5, [-3.5, -0.1, -2.9], [7, 2, 3], { grow: -0.1 })] },
+    { name: 'tongue', parent: 'body', pivot: [0, -1.01, 1], cubes: [cube(17, 13, [-2, 0, -7.1], [4, 0, 7])] },
+    { name: 'left_arm', parent: 'body', pivot: [4, -1, -6.5], cubes: [cube(0, 32, [-1, 0, -1], [2, 3, 3])] },
+    { name: 'left_hand', parent: 'left_arm', pivot: [0, 3, -1], cubes: [cube(18, 40, [-4, 0.01, -4], [8, 0, 8])] },
+    { name: 'right_arm', parent: 'body', pivot: [-4, -1, -6.5], cubes: [cube(0, 38, [-1, 0, -1], [2, 3, 3])] },
+    { name: 'right_hand', parent: 'right_arm', pivot: [0, 3, 0], cubes: [cube(2, 40, [-4, 0.01, -5], [8, 0, 8])] },
+    { name: 'left_leg', parent: 'root', pivot: [3.5, -3, 4], cubes: [cube(14, 25, [-1, 0, -2], [3, 3, 4])] },
+    { name: 'left_foot', parent: 'left_leg', pivot: [2, 3, 0], cubes: [cube(2, 32, [-4, 0.01, -4], [8, 0, 8])] },
+    { name: 'right_leg', parent: 'root', pivot: [-3.5, -3, 4], cubes: [cube(0, 25, [-2, 0, -2], [3, 3, 4])] },
+    { name: 'right_foot', parent: 'right_leg', pivot: [-2, 3, 0], cubes: [cube(18, 32, [-4, 0.01, -4], [8, 0, 8])] }
   ]
 };
 
+/**
+ * The frog as vanilla draws it (FROG_MODEL), on `bodyMat`: with `options.loadTexture`, the variant's own sheet is laid
+ * on it (`options.variant`, or `options.texture` for a path); without one the same model stays in the material's flat
+ * colour. The vocal sac shows only while it croaks (poseFrog) and the tongue only while it snaps. Returns the parts the
+ * game moves: body, head, jaw, eyes, croak (the vocal sac), tongue, and the legs ({ mesh, foot, side, front }: two hind
+ * legs, then the two arms; foot: the flat foot or hand). A frog has no neck (vanilla's FrogModel looks nowhere): its
+ * `head`, what a look turns, is its front half, vanilla's body part (both jaws, the eyes, the arms), hinged at its hips;
+ * `jaw` is vanilla's head part, the upper jaw with the eyes.
+ */
 export function createFrogModel(bodyMat, bellyMat, eyeMat, options = {}) {
-  const group = new THREE.Group();
-
-  // Squat frog body
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 0.46), bodyMat);
-  body.position.set(0, 0.22, 0);
-  group.add(body);
-
-  // Pale belly underneath
-  const belly = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.10, 0.40), bellyMat);
-  belly.position.set(0, 0.13, 0.02);
-  group.add(belly);
-
-  // Broad head with throat
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.22, 0.32), bodyMat);
-  head.position.set(0, 0.27, 0.34);
-  group.add(head);
-
-  // Pale chin / throat underside
-  const chin = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.26), bellyMat);
-  chin.position.set(0, -0.09, 0.02);
-  head.add(chin);
-
-  // Bulging eyes with eyelid socket and horizontal pupils
-  const eyeStalkGeo = new THREE.BoxGeometry(0.12, 0.11, 0.12);
-  const pupilGeo = new THREE.BoxGeometry(0.08, 0.06, 0.02);
-  const pupilMat = new THREE.MeshBasicMaterial({ color: 0x18181b });
-  const irisMat = new THREE.MeshLambertMaterial({ color: 0xf59e0b });
-
-  const eyes = [-1, 1].map((side) => {
-    // Eyelid / socket in body color
-    const eye = new THREE.Mesh(eyeStalkGeo, bodyMat);
-    eye.position.set(side * 0.13, 0.13, 0.06);
-    // Amber iris on front face
-    const iris = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.08, 0.02), irisMat);
-    iris.position.set(0, 0, 0.06);
-    eye.add(iris);
-    // Dark horizontal pupil slit
-    const pupil = new THREE.Mesh(pupilGeo, eyeMat || pupilMat);
-    pupil.position.set(0, 0, 0.07);
-    eye.add(pupil);
-
-    head.add(eye);
-    return eye;
-  });
-
-  // The tongue, hidden until a flick is in progress
-  const tongue = new THREE.Mesh(
-    new THREE.BoxGeometry(0.1, 0.05, 0.3),
-    new THREE.MeshLambertMaterial({ color: 0xf472b6 })
-  );
-  tongue.position.set(0, 0.02, 0.3);
-  tongue.visible = false;
-  head.add(tongue);
-
-  // Long folded hind legs with webbed feet, pivoting at hip joint (y = 0.20)
-  const hindGeo = new THREE.BoxGeometry(0.14, 0.12, 0.34);
-  hindGeo.translate(0, -0.06, 0);
-  const footGeo = new THREE.BoxGeometry(0.16, 0.02, 0.16);
-  const legs = [];
-  for (const side of [-1, 1]) {
-    const hind = new THREE.Mesh(hindGeo, bodyMat);
-    hind.position.set(side * 0.20, 0.20, -0.16);
-    hind.rotation.y = side * 0.45;
-
-    const foot = new THREE.Mesh(footGeo, bodyMat);
-    foot.position.set(0, -0.12, 0.10);
-    hind.add(foot);
-
-    group.add(hind);
-    legs.push({ mesh: hind, side, front: false });
+  const material = bodyMat ?? new THREE.MeshLambertMaterial({ color: 0xffffff });
+  material.alphaTest = 0.5;
+  if (options.loadTexture) {
+    const sheet = options.loadTexture(options.texture ?? frogSkinPath(options.variant));
+    if (sheet) adoptWhenReady(material, sheet, material.color?.getHex?.() ?? 0xffffff, { onTextureReady: options.onTextureReady });
   }
-
-  // Small forelegs with webbed hands, pivoting at shoulder joint (y = 0.20)
-  const foreGeo = new THREE.BoxGeometry(0.09, 0.20, 0.09);
-  foreGeo.translate(0, -0.10, 0);
-  const handGeo = new THREE.BoxGeometry(0.13, 0.02, 0.13);
-  for (const side of [-1, 1]) {
-    const fore = new THREE.Mesh(foreGeo, bodyMat);
-    fore.position.set(side * 0.14, 0.20, 0.26);
-
-    const hand = new THREE.Mesh(handGeo, bodyMat);
-    hand.position.set(0, -0.19, 0.04);
-    fore.add(hand);
-
-    group.add(fore);
-    legs.push({ mesh: fore, side, front: true });
-  }
-
-  return { group, body, belly, head, eyes, tongue, legs };
+  const { group, parts } = buildVanillaModel(FROG_MODEL, { material, name: 'frog' });
+  parts.croaking_body.visible = false;
+  parts.tongue.visible = false;
+  return {
+    group,
+    body: parts.body,
+    head: parts.body,
+    jaw: parts.head,
+    eyes: [parts.right_eye, parts.left_eye],
+    croak: parts.croaking_body,
+    tongue: parts.tongue,
+    legs: [
+      { mesh: parts.left_leg, foot: parts.left_foot, side: 1, front: false },
+      { mesh: parts.right_leg, foot: parts.right_foot, side: -1, front: false },
+      { mesh: parts.left_arm, foot: parts.left_hand, side: 1, front: true },
+      { mesh: parts.right_arm, foot: parts.right_hand, side: -1, front: true }
+    ],
+    parts
+  };
 }
 
-/** Apply the variant colours. */
-export function applyFrogVariant(frog) {
+/** Lay a variant's sheet on the frog (a variant set after it was built), or its flat colours when there is no loader. */
+export function applyFrogVariant(frog, loadTexture = null) {
   if (!isFrog(frog)) return;
+  if (loadTexture && frog.bodyMat) {
+    const sheet = loadTexture(frogSkinPath(frog.variant));
+    if (sheet) { frog.bodyMat.map = null; adoptWhenReady(frog.bodyMat, sheet); }
+    return;
+  }
   const colors = FROG_COLORS[frog.variant] ?? FROG_COLORS.temperate;
+  if (frog.bodyMat?.map) { frog.bodyMat.map = null; frog.bodyMat.needsUpdate = true; }
   frog.bodyMat?.color?.setHex(colors.base);
   frog.bellyMat?.color?.setHex(colors.belly);
 }
@@ -391,13 +346,40 @@ export function poseFrog(frog, phase) {
       return;
     }
     leg.mesh.rotation.x = airborne ? 0.6 : crouching ? 0.5 : Math.sin(phase) * 0.12;
+    // on the ground a flat foot stays flat on it (turned back by the leg's turn); in the air it trails
+    if (leg.foot) leg.foot.rotation.x = airborne ? 0 : -leg.mesh.rotation.x;
   });
-  // The vocal sac inflates while croaking.
-  if (frog.body) {
-    const croak = frog.croakTimer > 0 ? 1 + Math.sin(phase * 18) * 0.06 : 1;
-    frog.body.scale.set(croak, croak, croak);
+  // The vocal sac (vanilla's croaking body) shows and inflates while croaking; a model without one swells its body.
+  const croaking = frog.croakTimer > 0;
+  const swell = croaking ? 1 + Math.sin(phase * 18) * 0.06 + 0.08 : 1;
+  if (frog.croak) {
+    frog.croak.visible = croaking;
+    frog.croak.scale.set(swell, swell, swell);
+  } else if (frog.body) {
+    frog.body.scale.set(swell, swell, swell);
   }
   if (frog.tongue) frog.tongue.visible = (frog.tongueTimer || 0) > 0;
+  standOnFeet(frog);
+}
+
+/**
+ * Nothing of the frog under its own feet, in the block it stands on (film/README.md guideline 2: nothing passes through anything solid;
+ * the lead's review of 2026-12-03, when the film's giant frog hopped with its feet 23 cm in the ground): a leg box
+ * turned about its hip reaches lower than it hangs (the idle swing 14 mm, the crouch 37 mm) and a foot trailing in the
+ * air reaches 108 mm under the frog, so the model rides on whatever of it is lowest. Its root rises; the parts keep their
+ * pivots and turns.
+ */
+const _drawn = new THREE.Box3(), _feet = new THREE.Vector3();
+function standOnFeet(frog) {
+  const root = frog.legs?.[0]?.mesh?.parent, group = frog.mesh;
+  if (!root || !group?.isObject3D || root === group) return;
+  root.position.y = 0;
+  if (Math.abs(group.rotation.x) > 1e-3 || Math.abs(group.rotation.z) > 1e-3) return; // (tipped over, as in a death: no floor to stand on)
+  group.updateMatrixWorld(true);
+  let low = Infinity;
+  root.traverseVisible(o => { if (o.isMesh) { _drawn.setFromObject(o); low = Math.min(low, _drawn.min.y); } });
+  const sink = group.getWorldPosition(_feet).y - low;
+  if (sink > 1e-9) { root.position.y = sink / (group.scale.y || 1); root.updateMatrixWorld(true); }
 }
 
 /**

@@ -1,5 +1,5 @@
-// No large files or run output are committed, pushed or deployed (scripts/checkLargeFiles.mjs; AGENTS.md, "Commit,
-// push and deploy"): videos, audio, run logs, recordings, game replays, archives, the run and film-media folders, and
+// No large files or run output are committed, pushed or deployed (scripts/checkLargeFiles.mjs; docs/SHIPPING.md,
+// "Commit, push and deploy"): videos, audio, run logs, recordings, game replays, archives, the run and film-media folders, and
 // any file over the limit are refused at the commit, at the push and before the site is uploaded.
 import test from 'node:test';
 import assert from 'node:assert/strict';

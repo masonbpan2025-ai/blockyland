@@ -1,0 +1,6 @@
+# Clip 1 · The cold open at Five-Deer, then the title (P.1-P.2, about 38 s)
+
+A muddy, rain-soaked wheat field at Five-Deer in Westmarch, 644 BC. Caspian, gaunt and mud-splattered in a torn slate-and-brown cloak, kneels by the oak fence and holds out the game's bowl. Across the fence a grumpy old farmer snorts, picks up a square block of the game's dirt off the rail and drops it SQUELCH! into the bowl. Caspian's eyes are on the block, then his face turns purple with humiliation. He sets the bowl on the rail, leaps up, fist raised at the farmer: "I asked for bread, and he gave me dirt?! I'll---" Hugh steps in and grabs his forearm. Then Hugh drops smoothly to one knee in the mud, takes the dirt block out of the bowl, and raises it high to the grey sky on a straight arm like a royal crown: "Don't strike him, my lord! Bow and thank him---Heaven just handed you the land!" He lowers the block and puts it into Caspian's hand. Caspian stares at it; slowly the fury in his face turns to thought. Title card over black: The Age of Broken Blocks / Episode 4 / The Exiled Hegemon.
+
+Captions on first sight (bilingual, bottom left): the place (0.4 s), Caspian (3.6 s), Hugh (when he steps in, 15.3 s).
+Lines: `ep4-open-ca` (5.19 s, from 11.85 s), `ep4-open-hu` (5.58 s, from 20.2 s). Story sounds: `ep4-open-sfx`.

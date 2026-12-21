@@ -554,3 +554,108 @@ export function yanWinter(scene, stage, meshed) {
   g.userData.voxelAt = (x, y, z) => { const k = `${x},${y},${z}`; return winterIds.has(k) ? winterIds.get(k) : world.getVoxel(x, y, z); };
   return g;
 }
+
+// ------------------------------------------------------------------ "Honor the Emperor, Repel the Raiders" (2026-12-05)
+// The new cut ends at Kestrel; Yan, Westmarch, Reedford and Kuiqiu are episode 3's. Its own places are the Luvale war
+// hall, the muddy valley of Longspoon and the border altar at Kestrel, built on the western plain away from the old
+// sets (the old sets stay in the world for the archived film; the structure page lists only the new story's places).
+export const HONOR_SITES = {
+  longspoon: { x: -88, z: -90 },
+  luvaleHall: { x: -96, z: -106 },
+  kestrel: { x: -70, z: -70 },
+};
+
+export function buildHonorSets(stage) {
+  const { fill, put, world } = stage;
+  const box = (x0, y0, z0, x1, y1, z1, id) => fill(
+    Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1),
+    Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1), id,
+  );
+  // the top solid block at a site: the base world is not flat on the western plain, so the new places are levelled to
+  // their own ground instead of being buried under a hill (the Kestrel altar was under one)
+  const topAt = (x, z) => {
+    for (let y = G0 + 48; y >= G0 - 8; y--) {
+      const id = world.getVoxel(Math.floor(x), y, Math.floor(z));
+      if (id !== B.AIR && id !== B.WATER) return y;
+    }
+    return G0 - 1;
+  };
+  const groundY = {};
+  let L = G0; // the surface of the place being built
+  const clear = (x0, z0, x1, z1, h = 24) => box(x0, L, z0, x1, L + h, z1, B.AIR);
+  const ground = (x0, z0, x1, z1, id) => box(x0, L - 1, z0, x1, L - 1, z1, id);
+  const post = (x, z, h, id) => box(x, L, z, x, L + h, z, id);
+  const tent = (cx, cz, col) => {
+    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
+      const top = 2 - Math.abs(dx);
+      for (let y = 0; y <= top; y++) if (Math.abs(dx) === 2 - y || dz === -2 || dz === 2) {
+        if (!(dz === -2 && dx === 0 && y < 2)) put(cx + dx, L + y, cz + dz, col);
+      }
+    }
+    put(cx, L + 3, cz, B.OAK_FENCE);
+  };
+
+  // ---------------------------------------------------------------- Longspoon (长勺): the muddy valley of the three drums
+  const { x: lx, z: lz } = HONOR_SITES.longspoon;
+  const X0 = lx - 22, X1 = lx + 22, Z0 = lz - 12, Z1 = lz + 12;
+  L = topAt(lx, lz) + 1; groundY.longspoon = L;
+  clear(X0 - 2, Z0 - 2, X1 + 2, Z1 + 2);
+  ground(X0 - 2, Z0 - 2, X1 + 2, Z1 + 2, B.GRASS_BLOCK);
+  // the structure page's camera stands south-east of the box; level that apron too, or its cut face hides the field
+  clear(X0, Z0, X1 + 28, Z1 + 28);
+  ground(X0, Z0, X1 + 28, Z1 + 28, B.GRASS_BLOCK);
+  ground(X0, Z0, X1, Z1, B.COARSE_DIRT);
+  // the wet, churned patches a chariot's wheels would find
+  for (const [px, pz, w, d] of [[-12, -4, 8, 4], [2, 3, 10, 3], [-2, -8, 5, 2], [10, -2, 4, 5]]) ground(lx + px, lz + pz, lx + px + w, lz + pz + d, B.GRAVEL);
+  // the low banks that make the valley
+  box(X0 - 1, L - 1, Z0 - 1, X1 + 1, L + 2, Z0, B.STONE);
+  box(X0 - 1, L - 1, Z1, X1 + 1, L + 3, Z1 + 1, B.STONE);
+  // the command hill at the west, where Haldor's gilded chariot stands
+  for (let r = 0; r < 6; r++) box(X0 + 3 + r, L - 1, lz - 6 + r, X0 + 9 - r, L + 4 - r, lz + 6 - r, B.DIRT);
+  ground(X0 + 5, lz - 4, X0 + 9, lz + 4, B.GRASS_BLOCK);
+  // the two chariot tracks Corin reads at the pursuit check
+  for (const dz of [-4, 4]) ground(X0 + 4, lz + dz, X1 - 4, lz + dz + 1, B.GRAVEL);
+  // the camps: Luvale teal/white in the west, Qi azure/white in the east
+  tent(X1 - 6, Z0 + 4, B.WHITE_WOOL); tent(X1 - 10, Z0 + 7, B.BLUE_WOOL); tent(X1 - 7, Z0 + 9, B.GRAY_WOOL);
+  tent(X0 + 7, Z1 - 6, B.WHITE_WOOL); tent(X0 + 11, Z1 - 8, B.BLUE_WOOL); tent(X0 + 8, Z1 - 10, B.GRAY_WOOL);
+  put(X1 - 8, L, Z0 + 6, B.CAMPFIRE); put(X0 + 9, L, Z1 - 8, B.CAMPFIRE);
+  // a stone waystone at the field's middle
+  box(lx - 1, L - 1, lz + 1, lx + 1, L + 2, lz + 2, B.STONE_BRICKS);
+
+  // ---------------------------------------------------------------- Luvale's stone war hall (曹刿论战)
+  const { x: hx, z: hz } = HONOR_SITES.luvaleHall;
+  L = topAt(hx, hz) + 1; groundY.luvaleHall = L;
+  clear(hx - 10, hz - 8, hx + 10, hz + 8);
+  // the camera's apron: without it the hall's cut face is the only thing the around view sees
+  clear(hx - 10, hz - 8, hx + 40, hz + 40);
+  ground(hx - 10, hz - 8, hx + 40, hz + 40, B.GRASS_BLOCK);
+  ground(hx - 10, hz - 8, hx + 10, hz + 8, B.STONE_BRICKS);
+  box(hx - 8, L, hz - 6, hx + 8, L + 4, hz - 5, B.STONE_BRICKS);
+  box(hx - 8, L, hz + 5, hx + 8, L + 4, hz + 6, B.STONE_BRICKS);
+  box(hx - 8, L, hz - 6, hx - 7, L + 4, hz + 6, B.STONE_BRICKS);
+  box(hx + 7, L, hz - 6, hx + 8, L + 4, hz + 6, B.STONE_BRICKS);
+  box(hx - 2, L, hz - 6, hx + 2, L + 3, hz - 5, B.AIR); // the door
+  for (const wx of [-4, 0, 4]) { box(hx + wx, L + 2, hz - 6, hx + wx + 1, L + 3, hz - 5, B.AIR); box(hx + wx, L + 2, hz + 5, hx + wx + 1, L + 3, hz + 6, B.AIR); }
+  box(hx - 9, L + 4, hz - 7, hx + 9, L + 4, hz + 7, B.DARK_OAK_PLANKS); // the roof
+  box(hx - 9, L + 5, hz - 1, hx + 9, L + 5, hz + 1, B.DARK_OAK_PLANKS); // the raised ridge
+  box(hx - 2, L, hz - 1, hx + 2, L, hz + 1, B.OAK_PLANKS); // the war table
+  post(hx - 6, hz + 7, 4, B.OAK_FENCE); box(hx - 6, L + 3, hz + 7, hx - 4, L + 4, hz + 7, B.BLUE_WOOL);
+  post(hx + 6, hz + 7, 4, B.OAK_FENCE); box(hx + 4, L + 3, hz + 7, hx + 6, L + 4, hz + 7, B.WHITE_WOOL);
+
+  // ---------------------------------------------------------------- Kestrel (柯): the border altar and its camps
+  const { x: kx, z: kz } = HONOR_SITES.kestrel;
+  L = topAt(kx, kz) + 1; groundY.kestrel = L;
+  clear(kx - 10, kz - 10, kx + 10, kz + 10);
+  ground(kx - 10, kz - 10, kx + 10, kz + 10, B.GRASS_BLOCK);
+  // the camera's apron
+  clear(kx - 10, kz - 10, kx + 28, kz + 28);
+  ground(kx - 10, kz - 10, kx + 28, kz + 28, B.GRASS_BLOCK);
+  ground(kx - 10, kz - 1, kx + 10, kz + 1, B.GRAVEL); // the road through the altar
+  box(kx - 4, L - 1, kz - 3, kx + 4, L + 1, kz + 3, B.STONE_BRICKS);
+  box(kx - 3, L + 1, kz - 2, kx + 3, L + 1, kz + 2, B.CHISELED_STONE_BRICKS);
+  for (const [sx, sz] of [[-5, -4], [5, -4], [-5, 4], [5, 4]]) post(kx + sx, kz + sz, 4, B.STONE_BRICKS);
+  tent(kx - 7, kz - 7, B.BLUE_WOOL); tent(kx + 7, kz - 7, B.WHITE_WOOL);
+  put(kx, L + 2, kz, B.CHISELED_STONE_BRICKS); // the covenant stone
+
+  stage.honorGround = groundY;
+}

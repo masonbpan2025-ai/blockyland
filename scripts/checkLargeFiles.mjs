@@ -8,7 +8,7 @@
 //                                                 commits add or change (git gives the refs on stdin)
 //   node scripts/checkLargeFiles.mjs --dir dist   scripts/deploy-clean.mjs: the built site, before it is uploaded
 //   node scripts/checkLargeFiles.mjs              every file committed at HEAD
-// Exits 1 and names each file and why when anything is refused. See AGENTS.md, "Commit, push and deploy".
+// Exits 1 and names each file and why when anything is refused. See docs/SHIPPING.md, "Commit, push and deploy".
 import { execFileSync } from 'node:child_process';
 import { readdirSync, statSync, readFileSync } from 'node:fs';
 import { join, relative, dirname } from 'node:path';
@@ -129,7 +129,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (problems.length) {
     console.error(`Refused: ${problems.length} file(s) in ${what} must not be committed, pushed or deployed:`);
     for (const p of problems) console.error(`  ${p}`);
-    console.error('Videos go to YouTube, and run logs, recordings and film media stay on disk (AGENTS.md, "Commit, push and deploy").');
+    console.error('Videos go to YouTube, and run logs, recordings and film media stay on disk (docs/SHIPPING.md).');
     console.error(args[0] === '--staged' ? 'Unstage them: git restore --staged <file>' : '');
     process.exit(1);
   }

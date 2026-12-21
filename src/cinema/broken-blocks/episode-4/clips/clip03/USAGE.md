@@ -1,0 +1,24 @@
+# Clip 3 · usage (`CLIP_SPEED_PROCESS.md` §9; made by the full order, `CLIP_PROCESS.md` §4)
+
+| Round | Agent, model, effort | Wall time | Tool calls | Agent tokens (final context) | What |
+| --- | --- | --- | --- | --- | --- |
+| First build (the full order, CLIP_PROCESS.md §4) | the episode's battle clip agent (`film-builder`, Opus 5.5, xhigh) | 75 min (harness: 4514 s), across one context compaction | 239 (harness) | 358k (harness) | the shared battle module `clips/redwater/` (field, hosts, battle, props), clip 3, its voices and SFX, the records; HANDBACK round 01 |
+| Look round 1 (the lead's frame notes, 2026-12-18) | the same agent, continued | 66 min (harness: 3964 s) | 121 (harness) | 304k (harness) | the river (the bed's sand scatter showed through the clear water: the bed all mud); Chu's mass (240 waiting on the far bank, 150 more in the column's tail; long lenses on the open, the cutaway and the end); Sorrel's line moved north to z -90 (the fronts meet 6.1 s after the order at 5.8 m/s); the roll call travels; the knoll trimmed to 4.4 s; the page insert, the read, the bonk re-staged (the I-2 book shut in his fist, its cover to the lens; Milo's head knocked on the hit frame); three rebuilds, 4-5 min each |
+| Fix round (round-02, the critics' 13 items, 2026-12-18) | the same agent, continued | 57 min (harness: 3440 s), across one context compaction | 154 (harness) | 369k (harness) | the bonk lands (the fist's own point onto the helmet's surface: 0.013 m on the CLONK frame), Milo from the front, the gasp, the page insert, `redwater/waders.js` (boards flat, grim, the gap, S4's peek), Sorrel's game swords, the end from behind the line, Zoltan's push-in and his horse, Milo at 1.25 m, the sound marks and three story sounds, the open's drift, the records; five probe builds |
+| The lead's look after the fix (round-02, four notes, 2026-12-18) | the same agent, continued | 49 min (harness: 2965 s) | 121 (harness) | 328k (harness) | the end re-made as a long lens low behind the line's west half (the land behind its middle rises; the bush kept out of the lens), the page from Sorin's own eyes with the lens's roll (42 upright), the book resting on his palm, the subtitle parts of ep4-milo1 and ep4-so1, Milo's head upright by 45.0; eight probe builds, the last with the export |
+| B-06 opening on Chu's deck (2026-12-18/19) | the same agent, continued (Opus 5.5) | about 95 min (23:40-01:15), across one context compaction | about 110 (my count) | not read | the deck (episode 1's `chu` in the same world), Cyrus and Zoltan, the flash of clip 2's hero shot (`clip03/flash.js`), the staff levelled (G3), the march, three takes and two retakes, the Redwater trimmed to 58.93 s; three builds with exports (the first two stopped: lines too close for the director) and one picture build |
+
+Critic round (round-02, 2026-12-18), apart, from frames: Opus 5.5 xhigh (`film-critic`), 19 min (harness: 1151 s), 70 tool calls, 304k tokens, `not yet` (0 blockers, 8 majors, 14 minors, mean 5.8); Gemini 4 Neon xhigh (agy, file tools only), 16 min (19:30-19:46), `not yet` (5 blockers, 7 majors, 4 minors). The lead joined them into `round-02/FIX-BRIEF-clip03.md` (13 items). User rounds: none yet. The lead's look stands in for the user's approval in this episode's build-critic rounds.
+
+**Approved by the lead, 2026-12-18,** from the lead's own frames of the last build (`EP/build-critic/clip03/delivery/lead4/`, `lead4.jpg`):
+- the subtitle parts each fit one row;
+- "42" reads upright on Sorin's own view;
+- the book is on the helmet on the CLONK frame;
+- Milo's head is upright from 45.0;
+- the end's long lens shows Chu's packed bank against Sorrel's few.
+
+The lead's notes are in `round-02/LEAD-LOOK-AFTER-FIX.md`.
+
+**Harness numbers, B-06 (Chu's deck opening; the lead's, from the task notification, 2026-12-19):** 4820 s wall time, 171 tool calls, 307k subagent tokens (the battle agent `aa376002c00b92bda`): the deck (episode 1's `chu`), Cyrus (Gacrux) and Zoltan (Algenib) takes, the 9-frame flash of clip 2's hero shot, the march, the Redwater trimmed by 8.7 s (RW0 -7.33); 58.93 s.
+
+**The lead's look at B-06 (2026-12-19), my frames `build-critic/clip03/delivery/leadb06/` (48 poster frames).** Approved: the deck wide with Cyrus's laugh, the FACE S6 two-shot, the 9-frame flash of clip 2's hero, the levelled staff and its gem, Zoltan's cold smile, the Redwater trimmed (the CLONK, the page and the end kept), 58.93 s. One fix sent: the `march` shot's nearest copies are big and sharp, their painted faces readable (a longer lens from farther back, or the near copies soft). The episode's captions moved top left (56, 90 / 124) by the lead in `clip01.js` and `clip03.js`, as clip 2 has them; theater1 rebuilt code-only, theater3 with the battle agent's next clip 3 build.

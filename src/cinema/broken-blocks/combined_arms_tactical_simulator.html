@@ -1,0 +1,1154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Combined Arms Tactical Simulator</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased selection:bg-amber-500 selection:text-slate-950 min-h-screen flex flex-col">
+
+  <!-- Top Navigation Header -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/20 shrink-0">
+          <!-- Tactical Crossed Swords / Shield SVG Icon -->
+          <svg class="w-6 h-6 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 5-3.5 8.5-7 9-3.5-.5-7-4-7-9V7l7-4z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 11.5l5 5M14.5 11.5l-5 5" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Combined Arms Tactical Simulator</h1>
+          <p class="text-xs text-slate-400">Interactive Battlefield Visualizer: Infantry, Archers &amp; Cavalry</p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher (Offensive vs Defensive) -->
+      <div class="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800 self-start sm:self-auto">
+        <button id="btn-mode-offensive" type="button" class="px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-amber-500 text-slate-950 shadow">
+          Offensive Patterns
+        </button>
+        <button id="btn-mode-defensive" type="button" class="px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white">
+          Defensive Patterns
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Left Column: Strategy Selector & Role Matrix -->
+    <aside class="lg:col-span-4 flex flex-col gap-5">
+      <!-- Strategy List Card -->
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <h2 id="list-heading" class="text-xs font-bold uppercase tracking-wider text-amber-400">Offensive Formations (4)</h2>
+          <span class="text-xs text-slate-500">Select a tactic</span>
+        </div>
+        <div id="strategy-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5">
+          <!-- Populated dynamically by JS -->
+        </div>
+      </section>
+
+      <!-- Unit Legend & Counters Card -->
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Battlefield Legend</h3>
+        <div class="space-y-2.5 text-xs">
+          <div class="flex items-center justify-between bg-slate-950/70 p-2.5 rounded-xl border border-slate-800/80">
+            <div class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-md bg-blue-500/20 border border-blue-400 text-blue-300 flex items-center justify-center font-bold">■</span>
+              <div>
+                <div class="font-semibold text-slate-200">Infantry (Heavy / Pike)</div>
+                <div class="text-slate-400 text-[11px]">Holds lines, absorbs charges</div>
+              </div>
+            </div>
+            <span class="text-[11px] font-medium text-blue-400">Anvil / Wall</span>
+          </div>
+
+          <div class="flex items-center justify-between bg-slate-950/70 p-2.5 rounded-xl border border-slate-800/80">
+            <div class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-md bg-emerald-500/20 border border-emerald-400 text-emerald-300 flex items-center justify-center font-bold">▲</span>
+              <div>
+                <div class="font-semibold text-slate-200">Archers / Missile Troops</div>
+                <div class="text-slate-400 text-[11px]">Ranged volleys, suppression</div>
+              </div>
+            </div>
+            <span class="text-[11px] font-medium text-emerald-400">Fire Support</span>
+          </div>
+
+          <div class="flex items-center justify-between bg-slate-950/70 p-2.5 rounded-xl border border-slate-800/80">
+            <div class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-md bg-amber-500/20 border border-amber-400 text-amber-300 flex items-center justify-center font-bold">◆</span>
+              <div>
+                <div class="font-semibold text-slate-200">Cavalry (Shock / Mounted)</div>
+                <div class="text-slate-400 text-[11px]">Flanking speed, shock impact</div>
+              </div>
+            </div>
+            <span class="text-[11px] font-medium text-amber-400">Hammer / Mobile</span>
+          </div>
+
+          <div class="flex items-center justify-between bg-slate-950/70 p-2.5 rounded-xl border border-slate-800/80">
+            <div class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-md bg-rose-500/20 border border-rose-400 text-rose-300 flex items-center justify-center font-bold">●</span>
+              <div>
+                <div class="font-semibold text-slate-200">Opposing Force</div>
+                <div class="text-slate-400 text-[11px]">Enemy infantry, shooters &amp; horse</div>
+              </div>
+            </div>
+            <span class="text-[11px] font-medium text-rose-400">Target Force</span>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Right Column: Interactive Canvas & Tactical Breakdown -->
+    <section class="lg:col-span-8 flex flex-col gap-5">
+
+      <!-- Tactical Canvas Container -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col gap-4">
+        <!-- Header & Phase Indicator -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="badge-category" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                Offensive
+              </span>
+              <span id="badge-era" class="text-xs text-slate-400 font-medium">e.g., Gaugamela, Cannae</span>
+            </div>
+            <h2 id="strategy-title" class="text-xl sm:text-2xl font-extrabold text-white mt-1">1. The Hammer and Anvil</h2>
+          </div>
+
+          <!-- Playback Speed & Toggles -->
+          <div class="flex items-center gap-2 self-start sm:self-auto">
+            <button id="btn-toggle-vectors" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+              Vectors: ON
+            </button>
+            <button id="btn-speed" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+              1.0x Speed
+            </button>
+          </div>
+        </div>
+
+        <!-- Responsive Battlefield Canvas -->
+        <div id="canvas-wrapper" class="relative w-full aspect-[16/10] sm:aspect-[16/9] bg-slate-950 rounded-xl overflow-hidden border border-slate-800 shadow-inner">
+          <canvas id="battle-canvas" class="w-full h-full block"></canvas>
+
+          <!-- Floating Live Phase Banner -->
+          <div class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+            <div class="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 px-3 py-1.5 rounded-xl shadow-lg max-w-full">
+              <span id="phase-label" class="text-xs font-bold text-amber-400 uppercase tracking-wider">Phase 1:</span>
+              <span id="phase-desc" class="text-xs text-slate-200 ml-1">Infantry advances to pin the enemy front line.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Timeline Scrubber & Playback Controls -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 bg-slate-950 p-3 rounded-xl border border-slate-800">
+          <div class="flex items-center gap-2">
+            <button id="btn-play-pause" type="button" class="flex-1 sm:flex-initial px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition shadow">
+              <span id="play-icon">❚❚</span>
+              <span id="play-text">Pause</span>
+            </button>
+            <button id="btn-restart" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs sm:text-sm border border-slate-700 transition" title="Restart Simulation">
+              ↺ Reset
+            </button>
+          </div>
+
+          <div class="flex-1 flex items-center gap-3">
+            <input id="timeline-slider" type="range" min="0" max="1000" value="0" class="w-full accent-amber-500 cursor-pointer h-2 bg-slate-800 rounded-lg" />
+            <span id="timeline-percent" class="text-xs font-mono text-slate-400 w-10 text-right">0%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tactical Breakdown Cards (Infantry, Archers, Cavalry Roles) -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Infantry Card -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="w-6 h-6 rounded-lg bg-blue-500/20 border border-blue-400 text-blue-300 flex items-center justify-center text-xs font-bold">■</span>
+            <h3 class="font-bold text-sm text-blue-300">Infantry Role</h3>
+          </div>
+          <p id="role-infantry" class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Advances in a dense shield or pike line to engage the enemy front, pinning them in place so they cannot turn or reform.
+          </p>
+        </div>
+
+        <!-- Archers Card -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="w-6 h-6 rounded-lg bg-emerald-500/20 border border-emerald-400 text-emerald-300 flex items-center justify-center text-xs font-bold">▲</span>
+            <h3 class="font-bold text-sm text-emerald-300">Archers Role</h3>
+          </div>
+          <p id="role-archers" class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Fire over the infantry or from the flanks to suppress enemy missile troops and thin the front ranks before contact.
+          </p>
+        </div>
+
+        <!-- Cavalry Card -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="w-6 h-6 rounded-lg bg-amber-500/20 border border-amber-400 text-amber-300 flex items-center justify-center text-xs font-bold">◆</span>
+            <h3 class="font-bold text-sm text-amber-300">Cavalry Role</h3>
+          </div>
+          <p id="role-cavalry" class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Sweeps around an exposed flank to smash into the rear of the pinned enemy infantry, collapsing their formation from behind.
+          </p>
+        </div>
+      </div>
+
+      <!-- Key Takeaway Banner -->
+      <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 flex items-start gap-3">
+        <div class="w-8 h-8 rounded-xl bg-slate-800 text-amber-400 flex items-center justify-center shrink-0 font-bold text-sm">!</div>
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Tactical Principle &amp; Counter-Risk</h4>
+          <p id="tactical-summary" class="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed">
+            The anvil must hold long enough for the hammer to arrive. If the infantry breaks early or the cavalry loses the flank battle, the maneuver fails.
+          </p>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    /**
+     * Combined Arms Tactical Simulator
+     * Pure HTML5 Canvas + Vanilla JS simulation engine depicting 8 historical
+     * offensive and defensive combined-arms patterns.
+     */
+
+    // Linear interpolation helper
+    function lerp(a, b, t) {
+      return a + (b - a) * Math.max(0, Math.min(1, t));
+    }
+
+    // Smoothstep easing for natural unit movement
+    function easeInOut(t) {
+      const x = Math.max(0, Math.min(1, t));
+      return x * x * (3 - 2 * x);
+    }
+
+    // Sample multi-keyframe path for normalized coordinates (0..1)
+    function samplePath(keyframes, progress) {
+      if (progress <= keyframes[0].t) return { ...keyframes[0] };
+      if (progress >= keyframes[keyframes.length - 1].t) return { ...keyframes[keyframes.length - 1] };
+
+      for (let i = 0; i < keyframes.length - 1; i++) {
+        const k1 = keyframes[i];
+        const k2 = keyframes[i + 1];
+        if (progress >= k1.t && progress <= k2.t) {
+          const localT = easeInOut((progress - k1.t) / (k2.t - k1.t));
+          return {
+            x: lerp(k1.x, k2.x, localT),
+            y: lerp(k1.y, k2.y, localT),
+            angle: lerp(k1.angle ?? 0, k2.angle ?? 0, localT),
+            alpha: lerp(k1.alpha ?? 1, k2.alpha ?? 1, localT),
+            scale: lerp(k1.scale ?? 1, k2.scale ?? 1, localT),
+          };
+        }
+      }
+      return { ...keyframes[0] };
+    }
+
+    /**
+     * Tactical Scenarios Database
+     * All coordinates are normalized (x: 0.0 to 1.0, y: 0.0 to 1.0)
+     * Friendly forces are Blue/Emerald/Amber; Enemy forces are Rose/Red.
+     */
+    const STRATEGIES = [
+      // ================= OFFENSIVE PATTERNS =================
+      {
+        id: 'hammer-anvil',
+        category: 'offensive',
+        number: 1,
+        name: 'The Hammer and Anvil',
+        era: 'Classical & Medieval (e.g., Gaugamela, Cannae)',
+        shortDesc: 'Infantry pins the enemy front while cavalry crushes the rear.',
+        infantryRole: 'Advances in a dense shield or pike wall (The Anvil) to engage the enemy front, pinning them in place so they cannot turn or reform.',
+        archersRole: 'Fires suppressing volleys over the infantry and into the enemy front ranks to soften cohesion before melee contact.',
+        cavalryRole: 'Sweeps wide around an exposed flank (The Hammer) to smash into the rear of the pinned enemy infantry.',
+        summary: 'Success depends on timing: the infantry anvil must hold firm until the cavalry clears the flank and strikes from behind.',
+        terrain: 'open',
+        phases: [
+          { t: 0.0, label: 'Phase 1: Approach & Volley', desc: 'Archers loose opening volleys while heavy infantry marches to pin the enemy center.' },
+          { t: 0.35, label: 'Phase 2: The Anvil Locks', desc: 'Friendly infantry engages enemy line head-on; cavalry swings wide around the right flank.' },
+          { t: 0.70, label: 'Phase 3: The Hammer Strikes', desc: 'Cavalry wheels inward and charges into the unguarded enemy rear, collapsing their morale.' },
+        ],
+        units: [
+          // Friendly Infantry (Anvil)
+          { id: 'fi1', side: 'friendly', type: 'infantry', label: 'INF', keys: [{ t: 0, x: 0.38, y: 0.76 }, { t: 0.35, x: 0.38, y: 0.50 }, { t: 1, x: 0.38, y: 0.47 }] },
+          { id: 'fi2', side: 'friendly', type: 'infantry', label: 'INF', keys: [{ t: 0, x: 0.50, y: 0.76 }, { t: 0.35, x: 0.50, y: 0.50 }, { t: 1, x: 0.50, y: 0.47 }] },
+          { id: 'fi3', side: 'friendly', type: 'infantry', label: 'INF', keys: [{ t: 0, x: 0.62, y: 0.76 }, { t: 0.35, x: 0.62, y: 0.50 }, { t: 1, x: 0.62, y: 0.47 }] },
+          // Friendly Archers
+          { id: 'fa1', side: 'friendly', type: 'archer', label: 'ARC', keys: [{ t: 0, x: 0.42, y: 0.86 }, { t: 0.35, x: 0.42, y: 0.64 }, { t: 1, x: 0.42, y: 0.64 }] },
+          { id: 'fa2', side: 'friendly', type: 'archer', label: 'ARC', keys: [{ t: 0, x: 0.58, y: 0.86 }, { t: 0.35, x: 0.58, y: 0.64 }, { t: 1, x: 0.58, y: 0.64 }] },
+          // Friendly Cavalry (Hammer)
+          { id: 'fc1', side: 'friendly', type: 'cavalry', label: 'CAV', keys: [{ t: 0, x: 0.76, y: 0.78 }, { t: 0.35, x: 0.85, y: 0.46 }, { t: 0.65, x: 0.76, y: 0.24 }, { t: 0.85, x: 0.58, y: 0.34 }, { t: 1, x: 0.54, y: 0.37 }] },
+          { id: 'fc2', side: 'friendly', type: 'cavalry', label: 'CAV', keys: [{ t: 0, x: 0.83, y: 0.82 }, { t: 0.35, x: 0.90, y: 0.48 }, { t: 0.65, x: 0.80, y: 0.20 }, { t: 0.85, x: 0.64, y: 0.32 }, { t: 1, x: 0.60, y: 0.36 }] },
+          // Enemy Infantry
+          { id: 'ei1', side: 'enemy', type: 'infantry', label: 'ENM', keys: [{ t: 0, x: 0.38, y: 0.36 }, { t: 0.35, x: 0.38, y: 0.42 }, { t: 0.85, x: 0.36, y: 0.41 }, { t: 1, x: 0.30, y: 0.32, alpha: 0.45 }] },
+          { id: 'ei2', side: 'enemy', type: 'infantry', label: 'ENM', keys: [{ t: 0, x: 0.50, y: 0.36 }, { t: 0.35, x: 0.50, y: 0.42 }, { t: 0.85, x: 0.50, y: 0.42 }, { t: 1, x: 0.48, y: 0.41, alpha: 0.35 }] },
+          { id: 'ei3', side: 'enemy', type: 'infantry', label: 'ENM', keys: [{ t: 0, x: 0.62, y: 0.36 }, { t: 0.35, x: 0.62, y: 0.42 }, { t: 0.85, x: 0.60, y: 0.42 }, { t: 1, x: 0.66, y: 0.35, alpha: 0.35 }] },
+          // Enemy Flank Cavalry (driven off)
+          { id: 'ec1', side: 'enemy', type: 'cavalry', label: 'CAV', keys: [{ t: 0, x: 0.78, y: 0.36 }, { t: 0.35, x: 0.82, y: 0.40 }, { t: 0.6, x: 0.93, y: 0.22, alpha: 0.4 }, { t: 1, x: 0.96, y: 0.12, alpha: 0.15 }] },
+        ],
+        arrows: [
+          { from: 'fa1', to: 'ei1', startT: 0.05, endT: 0.65 },
+          { from: 'fa2', to: 'ei3', startT: 0.05, endT: 0.65 },
+        ],
+      },
+
+      {
+        id: 'fire-and-shock',
+        category: 'offensive',
+        number: 2,
+        name: 'Fire-and-Shock Penetration',
+        era: 'Ancient China & Heavy Lancer Doctrines',
+        shortDesc: 'Concentrated arrow volleys blast a gap for a wedge charge.',
+        infantryRole: 'Follows immediately behind the cavalry breakthrough to widen the gap, secure the flanks of the breach, and prevent encirclement.',
+        archersRole: 'Concentrates massed arrow or crossbow volleys onto one narrow sector of the enemy line to cause casualties and disorder.',
+        cavalryRole: 'Charges in a tight wedge straight into the weakened sector to shatter the enemy formation before it can reform.',
+        summary: 'Massed firepower creates the breach; heavy shock cavalry punches through it; infantry consolidates the captured ground.',
+        terrain: 'open',
+        phases: [
+          { t: 0.0, label: 'Phase 1: Concentrated Barrage', desc: 'All archer/crossbow units focus fire on the enemy center-right sector.' },
+          { t: 0.38, label: 'Phase 2: Wedge Shock Charge', desc: 'Heavy cavalry charges in a wedge straight into the softened, disordered enemy center.' },
+          { t: 0.72, label: 'Phase 3: Infantry Exploitation', desc: 'Infantry surges into the breach to split the enemy army in two.' },
+        ],
+        units: [
+          // Archers concentrated fire
+          { id: 'fa1', side: 'friendly', type: 'archer', label: 'ARC', keys: [{ t: 0, x: 0.34, y: 0.68 }, { t: 0.4, x: 0.34, y: 0.64 }, { t: 1, x: 0.34, y: 0.64 }] },
+          { id: 'fa2', side: 'friendly', type: 'archer', label: 'ARC', keys: [{ t: 0, x: 0.50, y: 0.68 }, { t: 0.4, x: 0.45, y: 0.64 }, { t: 1, x: 0.45, y: 0.64 }] },
+          { id: 'fa3', side: 'friendly', type: 'archer', label: 'ARC', keys: [{ t: 0, x: 0.66, y: 0.68 }, { t: 0.4, x: 0.66, y: 0.64 }, { t: 1, x: 0.66, y: 0.64 }] },
+          // Cavalry Wedge
+          { id: 'fc1', side: 'friendly', type: 'cavalry', label: 'CAV', keys: [{ t: 0, x: 0.53, y: 0.82 }, { t: 0.35, x: 0.53, y: 0.74 }, { t: 0.68, x: 0.53, y: 0.34 }, { t: 1, x: 0.53, y: 0.24 }] },
+          { id: 'fc2', side: 'friendly', type: 'cavalry', label: 'CAV', keys: [{ t: 0, x: 0.48, y: 0.87 }, { t: 0.35, x: 0.48, y: 0.79 }, { t: 0.68, x: 0.47, y: 0.38 }, { t: 1, x: 0.44, y: 0.28 }] },
+          { id: 'fc3', side: 'friendly', type: 'cavalry', label: 'CAV', keys: [{ t: 0, x: 0.58, y: 0.87 }, { t: 0.35, x: 0.58, y: 0.79 }, { t: 0.68, x: 0.59, y: 0.38 }, { t: 1, x: 0.62, y: 0.28 }] },
+          // Infantry exploitation
+          { id: 'fi1', side: 'friendly', type: 'infantry', label: 'INF', keys: [{ t: 0, x: 0.36, y: 0.84 }, { t: 0.5, x: 0.42, y: 0.60 }, { t: 1, x: 0.43, y: 0.42 }] },
+          { id: 'fi2', side: 'friendly', type: 'infantry', label: 'INF', keys: [{ t: 0, x: 0.68, y: 0.84 }, { t: 0.5, x: 0.63, y: 0.60 }, { t: 1, x: 0.63, y: 0.42 }] },
+          // Enemy Line (Center shatters)
+          { id: 'ei1', side: 'enemy', type: 'infantry', label: 'ENM', keys: [{ t: 0, x: 0.34, y: 0.40 }, { t: 0.65, x: 0.33, y: 0.40 }, { t: 1, x: 0.28, y: 0.38 }] },
+          { id: 'ei2', side: 'enemy', type: 'infantry', label: 'ENM', keys: [{ t: 0, x: 0.47, y: 0.40 }, { t: 0.45, x: 0.47, y: 0.40, alpha: 0.65 }, { t: 0.75, x: 0.38, y: 0.33, alpha: 0.35 }, { t: 1, x: 0.34, y: 0.26, alpha: 0.2 }] },
+          { id: 'ei3', side: 'enemy', type: 'infantry', label: 'ENM', keys: [{ t: 0, x: 0.59, y: 0.40 }, { t: 0.45, x: 0.59, y: 0.40, alpha: 0.65 }, { t: 0.75, x: 0.68, y: 0.33, alpha: 0.35 }, { t: 1, x: 0.72, y: 0.26, alpha: 0.2 }] },
+          { id: 'ei4', side: 'enemy', type: 'infantry', label: 'ENM', keys: [{ t: 0, x: 0.72, y: 0.40 }, { t: 0.65, x: 0.73, y: 0.40 }, { t: 1, x: 0.78, y: 0.38 }] },
+        ],
+        arrows: [
+          { from: 'fa1', to: 'ei2', startT: 0.04, endT: 0.42 },
+          { from: 'fa2', to: 'ei2', startT: 0.04, endT: 0.42 },
+          { from: 'fa3', to: 'ei3', startT: 0.04, endT: 0.42 },
+        ],
+      },
+
+      {
+        id: 'feigned-retreat',
+        category: 'offensive',
+        number: 3,
+        name: 'Feigned Retreat & Ambush',
+        era: 'Mongol, Parthian & Norman Doctrines',
+        shortDesc: 'Light cavalry lures pursuers into an ambush crossfire.',
+        infantryRole: 'Blocks the valley exit or holds concealed terrain to stop the disorganized enemy vanguard once lured in.',
+        archersRole: 'Waits hidden along the flanking ridges, unleashing deadly crossfire into the stretched-out enemy column.',
+        cavalryRole: 'Light horse archers harass the enemy, fake a panicked retreat to break enemy discipline, then wheel back with heavy lancers.',
+        summary: 'Turns enemy aggression against itself: disciplined formations shatter when chasing fleeing horsemen into prepared kill zones.',
+        terrain: 'canyon',
+        phases: [
+          { t: 0.0, label: 'Phase 1: Harass & Bait', desc: 'Vanguard horse archers shoot at the enemy line and feign a disorderly retreat.' },
+          { t: 0.42, label: 'Phase 2: The Lure', desc: 'Enemy forces break formation to pursue into the pass between concealed flankers.' },
+          { t: 0.72, label: 'Phase 3: Crossfire & Counter-Charge', desc: 'Hidden archers open crossfire while cavalry and infantry close the trap.' },
+        ],
+        units: [
+          // Bait Cavalry
+          { id: 'fc1', side: 'friendly', type: 'cavalry', label: 'CAV', keys: [{ t: 0, x: 0.46, y: 0.44 }, { t: 0.22, x: 0.46, y: 0.36 }, { t: 0.60, x: 0.46, y: 0.72 }, { t: 0.85, x: 0.46, y: 0.58 }, { t: 1, x: 0.46, y: 0.54 }] },
+          { id: 'fc2', side: 'friendly', type: 'cavalry', label: 'CAV', keys: [{ t: 0, x: 0.54, y: 0.44 }, { t: 0.22, x: 0.54, y: 0.36 }, { t: 0.60, x: 0.54, y: 0.72 }, { t: 0.85, x: 0.54, y: 0.58 }, { t: 1, x: 0.54, y: 0.54 }] },
+          // Concealed Flank Archers
+          { id: 'fa1', side: 'friendly', type: 'archer', label: 'ARC', keys: [{ t: 0, x: 0.24, y: 0.54, alpha: 0.55 }, { t: 0.6, x: 0.26, y: 0.54, alpha: 1 }, { t: 1, x: 0.28, y: 0.54, alpha: 1 }] },
+          { id: 'fa2', side: 'friendly', type: 'archer', label: 'ARC', keys: [{ t: 0, x: 0.76, y: 0.54, alpha: 0.55 }, { t: 0.6, x: 0.74, y: 0.54, alpha: 1 }, { t: 1, x: 0.72, y: 0.54, alpha: 1 }] },
+          // Blocking Infantry & Reserve Heavy Cav
+          { id: 'fi1', side: 'friendly', type: 'infantry', label: 'INF', keys: [{ t: 0, x: 0.50, y: 0.85 }, { t: 0.65, x: 0.50, y: 0.78 }, { t: 1, x: 0.50, y: 0.72 }] },
+          { id: 'fc3', side: 'friendly', type: 'cavalry', label: 'HVY', keys: [{ t: 0, x: 0.22, y: 0.32, alpha: 0.55 }, { t: 0.65, x: 0.32, y: 0.36, alpha: 1 }, { t: 1, x: 0.42, y: 0.42, alpha: 1 }] },
+          // Pursuing Enemy (gets stretched and trapped)
+          { id: 'ec1', side: 'enemy', type: 'cavalry', label: 'ENM', keys: [{ t: 0, x: 0.45, y: 0.22 }, { t: 0.25, x: 0.45, y: 0.26 }, { t: 0.65, x: 0.46, y: 0.60 }, { t: 1, x: 0.47, y: 0.58, alpha: 0.3 }] },
+          { id: 'ec2', side: 'enemy', type: 'cavalry', label: 'ENM', keys: [{ t: 0, x: 0.55, y: 0.22 }, { t: 0.25, x: 0.55, y: 0.26 }, { t: 0.65, x: 0.54, y: 0.60 }, { t: 1, x: 0.53, y: 0.58, alpha: 0.3 }] },
+          { id: 'ei1', side: 'enemy', type: 'infantry', label: 'ENM', keys: [{ t: 0, x: 0.50, y: 0.14 }, { t: 0.65, x: 0.50, y: 0.46 }, { t: 1, x: 0.50, y: 0.48, alpha: 0.4 }] },
+        ],
+        arrows: [
+          { from: 'fc1', to: 'ec1', startT: 0.05, endT: 0.25 },
+          { from: 'fa1', to: 'ec1', startT: 0.62, endT: 0.98 },
+          { from: 'fa2', to: 'ec2', startT: 0.62, endT: 0.98 },
+          { from: 'fa1', to: 'ei1', startT: 0.68, endT: 0.98 },
+        ],
+      },
+
+      {
+        id: 'double-envelopment',
+        category: 'offensive',
+        number: 4,
+        name: 'Double Envelopment (Pincer)',
+        era: 'Hannibal at Cannae & Steppe Encirclements',
+        shortDesc: 'Yielding center draws the enemy in while flanks close the ring.',
+        infantryRole: 'Deploys with a flexible center that gradually gives ground backward, pulling the enemy’s main mass inward while strong wings hold.',
+        archersRole: 'Anchors the inner shoulders of the crescent, firing inward into the densely packed, compressed enemy ranks.',
+        cavalryRole: 'Sweeps both flanks clear of enemy horsemen, then wheels inward behind the enemy army to complete a 360-degree encirclement.',
+        summary: 'Once completely surrounded, the enemy loses room to swing weapons or maneuver, turning superior numbers into a liability.',
+        terrain: 'open',
+        phases: [
+          { t: 0.0, label: 'Phase 1: Crescent Deployment', desc: 'Friendly center advances slightly to invite an enemy push while cavalry contests the flanks.' },
+          { t: 0.38, label: 'Phase 2: Controlled Withdrawal', desc: 'Center infantry yields backward into a concave pocket; archers fire into the compressed mass.' },
+          { t: 0.72, label: 'Phase 3: Encirclement Complete', desc: 'Both cavalry wings close behind the enemy rear, trapping them in a shrinking ring.' },
+        ],
+        units: [
+          // Infantry Crescent
+          { id: 'fi1', side: 'friendly', type: 'infantry', label: 'INF', keys: [{ t: 0, x: 0.35, y: 0.64 }, { t: 0.45, x: 0.36, y: 0.56 }, { t: 1, x: 0.36, y: 0.52 }] },
+          { id: 'fi2', side: 'friendly', type: 'infantry', label: 'INF', keys: [{ t: 0, x: 0.50, y: 0.56 }, { t: 0.45, x: 0.50, y: 0.68 }, { t: 1, x: 0.50, y: 0.68 }] },
+          { id: 'fi3', side: 'friendly', type: 'infantry', label: 'INF', keys: [{ t: 0, x: 0.65, y: 0.64 }, { t: 0.45, x: 0.64, y: 0.56 }, { t: 1, x: 0.64, y: 0.52 }] },
+          // Inner Flank Archers
+          { id: 'fa1', side: 'friendly', type: 'archer', label: 'ARC', keys: [{ t: 0, x: 0.32, y: 0.74 }, { t: 0.5, x: 0.34, y: 0.66 }, { t: 1, x: 0.35, y: 0.63 }] },
+          { id: 'fa2', side: 'friendly', type: 'archer', label: 'ARC', keys: [{ t: 0, x: 0.68, y: 0.74 }, { t: 0.5, x: 0.66, y: 0.66 }, { t: 1, x: 0.65, y: 0.63 }] },
+          // Pincer Cavalry Wings
+          { id: 'fc1', side: 'friendly', type: 'cavalry', label: 'CAV', keys: [{ t: 0, x: 0.20, y: 0.68 }, { t: 0.4, x: 0.20, y: 0.42 }, { t: 0.75, x: 0.38, y: 0.30 }, { t: 1, x: 0.43, y: 0.34 }] },
+          { id: 'fc2', side: 'friendly', type: 'cavalry', label: 'CAV', keys: [{ t: 0, x: 0.80, y: 0.68 }, { t: 0.4, x: 0.80, y: 0.42 }, { t: 0.75, x: 0.62, y: 0.30 }, { t: 1, x: 0.57, y: 0.34 }] },
+          // Enemy Army pulled into pocket
+          { id: 'ei1', side: 'enemy', type: 'infantry', label: 'ENM', keys: [{ t: 0, x: 0.42, y: 0.38 }, { t: 0.5, x: 0.45, y: 0.52 }, { t: 1, x: 0.46, y: 0.50, alpha: 0.55 }] },
+          { id: 'ei2', side: 'enemy', type: 'infantry', label: 'ENM', keys: [{ t: 0, x: 0.50, y: 0.36 }, { t: 0.5, x: 0.50, y: 0.55 }, { t: 1, x: 0.50, y: 0.52, alpha: 0.45 }] },
+          { id: 'ei3', side: 'enemy', type: 'infantry', label: 'ENM', keys: [{ t: 0, x: 0.58, y: 0.38 }, { t: 0.5, x: 0.55, y: 0.52 }, { t: 1, x: 0.54, y: 0.50, alpha: 0.55 }] },
+        ],
+        arrows: [
+          { from: 'fa1', to: 'ei1', startT: 0.35, endT: 0.98 },
+          { from: 'fa2', to: 'ei3', startT: 0.35, endT: 0.98 },
+        ],
+      },
+
+      // ================= DEFENSIVE PATTERNS =================
+      {
+        id: 'fortified-killzone',
+        category: 'defensive',
+        number: 5,
+        name: 'Fortified Kill Zone',
+        era: 'English Longbowmen (Agincourt, Crécy) & Nagashino',
+        shortDesc: 'Angled archer flanks funnel attackers onto an infantry wall.',
+        infantryRole: 'Forms a dense, immovable shield-and-spear wall in the center to catch and hold the battered survivors of the arrow storm.',
+        archersRole: 'Deploys behind sharpened wooden stakes on angled flanks, creating a deadly crossfire that funnels attackers toward the center.',
+        cavalryRole: 'Waits sheltered in reserve behind the infantry line, launching a counter-charge once the attackers stall and lose momentum.',
+        summary: 'Terrain obstacles and stakes neutralize enemy cavalry speed, turning the center of the battlefield into a concentrated killing funnel.',
+        terrain: 'stakes',
+        phases: [
+          { t: 0.0, label: 'Phase 1: Enfilade Arrow Storm', desc: 'Flank archers behind wooden stakes fire inward into the advancing enemy.' },
+          { t: 0.42, label: 'Phase 2: Funnel & Impact', desc: 'Squeezed by crossfire, the disordered enemy slams into the central heavy infantry wall.' },
+          { t: 0.72, label: 'Phase 3: Reserve Counter-Charge', desc: 'Fresh reserve cavalry rides out around the line to rout the stalled attackers.' },
+        ],
+        units: [
+          // Center Infantry Wall
+          { id: 'fi1', side: 'friendly', type: 'infantry', label: 'INF', keys: [{ t: 0, x: 0.44, y: 0.64 }, { t: 1, x: 0.44, y: 0.63 }] },
+          { id: 'fi2', side: 'friendly', type: 'infantry', label: 'INF', keys: [{ t: 0, x: 0.56, y: 0.64 }, { t: 1, x: 0.56, y: 0.63 }] },
+          // Angled Flank Archers behind stakes
+          { id: 'fa1', side: 'friendly', type: 'archer', label: 'ARC', keys: [{ t: 0, x: 0.27, y: 0.54 }, { t: 1, x: 0.27, y: 0.54 }] },
+          { id: 'fa2', side: 'friendly', type: 'archer', label: 'ARC', keys: [{ t: 0, x: 0.73, y: 0.54 }, { t: 1, x: 0.73, y: 0.54 }] },
+          // Reserve Cavalry
+          { id: 'fc1', side: 'friendly', type: 'cavalry', label: 'CAV', keys: [{ t: 0, x: 0.50, y: 0.82 }, { t: 0.55, x: 0.64, y: 0.76 }, { t: 0.85, x: 0.66, y: 0.52 }, { t: 1, x: 0.58, y: 0.44 }] },
+          // Enemy Attackers funneled into center
+          { id: 'ec1', side: 'enemy', type: 'cavalry', label: 'CAV', keys: [{ t: 0, x: 0.38, y: 0.22 }, { t: 0.42, x: 0.45, y: 0.52 }, { t: 0.75, x: 0.46, y: 0.56, alpha: 0.4 }, { t: 1, x: 0.42, y: 0.36, alpha: 0.2 }] },
+          { id: 'ec2', side: 'enemy', type: 'cavalry', label: 'CAV', keys: [{ t: 0, x: 0.62, y: 0.22 }, { t: 0.42, x: 0.55, y: 0.52 }, { t: 0.75, x: 0.54, y: 0.56, alpha: 0.4 }, { t: 1, x: 0.58, y: 0.36, alpha: 0.2 }] },
+          { id: 'ei1', side: 'enemy', type: 'infantry', label: 'ENM', keys: [{ t: 0, x: 0.50, y: 0.14 }, { t: 0.55, x: 0.50, y: 0.52 }, { t: 1, x: 0.50, y: 0.46, alpha: 0.35 }] },
+        ],
+        arrows: [
+          { from: 'fa1', to: 'ec1', startT: 0.05, endT: 0.85 },
+          { from: 'fa2', to: 'ec2', startT: 0.05, endT: 0.85 },
+          { from: 'fa1', to: 'ei1', startT: 0.20, endT: 0.90 },
+          { from: 'fa2', to: 'ei1', startT: 0.20, endT: 0.90 },
+        ],
+      },
+
+      {
+        id: 'hollow-square',
+        category: 'defensive',
+        number: 6,
+        name: 'Hollow Square / Hedgehog',
+        era: 'Roman Anti-Parthian Squares, Pike Schiltrons & Napoleonic Squares',
+        shortDesc: 'Outward-facing spear box shields archers inside from circling cavalry.',
+        infantryRole: 'Forms a 360-degree outward-facing perimeter of long spears or shields to repel cavalry charges from every direction.',
+        archersRole: 'Stands protected inside the center of the infantry box, shooting outward at circling horse archers and supporting troops.',
+        cavalryRole: 'Operates outside the square in fast mobile detachments to harass enemy shooters and disrupt encirclement attempts.',
+        summary: 'Eliminates exposed flanks and rear. Cavalry cannot break braced spears, while archers out-shoot circling horse archers from safety.',
+        terrain: 'open',
+        phases: [
+          { t: 0.0, label: 'Phase 1: Cavalry Swarm Approaches', desc: 'Enemy horse archers and lancers encircle the force from multiple angles.' },
+          { t: 0.35, label: 'Phase 2: Form Hollow Square', desc: 'Infantry locks into an all-around spear perimeter with archers safe inside.' },
+          { t: 0.70, label: 'Phase 3: Outward Volleys & Relief', desc: 'Interior archers repel circling riders while friendly cavalry strikes exposed enemy flanks.' },
+        ],
+        units: [
+          // 4-sided Infantry Hollow Square
+          { id: 'fi_n', side: 'friendly', type: 'infantry', label: 'INF', keys: [{ t: 0, x: 0.50, y: 0.44 }, { t: 0.3, x: 0.50, y: 0.38 }, { t: 1, x: 0.50, y: 0.38 }] },
+          { id: 'fi_s', side: 'friendly', type: 'infantry', label: 'INF', keys: [{ t: 0, x: 0.50, y: 0.60 }, { t: 0.3, x: 0.50, y: 0.66 }, { t: 1, x: 0.50, y: 0.66 }] },
+          { id: 'fi_w', side: 'friendly', type: 'infantry', label: 'INF', keys: [{ t: 0, x: 0.42, y: 0.52 }, { t: 0.3, x: 0.38, y: 0.52 }, { t: 1, x: 0.38, y: 0.52 }] },
+          { id: 'fi_e', side: 'friendly', type: 'infantry', label: 'INF', keys: [{ t: 0, x: 0.58, y: 0.52 }, { t: 0.3, x: 0.62, y: 0.52 }, { t: 1, x: 0.62, y: 0.52 }] },
+          // Interior Archers
+          { id: 'fa1', side: 'friendly', type: 'archer', label: 'ARC', keys: [{ t: 0, x: 0.47, y: 0.52 }, { t: 1, x: 0.47, y: 0.52 }] },
+          { id: 'fa2', side: 'friendly', type: 'archer', label: 'ARC', keys: [{ t: 0, x: 0.53, y: 0.52 }, { t: 1, x: 0.53, y: 0.52 }] },
+          // External Mobile Cavalry Detachment
+          { id: 'fc1', side: 'friendly', type: 'cavalry', label: 'CAV', keys: [{ t: 0, x: 0.22, y: 0.82 }, { t: 0.5, x: 0.20, y: 0.52 }, { t: 1, x: 0.26, y: 0.24 }] },
+          // Circling Enemy Cavalry
+          { id: 'ec1', side: 'enemy', type: 'cavalry', label: 'ENM', keys: [{ t: 0, x: 0.32, y: 0.20 }, { t: 0.45, x: 0.52, y: 0.24 }, { t: 0.8, x: 0.72, y: 0.34 }, { t: 1, x: 0.82, y: 0.22, alpha: 0.4 }] },
+          { id: 'ec2', side: 'enemy', type: 'cavalry', label: 'ENM', keys: [{ t: 0, x: 0.74, y: 0.28 }, { t: 0.45, x: 0.74, y: 0.56 }, { t: 0.8, x: 0.60, y: 0.78 }, { t: 1, x: 0.76, y: 0.84, alpha: 0.4 }] },
+          { id: 'ec3', side: 'enemy', type: 'cavalry', label: 'ENM', keys: [{ t: 0, x: 0.28, y: 0.72 }, { t: 0.45, x: 0.26, y: 0.48 }, { t: 0.8, x: 0.32, y: 0.26 }, { t: 1, x: 0.22, y: 0.14, alpha: 0.3 }] },
+        ],
+        arrows: [
+          { from: 'fa1', to: 'ec1', startT: 0.25, endT: 0.95 },
+          { from: 'fa2', to: 'ec2', startT: 0.25, endT: 0.95 },
+          { from: 'fa1', to: 'ec3', startT: 0.30, endT: 0.85 },
+        ],
+      },
+
+      {
+        id: 'defense-in-depth',
+        category: 'defensive',
+        number: 7,
+        name: 'Defense in Depth (Screen & Rebound)',
+        era: 'Roman Triplex Acies & Medieval Ridgeline Defense',
+        shortDesc: 'Skirmishers disrupt the advance, uphill infantry absorbs it, cavalry strikes the rear.',
+        infantryRole: 'Holds the elevated main ridgeline, opening lanes for retreating skirmishers before locking shields to absorb the uphill assault.',
+        archersRole: 'Deploys forward as a skirmish screen to harass the enemy advance, then falls back behind the heavy infantry before melee.',
+        cavalryRole: 'Guards both flanks against encirclement, then sweeps behind the committed enemy line to hit their unguarded archers.',
+        summary: 'Layered defense wears down attacker cohesion before they ever reach the main line, leaving their rear completely exposed.',
+        terrain: 'ridge',
+        phases: [
+          { t: 0.0, label: 'Phase 1: Forward Skirmish Screen', desc: 'Archers step forward down the slope to trade volleys and disrupt enemy formations.' },
+          { t: 0.38, label: 'Phase 2: Withdraw Behind the Ridge', desc: 'Archers pull back through infantry lanes as the enemy charges uphill into heavy shields.' },
+          { t: 0.70, label: 'Phase 3: Flank Rebound', desc: 'While enemy infantry stalls uphill, friendly cavalry sweeps into the enemy archer line.' },
+        ],
+        units: [
+          // Main Ridge Infantry
+          { id: 'fi1', side: 'friendly', type: 'infantry', label: 'INF', keys: [{ t: 0, x: 0.38, y: 0.62 }, { t: 1, x: 0.38, y: 0.60 }] },
+          { id: 'fi2', side: 'friendly', type: 'infantry', label: 'INF', keys: [{ t: 0, x: 0.50, y: 0.62 }, { t: 1, x: 0.50, y: 0.60 }] },
+          { id: 'fi3', side: 'friendly', type: 'infantry', label: 'INF', keys: [{ t: 0, x: 0.62, y: 0.62 }, { t: 1, x: 0.62, y: 0.60 }] },
+          // Skirmishing Archers (Advance then fall back behind infantry)
+          { id: 'fa1', side: 'friendly', type: 'archer', label: 'ARC', keys: [{ t: 0, x: 0.44, y: 0.48 }, { t: 0.25, x: 0.44, y: 0.46 }, { t: 0.45, x: 0.44, y: 0.72 }, { t: 1, x: 0.44, y: 0.72 }] },
+          { id: 'fa2', side: 'friendly', type: 'archer', label: 'ARC', keys: [{ t: 0, x: 0.56, y: 0.48 }, { t: 0.25, x: 0.56, y: 0.46 }, { t: 0.45, x: 0.56, y: 0.72 }, { t: 1, x: 0.56, y: 0.72 }] },
+          // Flanking Rebound Cavalry
+          { id: 'fc1', side: 'friendly', type: 'cavalry', label: 'CAV', keys: [{ t: 0, x: 0.22, y: 0.66 }, { t: 0.5, x: 0.20, y: 0.44 }, { t: 0.85, x: 0.38, y: 0.24 }, { t: 1, x: 0.46, y: 0.24 }] },
+          { id: 'fc2', side: 'friendly', type: 'cavalry', label: 'CAV', keys: [{ t: 0, x: 0.78, y: 0.66 }, { t: 0.5, x: 0.80, y: 0.44 }, { t: 0.85, x: 0.62, y: 0.24 }, { t: 1, x: 0.54, y: 0.24 }] },
+          // Enemy Infantry & Exposed Rear Archers
+          { id: 'ei1', side: 'enemy', type: 'infantry', label: 'ENM', keys: [{ t: 0, x: 0.42, y: 0.28 }, { t: 0.5, x: 0.42, y: 0.52 }, { t: 1, x: 0.42, y: 0.53, alpha: 0.6 }] },
+          { id: 'ei2', side: 'enemy', type: 'infantry', label: 'ENM', keys: [{ t: 0, x: 0.58, y: 0.28 }, { t: 0.5, x: 0.58, y: 0.52 }, { t: 1, x: 0.58, y: 0.53, alpha: 0.6 }] },
+          { id: 'ea1', side: 'enemy', type: 'archer', label: 'ARC', keys: [{ t: 0, x: 0.50, y: 0.18 }, { t: 0.75, x: 0.50, y: 0.22 }, { t: 1, x: 0.50, y: 0.22, alpha: 0.25 }] },
+        ],
+        arrows: [
+          { from: 'fa1', to: 'ei1', startT: 0.04, endT: 0.35 },
+          { from: 'fa2', to: 'ei2', startT: 0.04, endT: 0.35 },
+          { from: 'fa1', to: 'ei1', startT: 0.50, endT: 0.95 },
+          { from: 'fa2', to: 'ei2', startT: 0.50, endT: 0.95 },
+        ],
+      },
+
+      {
+        id: 'mobile-delay',
+        category: 'defensive',
+        number: 8,
+        name: 'Mobile Delaying Action',
+        era: 'Rearguard Actions & Chokepoint Defense',
+        shortDesc: 'Leapfrogging units trade space for time across river crossings.',
+        infantryRole: 'Anchors successive terrain chokepoints (fords/bridges) just long enough to blunt the enemy vanguard before withdrawing.',
+        archersRole: 'Leapfrogs backward to the next riverbank, laying down covering volleys to shield retreating infantry and cavalry.',
+        cavalryRole: 'Launches brief, sharp counter-punches against the enemy vanguard to force them to halt and deploy, buying vital time.',
+        summary: 'Allows an outnumbered force to preserve itself intact while inflicting heavy attrition at every natural bottleneck.',
+        terrain: 'river',
+        phases: [
+          { t: 0.0, label: 'Phase 1: First Chokepoint Hold', desc: 'Vanguard infantry and cavalry check the enemy at the northern ford under archer cover.' },
+          { t: 0.42, label: 'Phase 2: Bounding Withdrawal', desc: 'First line falls back behind the southern river crossing where archers already wait.' },
+          { t: 0.75, label: 'Phase 3: Second Line Anchored', desc: 'All units reform behind the second ford, inflicting heavy losses on pursuing troops.' },
+        ],
+        units: [
+          // Rearguard Infantry (pulls back from Ford 1 to Ford 2)
+          { id: 'fi1', side: 'friendly', type: 'infantry', label: 'INF', keys: [{ t: 0, x: 0.46, y: 0.36 }, { t: 0.35, x: 0.46, y: 0.38 }, { t: 0.75, x: 0.44, y: 0.74 }, { t: 1, x: 0.44, y: 0.74 }] },
+          // Second Line Infantry holding Ford 2
+          { id: 'fi2', side: 'friendly', type: 'infantry', label: 'INF', keys: [{ t: 0, x: 0.56, y: 0.74 }, { t: 1, x: 0.56, y: 0.74 }] },
+          // Leapfrogging Archers
+          { id: 'fa1', side: 'friendly', type: 'archer', label: 'ARC', keys: [{ t: 0, x: 0.35, y: 0.46 }, { t: 0.35, x: 0.35, y: 0.46 }, { t: 0.65, x: 0.34, y: 0.80 }, { t: 1, x: 0.34, y: 0.80 }] },
+          { id: 'fa2', side: 'friendly', type: 'archer', label: 'ARC', keys: [{ t: 0, x: 0.66, y: 0.80 }, { t: 1, x: 0.66, y: 0.80 }] },
+          // Harassing Rearguard Cavalry
+          { id: 'fc1', side: 'friendly', type: 'cavalry', label: 'CAV', keys: [{ t: 0, x: 0.56, y: 0.34 }, { t: 0.25, x: 0.52, y: 0.26 }, { t: 0.55, x: 0.52, y: 0.56 }, { t: 0.85, x: 0.64, y: 0.66 }, { t: 1, x: 0.64, y: 0.66 }] },
+          // Pursuing Enemy Army
+          { id: 'ei1', side: 'enemy', type: 'infantry', label: 'ENM', keys: [{ t: 0, x: 0.46, y: 0.14 }, { t: 0.35, x: 0.46, y: 0.28 }, { t: 0.85, x: 0.46, y: 0.62 }, { t: 1, x: 0.46, y: 0.64, alpha: 0.55 }] },
+          { id: 'ei2', side: 'enemy', type: 'infantry', label: 'ENM', keys: [{ t: 0, x: 0.54, y: 0.14 }, { t: 0.35, x: 0.54, y: 0.28 }, { t: 0.85, x: 0.54, y: 0.62 }, { t: 1, x: 0.54, y: 0.64, alpha: 0.55 }] },
+        ],
+        arrows: [
+          { from: 'fa1', to: 'ei1', startT: 0.05, endT: 0.38 },
+          { from: 'fa2', to: 'ei2', startT: 0.55, endT: 0.98 },
+          { from: 'fa1', to: 'ei1', startT: 0.68, endT: 0.98 },
+        ],
+      },
+    ];
+
+    // Application State
+    let currentCategory = 'offensive';
+    let currentStrategy = STRATEGIES[0];
+    let progress = 0; // 0.0 to 1.0
+    let isPlaying = true;
+    let speedMultiplier = 1.0;
+    let showVectors = true;
+    let lastTimestamp = null;
+
+    // DOM References
+    const canvas = document.getElementById('battle-canvas');
+    const ctx = canvas.getContext('2d');
+    const canvasWrapper = document.getElementById('canvas-wrapper');
+
+    const btnModeOffensive = document.getElementById('btn-mode-offensive');
+    const btnModeDefensive = document.getElementById('btn-mode-defensive');
+    const listHeading = document.getElementById('list-heading');
+    const strategyListEl = document.getElementById('strategy-list');
+
+    const badgeCategory = document.getElementById('badge-category');
+    const badgeEra = document.getElementById('badge-era');
+    const strategyTitle = document.getElementById('strategy-title');
+    const phaseLabel = document.getElementById('phase-label');
+    const phaseDesc = document.getElementById('phase-desc');
+
+    const roleInfantry = document.getElementById('role-infantry');
+    const roleArchers = document.getElementById('role-archers');
+    const roleCavalry = document.getElementById('role-cavalry');
+    const tacticalSummary = document.getElementById('tactical-summary');
+
+    const btnPlayPause = document.getElementById('btn-play-pause');
+    const playIcon = document.getElementById('play-icon');
+    const playText = document.getElementById('play-text');
+    const btnRestart = document.getElementById('btn-restart');
+    const btnSpeed = document.getElementById('btn-speed');
+    const btnToggleVectors = document.getElementById('btn-toggle-vectors');
+    const timelineSlider = document.getElementById('timeline-slider');
+    const timelinePercent = document.getElementById('timeline-percent');
+
+    /**
+     * Resize canvas cleanly with DevicePixelRatio support
+     */
+    function resizeCanvas() {
+      const rect = canvasWrapper.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      renderFrame();
+    }
+
+    /**
+     * Populate strategy sidebar list based on active category
+     */
+    function renderStrategyList() {
+      const filtered = STRATEGIES.filter((s) => s.category === currentCategory);
+      listHeading.textContent =
+        currentCategory === 'offensive'
+          ? `Offensive Formations (${filtered.length})`
+          : `Defensive Formations (${filtered.length})`;
+
+      listHeading.className =
+        currentCategory === 'offensive'
+          ? 'text-xs font-bold uppercase tracking-wider text-amber-400'
+          : 'text-xs font-bold uppercase tracking-wider text-sky-400';
+
+      strategyListEl.innerHTML = '';
+
+      filtered.forEach((strat) => {
+        const isSelected = strat.id === currentStrategy.id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `w-full text-left p-3 rounded-xl border transition-all flex flex-col gap-1 ${
+          isSelected
+            ? 'bg-slate-800/90 border-amber-500/80 shadow-md ring-1 ring-amber-500/30'
+            : 'bg-slate-950/60 border-slate-800/80 hover:bg-slate-800/50 hover:border-slate-700'
+        }`;
+
+        btn.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs sm:text-sm font-bold ${isSelected ? 'text-white' : 'text-slate-200'}">
+              ${strat.number}. ${strat.name}
+            </span>
+            ${
+              isSelected
+                ? '<span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>'
+                : ''
+            }
+          </div>
+          <p class="text-[11px] sm:text-xs text-slate-400 line-clamp-2">${strat.shortDesc}</p>
+        `;
+
+        btn.addEventListener('click', () => {
+          selectStrategy(strat);
+        });
+
+        strategyListEl.appendChild(btn);
+      });
+    }
+
+    /**
+     * Switch active strategy and update UI cards
+     */
+    function selectStrategy(strat) {
+      currentStrategy = strat;
+      progress = 0;
+      isPlaying = true;
+      updatePlayButtonUI();
+
+      // Update Metadata Badges & Text
+      if (strat.category === 'offensive') {
+        badgeCategory.textContent = 'Offensive Pattern';
+        badgeCategory.className =
+          'px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide bg-amber-500/20 text-amber-300 border border-amber-500/30';
+      } else {
+        badgeCategory.textContent = 'Defensive Pattern';
+        badgeCategory.className =
+          'px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide bg-sky-500/20 text-sky-300 border border-sky-500/30';
+      }
+
+      badgeEra.textContent = strat.era;
+      strategyTitle.textContent = `${strat.number}. ${strat.name}`;
+      roleInfantry.textContent = strat.infantryRole;
+      roleArchers.textContent = strat.archersRole;
+      roleCavalry.textContent = strat.cavalryRole;
+      tacticalSummary.textContent = strat.summary;
+
+      renderStrategyList();
+      renderFrame();
+    }
+
+    /**
+     * Switch between Offensive and Defensive tabs
+     */
+    function setCategory(cat) {
+      currentCategory = cat;
+      if (cat === 'offensive') {
+        btnModeOffensive.className =
+          'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-amber-500 text-slate-950 shadow';
+        btnModeDefensive.className =
+          'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white';
+      } else {
+        btnModeDefensive.className =
+          'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-sky-500 text-slate-950 shadow';
+        btnModeOffensive.className =
+          'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white';
+      }
+
+      const firstInCategory = STRATEGIES.find((s) => s.category === cat);
+      if (firstInCategory) {
+        selectStrategy(firstInCategory);
+      }
+    }
+
+    function updatePlayButtonUI() {
+      if (isPlaying) {
+        playIcon.textContent = '❚❚';
+        playText.textContent = 'Pause';
+      } else {
+        playIcon.textContent = '▶';
+        playText.textContent = 'Play';
+      }
+    }
+
+    /**
+     * Draw tactical grid and terrain features on canvas
+     */
+    function drawBattlefieldBackground(w, h, terrain) {
+      // Dark tactical slate-emerald ground gradient
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+      bgGrad.addColorStop(0, '#090d16');
+      bgGrad.addColorStop(0.5, '#0f172a');
+      bgGrad.addColorStop(1, '#0b1322');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle tactical coordinate grid
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.07)';
+      ctx.lineWidth = 1;
+      const step = Math.max(32, Math.floor(w / 16));
+      for (let x = step; x < w; x += step) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
+      for (let y = step; y < h; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      // Terrain overlays
+      if (terrain === 'canyon') {
+        // Flanking ridges / ambush hills on left and right
+        ctx.fillStyle = 'rgba(30, 41, 59, 0.65)';
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.35)';
+        ctx.lineWidth = 1.5;
+
+        // Left Ridge
+        ctx.beginPath();
+        ctx.ellipse(w * 0.18, h * 0.52, w * 0.14, h * 0.28, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Right Ridge
+        ctx.beginPath();
+        ctx.ellipse(w * 0.82, h * 0.52, w * 0.14, h * 0.28, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+        ctx.font = '600 11px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('CONCEALED RIDGE', w * 0.18, h * 0.42);
+        ctx.fillText('CONCEALED RIDGE', w * 0.82, h * 0.42);
+      } else if (terrain === 'stakes') {
+        // Sharpened Wooden Stakes line in front of flank archers
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+
+        // Left stakes
+        ctx.beginPath();
+        ctx.moveTo(w * 0.18, h * 0.47);
+        ctx.lineTo(w * 0.36, h * 0.52);
+        ctx.stroke();
+
+        // Right stakes
+        ctx.beginPath();
+        ctx.moveTo(w * 0.82, h * 0.47);
+        ctx.lineTo(w * 0.64, h * 0.52);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.65)';
+        ctx.font = '600 10px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('WOODEN STAKES', w * 0.26, h * 0.46);
+        ctx.fillText('WOODEN STAKES', w * 0.74, h * 0.46);
+      } else if (terrain === 'ridge') {
+        // Elevated Defensive Ridgeline
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.05)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(w * 0.5, h * 0.65, w * 0.38, h * 0.16, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(125, 211, 252, 0.5)';
+        ctx.font = '600 11px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('HIGH GROUND / RIDGELINE', w * 0.5, h * 0.77);
+      } else if (terrain === 'river') {
+        // Two rivers with central bridges/fords
+        ctx.fillStyle = 'rgba(14, 165, 233, 0.16)';
+        ctx.fillRect(0, h * 0.31, w, h * 0.05);
+        ctx.fillRect(0, h * 0.67, w, h * 0.05);
+
+        // Bridges / Fords in center
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(w * 0.41, h * 0.30, w * 0.18, h * 0.07);
+        ctx.fillRect(w * 0.41, h * 0.66, w * 0.18, h * 0.07);
+
+        ctx.fillStyle = 'rgba(125, 211, 252, 0.65)';
+        ctx.font = '600 10px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('RIVER FORD 1', w * 0.05, h * 0.34);
+        ctx.fillText('RIVER FORD 2', w * 0.05, h * 0.70);
+      }
+    }
+
+    /**
+     * Draw dashed movement path vectors for each unit
+     */
+    function drawMovementVectors(w, h) {
+      if (!showVectors) return;
+
+      currentStrategy.units.forEach((unit) => {
+        if (unit.keys.length < 2) return;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(unit.keys[0].x * w, unit.keys[0].y * h);
+        for (let i = 1; i < unit.keys.length; i++) {
+          ctx.lineTo(unit.keys[i].x * w, unit.keys[i].y * h);
+        }
+
+        if (unit.side === 'enemy') {
+          ctx.strokeStyle = 'rgba(244, 63, 94, 0.25)';
+        } else if (unit.type === 'cavalry') {
+          ctx.strokeStyle = 'rgba(245, 158, 11, 0.35)';
+        } else if (unit.type === 'archer') {
+          ctx.strokeStyle = 'rgba(16, 185, 129, 0.30)';
+        } else {
+          ctx.strokeStyle = 'rgba(59, 130, 246, 0.30)';
+        }
+
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 5]);
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
+
+    /**
+     * Draw animated projectile arcs (arrows/bolts) between units
+     */
+    function drawArrowVolleys(w, h, unitPositions) {
+      if (!currentStrategy.arrows) return;
+
+      currentStrategy.arrows.forEach((volley) => {
+        if (progress < volley.startT || progress > volley.endT) return;
+
+        const src = unitPositions[volley.from];
+        const dst = unitPositions[volley.to];
+        if (!src || !dst) return;
+
+        const sx = src.x * w;
+        const sy = src.y * h;
+        const dx = dst.x * w;
+        const dy = dst.y * h;
+
+        // Draw subtle firing cone
+        ctx.save();
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.16)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(dx, dy);
+        ctx.stroke();
+
+        // Animate 4 staggered projectiles along the arc
+        const volleyCount = 4;
+        for (let i = 0; i < volleyCount; i++) {
+          const cycle = ((progress * 14) + i / volleyCount) % 1;
+          const px = lerp(sx, dx, cycle);
+          const py = lerp(sy, dy, cycle) - Math.sin(cycle * Math.PI) * (h * 0.06);
+
+          ctx.fillStyle = '#34d399';
+          ctx.beginPath();
+          ctx.arc(px, py, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      });
+    }
+
+    /**
+     * Draw an individual tactical unit block with NATO-inspired military symbology
+     */
+    function drawUnit(w, h, unit, state) {
+      const cx = state.x * w;
+      const cy = state.y * h;
+      const boxW = Math.max(34, Math.min(48, w * 0.056));
+      const boxH = Math.max(22, Math.min(30, h * 0.056));
+
+      ctx.save();
+      ctx.globalAlpha = state.alpha;
+      ctx.translate(cx, cy);
+
+      // Color palette based on unit side and branch
+      let fill = '#1e3a8a';
+      let stroke = '#60a5fa';
+      let textCol = '#dbeafe';
+
+      if (unit.side === 'enemy') {
+        fill = '#881337';
+        stroke = '#fb7185';
+        textCol = '#ffe4e6';
+      } else if (unit.type === 'archer') {
+        fill = '#064e3b';
+        stroke = '#34d399';
+        textCol = '#d1fae5';
+      } else if (unit.type === 'cavalry') {
+        fill = '#78350f';
+        stroke = '#fbbf24';
+        textCol = '#fef3c7';
+      }
+
+      // Drop shadow for depth
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 3;
+
+      // Unit Rounded Box
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-boxW / 2, -boxH / 2, boxW, boxH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Clear shadow for crisp internal symbols
+      ctx.shadowColor = 'transparent';
+
+      // Branch Tactical Symbol Overlay
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 1.4;
+      if (unit.type === 'infantry') {
+        // Crossed infantry diagonal lines
+        ctx.beginPath();
+        ctx.moveTo(-boxW / 2 + 3, -boxH / 2 + 3);
+        ctx.lineTo(boxW / 2 - 3, boxH / 2 - 3);
+        ctx.moveTo(boxW / 2 - 3, -boxH / 2 + 3);
+        ctx.lineTo(-boxW / 2 + 3, boxH / 2 - 3);
+        ctx.stroke();
+      } else if (unit.type === 'cavalry') {
+        // Single diagonal cavalry slash
+        ctx.beginPath();
+        ctx.moveTo(-boxW / 2 + 3, boxH / 2 - 3);
+        ctx.lineTo(boxW / 2 - 3, -boxH / 2 + 3);
+        ctx.stroke();
+      } else if (unit.type === 'archer') {
+        // Upward chevron / bow arc
+        ctx.beginPath();
+        ctx.moveTo(-boxW / 2 + 5, boxH / 2 - 4);
+        ctx.lineTo(0, -boxH / 2 + 4);
+        ctx.lineTo(boxW / 2 - 5, boxH / 2 - 4);
+        ctx.stroke();
+      }
+
+      // Label Badge Pill below unit
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.beginPath();
+      ctx.roundRect(-15, boxH / 2 + 3, 30, 13, 4);
+      ctx.fill();
+
+      ctx.fillStyle = textCol;
+      ctx.font = '700 9px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(unit.label, 0, boxH / 2 + 9.5);
+
+      ctx.restore();
+    }
+
+    /**
+     * Render complete frame at current `progress`
+     */
+    function renderFrame() {
+      const rect = canvasWrapper.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+
+      drawBattlefieldBackground(w, h, currentStrategy.terrain);
+      drawMovementVectors(w, h);
+
+      // Compute current interpolated state for all units
+      const unitPositions = {};
+      currentStrategy.units.forEach((u) => {
+        unitPositions[u.id] = samplePath(u.keys, progress);
+      });
+
+      // Draw arrow volleys behind units
+      drawArrowVolleys(w, h, unitPositions);
+
+      // Draw all units
+      currentStrategy.units.forEach((u) => {
+        drawUnit(w, h, u, unitPositions[u.id]);
+      });
+
+      // Update active phase banner
+      let activePhase = currentStrategy.phases[0];
+      for (const p of currentStrategy.phases) {
+        if (progress >= p.t) {
+          activePhase = p;
+        }
+      }
+      phaseLabel.textContent = `${activePhase.label}:`;
+      phaseDesc.textContent = activePhase.desc;
+
+      // Sync slider & percentage display
+      timelineSlider.value = Math.round(progress * 1000);
+      timelinePercent.textContent = `${Math.round(progress * 100)}%`;
+    }
+
+    /**
+     * Main RequestAnimationFrame Loop
+     */
+    function animationLoop(timestamp) {
+      if (lastTimestamp !== null && isPlaying) {
+        const dt = (timestamp - lastTimestamp) / 1000;
+        const durationSeconds = 9.0; // Full maneuver cycle takes 9 seconds at 1.0x
+        progress += (dt / durationSeconds) * speedMultiplier;
+        if (progress >= 1.0) {
+          progress = 1.0;
+          isPlaying = false;
+          updatePlayButtonUI();
+        }
+        renderFrame();
+      }
+      lastTimestamp = timestamp;
+      requestAnimationFrame(animationLoop);
+    }
+
+    // ================= EVENT LISTENERS =================
+    btnModeOffensive.addEventListener('click', () => setCategory('offensive'));
+    btnModeDefensive.addEventListener('click', () => setCategory('defensive'));
+
+    btnPlayPause.addEventListener('click', () => {
+      if (progress >= 1.0 && !isPlaying) {
+        progress = 0;
+      }
+      isPlaying = !isPlaying;
+      updatePlayButtonUI();
+    });
+
+    btnRestart.addEventListener('click', () => {
+      progress = 0;
+      isPlaying = true;
+      updatePlayButtonUI();
+      renderFrame();
+    });
+
+    btnSpeed.addEventListener('click', () => {
+      if (speedMultiplier === 1.0) {
+        speedMultiplier = 1.5;
+      } else if (speedMultiplier === 1.5) {
+        speedMultiplier = 0.5;
+      } else {
+        speedMultiplier = 1.0;
+      }
+      btnSpeed.textContent = `${speedMultiplier.toFixed(1)}x Speed`;
+    });
+
+    btnToggleVectors.addEventListener('click', () => {
+      showVectors = !showVectors;
+      btnToggleVectors.textContent = showVectors ? 'Vectors: ON' : 'Vectors: OFF';
+      renderFrame();
+    });
+
+    timelineSlider.addEventListener('input', (e) => {
+      isPlaying = false;
+      updatePlayButtonUI();
+      progress = Number(e.target.value) / 1000;
+      renderFrame();
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+
+    // Initialize on load
+    window.onload = function () {
+      selectStrategy(STRATEGIES[0]);
+      resizeCanvas();
+      requestAnimationFrame(animationLoop);
+    };
+  </script>
+</body>
+</html>

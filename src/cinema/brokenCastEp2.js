@@ -2,7 +2,7 @@
 // Reuses Episode 1 shared models & costume atelier directly from brokenCastGemini4.js, adding GoT/LotR-styled
 // characters matched to each historical figure's initial letter:
 //   Xander (Duke Xiang), Wylan (Gongsun Wuzhi), Haldor (Duke Huan), Galen (Guan Zhong),
-//   Balin (Bao Shuya), Jasper (Prince Jiu), Yorick (Yi Ya), Slythe (Shu Diao), Kaelen (Kai Fang).
+//   Bors (Bao Shuya), Jasper (Prince Jiu), Yorick (Yi Ya), Slythe (Shu Diao), Kaelen (Kai Fang).
 import * as T from 'three';
 import { part, glowBox, shade } from './ironFigure.js';
 import {
@@ -34,7 +34,7 @@ export function haldor() {
       robeEdge(gold, '#ece6da'),
       belt('#4a2c14', gold, .66)
     ),
-    skirt: [blue, .52, compose(worn(blue, 14, .08), robeEdge(gold))],
+    skirt: [blue, .3, compose(worn(blue, 14, .08), robeEdge(gold))],
     legs: '#163274',
     boot: '#3c2516',
     sleeve: blue,
@@ -96,7 +96,7 @@ export function galen() {
       robeEdge(trim, teal),
       belt('#3a2618', '#d2ac42', .64)
     ),
-    skirt: [slate, .72, compose(worn(slate, 9, .06), robeEdge(trim, teal))],
+    skirt: [slate, .3, compose(worn(slate, 9, .06), robeEdge(trim, teal))],
     legs: '#1a2838',
     boot: '#2c1e14',
     sleeve: slate,
@@ -138,12 +138,12 @@ export function galen() {
   });
 }
 
-// ------------------------------------------------------------------ Sir Balin (Bao Shuya)
-export function balin() {
+// ------------------------------------------------------------------ Sir Bors (Bao Shuya)
+export function bors() {
   const bronze = '#9b6e3a';
   const navy = '#1b3878';
   return person({
-    name: 'balin',
+    name: 'bors',
     skin: SKIN.villager,
     robe: navy,
     front: compose(
@@ -174,6 +174,8 @@ export function balin() {
 }
 
 // ------------------------------------------------------------------ Prince Jasper (Prince Jiu)
+export const balin = bors; // the old film's name for the same knight (archived)
+
 export function jasper() {
   const plum = '#542058';
   const gold = '#e0b83a';
@@ -186,7 +188,7 @@ export function jasper() {
       robeEdge(gold, '#ded6e6'),
       belt('#3a1c2e', gold, .65)
     ),
-    skirt: [plum, .66, compose(worn(plum, 7, .06), robeEdge(gold))],
+    skirt: [plum, .3, compose(worn(plum, 7, .06), robeEdge(gold))],
     legs: '#2a1632',
     boot: '#241418',
     sleeve: plum,
@@ -209,7 +211,7 @@ export function yorick() {
     skin: SKIN.light,
     robe: '#e8e2d6',
     front: compose(worn('#e8e2d6', 2), g => { g.r(0, .6, 1, .08, '#7a2828'); g.r(.44, .18, .12, .4, '#c89e40'); }),
-    skirt: ['#e8e2d6', .56, worn('#d6d0c4', 3)],
+    skirt: ['#e8e2d6', .3, worn('#d6d0c4', 3)],
     legs: '#3a3430',
     face: { iris: '#2a221c', brow: '#3a2414', mustache: '#3a2414' },
     extras: f => {
@@ -234,7 +236,7 @@ export function slythe() {
     skin: SKIN.pale,
     robe: obs,
     front: compose(worn(obs, 5), robeEdge(silv, '#342840'), belt('#14101a', silv, .64)),
-    skirt: [obs, .72, worn(obs, 8)],
+    skirt: [obs, .3, worn(obs, 8)],
     legs: '#14101a',
     face: { iris: '#58684a', brow: '#18141c', wrinkles: true },
     extras: f => {
@@ -252,13 +254,81 @@ export function kaelen() {
     skin: SKIN.olive,
     robe: charc,
     front: compose(worn(charc, 6), robeEdge('#c8a248', crim), belt('#2a1816', '#c8a248', .65)),
-    skirt: [charc, .5, worn(charc, 9)],
+    skirt: [charc, .3, worn(charc, 9)],
     legs: '#1e1c22',
     hair: '#1a1414',
     face: { iris: '#6a3e28', brow: '#161212', hair: ['#1a1414', 3], scar: true },
     extras: f => {
       cape(f, crim, { len: .98, ragged: true, trim: '#c8a248' });
       f.props.dagger = dagger(f.handR, '#dce0e6');
+    },
+  });
+}
+
+export function lucian() {
+  const teal = '#245a60', ivory = '#e2dcc8', jade = '#86b894';
+  return person({
+    name: 'lucian',
+    skin: SKIN.light,
+    robe: teal,
+    front: compose(worn(teal, 2, .06), robeEdge(jade, ivory), belt('#1a2a2c', jade, .64)),
+    skirt: [teal, .3, compose(worn(teal, 8, .06), robeEdge(jade, ivory))],
+    legs: '#1a3a40', boot: '#2a1c14', sleeve: teal, cuff: jade, hair: '#2a1a12', tall: 1.04, wide: .48, nose: [.1, .2, .1],
+    face: { iris: '#3a5a8a', brow: '#2a1a12', split: true, thin: true, hair: ['#2a1a12', 2] },
+    extras: f => {
+      f.props.circlet = part(f.head, [.52, .06, .52], [0, .61, 0], jade, { metalness: .4 });
+      f.props.scroll = scroll(f.handR);
+    },
+  });
+}
+
+export function corin() {
+  const olive = '#5a5a38', leather = '#4a3320';
+  return person({
+    name: 'corin',
+    skin: SKIN.villager,
+    robe: olive,
+    front: compose(worn(olive, 2, .08), belt(leather, '#b0a070', .64), g => g.r(.42, 0, .16, 1, leather)),
+    skirt: [olive, .3, worn(olive, 8, .08)],
+    legs: '#3a2c1e', boot: '#2a1a10', sleeve: olive, cuff: leather, hair: '#2a1c12', tall: 1.0, wide: .5, nose: [.1, .18, .1],
+    face: { iris: '#3a4a2a', brow: '#2a1c12', beard: '#3a2c1e', split: true, hair: ['#2a1c12', 2] },
+    extras: f => { f.props.dagger = dagger(f.handR, '#dce0e6'); },
+  });
+}
+
+export function qiSoldier() {
+  const azure = '#1b47a4', gold = '#e8bd38', steel = '#a4a8ae';
+  return person({
+    name: 'qiSoldier',
+    skin: SKIN.light,
+    robe: azure,
+    front: compose(worn(azure, 2, .06), plates(steel, [.02, .55], 4), belt('#4a2c14', gold, .64)),
+    skirt: [azure, .3, compose(worn(azure, 8, .06), g => g.r(0, .9, 1, .1, gold))],
+    legs: '#162b5a', boot: '#2a1a12', sleeve: azure, cuff: gold, hair: '#2a1a12', wide: .5, tall: 1,
+    face: { iris: '#3a6a8a', brow: '#2a1a12', hair: ['#2a1a12', 3] },
+    extras: f => {
+      part(f.head, [.54, .08, .54], [0, .66, 0], steel, { metalness: .6, roughness: .4 });
+      part(f.head, [.09, .16, .09], [0, .74, -.02], gold, { metalness: .7 });
+      f.props.spear = spear(f.handR);
+      f.props.shield = shield(f.foreL, azure, gold);
+    },
+  });
+}
+
+export function luSoldier() {
+  const teal = '#245a60', ivory = '#e2dcc8', steel = '#c8ccd2';
+  return person({
+    name: 'luSoldier',
+    skin: SKIN.villager,
+    robe: teal,
+    front: compose(worn(teal, 2, .06), plates(steel, [.02, .5], 3), belt('#2a1c14', ivory, .64)),
+    skirt: [teal, .3, compose(worn(teal, 8, .06), g => g.r(0, .9, 1, .1, ivory))],
+    legs: '#1a3a40', boot: '#2a1a12', sleeve: teal, cuff: ivory, hair: '#2a1c12', wide: .5, tall: 1,
+    face: { iris: '#3a5a8a', brow: '#2a1c12', hair: ['#2a1c12', 3] },
+    extras: f => {
+      part(f.head, [.54, .07, .54], [0, .655, 0], ivory, { metalness: .3, roughness: .5 });
+      f.props.spear = spear(f.handR);
+      f.props.shield = shield(f.foreL, teal, ivory);
     },
   });
 }
@@ -271,7 +341,7 @@ export function xander() {
     skin: SKIN.pale,
     robe: crim,
     front: compose(worn(crim, 8, .08), robeEdge(gold, '#32141c'), belt('#2a1414', gold, .66)),
-    skirt: [crim, .58, compose(worn(crim, 11, .08), robeEdge(gold))],
+    skirt: [crim, .3, compose(worn(crim, 11, .08), robeEdge(gold))],
     legs: '#2c1618',
     boot: '#241412',
     sleeve: crim,
@@ -302,7 +372,7 @@ export function wylan() {
     skin: SKIN.olive,
     robe: green,
     front: compose(worn(green, 7, .07), robeEdge(silv, '#2c3438'), belt('#1c2224', silv, .65)),
-    skirt: [green, .48, worn(green, 9, .07)],
+    skirt: [green, .3, worn(green, 9, .07)],
     legs: '#1a2822',
     boot: '#1e1a18',
     sleeve: green,

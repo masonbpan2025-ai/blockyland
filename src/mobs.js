@@ -105,6 +105,8 @@ import { WITHER_HEALTH, WITHER_DIMENSIONS, WITHER_XP, WITHER_UNDEAD_TRAITS, isWi
 import { HostileMobBehaviors } from './hostileMobBehaviors.js';
 import { buildModel, adoptWhenReady, flushPendingSkinBindings, groundModel, skinBinding, applyVanillaBoxUVs } from './mobVisuals/modelBuilder.js';
 import { createEntityBox, createBoxFromFaces } from './mobVisuals/entityBox.js';
+import { RAVAGER_SKIN_PATH, createRavagerModel, ravagerMaterial } from './ravagerModel.js';
+import { HOGLIN_SKIN_PATH, ZOGLIN_SKIN_PATH, HOGLIN_HEAD_REST, HOGLIN_HEAD_ATTACK, createHoglinModel, hoglinMaterial } from './hoglinModel.js';
 import { mobStep, MobViewCheck } from './mobLod.js';
 import { initVillagerEconomy, JOB_SITE_BLOCKS, updateVillagerWorkstation, updateZombieVillagerCuring, updateVillagerRegeneration, recordAttack, recordKill, decayGossip } from './villagerEconomy.js';
 
@@ -848,12 +850,13 @@ export class MobManager {
       fireball: this.createNetherTexture('fireball'),
       blaze_head: this.createNetherTexture('blaze_head'),
       blaze: this.createNetherTexture('blaze'),
-      // Ravagers are raid mobs and need an actual skin rather than the
-      // untextured gray placeholder that used to be used by spawnRavager.
-      ravager: this.createRavagerTexture(),
+      // The ravager's, hoglin's and zoglin's own vanilla sheets (src/ravagerModel.js, src/hoglinModel.js lay them on
+      // vanilla's models); the painted stand-ins only if a sheet is missing.
+      ravager: this.loadTexture(RAVAGER_SKIN_PATH, () => this.createRavagerTexture()),
       piglin: this.createNetherTexture('piglin'),
       zombified_piglin: this.createNetherTexture('zombified_piglin'),
-      hoglin: this.createNetherTexture('hoglin'),
+      hoglin: this.loadTexture(HOGLIN_SKIN_PATH, () => this.createNetherTexture('hoglin')),
+      zoglin: this.loadTexture(ZOGLIN_SKIN_PATH, () => this.createNetherTexture('zoglin')),
       magma_cube: this.createNetherTexture('magma_cube'),
       magma_cube_core: this.createNetherTexture('magma_cube_core'),
       strider: this.createNetherTexture('strider'),
@@ -4929,7 +4932,8 @@ export class MobManager {
     const bellyMat = new THREE.MeshLambertMaterial({ color: colors.belly });
     const eyeMat = new THREE.MeshBasicMaterial({ color: colors.eye });
     const frogTexPath = `/assets/entity/frog/${variant}_frog.png`;
-    const { group, body, belly, head, eyes, tongue, legs } = createFrogModel(bodyMat, bellyMat, eyeMat, {
+    // Vanilla's frog (src/frogBehavior.js FROG_MODEL) on its variant's own sheet; the flat colours only until it loads.
+    const { group, body, head, eyes, croak, tongue, legs } = createFrogModel(bodyMat, bellyMat, eyeMat, {
       texture: frogTexPath,
       loadTexture: (p) => this.loadTexture(p),
       onTextureReady: (texture, fn) => MobManager.onTextureReady(texture, fn)
@@ -4946,9 +4950,9 @@ export class MobManager {
       name: 'Frog',
       mesh: group,
       body,
-      belly,
       head,
       eyes,
+      croak,
       tongue,
       legs,
       bodyMat,
@@ -7025,79 +7029,15 @@ export class MobManager {
   }
 
   spawnHoglin(x, y, z, options = {}) {
-    const group = new THREE.Group();
+    // Vanilla's hoglin (src/hoglinModel.js: HoglinModel's boxes, its head tilted 50 degrees nose-down) on its own sheet,
+    // the zoglin on the zoglin's: the eyes, tusks, mane and hooves are all the sheet's, as the game draws them.
     const isZoglin = options.type === 'zoglin' || options.isZoglin;
-    this.textures.hoglin ||= this.createNetherTexture('hoglin');
-    this.textures.zoglin ||= this.createNetherTexture('zoglin');
-    const texture = isZoglin ? this.textures.zoglin : this.textures.hoglin;
-    const hideMat = new THREE.MeshLambertMaterial({
-      map: texture,
-      color: 0xffffff
-    });
-    const tuskMat = new THREE.MeshLambertMaterial({ color: isZoglin ? 0xd1d5db : 0xf8fafc });
-    const hoofMat = new THREE.MeshLambertMaterial({ color: isZoglin ? 0x27272a : 0x3f3f46 });
-
-    // Bulky quadruped body
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.95, 1.5), hideMat);
-    body.position.y = 1.0;
-    group.add(body);
-
-    // 3D dorsal mane along the spine
-    const maneMat = new THREE.MeshLambertMaterial({ color: isZoglin ? 0x3d472c : 0x3d1f14 });
-    const mane = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 1.45), maneMat);
-    mane.position.set(0, 0.52, 0);
-    body.add(mane);
-
-    // Large angled head
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.75, 0.8), hideMat);
-    head.position.set(0, 1.15, 0.9);
-    head.rotation.x = 0.2;
-    group.add(head);
-
-    // 3D modeled face eyes
-    const eyeWhiteMat = new THREE.MeshLambertMaterial({ color: isZoglin ? 0xdc2626 : 0xf1f5f9 });
-    const eyePupilMat = new THREE.MeshLambertMaterial({ color: isZoglin ? 0x450a0a : 0x1f1412 });
-    for (const side of [-1, 1]) {
-      const eyeWhite = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.09, 0.09), eyeWhiteMat);
-      eyeWhite.position.set(side * 0.46, 0.12, 0.18);
-      head.add(eyeWhite);
-      const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.06, 0.05), eyePupilMat);
-      pupil.position.set(side * 0.465, 0.12, 0.2);
-      head.add(pupil);
-    }
-
-    // Curved Ivory Tusks
-    const tuskGeo = new THREE.BoxGeometry(0.14, 0.5, 0.14);
-    const tuskL = new THREE.Mesh(tuskGeo, tuskMat);
-    tuskL.position.set(-0.48, -0.05, 0.35);
-    tuskL.rotation.x = -0.4;
-    tuskL.rotation.z = -0.2;
-    head.add(tuskL);
-
-    const tuskR = new THREE.Mesh(tuskGeo, tuskMat);
-    tuskR.position.set(0.48, -0.05, 0.35);
-    tuskR.rotation.x = -0.4;
-    tuskR.rotation.z = 0.2;
-    head.add(tuskR);
-
-    // Floppy ears
-    const earGeo = new THREE.BoxGeometry(0.08, 0.35, 0.18);
-    const earL = new THREE.Mesh(earGeo, hideMat);
-    earL.position.set(-0.5, 0.1, -0.1);
-    earL.rotation.z = -0.5;
-    head.add(earL);
-    const earR = new THREE.Mesh(earGeo, hideMat);
-    earR.position.set(0.5, 0.1, -0.1);
-    earR.rotation.z = 0.5;
-    head.add(earR);
-
-    // 4 sturdy legs, pivoting at hip/shoulder joint (y = 0.65)
-    const legGeo = new THREE.BoxGeometry(0.32, 0.65, 0.32);
-    legGeo.translate(0, -0.65 / 2, 0);
-    const legFL = new THREE.Mesh(legGeo, hoofMat); legFL.position.set(-0.45, 0.65, 0.5); group.add(legFL);
-    const legFR = new THREE.Mesh(legGeo, hoofMat); legFR.position.set(0.45, 0.65, 0.5); group.add(legFR);
-    const legBL = new THREE.Mesh(legGeo, hoofMat); legBL.position.set(-0.45, 0.65, -0.5); group.add(legBL);
-    const legBR = new THREE.Mesh(legGeo, hoofMat); legBR.position.set(0.45, 0.65, -0.5); group.add(legBR);
+    this.textures.hoglin ||= this.loadTexture(HOGLIN_SKIN_PATH, () => this.createNetherTexture('hoglin'));
+    this.textures.zoglin ||= this.loadTexture(ZOGLIN_SKIN_PATH, () => this.createNetherTexture('zoglin'));
+    const hideMat = hoglinMaterial();
+    adoptTexture(hideMat, isZoglin ? this.textures.zoglin : this.textures.hoglin);
+    const { group, parts } = createHoglinModel(hideMat, { name: isZoglin ? 'zoglin' : 'hoglin' });
+    const head = parts.head;
 
     group.position.set(x, y, z);
     group.traverse(obj => { if (obj.isMesh) obj.castShadow = obj.receiveShadow = true; });
@@ -7108,10 +7048,13 @@ export class MobManager {
       name: 'Hoglin',
       mesh: group,
       head: head,
-      legFL: legFL,
-      legFR: legFR,
-      legBL: legBL,
-      legBR: legBR,
+      // The rest tilt the tusk attack lifts the head from (vanilla's setupAnim lerps 0.873 -> -0.349 rad).
+      headRest: HOGLIN_HEAD_REST,
+      parts,
+      legFL: parts.left_front_leg,
+      legFR: parts.right_front_leg,
+      legBL: parts.left_hind_leg,
+      legBR: parts.right_hind_leg,
       health: 40,
       maxHealth: 40,
       fireImmune: false,
@@ -8347,47 +8290,13 @@ export class MobManager {
   }
 
   spawnRavager(x, y, z) {
-    const group = new THREE.Group();
-    const ravagerMat = new THREE.MeshLambertMaterial({
-      map: this.textures.ravager || this.createRavagerTexture(),
-      color: 0xffffff
-    });
-    const hornMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
-    const faceMat = new THREE.MeshLambertMaterial({ color: 0x1b2228 });
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xe5e7eb });
-
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.2, 2.0), ravagerMat);
-    body.position.y = 1.4;
-    group.add(body);
-
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), ravagerMat);
-    head.position.set(0, 1.8, 1.3);
-    group.add(head);
-
-    // The texture provides the hide pattern; these small modeled details keep
-    // the face readable from any camera angle instead of looking like a white
-    // cube when the atlas is still loading.
-    const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.26, 0.12), faceMat);
-    muzzle.position.set(0, -0.18, 0.46);
-    head.add(muzzle);
-    const eyeGeo = new THREE.BoxGeometry(0.12, 0.1, 0.05);
-    const eyeL = new THREE.Mesh(eyeGeo, eyeMat); eyeL.position.set(-0.23, 0.23, 0.44); head.add(eyeL);
-    const eyeR = new THREE.Mesh(eyeGeo, eyeMat); eyeR.position.set(0.23, 0.23, 0.44); head.add(eyeR);
-    const pupilMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
-    const pupilL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.02), pupilMat); pupilL.position.set(-0.23, 0.23, 0.466); head.add(pupilL);
-    const pupilR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.02), pupilMat); pupilR.position.set(0.23, 0.23, 0.466); head.add(pupilR);
-
-    // Horns
-    const hornL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.5, 0.18), hornMat); hornL.position.set(-0.55, 0.5, -0.1); head.add(hornL);
-    const hornR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.5, 0.18), hornMat); hornR.position.set(0.55, 0.5, -0.1); head.add(hornR);
-
-    // 4 Heavy Legs, pivoting at hip joint (y = 1.0)
-    const legGeo = new THREE.BoxGeometry(0.45, 1.0, 0.45);
-    legGeo.translate(0, -0.5, 0);
-    const fl = new THREE.Mesh(legGeo, ravagerMat); fl.position.set(-0.5, 1.0, 0.7); group.add(fl);
-    const fr = new THREE.Mesh(legGeo, ravagerMat); fr.position.set(0.5, 1.0, 0.7); group.add(fr);
-    const bl = new THREE.Mesh(legGeo, ravagerMat); bl.position.set(-0.5, 1.0, -0.7); group.add(bl);
-    const br = new THREE.Mesh(legGeo, ravagerMat); br.position.set(0.5, 1.0, -0.7); group.add(br);
+    // Vanilla's ravager (src/ravagerModel.js: RavagerModel's neck, head with its nose, jaw and forward horns, the body
+    // and its hindquarters, four pillar legs) on its own 128 x 128 sheet, which carries the eyes, teeth and nostrils.
+    this.textures.ravager ||= this.loadTexture(RAVAGER_SKIN_PATH, () => this.createRavagerTexture());
+    const ravagerMat = ravagerMaterial();
+    adoptTexture(ravagerMat, this.textures.ravager);
+    const { group, parts } = createRavagerModel(ravagerMat);
+    const head = parts.head;
 
     group.position.set(x, y, z);
     group.traverse(obj => { if (obj.isMesh) obj.castShadow = obj.receiveShadow = true; });
@@ -8398,7 +8307,9 @@ export class MobManager {
       name: 'Ravager',
       mesh: group,
       head: head,
-      legs: [fl, fr, bl, br],
+      mouth: parts.mouth,
+      parts,
+      legs: [parts.left_front_leg, parts.right_front_leg, parts.left_hind_leg, parts.right_hind_leg],
       health: 100,
       maxHealth: 100,
       velocity: new THREE.Vector3(),
@@ -10958,10 +10869,11 @@ export class MobManager {
       // --- MOB SPECIFIC AI BEHAVIORS ---
       if (this.updateMobTypeBehavior(mob, dt, player, distToPlayer)) continue;
 
-      // Tusk wind-up stays separate from locomotion.
+      // Tusk wind-up stays separate from locomotion: vanilla lifts the head from its 50-degree rest to 20 degrees up.
       if (['hoglin', 'zoglin'].includes(mob.type) && mob.head) {
         mob.tuskAttackTime = Math.max(0, (mob.tuskAttackTime || 0) - dt);
-        mob.head.rotation.x = -Math.sin(mob.tuskAttackTime / 0.3 * Math.PI) * 0.5;
+        const rest = mob.headRest ?? HOGLIN_HEAD_REST;
+        mob.head.rotation.x = rest + (HOGLIN_HEAD_ATTACK - rest) * Math.sin(mob.tuskAttackTime / 0.3 * Math.PI);
       }
       const vx = mob.velocity ? mob.velocity.x : 0;
       const vz = mob.velocity ? mob.velocity.z : 0;

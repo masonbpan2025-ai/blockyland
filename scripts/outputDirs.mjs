@@ -1,6 +1,6 @@
 ﻿// Where generated things go: outputs/<theme>/<name>, grouped by what they belong to, so the folder stays readable as
 // films, runs and tools pile up. Every script that writes under outputs/ takes its folder from outputDir(). Nothing
-// under outputs/ is ever committed or deployed (AGENTS.md, "Commit, push and deploy").
+// under outputs/ is ever committed or deployed (docs/SHIPPING.md, "Commit, push and deploy").
 //
 //   outputs/iron-door/         Room 309: The Iron Door: renders, clips, comic, voices, key frames, fight probes
 //   outputs/warring-states/    the Warring States series: renders, clips, checks, key frames
@@ -50,8 +50,12 @@ export function themeOf(name) {
 export const EPISODES = Object.freeze([
   // The Age of Broken Blocks: broken-blocks-1 (the first cut) and broken-blocks-gemini4 (the redesign) are episode 1
   ['broken-blocks', /^broken-blocks-(1|gemini4)(-|$)/i, 'episode 1 - Ashes of the Oath'],
-  ['broken-blocks', /^broken-blocks-(2|ep2|hegemon)(-|$)/i, 'episode 2 - The First Hegemon'],
-  ['broken-blocks', /^broken-blocks-(3|ep3|cracks)(-|$)/i, 'episode 3 - Cracks in the Gold'],
+  ['broken-blocks', /^broken-blocks-(2|ep2|hegemon|honor)(-|$)/i, 'episode 2 - Honor the Emperor'],
+  // episode 3 was re-made as The First Hegemon (2026-12-14, pages broken-blocks-ep3-*); the discarded first cut's pages
+  // (broken-blocks-3, -cracks) keep to its "(old)" folder, so nothing of the old film mixes with the new one
+  ['broken-blocks', /^broken-blocks-ep3(-|$)/i, 'episode 3 - The First Hegemon'],
+  ['broken-blocks', /^broken-blocks-ep4(-|$)/i, 'episode 4 - The Exiled Hegemon'],
+  ['broken-blocks', /^broken-blocks-(3|cracks)(-|$)/i, '(old) episode 3 - Cracks in the Gold'],
 ]);
 
 /** The episode folder a generated thing belongs in, or '' when it belongs to no episode. */

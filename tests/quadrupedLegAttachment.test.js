@@ -233,14 +233,16 @@ test('special mob poses (camel sit, fox pounce crouch, sniffer sploot, rabbit ho
   assert.ok(rabbitLegs[0].position.y >= 0.14, 'rabbit front leg stays at or above rest hip height');
   assert.ok(rabbitLegs[2].position.y >= 0.135, 'rabbit hind leg stays at or above rest hip height');
 
-  // Frog jump
+  // Frog jump. Vanilla's FrogModel hangs the hind legs 3 texels up from the root (hip pivot y -3 under a root at 24)
+  // and the arms 1 texel under the body's pivot (shoulder pivot y -1, the body itself 2 up): 3/16 and 1/16 of a block.
   const frog = manager.spawnMob('frog', 0, 1, 0);
   frog.isFrogJumping = true;
   frog.onGround = false;
   poseFrog(frog, 1.0);
   const frogLegs = getLegNodes(frog);
+  const frogHips = [3 / 16, 3 / 16, 1 / 16, 1 / 16]; // left and right hind legs, then left and right arms
   for (let i = 0; i < frogLegs.length; i++) {
     const top = getLegTopPointInParentSpace(frogLegs[i]);
-    assert.equal(top.y, 0.20, `frog leg ${i} top should remain at hip height 0.20 when jumping`);
+    assert.ok(Math.abs(top.y - frogHips[i]) < 1e-9, `frog leg ${i} top should remain at its pivot ${frogHips[i]} when jumping (${top.y})`);
   }
 });

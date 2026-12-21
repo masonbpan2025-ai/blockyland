@@ -5,7 +5,10 @@ This setup deploys the Vite game to Cloudflare Pages and its world-sharing signa
 ## One-time setup
 
 1. Create or choose a Cloudflare account. This guide uses Pages Direct Upload from your local working tree, so the deploy includes ignored local files such as the film posters in `public/movies/`.
-2. Install a supported Node.js version (22 or newer) and run `npm ci` in the repository root.
+2. Install a supported Node.js version (22.19 or newer, Wrangler's minimum) and run `npm ci` in the repository root.
+   Wrangler is a devDependency pinned to one version, so `npm ci` installs it and every `npx wrangler` below, and both
+   deploy scripts, use that copy: nothing is downloaded at deploy time, and no "Ok to proceed?" prompt can stall a
+   deploy that runs as a detached job. To move to a newer Wrangler, `npm install --save-dev --save-exact wrangler@<version>`.
 3. Authenticate Wrangler and create the Pages project:
 
    ```sh
@@ -30,8 +33,8 @@ This setup deploys the Vite game to Cloudflare Pages and its world-sharing signa
 
    That first build is the only one made by hand. Later, `npm run deploy:cloudflare` (`scripts/deploy-clean.mjs`)
    repeats the Worker deploy, build and Pages upload from a clean checkout of the pushed commit, never from the working
-   folder, and refuses a built site with videos, logs, film media or oversized files in it (AGENTS.md, "Commit, push
-   and deploy").
+   folder, and refuses a built site with videos, logs, film media or oversized files in it (`docs/SHIPPING.md`,
+   "Commit, push and deploy").
 
 ## Attach `blockyland.online`
 

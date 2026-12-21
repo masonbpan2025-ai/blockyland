@@ -287,7 +287,8 @@ npm run test:preflight      # before every push: the public-tree check, a produc
 npm test                    # everything (slow): real voxel and game code, mocked AI responses
 ```
 
-[`AGENTS.md`](AGENTS.md) has the rules for working in this repository and a map of where each area of the game lives.
+[`AGENTS.md`](AGENTS.md) has the rules for working in this repository, and [`docs/REPO_MAP.md`](docs/REPO_MAP.md) a map
+of where each area of the game lives.
 
 Automated tests make no billable API calls.
 
@@ -329,7 +330,7 @@ tests/, e2e/, scripts/         unit and browser tests, tooling
 | Structures | `docs/STRUCTURE_ARCHITECTURE.md`, `STRUCTURE_PARITY.md` |
 | Mob spawning | `docs/MOB_SPAWNING_ARCHITECTURE.md`, `MOB_SPAWNING_PARITY.md` |
 | Per-mob behavior | `docs/*-parity.md` |
-| Testing | `AGENTS.md`, `docs/parity-testing-summary.md`, `docs/test-determinism.md` |
+| Testing | `docs/TESTING.md`, `docs/parity-testing-summary.md`, `docs/test-determinism.md` |
 | Player bot, `/give` | `docs/player-bot.md`, `docs/give-command-agent-guide.md` |
 
 ---

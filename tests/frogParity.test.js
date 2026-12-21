@@ -119,12 +119,13 @@ test('the three variants are assigned by biome', () => {
 
 test('a spawned frog takes its variant from the biome', () => {
   const { manager } = fixture();
+  // Wiki (Frog, Textures): each variant has its own picture, cold_frog.png, warm_frog.png and temperate_frog.png.
   const cold = manager.spawnFrog(0, 1, 0, { biome: 'snowy_taiga' });
   assert.equal(cold.variant, 'cold');
-  assert.equal(cold.bodyMat.color.getHex(), FROG_COLORS.cold.base);
+  assert.equal(cold.bodyMat.map?.assetPath, '/assets/entity/frog/cold_frog.png');
   const warm = manager.spawnFrog(0, 1, 0, { biome: 'mangrove_swamp' });
   assert.equal(warm.variant, 'warm');
-  assert.equal(warm.bodyMat.color.getHex(), FROG_COLORS.warm.base);
+  assert.equal(warm.bodyMat.map?.assetPath, '/assets/entity/frog/warm_frog.png');
   // And an explicit variant wins.
   assert.equal(manager.spawnFrog(0, 1, 0, { variant: 'warm', biome: 'swamp' }).variant, 'warm');
 });
@@ -313,9 +314,12 @@ test('slimeballs are the breeding food and the follow trigger', () => {
 test('the model is a squat body with bulging eyes, a tongue and four legs', () => {
   const { manager } = fixture();
   const frog = manager.spawnMob('frog', 0, 1, 0);
-  assert.ok(frog.body && frog.belly, 'a body and belly');
-  assert.ok(frog.head, 'a head');
+  // vanilla's frog: the upper jaw with two eyes on top of it, hinged on the lower jaw (the body part); with no neck,
+  // what turns as its head is that whole front, the eyes riding on it
+  assert.ok(frog.body && frog.head, 'a body and a head');
   assert.equal(frog.eyes.length, 2, 'two bulging eyes');
+  const under = (o, top) => { let p = o; while (p && p !== top) p = p.parent; return p === top; };
+  for (const eye of frog.eyes) assert.ok(under(eye, frog.head), 'the eyes ride on the head');
   assert.ok(frog.tongue, 'a tongue mesh');
   assert.equal(frog.tongue.visible, false, 'hidden until a flick');
   assert.equal(frog.legs.length, 4, 'four legs');
@@ -336,11 +340,14 @@ test('the tongue shows during a flick and the sac inflates while croaking', () =
   frog.tongueTimer = 0.2;
   poseFrog(frog, 1);
   assert.equal(model.tongue.visible, true, 'the tongue appears for the flick');
-  // The vocal sac inflates while croaking.
+  // The vocal sac (vanilla's croaking body) shows and inflates while croaking, and is hidden otherwise.
+  assert.equal(model.croak.visible, false, 'no sac at rest');
   frog.tongueTimer = 0;
   frog.croakTimer = 0.5;
+  frog.croak = model.croak;
   poseFrog(frog, 0.05);
-  assert.notEqual(model.body.scale.x, 1, 'the body inflates while croaking');
+  assert.equal(model.croak.visible, true, 'the sac shows while croaking');
+  assert.notEqual(model.croak.scale.x, 1, 'the sac inflates while croaking');
   assert.doesNotThrow(() => poseFrog({}, 1));
   assert.doesNotThrow(() => poseFrog(null, 1));
 });
@@ -348,10 +355,14 @@ test('the tongue shows during a flick and the sac inflates while croaking', () =
 test('the variant colour is applied to the model', () => {
   const { manager } = fixture();
   const frog = manager.spawnFrog(0, 1, 0, { variant: 'temperate' });
-  assert.equal(frog.bodyMat.color.getHex(), FROG_COLORS.temperate.base);
+  assert.equal(frog.bodyMat.map?.assetPath, '/assets/entity/frog/temperate_frog.png');
   frog.variant = 'cold';
+  applyFrogVariant(frog, (p) => manager.loadTexture(p));
+  assert.equal(frog.bodyMat.map?.assetPath, '/assets/entity/frog/cold_frog.png', 'the sheet changes');
+  // with no texture loader at hand, the variant's flat colour stands in for its sheet
   applyFrogVariant(frog);
-  assert.equal(frog.bodyMat.color.getHex(), FROG_COLORS.cold.base, 'the colour changes');
+  assert.equal(frog.bodyMat.map, null);
+  assert.equal(frog.bodyMat.color.getHex(), FROG_COLORS.cold.base);
   assert.doesNotThrow(() => applyFrogVariant(null));
   assert.doesNotThrow(() => applyFrogVariant({ type: 'cow' }));
 });
@@ -451,4 +462,21 @@ test('the cold and warm biome lists are non-overlapping', () => {
   assert.deepEqual(overlap, [], `these biomes are in both lists: ${overlap.join(', ')}`);
   assert.ok(FROG_COLD_BIOMES.length > 10);
   assert.ok(FROG_WARM_BIOMES.length > 10);
+});
+
+// Nothing of the frog in the block it stands on (the lead's review, 2026-12-03; film/README.md guideline 2: nothing passes through
+// anything solid): a leg box turned about its hip reaches lower than it hangs, and a foot trailing in the air reaches
+// under the frog, so the model rides on whatever of it is lowest. The floor is the frog's own y (the block's top).
+test('the frog never reaches under its own feet: idle, crouched or in the air', () => {
+  const { manager } = fixture();
+  const frog = manager.spawnFrog(0, 1, 0, { variant: 'cold' });
+  const box = new THREE.Box3();
+  const lowest = () => { frog.mesh.updateMatrixWorld(true); let y = Infinity; frog.mesh.traverseVisible(o => { if (o.isMesh) { box.setFromObject(o); y = Math.min(y, box.min.y); } }); return y; };
+  const states = [...Array(16)].map((_, i) => [false, true, i / 16 * 2 * Math.PI]).concat([[true, true, 0], [true, false, 0]]);
+  for (const [jumping, onGround, phase] of states) {
+    Object.assign(frog, { isFrogJumping: jumping, onGround });
+    poseFrog(frog, phase);
+    const under = frog.mesh.position.y - lowest();
+    assert.ok(under < 1e-6, `${jumping ? (onGround ? 'crouched' : 'in the air') : `idle at phase ${phase.toFixed(2)}`}: ${(under * 1000).toFixed(1)} mm under its feet`);
+  }
 });

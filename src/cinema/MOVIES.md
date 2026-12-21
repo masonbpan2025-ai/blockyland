@@ -21,7 +21,7 @@ produce it, and a link to its live 3D preview.
 - Rendered MP4s and posters go to `public/movies/`, which git ignores. Builds leave the MP4s out, and a card uses
   YouTube's thumbnail when its poster is missing.
 - **The page changes only when the user asks and gives the YouTube link.** Never commit, push or deploy a video, a
-  poster, voices or anything under `outputs/` or `public/cinema-*/` (see *Commit, push and deploy* in `AGENTS.md`).
+  poster, voices or anything under `outputs/` or `public/cinema-*/` (see *Commit, push and deploy* in `docs/SHIPPING.md`).
 - The catalogue uses Vite's base URL, so project-site deployments work too.
 
 ## 2. The films

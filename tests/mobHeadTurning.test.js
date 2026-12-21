@@ -161,7 +161,9 @@ test('horse turns neck, skull, and neck-armor together with head', () => {
   assert.equal(horse.neckArmorMesh.visible, false, 'neckArmorMesh hides when armorMesh hides');
 });
 
-test('ravager head carries muzzle, eyes, pupils, and horns', () => {
+// Vanilla's RavagerModel: the head part carries the head box, the nose box, both horns and the mouth (the jaw); its
+// eyes, teeth and nostrils are painted on its sheet (ravager.png), not modelled.
+test('ravager head carries its nose, jaw and horns', () => {
   const { scene, manager } = createFixture();
   const ravager = manager.spawnMob('ravager', 0, 0, 0);
   assert.ok(ravager.head, 'ravager has head');
@@ -172,8 +174,8 @@ test('ravager head carries muzzle, eyes, pupils, and horns', () => {
     if (obj !== ravager.head && obj.isMesh) childMeshes.push(obj);
   });
 
-  // Muzzle + 2 eyes + 2 pupils + 2 horns = at least 7 face details on head
-  assert.ok(childMeshes.length >= 7, `ravager head must have at least 7 facial children, found ${childMeshes.length}`);
+  // the head box, the nose, two horns and the mouth: five boxes turn with the head
+  assert.equal(childMeshes.length, 5, `ravager head carries ${childMeshes.length} boxes`);
 
   // Test that rotating head sweeps all child meshes
   scene.updateMatrixWorld(true);

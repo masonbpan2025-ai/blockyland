@@ -1,6 +1,6 @@
 // Machine-wide job slots for test runs.
 //
-// Several agents often share this machine (AGENTS.md), and two full test runs at once can exhaust its memory.
+// Several agents often share this machine (AGENTS.md; docs/TESTING.md), and two full test runs at once can exhaust its memory.
 // Horizon's parity runner shares PARITY_MACHINE_JOBS slots between every runner on the machine and admits a run only
 // while memory is free; this is the same idea for scripts/test.mjs.
 //

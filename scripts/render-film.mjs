@@ -43,7 +43,13 @@ import { REPLICATION_DRY10_GEMINI_STORY, REPLICATION_DRY10_GEMINI_REVIEW_TIMES }
 import { REPLICATION_HZ_GEMINI_STORY, REPLICATION_HZ_GEMINI_REVIEW_TIMES } from '../src/cinema/replicationEditHzGemini.js';
 import { REPLICATION_HZ_DRY10_GEMINI_STORY, REPLICATION_HZ_DRY10_GEMINI_REVIEW_TIMES } from '../src/cinema/replicationEditHzDry10Gemini.js';
 
-const movieId = process.argv.find(a => a.startsWith('--movie='))?.slice(8);
+// --page=<page.html> renders a page the table below does not name: one clip of a film made as clips (episode 1 of The
+// Age of Broken Blocks is clip pages, src/cinema/broken-blocks/episode-1/clips, one per clip). Its length, frame rate and
+// poster time are read from the page's own story once it has loaded; --out=<dir> is where it goes; --audio=<wav> is the
+// clip's finished mix, put under the picture as it is, with no loudness pass, so that clips joined end to end keep their
+// levels against each other (film/scripts/render-clips.mjs renders a run of clips and joins them, normalising once).
+const pageArg = process.argv.find(a => a.startsWith('--page='))?.slice(7), audioArg = process.argv.find(a => a.startsWith('--audio='))?.slice(8);
+const movieId = pageArg ? path.basename(pageArg, '.html') : process.argv.find(a => a.startsWith('--movie='))?.slice(8);
 // A scripted-arena series film (src/cinema/arenaSeriesEdits.js): its length and a review frame in the middle of each scene.
 function seriesFilm(edit, page) {
   const tl = arenaTimeline(edit);
@@ -79,9 +85,14 @@ const FILMS = {
   'agent-expedition-hz-gemini10': { story: REPLICATION_HZ_GEMINI_STORY, page: 'replication-film-hz-gemini10.html', review: REPLICATION_HZ_GEMINI_REVIEW_TIMES, out: 'outputs/agent-expedition-hz-gemini10' },
   'agent-expedition-horizon-gemini': { story: REPLICATION_HZ_DRY10_GEMINI_STORY, page: 'replication-film-hz-dry10-gemini.html', review: REPLICATION_HZ_DRY10_GEMINI_REVIEW_TIMES, out: 'outputs/agent-expedition-horizon-gemini' },
 };
+if (pageArg) {
+  const outArg = process.argv.find(a => a.startsWith('--out='))?.slice(6);
+  if (!outArg) throw new Error('--page needs --out=<dir>');
+  FILMS[movieId] = { story: { duration: Infinity, fps: 30 }, page: pageArg, review: [], out: outArg, fromPage: true };
+}
 if (!FILMS[movieId]) throw new Error(`Choose a film with --movie=: ${Object.keys(FILMS).join(', ')}`);
-const film = FILMS[movieId], PILOT = film.story, previewPage = film.page;
-film.out = outputDir(path.basename(film.out)); // outputs/<theme>/<film> (scripts/outputDirs.mjs)
+const film = FILMS[movieId], previewPage = film.page; let PILOT = film.story;
+film.out = film.fromPage ? path.resolve(film.out) : outputDir(path.basename(film.out)); // outputs/<theme>/<film> (scripts/outputDirs.mjs)
 // --query=cine=off&samples=32 adds to the page's query (the cinematic renderer's switches, film/guides/CINEMA_RENDERING.md);
 // such a render goes to its own folder, outputs/<theme>/<film>--<query>, and is never published.
 const extraQuery = process.argv.find(a => a.startsWith('--query='))?.slice(8) ?? '';
@@ -104,7 +115,7 @@ if (/arenaDuelFilm\.js/.test(pageHtml) && !process.argv.includes('--preview') &&
 }
 // --from=<s> --to=<s> renders a clip of the film (to <film>-clip.mp4) for quick review; a clip is never published
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
-const from = Number(arg('from') ?? 0), to = Math.min(PILOT.duration, Number(arg('to') ?? PILOT.duration)), clip = from > 0 || to < PILOT.duration;
+const from = Number(arg('from') ?? 0); let to = Math.min(PILOT.duration, Number(arg('to') ?? PILOT.duration)), clip = from > 0 || to < PILOT.duration;
 if (clip && process.argv.includes('--publish')) throw new Error('A clip (--from/--to) cannot be published; render the whole film.');
 // --redo=<from>-<to>[,...] re-renders only the part of the film that changed (see the segments below and scripts/filmSegments.mjs)
 if (process.argv.includes('--redo')) throw new Error('--redo needs the part that changed: --redo=<from>-<to> (seconds, or m:ss), or --redo=none for the sound alone.');
@@ -130,7 +141,7 @@ let filmGate = false; // a film with the film checks: checked again below on the
     console.log(`Film checks: ${frames.map(([a, b]) => `${a}-${b} s`).join(', ')} cleared on the current sources.`);
   }
 }
-const reviewTimes = process.env.REVIEW_TIMES ? process.env.REVIEW_TIMES.split(',').map(Number) : film.review.filter(t => t >= from && t <= to);
+let reviewTimes = process.env.REVIEW_TIMES ? process.env.REVIEW_TIMES.split(',').map(Number) : film.review.filter(t => t >= from && t <= to);
 const output = path.resolve(film.out); await mkdir(output, { recursive: true });
 // a film still laid out from estimates (story.draft: its lines are not voiced) would render without its voices
 if (PILOT.draft && !process.argv.includes('--preview') && !process.argv.includes('--draft')) {
@@ -149,6 +160,7 @@ try {
   // closing only the page leaves WebGL contexts behind in the browser's GPU process until it cannot create another one.
   async function openFilm(tries = 2) {
     await browser?.close();
+    await (await import('../film/scripts/job-slots.mjs')).takeSlot('page', `render-film ${movieId ?? ''}`); // machine-wide job slots (2026-12-19)
     browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling'] });
     try { return await loadFilm(); } catch (e) { if (tries <= 1) throw e; console.log(`The film page did not load (${e.message.split('\n')[0]}); retrying in a new browser.`); return openFilm(tries - 1); }
   }
@@ -164,6 +176,12 @@ try {
   }
   console.log('Loading the film set and game textures.');
   let page = await openFilm();
+  if (film.fromPage) { // a page's own length, frame rate and poster time (--page)
+    PILOT = await page.evaluate(() => { const s = window.pilot.story; return { duration: s.duration, fps: s.fps ?? 30, posterTime: s.posterTime }; });
+    to = Math.min(PILOT.duration, Number(arg('to') ?? PILOT.duration)); clip = from > 0 || to < PILOT.duration;
+    if (!process.env.REVIEW_TIMES) reviewTimes = [.15, .4, .65, .9].map(k => +(from + (to - from) * k).toFixed(2));
+    console.log(`${previewPage}: ${PILOT.duration} s at ${PILOT.fps} fps.`);
+  }
   console.log(`Film ready. Reviewing ${reviewTimes.length} camera shots.`);
   const views = [];
   for (const t of reviewTimes) {
@@ -194,10 +212,13 @@ try {
   await writeFile(path.join(output, 'review.json'), JSON.stringify({ duration: PILOT.duration, size: [1920, 1080], fps: PILOT.fps, shots: views, errors }, null, 2));
   if (previewOnly) { console.log(`Previews written to ${output}`); }
   else {
-    const wav = await page.evaluate(() => window.pilot.wavBase64());
-    await writeFile(path.join(output, 'soundtrack.wav'), Buffer.from(wav, 'base64'));
-    const voiceReport = await page.evaluate(() => window.pilot.audioReport);
-    await writeFile(path.join(output, 'audio-review.json'), JSON.stringify(voiceReport, null, 2));
+    if (audioArg) await copyFile(path.resolve(audioArg), path.join(output, 'soundtrack.wav')); // the clip's finished mix (--audio)
+    else {
+      const wav = await page.evaluate(() => window.pilot.wavBase64());
+      await writeFile(path.join(output, 'soundtrack.wav'), Buffer.from(wav, 'base64'));
+      const voiceReport = await page.evaluate(() => window.pilot.audioReport);
+      await writeFile(path.join(output, 'audio-review.json'), JSON.stringify(voiceReport, null, 2));
+    }
     // Frames are encoded in short segments (FRAME_SEGMENT frames, 10 s by default), so a run that stops partway resumes
     // where it stopped, and a change to one part of the film re-renders only that part (--redo, scripts/filmSegments.mjs).
     // The browser is still restarted only every FRAME_BATCH frames (see openFilm).
@@ -209,7 +230,18 @@ try {
     // changes a film frame. After a change there that does, pass --fresh (or --redo naming the part) to render again.
     const first = Math.round(from * PILOT.fps), frames = Math.round(to * PILOT.fps) - first;
     const BATCH = Number(process.env.FRAME_BATCH ?? 1200), fresh = process.argv.includes('--fresh');
-    const fileList = [...(await readdir('src/cinema')).filter(f => f.endsWith('.js')).sort().map(f => `src/cinema/${f}`), 'src/blocks.js', 'src/mesher.js', 'src/playerModel.js', previewPage];
+    // a page rendered with --page brings its own module, its folder's shared modules and its own folder of parts (a clip:
+    // clipNN.js, clipNN/, and the clips' common files, not the other clips)
+    const pageFiles = [];
+    if (film.fromPage) {
+      const mod = /<script[^>]+src="\/?([^"]+\.js)"/.exec(pageHtml)?.[1];
+      if (mod) {
+        const dir = path.dirname(mod), own = path.basename(mod, '.js');
+        for (const f of (await readdir(dir)).sort()) if (f.endsWith('.js') && (!/^clip\d+\.js$/.test(f) || f === own + '.js')) pageFiles.push(`${dir}/${f}`);
+        if (existsSync(`${dir}/${own}`)) for (const f of (await readdir(`${dir}/${own}`)).sort()) if (f.endsWith('.js')) pageFiles.push(`${dir}/${own}/${f}`);
+      }
+    }
+    const fileList = [...(await readdir('src/cinema')).filter(f => f.endsWith('.js')).sort().map(f => `src/cinema/${f}`), ...pageFiles, 'src/blocks.js', 'src/mesher.js', 'src/playerModel.js', previewPage];
     const contents = await Promise.all(fileList.map(f => readFile(f)));
     const fingerprintOf = head => { const h = createHash('sha1'); if (head) h.update(head); fileList.forEach((f, i) => h.update(f).update(contents[i])); return h.digest('hex').slice(0, 12); };
     const fingerprint = fingerprintOf('');
@@ -275,7 +307,7 @@ try {
     }
     // join the segments without re-encoding, and add the soundtrack (cut to the clip, loudness-normalised)
     const list = path.join(segDir, 'segments.txt'); await writeFile(list, segments.map(s => `file '${s.file.replace(/\\/g, '/')}'`).join('\n'));
-    await run(['-f', 'concat', '-safe', '0', '-i', list, '-ss', String(from), '-i', path.join(output, 'soundtrack.wav'), '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-ar', '48000', '-b:a', '160k', '-af', 'loudnorm=I=-18:TP=-1.5:LRA=11', '-t', String(to - from), '-movflags', '+faststart', path.join(output, videoName)]).done;
+    await run(['-f', 'concat', '-safe', '0', '-i', list, '-ss', String(from), '-i', path.join(output, 'soundtrack.wav'), '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-ar', '48000', '-b:a', audioArg ? '192k' : '160k', ...(audioArg ? [] : ['-af', 'loudnorm=I=-18:TP=-1.5:LRA=11']), '-t', String(to - from), '-movflags', '+faststart', path.join(output, videoName)]).done;
     if (process.argv.includes('--publish')) {
       const publicDir = path.resolve('public/movies'); await mkdir(publicDir, { recursive: true });
       await copyFile(path.join(output, movieId + '.mp4'), path.join(publicDir, movieId + '.mp4'));

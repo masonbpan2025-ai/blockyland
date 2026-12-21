@@ -45,16 +45,14 @@ function hasVisibleSkin(mob) {
   });
 }
 
-test('Ravager has a real skin atlas and modeled face details', () => {
+// Vanilla's RavagerModel has twelve boxes (the neck; the head and its nose; two horns; the mouth; the body and its
+// hindquarters; four legs), all on one sheet, textures/entity/illager/ravager.png (Minecraft Wiki: "Ravager (texture).png").
+test('Ravager wears its own vanilla sheet on every box of its model', () => {
   const manager = managerFixture();
   const ravager = manager.spawnRavager(0, 1, 0);
   const meshes = meshesOf(ravager);
-  assert.ok(meshes.length >= 10, 'Ravager should include body, legs, horns and face details');
-
-  const hideMeshes = meshes.filter(mesh => mesh.material?.map === manager.textures.ravager);
-  assert.ok(hideMeshes.length >= 6, 'body, head and legs should use the Ravager skin atlas');
-  assert.ok(meshes.some(mesh => mesh.material?.color?.getHex() === 0x1b2228), 'dark muzzle is modeled');
-  assert.ok(meshes.some(mesh => mesh.material?.color?.getHex() === 0xe5e7eb), 'eyes are modeled');
+  assert.equal(meshes.length, 12, "the twelve boxes of vanilla's ravager");
+  assert.ok(meshes.every(mesh => mesh.material?.map === manager.textures.ravager), "every box on the ravager's sheet");
 });
 
 test('every built-in mob type produces a visible skinned or colored mesh', () => {

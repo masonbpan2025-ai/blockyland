@@ -23,10 +23,17 @@ const dryRun = process.argv.includes('--dry-run');
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 const fail = (msg) => { console.error(`deploy-clean: ${msg}`); process.exit(1); };
 
-/** Run a command in `cwd`, its output shown; stop the deploy when it fails. */
+/**
+ * Run a command in `cwd`, its output shown; stop the deploy when it fails.
+ *
+ * Nothing reads input: a deploy runs as a detached job (AGENTS.md), whose console is hidden, so a question asked
+ * there is never answered. It was: an unpinned `npx wrangler` found a newer Wrangler than its cache held and waited
+ * for ever on "Need to install the following packages ... Ok to proceed? (y)". With stdin closed, a tool that would
+ * ask fails (or takes its non-interactive path) instead of hanging.
+ */
 function run(label, cmd, args, cwd) {
   console.log(`\n== ${label}`);
-  const r = spawnSync(cmd, args, { cwd, stdio: 'inherit', shell: process.platform === 'win32' });
+  const r = spawnSync(cmd, args, { cwd, stdio: ['ignore', 'inherit', 'inherit'], shell: process.platform === 'win32' });
   if (r.status !== 0) throw new Error(`${label} failed (exit ${r.status})`);
 }
 
@@ -45,6 +52,9 @@ const wt = join(tmpdir(), `bldeploy-${short}`);
 if (existsSync(wt)) fail(`${wt} already exists (an earlier deploy did not finish?). Remove it: delete ${join(wt, 'node_modules')} (the link only), then git worktree remove --force ${wt}`);
 const sharedModules = join(root, 'node_modules');
 if (!existsSync(join(sharedModules, 'vite'))) fail('node_modules is missing: run npm install first.');
+// Wrangler is a pinned devDependency and both deploys use that copy (`npx --no`, the share script's bare `wrangler`):
+// never a download, never a prompt. Checked here so a missing copy stops the deploy before anything is built.
+if (!existsSync(join(sharedModules, 'wrangler'))) fail('Wrangler is not installed (a devDependency): run npm install first.');
 
 console.log(`Deploying ${short} "${message}" from a clean checkout${dryRun ? ' (dry run: no deploy)' : ''}.`);
 git('worktree', 'add', '--detach', wt, sha);
@@ -56,7 +66,9 @@ try {
   run('Build', 'npm', ['run', 'build'], wt);
   run('Large-file check of the built site', 'node', ['scripts/checkLargeFiles.mjs', '--dir', 'dist'], wt);
   if (!dryRun) {
-    run('Cloudflare Pages', 'npx', ['wrangler', 'pages', 'deploy', 'dist', '--project-name', 'blockyland', '--branch', 'main',
+    // `--no`: the installed Wrangler or a failure, never a download or a question. `--`: every argument after it is
+    // Wrangler's (npx keeps some flags, such as --version, for itself).
+    run('Cloudflare Pages', 'npx', ['--no', '--', 'wrangler', 'pages', 'deploy', 'dist', '--project-name', 'blockyland', '--branch', 'main',
       '--commit-hash', sha, '--commit-message', `"${message.replace(/[^\w .,:;()'-]/g, '').slice(0, 200)}"`, '--commit-dirty=false'], wt);
   }
 } catch (err) {

@@ -3,6 +3,7 @@ import { BLOCKS } from './blocks.js';
 import { wanderMob } from './mobMotion.js';
 import { findPath, directRouteIsSafe, PATH_DEFAULTS } from './mobPathfinder.js';
 import { isLethalStep } from './hazards.js';
+import { adoptWhenReady } from './mobVisuals/modelBuilder.js';
 
 /** How often a mob recomputes its route, in seconds. */
 const PATH_REPLAN = 0.5;
@@ -261,7 +262,9 @@ export function updateHoglin(behaviors, mob, dt, player) {
     mob.conversionTime = world.isNether || world.dimension === 'nether' ? 0 : (mob.conversionTime || 0) + dt;
     if (mob.conversionTime >= 15 && world.dimension) {
       mob.type = 'zoglin'; mob.name = 'Zoglin'; mob.fireImmune = true; mob.combatTarget = null;
-      mob.mesh.traverse(node => { if (node.material?.color) node.material.color.setHex(0x86a773); });
+      // the same model on the zoglin's own sheet (vanilla replaces the hoglin with a zoglin); a tint only without one
+      const sheet = manager?.textures?.zoglin;
+      mob.mesh.traverse(node => { if (!node.material?.color) return; if (sheet) adoptWhenReady(node.material, sheet); else node.material.color.setHex(0x86a773); });
     }
   }
   mob.attackCooldown = Math.max(0, (mob.attackCooldown || 0) - dt);
