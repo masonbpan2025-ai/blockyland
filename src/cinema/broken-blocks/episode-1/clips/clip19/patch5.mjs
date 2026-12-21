@@ -1,0 +1,10 @@
+import fs from 'node:fs';
+const [f, g] = process.argv.slice(2); let s = fs.readFileSync(f, 'utf8'), t = fs.readFileSync(g, 'utf8');
+const rep = (a, b, which = 's') => { const src = which === 's' ? s : t; if (!src.includes(a)) { console.log('MISSING: ' + a.slice(0, 70)); return; } if (which === 's') s = s.replace(a, b); else t = t.replace(a, b); };
+rep("sunDirection: () => new T.Vector3(.82, -.14, .2).normalize()", "sunDirection: () => new T.Vector3(...DAWN.sun).normalize()", 't');
+rep("  let previous = null;", "  // the gold bar in the sky of `smoke` and `back`: a far strip of the world (561 vertices, a child of the scene, 496 m off, found by a ray through the bar), not drawn\n  for (const o of scene.children) if (o.isMesh && o.geometry?.attributes?.position?.count === 561) o.visible = false;\n  let previous = null;", 't');
+rep("ignis: faceCam(ignis, 'ignis', S.ignis + .8, { size: 3.3, side: 'front', height: 'chest' }, S.ignis, 3.6, .04),", "ignis: faceCam(ignis, 'ignis', S.ignis + .8, { size: 1.15, side: 'front', height: 'chest' }, S.ignis, 3.6, .04),");
+rep("maren: faceCam(maren, 'maren', S.maren + .8, { size: 2.7, side: 'front', height: 'chest' }, S.maren, 3.2, .04),", "maren: faceCam(maren, 'maren', S.maren + .8, { size: 1.5, side: 'front', height: 'chest' }, S.maren, 3.2, .04),");
+rep("laurel: twoSharp(fixed([34.0, gy(34, 3.4) + 1.7, 3.4], [29.9, gy(29.9, 8.5) + 1.4, 8.5], 38, .04, S.laurel), mordrek, ilian),", "laurel: twoSharp(fixed([33.0, gy(33, 12.2) + 1.6, 12.2], [29.9, gy(29.9, 8.5) + 1.45, 8.5], 34, .04, S.laurel), mordrek, ilian),");
+rep("name === 'cheer' ? ['survivors', 'ilian', 'mordrek', 'maren', 'ignis']", "name === 'cheer' ? ['survivors', 'maren', 'ignis']");
+fs.writeFileSync(f, s); fs.writeFileSync(g, t);

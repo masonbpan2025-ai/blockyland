@@ -3,7 +3,7 @@
 // into Zhao, Wei, Han + the Deep-Dark / Wither-Cult threat) into authentic block-game rigs (ironFigure.js) inspired
 // by outputs/broken-blocks/common/cast_designs/.
 import * as T from 'three';
-import { makeFigure, part, glowBox, paintedFace, hash } from './ironFigure.js';
+import { makeFigure, part, glowBox, paintedFace, hash, poseFigure } from './ironFigure.js';
 import { boxMaterials } from './ironFigure.js';
 import { mosaic } from './cineFigureSurface.js'; // (build-critic round 02: Florin's nightshirt, CHARACTER_SURFACE.md)
 
@@ -280,7 +280,16 @@ function person(o) {
   const armLen = o.armLen ?? .75;
   const face = paintedFace([hw, hh], [0, hh / 2, -hd / 2 - .0035], o.faceFn ?? villagerFace({ skin, ...o.face }), { res: 128, glow: o.glowFace });
   const boot = o.boot ?? '#3a2618';
+  // how much of the leg's bottom is painted in the boot's colour (the kit's boot reaches a fifth of the way up the
+  // shin): 0 leaves the whole leg in its cloth and only the foot in the boot (Selene-test: her robe's cloth runs down
+  // the leg, as the user asked on 2026-12-04, and the shoe stays a shoe)
+  const bootBand = o.bootBand ?? .22;
+  // the foot's paint: the boot's leather, or the figure's own cloth (o.footPaint) with a sole under it (o.sole)
+  const footPaint = o.footPaint ?? worn(boot, 9), footTop = o.footTop ?? (o.footPaint ? footPaint : shade(boot, 1.12));
   const legP = typeof o.legs === 'function' ? o.legs : worn(o.legs ?? shade(robe, .7), 7);
+  // a long rigid skirt cannot contain the walk's stride: the thigh comes through its front (the Old Emperor on the cast
+  // page, 2026-12-04). The episode's long outfits are therefore cut to the bog boatman's short tunic (.3); the two bell
+  // skirts (consort, maren) are the exception: they widen to give the legs room and walk with a short step.
   const skirt = o.skirt === false ? null : { c: o.skirt?.[0] ?? robe, len: o.skirt?.[1] ?? .45, paint: o.skirt?.[2] };
   const sleeve = typeof o.sleeve === 'function' ? o.sleeve : worn(o.sleeve ?? robe, 6);
   const sleeveTop = typeof o.sleeve === 'string' ? o.sleeve : robe;
@@ -295,14 +304,16 @@ function person(o) {
       look: LOOK,
       faces: {
         sides: compose(legP, g => {
-          g.r(0, .78, 1, .22, boot);
-          g.r(0, .78, 1, .04, shade(boot, 1.4));
+          if (bootBand > 0) {
+            g.r(0, 1 - bootBand, 1, bootBand, boot);
+            g.r(0, 1 - bootBand, 1, Math.min(.04, bootBand), shade(boot, 1.4));
+          }
           if (o.cuffs) g.r(0, .68, 1, .11, o.cuffs);
         }),
         top: robe,
         bottom: boot,
       },
-      foot: { size: [.25, .1, .29], faces: { all: worn(boot, 9), top: shade(boot, 1.12) } },
+      foot: { size: [.25, .1, .29], faces: { all: footPaint, top: footTop, ...(o.sole ? { bottom: o.sole } : {}) } },
     },
     hips: skirt && {
       size: [w + .06, skirt.len, d + .08],
@@ -358,7 +369,13 @@ function person(o) {
         });
       }
       if (o.jaw) f.props.jaw = part(f.head, [hw * .7, hh * .16, .08], [0, hh * .1, -hd / 2 - .02], o.jaw);
+      const bare = new Set(f.head.children);
       o.extras?.(f);
+      // what the extras put on the head is worn (a crown, a cap, a hood, a helmet, a monocle): the head itself is one box
+      // with its hair painted on it (FACIAL_ACTING.md section 2b; cineFaceAct.js headPieces reads the mark). A note only,
+      // nothing is drawn differently. (A piglin's snout and ears are its head's shape, not worn: a piglin keeps its
+      // painted face and its head is never read as an acting face's.)
+      for (const c of f.head.children) if (!bare.has(c) && !c.userData.hair) c.userData.worn = true;
     },
   });
 
@@ -485,16 +502,21 @@ function hood(H, c, edge, hh = .625) {
  * width proud, plain steel, no noise; FACIAL_ACTING.md: nothing between a three-quarter lens and the face): the front
  * 60% of each side is the face's and clear; the neck guard hangs from the bowl's back rim and flares back.
  */
-export const HELMET_STYLE = { open: false };
+/* jaw: true (with open; 2026-12-04, FACIAL_ACTING.md section 2b) the cheek guards run from the bowl down to the jaw, and
+ * the neck guard is no wider than the head: a piece standing beside the face that ends between the brows and the jaw is
+ * a step in the face's outline from the front and a three-quarter lens (cineFaceAct.js auditFaceClosed NOTCH; the open
+ * guards ended at the eyes' line, the neck guard 1.5 cm outside each side at the eyes). */
+export const HELMET_STYLE = { open: false, jaw: false };
 function galeaHelmet(H, crest = '#a81e1e', metal = '#a4a8ae', hh = .625) {
   const open = HELMET_STYLE.open;
   part(H, open ? [.56, .17, .56] : [.56, .23, .56], [0, open ? hh - .005 : hh - .04, 0], { all: plates(metal, [0, 1], 2), top: pixels(metal, 6, 6, .12, 2) }, { metalness: .7, roughness: .35 });
   for (const x of [-1, 1]) {
-    if (open) part(H, [.045, .26, .16], [x * .2775, hh * .66, .14], { all: shade(metal, .9) }, { metalness: .6, roughness: .4 });
+    if (open && HELMET_STYLE.jaw) part(H, [.045, hh * .66 + .13, .16], [x * .2775, (hh * .66 + .13) / 2, .14], { all: shade(metal, .9) }, { metalness: .6, roughness: .4 });
+    else if (open) part(H, [.045, .26, .16], [x * .2775, hh * .66, .14], { all: shade(metal, .9) }, { metalness: .6, roughness: .4 });
     else part(H, [.05, .36, .2], [x * .28, hh * .5, -.12], { all: pixels(metal, 2, 4, .14, 3) }, { metalness: .7, roughness: .35 });
   }
   part(H, [.62, .055, .11], [0, open ? hh * .9 : hh * .83, -.29], '#d4aa38', { metalness: .8, roughness: .3 });
-  if (open) part(H, [.56, .2, .05], [0, hh * .73, .27], shade(metal, .8), { metalness: .6, roughness: .4 }, [-.22, 0, 0]);
+  if (open) part(H, [HELMET_STYLE.jaw ? .496 : .56, .2, .05], [0, hh * .73, .27], shade(metal, .8), { metalness: .6, roughness: .4 }, [-.22, 0, 0]);
   else part(H, [.58, .14, .12], [0, hh * .5, .3], shade(metal, .75), { metalness: .7 }, [-.35, 0, 0]);
   if (crest) {
     part(H, [.07, .08, .38], [0, hh + .1, 0], '#d4aa38', { metalness: .8 });
@@ -536,6 +558,31 @@ export function crown(H, y, { c = '#e4bc3c', gem = 0x2ee86a, w = .54, tall = 1 }
     part(g, [.09, hgt, .09], [x * (w / 2 - .045), .14 + hgt / 2, z * (w / 2 - .045)], c, { metalness: .88, roughness: .26 });
   }
   if (gem) glowBox(g, [.09, .09, .02], [0, .07, -w / 2 - .01], gem, 1.4);
+  return g;
+}
+
+/**
+ * The sooted laurel (episode 1, VIII.3: the crown that fell into the ash in clip 18, Aurelian's own, picked up by Mordrek
+ * and set on Ilian's head): the emperor's crown (a ring of four bars with five points, clip 18's crownMesh) darkened with
+ * soot, the gold still showing through at the rims and the tips, so it reads as a crown at a glance. `H` (a head) takes it
+ * at height `y` (the head's top, as crown() sits); without `H` it is a loose group (carried in a hand, set down).
+ * Sized in the head's own units: w .52 is Ilian's head (a head turns and bows with it).
+ */
+export function laurelCrown(H = null, y = .625, { soot = true, w = .52 } = {}) {
+  const g = new T.Group(); g.name = 'laurel'; g.position.set(0, y, 0); if (H) H.add(g);
+  const gold = '#d6a838', dark = soot ? '#7a5e1c' : gold, black = '#1b160e';
+  const bar = seed => compose(pixels(dark, 8, 4, soot ? .28 : .1, seed), t => {
+    if (!soot) return;
+    for (let i = 0; i < 7; i++) t.r(Math.floor(hash(i, seed) * 8) / 8, Math.floor(hash(i, seed + 5) * 4) / 4, 1 / 8, 1 / 4, shade(gold, .78 + hash(i, seed + 9) * .4));
+    for (let i = 0; i < 4; i++) t.r(Math.floor(hash(i, seed + 20) * 6) / 6, Math.floor(hash(i, seed + 30) * 4) / 4, 2 / 6, 1 / 4, black); // (soot over most of it)
+    t.r(0, 0, 1, .22, shade(gold, .95));
+  });
+  const tip = seed => compose(pixels(dark, 4, 8, soot ? .25 : .1, seed), t => { if (soot) { t.r(0, 0, 1, .55, shade(gold, .95)); t.r(0, .55, 1, .45, dark); t.r(.1, .65, .4, .3, black); } });
+  const look = { metalness: .7, roughness: .42 };
+  const h = .12, th = .06, e = w / 2 - th / 2;
+  part(g, [w, h, th], [0, h / 2, e], { all: bar(1) }, look); part(g, [w, h, th], [0, h / 2, -e], { all: bar(2) }, look);
+  part(g, [th, h, w - 2 * th], [e, h / 2, 0], { all: bar(3) }, look); part(g, [th, h, w - 2 * th], [-e, h / 2, 0], { all: bar(4) }, look);
+  for (const [x, z, k] of [[-1, -1, 1], [1, -1, 1], [-1, 1, 1], [1, 1, 1], [0, -1, 1.35]]) part(g, [.085, .2 * k, .085], [x * (w / 2 - .0375), h + .1 * k, z * (w / 2 - .0375)], { all: tip(5 + x + z) }, look);
   return g;
 }
 
@@ -816,7 +863,7 @@ export function emperor() {
         g.r(0, .62, 1, .08, '#9a1818');
       }
     ),
-    skirt: [ivory, .65, compose(worn(ivory, 8, .05), g => { g.r(.38, 0, .24, 1, '#9a1818'); g.r(0, .88, 1, .12, '#e0b838'); })],
+    skirt: [ivory, .3, compose(worn(ivory, 8, .05), g => { g.r(.38, 0, .24, 1, '#9a1818'); g.r(0, .88, 1, .12, '#e0b838'); })],
     legs: '#7a1414',
     boot: '#5a3820',
     sleeve: ivory,
@@ -839,36 +886,167 @@ export function emperor() {
   });
 }
 
-export function consort() {
-  const plum = '#2c1438';
-  const gold = '#e0b838';
+// B-16/B-17 (2026-12-04, S/clips/NOTES.md B-16-B-18): the Old Emperor (宣王), Young Aurelian's father, who made the
+// Beacon Oath and ruled well for decades: the emperor of chapter I (clips 1-4). Wise, just, respected and loved; a kind
+// sternness. His son's regalia (the laurel passes from father to son: the same crown, sceptre, toga, sash, ermine and
+// cape), his son's skin and green eyes (the family likeness), and the years: silver hair, a silver beard, iron-grey brows,
+// a lined face. His face is designed after every other and apart from them (brokenDressGemini4.js LATE_SETUPS), so no
+// face made before it changes; the son's figure (`emperor`) is as it was.
+export function oldEmperor() {
+  const ivory = '#ece6d8';
+  const purp = '#5a1648';
   return person({
-    name: 'consort',
-    skin: '#cfa894',
-    robe: plum,
-    front: compose(worn(plum, 2, .06), robeEdge(gold, '#e8e0ec'), g => g.r(0, .6, 1, .08, '#8a1828')),
-    skirt: [plum, .76, compose(worn(plum, 8, .06), robeEdge(gold, '#e8e0ec'))],
-    legs: '#241030',
-    boot: '#38203a',
-    sleeve: plum,
-    cuff: gold,
-    hair: '#181216',
-    wide: .46,
-    nose: [.1, .2, .1],
-    face: { iris: '#8a4ad0', brow: '#181216', split: true, thin: true, lashes: true, lip: '#9e2a3a', hair: ['#181216', 2] },
+    name: 'oldEmperor',
+    skin: SKIN.light,
+    robe: ivory,
+    front: compose(
+      worn(ivory, 2, .05),
+      robeEdge('#e0b838'),
+      g => {
+        for (let i = 0; i < 12; i++) {
+          const u = i / 11;
+          g.r(.08 + u * .72, u * .65, .24, .09, purp);
+          g.r(.08 + u * .72, u * .65 + .07, .24, .02, '#e0b838');
+        }
+        g.r(0, .62, 1, .08, '#9a1818');
+      }
+    ),
+    skirt: [ivory, .3, compose(worn(ivory, 8, .05), g => { g.r(.38, 0, .24, 1, '#9a1818'); g.r(0, .88, 1, .12, '#e0b838'); })],
+    legs: '#7a1414',
+    boot: '#5a3820',
+    sleeve: ivory,
+    cuff: '#e0b838',
+    hair: '#c4c2bd',
+    face: { iris: '#3a7a4a', brow: '#77726b', beard: '#cdcac4', hair: ['#c4c2bd', 2], wrinkles: true },
     extras: f => {
-      part(f.head, [.54, .63, .1], [0, .315, .26], '#181216');
-      for (const x of [-1, 1]) part(f.head, [.06, .52, .52], [x * .28, .34, .02], { all: pixels('#181216', 2, 6, .15, 3) });
-      f.props.hair = part(f.chest, [.44, .7, .05], [0, .1, .18], '#181216');
-      const d = new T.Group();
-      d.position.y = .625;
-      f.head.add(d);
-      part(d, [.52, .05, .52], [0, .03, 0], gold, { metalness: .85 });
-      for (const x of [-.14, 0, .14]) part(d, [.05, x ? .14 : .24, .04], [x, .13, -.24], gold, { metalness: .85 });
-      glowBox(d, [.07, .08, .03], [0, .22, -.27], 0xb05af0, 1.4);
-      cape(f, '#6a1228', { w: .5, len: 1.25, ragged: false, trim: gold });
+      f.props.crown = crown(f.head, .625, { tall: 1.35, gem: 0x2ee86a });
+      for (const s of [-1, 1]) part(f.head, [.05, .14, .42], [s * .27, .66, 0], '#e0b838', { metalness: .85 });
+      const em = mantle(f, { all: ermine, top: ermine }, { h: .16 });
+      part(f.chest, [.14, .14, .06], [-.2, em.top - .09, em.front + .02], '#e0b838', { metalness: .85 });
+      glowBox(f.chest, [.07, .07, .02], [-.2, em.top - .09, em.front - .01], 0x2ee86a, 1.3);
+      cape(f, '#7a1228', { len: 1.35, ragged: false, trim: '#e0b838' });
+      f.props.sceptre = sceptre(f.handR, 0x2ee86a);
+      f.props.sceptre.rotation.x = -Math.PI / 2;
+      f.props.cup = cup(f.handL, '#f2ead8');
+      f.props.cup.visible = false;
     },
   });
+}
+
+/**
+ * A floor-length robe walks with a short step (the user, 2026-12-04: the leg "walks out of the dress and simply
+ * penetrated" it; and the first fix "shake left and right too much, walking like a penguin"): Selene's bell skirt gives
+ * the legs room for a .3 stride, and there is no hip roll or extra sway. The cast page's Walk uses it through
+ * fig.userData.castPose; a film may use it for any long-robed figure.
+ */
+export function robeWalk(fig, q = {}) {
+  if (!((q.stride ?? 0) > 0)) return poseFigure(fig, q);
+  return poseFigure(fig, { ...q, stride: Math.min(.3, q.stride) });
+}
+
+/**
+ * A bell (hoop) skirt: `tiers` boxes from the waist (`top`) to the hem, on a rounded (quadratic) profile, widening from
+ * topW/topD at the waist to botW/botD at the hem. The sides take `paint`, the bottom tier `hemPaint`; the exposed ledges
+ * take `edge`, the top `topPaint` and the underside `bottom`. The legs have room inside it for a short step (robeWalk);
+ * the shape is the reference picture's hoop skirt, blocky as the kit is.
+ */
+export function bellSkirt(f, { top = .14, len = .78, tiers = 9, topW, botW, topD, botD, paint, hemPaint = paint, topPaint, edge, bottom }) {
+  const g = new T.Group(); g.name = 'bellSkirt'; f.hips.add(g);
+  const h = len / tiers;
+  let yTop = top;
+  for (let i = 0; i < tiers; i++) {
+    const u = (i + 1) / tiers, w = topW + (botW - topW) * u * u, d = topD + (botD - topD) * u * u;
+    part(g, [w, h, d], [0, yTop - h / 2, 0], { sides: i === tiers - 1 ? hemPaint : paint, top: i === 0 ? topPaint : edge, bottom });
+    yTop -= h;
+  }
+  return g;
+}
+
+/**
+ * Selene (2026-12-04): the new design the user chose — silver hair, blue-violet eyes, pale skin with warm cheeks, a pale
+ * blue robe over a cream inner robe with gold trim, a gold sash, a small blue-gemmed tiara, violet shoes, and a wide
+ * bell skirt (bellSkirt) that gives the legs room for a short step. It replaces the old plum-gowned, black-haired
+ * Selene; the other characters' faces and the old named consort face are unchanged (the new face is the late `selene`
+ * face, brokenDressGemini4.js LATE_SETUPS, FACIAL_ACTING.md "Every face its own").
+ */
+export function consort() {
+  const skin = '#d5b4ac', silver = '#e6e2ee', blue = '#a8cbe2', cream = '#efe7d4', gold = '#e6c24a', deep = '#5f86bd';
+  // her skirt's and legs' cloth, one pattern: the robe's blue, its cream panel and gold edges, the two blue bands edged
+  // in gold above the hem and the gold corners of the hem
+  const cloth = compose(
+    worn(blue, 8, .05),
+    robeEdge(gold, cream),
+    g => {
+      g.r(.34, .64, .32, .03, gold); g.r(.34, .67, .32, .075, deep); g.r(.34, .745, .32, .03, gold);
+      g.r(.34, .79, .32, .03, gold); g.r(.34, .82, .32, .06, deep); g.r(.34, .88, .32, .03, gold);
+      for (const x of [0, .85]) g.r(x, .90, .15, .07, gold);
+    });
+  // the bell skirt's cloth: the robe's blue and its cream panel with gold edges (the reference picture's wide hoop
+  // skirt); the bottom tier alone carries the blue/gold hem band, so the upper tiers read as one rounded bell
+  const bellCloth = compose(
+    worn(blue, 9, .05),
+    g => {
+      g.r(.34, 0, .32, 1, cream);
+      for (const x of [.28, .66]) g.r(x, 0, .06, 1, gold);
+    });
+  const hemCloth = compose(bellCloth, g => {
+    g.r(0, .90, 1, .10, gold);
+    g.r(.34, .82, .32, .03, gold); g.r(.34, .85, .32, .05, deep); g.r(.34, .90, .32, .03, gold);
+  });
+  const fig = person({
+    name: 'consort',
+    skin,
+    robe: blue,
+    front: compose(
+      worn(blue, 2, .05),
+      robeEdge(gold, cream),
+      g => {
+        // the gold V of the collar and the silver beads at the throat (y 0 is the neckline)
+        for (let i = 0; i < 9; i++) { const u = i / 8; g.r(.34 + u * .14, .02 + u * .17, .025, .035, gold); g.r(.66 - u * .14, .02 + u * .17, .025, .035, gold); }
+        for (let i = 0; i < 7; i++) g.r(.41 + i * .028, .095, .018, .026, '#f2f0f8');
+        // the rank badge: two blue bands edged in gold on the cream panel
+        g.r(.34, .17, .32, .03, gold); g.r(.34, .20, .32, .075, deep); g.r(.34, .275, .32, .03, gold);
+        g.r(.34, .39, .32, .03, gold); g.r(.34, .42, .32, .075, deep); g.r(.34, .495, .32, .03, gold);
+        // the wide gold sash at the waist
+        g.r(0, .84, 1, .125, gold); g.r(0, .865, 1, .025, '#b8932c');
+      }),
+    skirt: false,
+    // the robe's cloth runs down the legs and over the feet, leaving only a dark sole (the user, 2026-12-04: "leg color
+    // needs to be the same as the cloth color and pattern")
+    legs: cloth, bootBand: 0,
+    footPaint: cloth, footTop: cloth, sole: '#3b2f63',
+    boot: '#3b2f63',
+    hair: silver,
+    sleeve: g => {
+      worn(blue, 6, .05)(g);
+      // a white band and gold edge where the wide sleeve ends, and the bare forearm below it
+      g.r(0, .52, 1, .045, '#f2f0f8'); g.r(0, .565, 1, .035, gold);
+      g.r(0, .60, 1, .40, skin);
+    },
+    wide: .46,
+    nose: [.1, .2, .1],
+    face: { iris: '#4a4ac0', brow: '#3a3440', split: true, thin: true, lashes: true, lip: '#a83a4a', hair: [silver, 2] },
+    extras: f => {
+      // the bell skirt: a wide, rounded hoop skirt (the reference picture's), with room for a short step
+      bellSkirt(f, {
+        topW: .46, botW: .96, topD: .38, botD: .78,
+        paint: bellCloth, hemPaint: hemCloth, topPaint: blue, edge: shade(blue, .82), bottom: shade(blue, .5),
+      });
+      // silver hair falling down her back from under the head's painted hair (dressFigure paints the head's own box)
+      f.props.hair = part(f.chest, [.44, .7, .05], [0, .1, .18], silver);
+      // a small gold tiara with blue gems, worn above the brow (FACIAL_ACTING.md: a thing worn may stand off the head)
+      const t = new T.Group(); t.position.y = .625; f.head.add(t);
+      // a thin circlet round the crown, not a slab across it: four bars, and five points at the front with blue gems
+      for (const [w, d, x, z] of [[.54, .03, 0, -.25], [.54, .03, 0, .25], [.03, .54, -.25, 0], [.03, .54, .25, 0]]) part(t, [w, .035, d], [x, .01, z], gold, { metalness: .85 });
+      for (const [x, h] of [[-.2, .05], [-.1, .08], [0, .11], [.1, .08], [.2, .05]]) {
+        part(t, [.04, h, .04], [x, .03 + h / 2, -.25], gold, { metalness: .85 });
+        glowBox(t, [.026, .036, .02], [x, .03 + h * .55, -.275], 0x3a6ad0, 1.15);
+      }
+    },
+  });
+  // the cast page's Walk: a short step inside the bell skirt, with no hip roll, so the legs never penetrate the dress
+  fig.userData.castPose = q => robeWalk(fig, q);
+  return fig;
 }
 
 export function vesper() {
@@ -879,7 +1057,7 @@ export function vesper() {
     skin: SKIN.pale,
     robe: ind,
     front: compose(worn(ind, 2, .08), robeEdge('#9aa2b8', '#101220'), belt('#121420', '#9aa2b8', .64)),
-    skirt: [ind, .68, compose(worn(ind, 8, .08), robeEdge('#9aa2b8', '#101220'))],
+    skirt: [ind, .3, compose(worn(ind, 8, .08), robeEdge('#9aa2b8', '#101220'))],
     legs: '#141628',
     sleeve: ind,
     cuff: '#9aa2b8',
@@ -888,7 +1066,7 @@ export function vesper() {
     extras: f => {
       flatCap(f.head, '#16182c', '#9aa2b8', { gem: 0x6ac8ff });
       // Gold monocle
-      const m = new T.Group();
+      const m = new T.Group(); m.name = 'monocle';
       m.position.set(.13, .625 * .55, -.26);
       f.head.add(m);
       for (const [x, y, w, h] of [[0, .06, .13, .02], [0, -.06, .13, .02], [-.06, 0, .02, .13], [.06, 0, .02, .13]]) {
@@ -952,7 +1130,7 @@ export function pell() {
     skin: SKIN.old,
     robe: '#564230',
     front: compose(worn('#564230', 2), plates(lea, [.05, .52], 3), strap('#3a2416'), belt()),
-    skirt: ['#4a3826', .5],
+    skirt: ['#4a3826', .3],
     legs: '#4a3826',
     sleeve: '#564230',
     face: { iris: '#4a6a8a', brow: '#dfe2e5', beard: '#e4e6e8', wrinkles: true, scar: true },
@@ -976,7 +1154,7 @@ export function herald() {
     skin: SKIN.villager,
     robe: '#8a1a1a',
     front: compose(worn('#8a1a1a', 2), robeEdge('#d8b040', '#e8dcc0'), belt()),
-    skirt: ['#8a1a1a', .5],
+    skirt: ['#8a1a1a', .3],
     face: { iris: '#2e8a3a', brow: '#2a1a10' },
     extras: f => {
       flatCap(f.head, '#8a1a1a', '#d8b040', { gem: false });
@@ -1009,13 +1187,18 @@ export function jester() {
 }
 
 export function maren() {
-  return person({
+  const navy = '#1a2460', trim = '#b0b8d0';
+  // a plain bell for the queen: one navy cloth, one narrow silver hem (as her circlet), no cream panel or gold bands
+  const plain = worn(navy, 9, .05), hem = compose(plain, g => g.r(0, .92, 1, .08, trim));
+  const fig = person({
     name: 'maren',
     skin: '#cfa894',
     robe: '#1e2a6a',
-    front: compose(worn('#1e2a6a', 2, .05), robeEdge('#b0b8d0', '#d8dce8')),
-    skirt: ['#1a2460', .75, compose(worn('#1a2460', 8, .05), robeEdge('#b0b8d0', '#d8dce8'))],
-    legs: '#1a2460',
+    // a plain front: one navy cloth and one simple silver-buckled belt (the bell below carries the single silver hem)
+    front: compose(worn('#1e2a6a', 2, .05), belt('#1a2460', '#b0b8d0', .62)),
+    skirt: false,
+    legs: navy,
+    boot: '#141c4a',
     hair: '#5a3418',
     wide: .48,
     nose: [.1, .2, .1],
@@ -1023,19 +1206,33 @@ export function maren() {
     cuff: '#b0b8d0',
     face: { iris: '#4a6a9a', brow: '#4a2a12', split: true, thin: true, lashes: true, hair: ['#5a3418', 2] },
     extras: f => {
-      part(f.head, [.54, .7, .1], [0, .28, .26], '#5a3418');
-      for (const x of [-1, 1]) part(f.head, [.06, .5, .52], [x * .28, .34, .02], { all: pixels('#5a3418', 2, 6, .15, 3) });
+      // the same bell shape as Selene's, but plain: a single navy cloth and one silver hem, no panels or bands
+      bellSkirt(f, {
+        topW: .48, botW: 1.0, topD: .40, botD: .80,
+        paint: plain, hemPaint: hem, topPaint: '#1e2a6a', edge: shade(navy, .88), bottom: shade(navy, .5),
+      });
+      // her hair painted on the one head, down both sides of her face to the jaw (as Selene's), and down her back
+      f.props.hair = part(f.chest, [.44, .5, .05], [0, .2, .18], '#5a3418');
       crown(f.head, .625, { c: '#b0b8c8', gem: 0x5a8ad8, w: .5, tall: .7 });
     },
   });
+  fig.userData.castPose = q => robeWalk(fig, q);
+  return fig;
 }
 
 /** Crown Prince Ilian — Queen Maren's rightful son, later crowned in the humbled Eastern Keep. */
-export function princeIlian() {
+export function princeIlian() { return ilianFigure('princeIlian', false); }
+/**
+ * Emperor Ilian (episode 1, VIII.3 onward; the next episode's emperor): princeIlian crowned with the sooted laurel,
+ * fixed to his head (props.laurel) so it turns and bows with it; the silver circlet he wore is off (the crown took its
+ * place). A film that shows the crowning sets props.laurel.visible false and props.circlet.visible true until then.
+ */
+export function emperorIlian() { return ilianFigure('emperorIlian', true); }
+function ilianFigure(name, crowned) {
   const cob = '#1e2a6a';
   const iv = '#e6e0d4';
   return person({
-    name: 'princeIlian',
+    name,
     skin: SKIN.light,
     robe: iv,
     front: compose(
@@ -1048,7 +1245,7 @@ export function princeIlian() {
       },
       belt('#3a2a1c', '#b0b8c8', .64)
     ),
-    skirt: [iv, .46, worn(cob, 8, .06)],
+    skirt: [iv, .3, worn(cob, 8, .06)],
     legs: '#243058',
     boot: '#3d281a',
     sleeve: iv,
@@ -1061,6 +1258,7 @@ export function princeIlian() {
       f.props.circlet = part(f.head, [.54, .06, .54], [0, .61, 0], '#b8c0d0', { metalness: .75 });
       f.props.crown = crown(f.head, .625, { c: '#9a7a5a', gem: 0x5a8ad8, w: .52, tall: .8 });
       f.props.crown.visible = false;
+      if (crowned) { f.props.laurel = laurelCrown(f.head, .625, { soot: true }); f.props.circlet.visible = false; }
       f.props.cape = cape(f, '#223278', { len: .95, ragged: false, trim: '#b8c0d0' });
       const sc = new T.Group();
       part(sc, [.07, .07, .42], [0, 0, -.12], '#f0e8d4');
@@ -1107,7 +1305,7 @@ export function mordrek() {
     robe: '#2e2a2c',
     front: compose(worn('#2e2a2c', 2), plates(ashp, [.02, .62], 5), g => g.r(.4, .12, .2, .2, '#7a1a14'), belt('#1a1618', '#7a1a14', .62)),
     side: compose(worn('#2e2a2c', 5), plates(ashp, [.02, .62], 5)),
-    skirt: ['#262224', .6],
+    skirt: ['#262224', .3],
     legs: '#262224',
     sleeve: '#2e2a2c',
     tall: 1.04,
@@ -1138,7 +1336,7 @@ export function courtier(i = 0) {
     skin: [SKIN.villager, SKIN.light, SKIN.dark][i % 3],
     robe: C[0],
     front: compose(worn(C[0], 2), robeEdge(C[1]), belt()),
-    skirt: [C[0], .6],
+    skirt: [C[0], .3],
     sleeve: C[0],
     cuff: C[1],
     face: { iris: '#2e8a3a', brow: '#2a1a10', beard: i % 5 === 4 ? '#b8b2a8' : null },
@@ -1204,9 +1402,14 @@ export function ignis() {
 export function qinSoldier(i = 0, arms = 'crossbow') {
   const red = ['#6e1a16', '#5c1614', '#7e201a'][i % 3];
   const char = '#2c282a';
+  // (build-critic round 02, the user on the cast page, 2026-12-03: "Qin soldier doesn't have hair") hair like Steve's
+  // (CHARACTER_DESIGN.md section 1), dark and its own for each index; the cowl of the even ones is a mantle on the
+  // shoulders, so the hair shows whole above it. Ignis, "a pillager warlord" in the story, keeps the pillager's bare head.
+  const hair = ['#1e1816', '#2e221c', '#141414', '#3a2a1e', '#241c1a', '#33302c', '#1a1410'][i % 7];
   return person({
     name: `qin${i}`,
     skin: SKIN.pillager,
+    hair,
     robe: char,
     front: compose(
       worn(char, 2 + i, .14),
@@ -1243,7 +1446,7 @@ export function vira() {
     skin: SKIN.witch,
     robe: '#1c3e2c',
     front: compose(worn('#1c3e2c', 2), g => g.r(.42, 0, .16, 1, '#1c886c'), belt('#2a1a14', '#c8a440', .64)),
-    skirt: ['#183626', .82, compose(worn('#183626', 8), g => g.r(.42, 0, .16, 1, '#1c886c'))],
+    skirt: ['#183626', .3, compose(worn('#183626', 8), g => g.r(.42, 0, .16, 1, '#1c886c'))],
     legs: '#183626',
     boot: '#2a2418',
     sleeve: '#4c206c',
@@ -1339,8 +1542,10 @@ export function bogBoatman(i = 0) {
     face: { iris: '#2e8a3a', brow: '#2a1a10', coif: '#6a6e74' },
     extras: f => {
       part(f.head, [.56, .1, .56], [0, .66, 0], { all: m });
-      for (const x of [-1, 1]) part(f.head, [.04, .62, .56], [x * .27, .32, 0], { all: m });
-      part(f.head, [.56, .62, .04], [0, .32, .27], { all: m });
+      // its sides and back reach the jaw (2026-12-04: they ended 1 cm over it, a step in the face's outline beside the
+      // chin: cineFaceAct.js auditFaceClosed NOTCH)
+      for (const x of [-1, 1]) part(f.head, [.04, .63, .56], [x * .27, .315, 0], { all: m });
+      part(f.head, [.56, .63, .04], [0, .315, .27], { all: m });
       f.props.trident = trident(f.handR);
     },
   });
@@ -1361,7 +1566,7 @@ export function florin({ name = 'florin', hat = '#1a8e9c' } = {}) {
       for (let y = .12; y < .88; y += .18) g.r(.46, y, .08, .07, gold);
       g.r(0, .62, 1, .08, gold);
     }),
-    skirt: [blue, .62, compose(worn(blue, 8, .08), robeEdge(gold, '#ece6da'))],
+    skirt: [blue, .3, compose(worn(blue, 8, .08), robeEdge(gold, '#ece6da'))],
     wide: .6,
     legs: '#1a3880',
     sleeve: blue,
@@ -1432,7 +1637,7 @@ export function qiScholar(i = 0) {
     skin: SKIN.light,
     robe: cyan,
     front: compose(worn(cyan, 2 + i, .06), robeEdge(gold, inner), g => g.r(0, .62, 1, .07, gold)),
-    skirt: [cyan, .68, compose(worn(cyan, 8, .06), robeEdge(gold, inner))],
+    skirt: [cyan, .3, compose(worn(cyan, 8, .06), robeEdge(gold, inner))],
     legs: '#1a3860',
     sleeve: cyan,
     cuff: gold,
@@ -1494,7 +1699,7 @@ export function aaron() {
     robe: navy,
     front: compose(vigilCloak(navy), g => g.r(.34, 0, .32, .9, '#3a2418'), strap('#2a1a10', -1), belt('#2a1a10', '#9a9ea4', .64)),
     side: vigilCloak(navy),
-    skirt: [navy, .56, vigilCloak(navy)],
+    skirt: [navy, .3, vigilCloak(navy)],
     legs: '#2a1e18',
     cuffs: '#eae8e2',
     sleeve: vigilCloak(navy),
@@ -1547,7 +1752,7 @@ export function george() {
     robe: '#4a2a5a',
     front: compose(checker('#eac240', '#c8941a', [0, .62], 8), g => g.r(0, 0, 1, .06, '#a87818'), belt('#5a3a1e', '#b4b8be', .62)),
     side: checker('#eac240', '#c8941a', [0, 1], 6),
-    skirt: ['#4a2a5a', .56],
+    skirt: ['#4a2a5a', .3],
     legs: '#3a2a3a',
     sleeve: '#5a3a7a',
     cuff: '#e8c040',
@@ -1605,7 +1810,7 @@ export function tusker() {
     robe: lea,
     front: compose(worn(lea, 2), g => goldPlate({ r: (u, v, w, h, c) => g.r(.05 + u * .9, v * .5, w * .9, h * .5, c) }), belt('#3a2414', '#5a3a1e', .62)),
     side: compose(worn(lea, 5), g => g.r(0, 0, 1, .5, gold)),
-    skirt: [lea, .48, compose(worn(lea, 8, .14), g => { for (let x = 0; x < 1; x += .1) g.r(x, .82, .06, .18, '#2a1a10'); })],
+    skirt: [lea, .3, compose(worn(lea, 8, .14), g => { for (let x = 0; x < 1; x += .1) g.r(x, .82, .06, .18, '#2a1a10'); })],
     legs: SKIN.piglin,
     boot: '#3a2414',
     wide: .68,
@@ -1803,7 +2008,7 @@ export function witherCultist(i = 0) {
       }),
       glow: g => g.r(.45, .14, .1, .4, '#c06aff'),
     },
-    skirt: [c, .72],
+    skirt: [c, .3],
     legs: '#141218',
     sleeve: c,
     cuff: '#7a6a84',

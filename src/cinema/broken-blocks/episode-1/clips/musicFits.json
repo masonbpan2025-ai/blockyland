@@ -1,0 +1,21 @@
+{
+ "lyria-clip": {
+  "take": "lyriaClip-s8",
+  "segments": [{ "at": 0, "from": -1.217 }],
+  "endFade": [26.40, 26.90],
+  "note": "one edit: the whole piece 1.217 s later, so its one big drum and brass hit (25.163 s in the take) lands on the raise (26.38); its stop before the hit falls under Ignis's bark. No cut."
+ },
+ "lyria-pro": {
+  "take": "lyriaPro-s8",
+  "segments": [{ "at": 0, "from": -0.439 }],
+  "endFade": [26.40, 26.90],
+  "note": "one edit: the piece's first 27 s, 0.439 s later, so its second isolated drum hit (25.941 s in the take) lands on the raise; its strings theme fades out under the realms and its first hit falls in Qin's first shot (22.69). No cut."
+ },
+ "seed-audio": {
+  "take": "seedAudio-a",
+  "segments": [{ "at": 0, "from": 0 }, { "at": 21.612, "from": 24.075 }],
+  "xfade": 0.3,
+  "endFade": [26.40, 26.90],
+  "note": "two pieces: the take as it is to Qin (its swells fall at 13.0 and 19.1, the card's and the realms'), then a cut with a 0.3 s crossfade on the picture's cut to Qin, into the take's quiet strings and drums from an onset at 24.075, so that its last hit (28.843 s in the take) lands on the raise."
+ }
+}

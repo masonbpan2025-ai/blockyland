@@ -56,45 +56,170 @@ export function landAt(x, z) {
   return 'plain';
 }
 
-export function buildSets(stage) {
-  const { put, fill, world } = stage;
-  const groundAt = (x, z) => {
+// ------------------------------------------------------------------ the places far apart (layout 'apart', 2026-12-03)
+// The user, on clip 1 of episode 1's rebuild: "each realm should be far away from the Hallowed Citadel and from each
+// other so that the background is consistent with the realm's setup" (src/cinema/broken-blocks/GUIDELINE.md, section 0,
+// "Places far apart"). Today's world packs every place into one square 240 m across; in the 'apart' layout each is
+// built from the same coordinates, its own ("local": SITES and every mark measured so far), shifted by its offset, days'
+// ride apart: 2.4-5.2 km from the Citadel and at least 2.0 km from each other, far past the camera's far plane
+// (600-700 m) and any haze. A clip writes a mark in its place's own coordinates and moves it with placeAt().
+/**
+ * name: { offset: [dx, dz] (world = local + offset; multiples of 16, so a place's chunks line up with its blocks),
+ *   box: [x0, z0, x1, z1] the blocks built, local, inclusive, whole chunks, centre: [x, z] local } and, from the
+ *   Citadel's middle (28, 32), its bearing (degrees clockwise from north) and distance (m), the story's line that decides it.
+ * citadel   0, 0          the city, the field before the gate, the beacon's mountain behind it (STORY "Places")
+ * qin       270, 2592     "Qin ... in the west"
+ * chu       225, 2797     "Chu ... in the southwest"
+ * ash       237, 5210     "The Ashen March ... at the world's edge in the southwest, past Chu's swamps"
+ * jin       0, 2594       "Jin ... in the north"
+ * yan       45, 2790      "Yan ... in the northeast"
+ * eastPalace 90, 2392    "The Eastern Keep ... Far to the east" (on the east road, VIII.4)
+ * qi        90, 4600      "Qi ... in the east": a port on the sea, beyond the Eastern Keep
+ */
+export const PLACES = {
+  citadel: { offset: [0, 0], box: [-144, -144, 127, 127], centre: [28, 32] },
+  eastPalace: { offset: [2352, 64], box: [32, -80, 95, -1], centre: [68, -34] },
+  qin: { offset: [-2480, 32], box: [-160, -80, -33, 47], centre: [-84, 0] },
+  chu: { offset: [-1872, 1968], box: [-160, -16, -33, 111], centre: [-80, 40] },
+  ash: { offset: [-4256, 2768], box: [-160, 48, -33, 175], centre: [-84, 104] },
+  jin: { offset: [16, -2480], box: [-48, -144, 63, -33], centre: [10, -82] },
+  yan: { offset: [1904, -1872], box: [32, -160, 175, -17], centre: [96, -70] },
+  qi: { offset: [4528, 0], box: [48, -48, 143, 127], centre: [100, 36] },
+};
+/** Today's world: every place where it is drawn now, in the one square (buildSets(stage) with no options). */
+export const PACKED = 'packed', APART = 'apart';
+const offsetIn = (name, layout) => (layout === APART ? PLACES[name]?.offset ?? [0, 0] : [0, 0]);
+/** A place's offset in a layout ([0, 0] in today's 'packed' world). */
+export const offsetOf = (name, layout = APART) => [...offsetIn(name, layout)];
+/**
+ * A mark written in its place's own coordinates, in the world: placeAt('qin', -84, -5) -> [x, z];
+ * placeAt('qin', [-75.4, 6.15, 6.2]) -> [x, 6.15, z]; placeAt('qin', [x, z]) -> [x, z]. The layout is the last argument.
+ */
+export function placeAt(name, x, z, layout = APART) {
+  if (!PLACES[name]) throw new Error(`placeAt: no place ${name}`);
+  if (Array.isArray(x)) { const [ox, oz] = offsetIn(name, typeof z === 'string' ? z : layout); return x.length === 3 ? [x[0] + ox, x[1], x[2] + oz] : [x[0] + ox, x[1] + oz]; }
+  const [ox, oz] = offsetIn(name, layout); return [x + ox, z + oz];
+}
+/** The place whose blocks are at world (x, z): in 'apart', the place whose box holds it, else the nearest place within
+ *  `reach` metres of its box (a lens in the air off its blocks), else null; in 'packed', today's regions of the square
+ *  (landAt; the Eastern Keep's corner; the plain and the mountain are the Citadel's). */
+export function siteOf(x, z, layout = APART, reach = 1000) {
+  if (layout !== APART) {
+    if (x >= 54 && x <= 80 && z >= -46 && z <= -16) return 'eastPalace';
+    const k = landAt(x, z);
+    return k === 'sea' ? 'qi' : k === 'plain' ? 'citadel' : k;
+  }
+  let best = null, bd = reach;
+  for (const [name, p] of Object.entries(PLACES)) {
+    const lx = x - p.offset[0], lz = z - p.offset[1], [x0, z0, x1, z1] = p.box;
+    const d = Math.hypot(Math.max(x0 - lx, 0, lx - x1 - 1), Math.max(z0 - lz, 0, lz - z1 - 1));
+    if (d === 0) return name;
+    if (d < bd) { bd = d; best = name; }
+  }
+  return best;
+}
+/** Bearing (degrees clockwise from north) and distance from one world point [x, z] to another. */
+export function bearingTo([x0, z0], [x1, z1]) {
+  const dx = x1 - x0, dz = z1 - z0;
+  return { bearing: ((Math.atan2(dx, -dz) * 180 / Math.PI) + 360) % 360, distance: Math.hypot(dx, dz) };
+}
+const ZERO = () => 0;
+/** The Citadel's own land: the beacon's mountain (landHeight's), the city and the south flat; no realm's hills. */
+function citadelHeight(x, z) {
+  const [px, pz] = SITES.peak.top, d = Math.hypot(x - px, z - pz);
+  let h = 30 * Math.exp(-(d * d) / (2 * 21 * 21)) + 8 * Math.exp(-((x - px - 6) ** 2 + (z - pz + 22) ** 2) / (2 * 14 * 14));
+  if (x >= -24 && x <= 80 && z >= -18 && z <= 127) h = Math.min(h, 0);
+  return Math.max(0, Math.round(h));
+}
+/** Yan's own land: its snow peaks (landHeight's), whole now, flat round the keep. */
+function yanHeight(x, z) {
+  let h = 0;
+  for (const [hx, hz, r, hh] of [[122, -106, 16, 30], [86, -112, 13, 22], [126, -60, 11, 16], [62, -110, 9, 12]]) {
+    const e = Math.hypot(x - hx, z - hz);
+    h = Math.max(h, hh * Math.exp(-(e * e) / (2 * r * r)));
+  }
+  if (x >= 80 && x <= 112 && z >= -86 && z <= -50) h = Math.min(h, 0);
+  return Math.max(0, Math.round(h));
+}
+/** Each place's own land in the 'apart' layout, local: its height above G0 and its kind of ground (as landAt names them). */
+export const LANDS = {
+  citadel: { height: citadelHeight, kind: () => 'plain' },
+  eastPalace: { height: ZERO, kind: () => 'plain' },
+  qin: { height: ZERO, kind: () => 'qin' },
+  chu: { height: ZERO, kind: () => 'chu' },
+  ash: { height: ZERO, kind: () => 'ash' },
+  jin: { height: ZERO, kind: () => 'jin' },
+  yan: { height: yanHeight, kind: () => 'yan' },
+  qi: { height: ZERO, kind: x => (x >= 102 ? 'sea' : 'qi') },
+};
+/** The land's height above G0 at world (x, z) in the 'apart' layout (0 off every place's blocks). */
+export function apartHeight(x, z) {
+  const name = siteOf(x, z, APART, 0); if (!name) return 0;
+  const [ox, oz] = PLACES[name].offset; return LANDS[name].height(x - ox, z - oz);
+}
+
+/**
+ * Build the episode's sets into the stage's world. With no options: today's world, every place in one square of
+ * x, z -112..127 (the old film and episode 2 build this, and it must not change). With { layout: 'apart' } (episode 1's
+ * rebuild, 2026-12-03): each place in PLACES built from the same coordinates, its own, shifted by its offset, days apart
+ * (the chunks it needs are created here and the light is propagated); { places: ['citadel', 'qin'] } builds only those.
+ * -> { groundAt(x, z), landHeight(x, z) } in world coordinates (and { layout, places } for 'apart').
+ */
+export function buildSets(stage, { layout = 'packed', places = null } = {}) {
+  // Every section below is written in its place's own coordinates. In today's world they are the world's: put, fill
+  // and the world are the stage's own, and the land is landHeight/landAt. In the 'apart' layout they are shifted by the
+  // offset O of the place being built, and the land is that place's own (heightOf, kindOf: LANDS).
+  const apart = layout === 'apart';
+  let O = [0, 0], heightOf = landHeight, kindOf = landAt;
+  const { put, fill, world } = apart ? {
+    put: (x, y, z, id) => stage.put(x + O[0], y, z + O[1], id),
+    fill: (x0, y0, z0, x1, y1, z1, id) => stage.fill(x0 + O[0], y0, z0 + O[1], x1 + O[0], y1, z1 + O[1], id),
+    world: { getVoxel: (x, y, z) => stage.world.getVoxel(x + O[0], y, z + O[1]) },
+  } : stage;
+  const groundIn = w => (x, z) => {
     const fx = Math.floor(x), fz = Math.floor(z);
     let y = G0 - 1;
     while (y < 80) {
-      const id = world.getVoxel(fx, y, fz);
+      const id = w.getVoxel(fx, y, fz);
       if (!id || id === B.AIR || PASS.has(id) || id === B.WATER) break;
       y++;
     }
     return Math.max(G0, y);
   };
+  const groundAt = groundIn(world);
   const box = (x0, y0, z0, x1, y1, z1, id) => fill(Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1), Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1), id);
-  const at = (x, z) => G0 + landHeight(x, z);
+  const at = (x, z) => G0 + heightOf(x, z);
 
   // ---------------------------------------------------------------- the land
   const TERRA = [B.TERRACOTTA, B.ORANGE_TERRACOTTA, B.RED_TERRACOTTA, B.BROWN_TERRACOTTA, B.YELLOW_TERRACOTTA, B.WHITE_TERRACOTTA, B.LIGHT_GRAY_TERRACOTTA];
-  for (let x = -112; x < 128; x++) for (let z = -112; z < 128; z++) {
-    const h = landHeight(x, z), top = G0 - 1 + h, land = landAt(x, z), r = rand(x, z, 1);
-    for (let y = 0; y < top - 2; y++) put(x, y, z, B.STONE);
-    const sub = land === 'qi' || land === 'sea' ? B.SAND : land === 'qin' ? B.RED_SAND : land === 'ash' ? B.BLACKSTONE : B.DIRT;
-    for (let y = Math.max(0, top - 2); y < top; y++) put(x, y, z, sub);
-    let surf = B.GRASS;
-    if (land === 'qin') surf = r < .55 ? B.RED_SAND : r < .8 ? B.ORANGE_TERRACOTTA : B.TERRACOTTA;
-    if (land === 'qi') surf = r < .9 ? B.SAND : B.SANDSTONE;
-    if (land === 'ash') surf = r < .4 ? B.BASALT : r < .7 ? B.BLACKSTONE : r < .85 ? B.GRAVEL : B.SOUL_SAND;
-    if (land === 'yan' || (h > 12 && x > 40)) surf = B.SNOW;
-    if (land === 'chu') surf = r < .3 ? B.MUD : r < .4 ? B.MOSS_BLOCK : B.GRASS;
-    if (land === 'plain' && h > 20) surf = r < .5 ? B.STONE : r < .7 ? B.ANDESITE : B.GRASS;
-    if (land === 'sea') { put(x, top - 3, z, B.SAND); put(x, top - 2, z, B.WATER); put(x, top - 1, z, B.WATER); put(x, top, z, B.WATER); continue; }
-    put(x, top, z, surf);
-    if (surf === B.GRASS && h < 16 && rand(x, z, 3) < .1) put(x, top + 1, z, rand(x, z, 4) < .78 ? B.SHORT_GRASS : rand(x, z, 5) < .5 ? B.POPPY : B.DANDELION);
-    if (land === 'ash' && rand(x, z, 3) < .04) put(x, top + 1, z, B.DEAD_BUSH ?? B.AIR);
+  /** The ground over blocks x0..x1-1, z0..z1-1: stone, then the land's own soil and surface, grass and flowers. */
+  function layLand(x0, z0, x1, z1) {
+    for (let x = x0; x < x1; x++) for (let z = z0; z < z1; z++) {
+      const h = heightOf(x, z), top = G0 - 1 + h, land = kindOf(x, z), r = rand(x, z, 1);
+      for (let y = 0; y < top - 2; y++) put(x, y, z, B.STONE);
+      const sub = land === 'qi' || land === 'sea' ? B.SAND : land === 'qin' ? B.RED_SAND : land === 'ash' ? B.BLACKSTONE : B.DIRT;
+      for (let y = Math.max(0, top - 2); y < top; y++) put(x, y, z, sub);
+      let surf = B.GRASS;
+      if (land === 'qin') surf = r < .55 ? B.RED_SAND : r < .8 ? B.ORANGE_TERRACOTTA : B.TERRACOTTA;
+      if (land === 'qi') surf = r < .9 ? B.SAND : B.SANDSTONE;
+      if (land === 'ash') surf = r < .4 ? B.BASALT : r < .7 ? B.BLACKSTONE : r < .85 ? B.GRAVEL : B.SOUL_SAND;
+      if (land === 'yan' || (h > 12 && x > 40)) surf = B.SNOW;
+      if (land === 'chu') surf = r < .3 ? B.MUD : r < .4 ? B.MOSS_BLOCK : B.GRASS;
+      if (land === 'plain' && h > 20) surf = r < .5 ? B.STONE : r < .7 ? B.ANDESITE : B.GRASS;
+      if (land === 'sea') { put(x, top - 3, z, B.SAND); put(x, top - 2, z, B.WATER); put(x, top - 1, z, B.WATER); put(x, top, z, B.WATER); continue; }
+      put(x, top, z, surf);
+      if (surf === B.GRASS && h < 16 && rand(x, z, 3) < .1) put(x, top + 1, z, rand(x, z, 4) < .78 ? B.SHORT_GRASS : rand(x, z, 5) < .5 ? B.POPPY : B.DANDELION);
+      if (land === 'ash' && rand(x, z, 3) < .04) put(x, top + 1, z, B.DEAD_BUSH ?? B.AIR);
+    }
   }
-  for (let x = -112; x < -54; x++) for (let z = 15; z < 84; z++) {
-    const n = Math.sin(x * .21) + Math.cos(z * .17) + Math.sin((x + z) * .11) + rand(x, z, 8) * .6;
-    if (n > .55 && !(x > -95 && x < -60 && z > 30 && z < 50)) {
-      put(x, G0 - 1, z, B.WATER); put(x, G0 - 2, z, B.MUD);
-      put(x, G0, z, rand(x, z, 9) < .07 ? B.LILY_PAD : B.AIR);
+  /** Chu's pools of black water among the mangroves, over blocks x0..x1-1, z0..z1-1 (none under the deck). */
+  function swamp(x0, z0, x1, z1) {
+    for (let x = x0; x < x1; x++) for (let z = z0; z < z1; z++) {
+      const n = Math.sin(x * .21) + Math.cos(z * .17) + Math.sin((x + z) * .11) + rand(x, z, 8) * .6;
+      if (n > .55 && !(x > -95 && x < -60 && z > 30 && z < 50)) {
+        put(x, G0 - 1, z, B.WATER); put(x, G0 - 2, z, B.MUD);
+        put(x, G0, z, rand(x, z, 9) < .07 ? B.LILY_PAD : B.AIR);
+      }
     }
   }
 
@@ -142,7 +267,7 @@ export function buildSets(stage) {
         const r = Math.max(0, Math.floor((ht - k) / 2.6));
         for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) if (Math.abs(dx) + Math.abs(dz) <= r + (k % 2) && (dx || dz)) {
           put(x + dx, y0 + 2 + k, z + dz, leaves);
-          if (landAt(x, z) === 'yan' && rand(x + dx, z + dz, k) < .5) put(x + dx, y0 + 3 + k, z + dz, B.SNOW_LAYER ?? leaves);
+          if (kindOf(x, z) === 'yan' && rand(x + dx, z + dz, k) < .5) put(x + dx, y0 + 3 + k, z + dz, B.SNOW_LAYER ?? leaves);
         }
       }
       put(x, y0 + ht + 1, z, leaves);
@@ -174,411 +299,515 @@ export function buildSets(stage) {
   const lampPost = (x, z, y = G0, post = B.OAK_FENCE) => { box(x, y, z, x, y + 2, z, post); put(x, y + 3, z, B.LANTERN); };
 
   // ---------------------------------------------------------------- I. THE GRAND & LUXURIOUS HALLOWED CITADEL
-  const W = { x0: -20, z0: -14, x1: 76, z1: 78, h: 10 }, [gx] = SITES.citadel.gate;
-  const wallRun = (x0, z0, x1, z1) => {
-    box(x0, G0, z0, x1, G0 + W.h - 1, z1, B.STONE_BRICKS);
-    for (let y = G0 + 2; y < G0 + W.h; y += 3) box(x0, y, z0, x1, y, z1, B.CHISELED_STONE_BRICKS ?? B.STONE_BRICKS);
-    box(x0, G0 + W.h - 1, z0, x1, G0 + W.h - 1, z1, B.SMOOTH_STONE);
-    for (let k = 0; k < 44; k++) {
-      const x = x0 + Math.floor(rand(k, x0, z0) * (x1 - x0 + 1));
-      const z = z0 + Math.floor(rand(k, z0, x1) * (z1 - z0 + 1));
-      const y = G0 + Math.floor(rand(x, z, k) * 8);
-      put(x, y, z, rand(k, 3) < .5 ? B.MOSSY_STONE_BRICKS : B.CRACKED_STONE_BRICKS);
+  function citadel() {
+    const W = { x0: -20, z0: -14, x1: 76, z1: 78, h: 10 }, [gx] = SITES.citadel.gate;
+    const wallRun = (x0, z0, x1, z1) => {
+      box(x0, G0, z0, x1, G0 + W.h - 1, z1, B.STONE_BRICKS);
+      for (let y = G0 + 2; y < G0 + W.h; y += 3) box(x0, y, z0, x1, y, z1, B.CHISELED_STONE_BRICKS ?? B.STONE_BRICKS);
+      box(x0, G0 + W.h - 1, z0, x1, G0 + W.h - 1, z1, B.SMOOTH_STONE);
+      for (let k = 0; k < 44; k++) {
+        const x = x0 + Math.floor(rand(k, x0, z0) * (x1 - x0 + 1));
+        const z = z0 + Math.floor(rand(k, z0, x1) * (z1 - z0 + 1));
+        const y = G0 + Math.floor(rand(x, z, k) * 8);
+        put(x, y, z, rand(k, 3) < .5 ? B.MOSSY_STONE_BRICKS : B.CRACKED_STONE_BRICKS);
+      }
+    };
+    wallRun(W.x0, W.z1 - 2, W.x1, W.z1); wallRun(W.x0, W.z0, W.x1, W.z0 + 2); wallRun(W.x0, W.z0, W.x0 + 2, W.z1); wallRun(W.x1 - 2, W.z0, W.x1, W.z1);
+    for (let x = W.x0; x <= W.x1; x += 2) { put(x, G0 + W.h, W.z1, B.STONE_BRICKS); put(x, G0 + W.h, W.z0, B.STONE_BRICKS); }
+    for (let z = W.z0; z <= W.z1; z += 2) { put(W.x0, G0 + W.h, z, B.STONE_BRICKS); put(W.x1, G0 + W.h, z, B.STONE_BRICKS); }
+    // Wall lanterns and corner watchtowers
+    for (const [tx, tz] of [[W.x0, W.z0], [W.x1, W.z0], [W.x0, W.z1], [W.x1, W.z1]]) {
+      box(tx - 2, G0, tz - 2, tx + 2, G0 + 14, tz + 2, B.STONE_BRICKS);
+      box(tx - 2, G0 + 14, tz - 2, tx + 2, G0 + 14, tz + 2, B.GOLD_BLOCK);
+      crenel(tx - 2, tz - 2, tx + 2, tz + 2, G0 + 15, B.QUARTZ_BLOCK);
+      tower(tx, tz, 2, G0 + 14, 6);
     }
-  };
-  wallRun(W.x0, W.z1 - 2, W.x1, W.z1); wallRun(W.x0, W.z0, W.x1, W.z0 + 2); wallRun(W.x0, W.z0, W.x0 + 2, W.z1); wallRun(W.x1 - 2, W.z0, W.x1, W.z1);
-  for (let x = W.x0; x <= W.x1; x += 2) { put(x, G0 + W.h, W.z1, B.STONE_BRICKS); put(x, G0 + W.h, W.z0, B.STONE_BRICKS); }
-  for (let z = W.z0; z <= W.z1; z += 2) { put(W.x0, G0 + W.h, z, B.STONE_BRICKS); put(W.x1, G0 + W.h, z, B.STONE_BRICKS); }
-  // Wall lanterns and corner watchtowers
-  for (const [tx, tz] of [[W.x0, W.z0], [W.x1, W.z0], [W.x0, W.z1], [W.x1, W.z1]]) {
-    box(tx - 2, G0, tz - 2, tx + 2, G0 + 14, tz + 2, B.STONE_BRICKS);
-    box(tx - 2, G0 + 14, tz - 2, tx + 2, G0 + 14, tz + 2, B.GOLD_BLOCK);
-    crenel(tx - 2, tz - 2, tx + 2, tz + 2, G0 + 15, B.QUARTZ_BLOCK);
-    tower(tx, tz, 2, G0 + 14, 6);
-  }
-  for (const [tx, tz] of [[W.x0, 22], [W.x0, 50], [W.x1, 22], [W.x1, 50], [2, W.z0], [58, W.z0]]) tower(tx, tz, 2, G0, 16);
-  // Triumphal south gate with golden imperial frieze & gatehouse towers
-  box(gx - 3, G0, W.z1 - 2, gx + 3, G0 + 6, W.z1, B.AIR);
-  box(gx - 3, G0 + 6, W.z1 - 2, gx - 3, G0 + 6, W.z1, B.STONE_BRICKS); box(gx + 3, G0 + 6, W.z1 - 2, gx + 3, G0 + 6, W.z1, B.STONE_BRICKS);
-  box(gx - 4, G0 + 7, W.z1, gx + 4, G0 + 7, W.z1, B.GOLD_BLOCK);
-  put(gx, G0 + 8, W.z1, B.EMERALD_BLOCK);
-  for (const tx of [gx - 7, gx + 7]) {
-    box(tx - 2, G0, W.z1 - 4, tx + 2, G0 + 15, W.z1 + 1, B.STONE_BRICKS);
-    box(tx - 2, G0 + 15, W.z1 - 4, tx + 2, G0 + 15, W.z1 + 1, B.GOLD_BLOCK);
-    crenel(tx - 2, W.z1 - 4, tx + 2, W.z1 + 1, G0 + 16, B.QUARTZ_BLOCK);
-    for (const y of [G0 + 6, G0 + 10]) put(tx, y, W.z1 + 1, B.LANTERN);
-    box(tx, G0 + 11, W.z1 + 2, tx, G0 + 14, W.z1 + 2, B.RED_WOOL);
-    put(tx, G0 + 13, W.z1 + 2, B.YELLOW_WOOL);
-    spire(tx - 2, W.z1 - 4, tx + 2, W.z1 + 1, G0 + 17, { steep: 3 });
-  }
-  box(gx - 4, G0 + W.h, W.z1 - 2, gx + 4, G0 + W.h, W.z1 - 2, B.AIR);
-  for (let x = gx - 4; x <= gx + 4; x++) put(x, G0 + W.h, W.z1, x % 2 ? B.QUARTZ_PILLAR : B.GOLD_BLOCK);
-
-  // Moat & triumphal stone bridge with lantern bollards
-  for (let x = W.x0 - 3; x <= W.x1 + 3; x++) for (let z = W.z1 + 2; z <= W.z1 + 4; z++) {
-    if (Math.abs(x - gx) <= 3) { put(x, G0 - 1, z, x === gx - 3 || x === gx + 3 ? B.QUARTZ_BLOCK : B.STONE_BRICKS); continue; }
-    put(x, G0 - 1, z, B.WATER); put(x, G0 - 2, z, B.WATER); put(x, G0 - 3, z, B.MUD); put(x, G0, z, B.AIR);
-  }
-  for (const x of [gx - 4, gx + 4]) for (const z of [W.z1 + 2, W.z1 + 4]) { put(x, G0, z, B.QUARTZ_PILLAR); put(x, G0 + 1, z, B.LANTERN); }
-
-  // Grand Marble Avenue (carpeted down center, clear of path blockers x=26..33) & Marble Forum
-  // (build-critic round 02, G03-06, Gstruct-02: the land's grass and flowers stood on the carpet and the marble, the floor laid
-  //  under them) what grew on the ground the floor is laid on is taken up with it
-  const unplant = (x, z) => { for (const y of [G0, G0 + 1]) if ([B.SHORT_GRASS, B.TALL_GRASS, B.POPPY, B.DANDELION].includes(world.getVoxel(x, y, z))) put(x, y, z, B.AIR); };
-  for (let z = 22; z < W.z1 - 2; z++) for (let x = gx - 4; x <= gx + 4; x++) {
-    unplant(x, z);
-    const id = Math.abs(x - gx) <= 1 ? B.RED_WOOL
-      : Math.abs(x - gx) === 2 ? B.YELLOW_WOOL
-        : Math.abs(x - gx) === 4 ? B.CHISELED_QUARTZ_BLOCK ?? B.QUARTZ_BLOCK
-          : B.SMOOTH_QUARTZ ?? B.QUARTZ_BLOCK;
-    put(x, G0 - 1, z, id);
-  }
-  for (let z = 5; z < 22; z++) for (let x = 10; x <= 48; x++) {
-    unplant(x, z);
-    const carpet = Math.abs(x - gx) <= 1 && z >= 6 ? B.RED_WOOL : Math.abs(x - gx) === 2 && z >= 6 ? B.YELLOW_WOOL : null;
-    put(x, G0 - 1, z, carpet ?? ((x + z) % 2 ? B.SMOOTH_QUARTZ ?? B.QUARTZ_BLOCK : B.POLISHED_ANDESITE));
-  }
-  // Marble lantern curbs along avenue (strictly outside x=25..34 so camera tracks stay unobstructed)
-  for (let z = 28; z <= 70; z += 10) {
-    lampPost(gx - 5, z, G0, B.QUARTZ_PILLAR);
-    lampPost(gx + 5, z, G0, B.QUARTZ_PILLAR);
-  }
-  // Colonnaded Forum wings (x=11..12, 46..47) + colorful market stalls along outer avenue sides
-  for (let z = 8; z <= 20; z += 4) for (const x of [11, 47]) {
-    box(x, G0, z, x, G0 + 5, z, B.QUARTZ_PILLAR);
-    put(x, G0 + 6, z, B.GOLD_BLOCK);
-  }
-  for (const [sx, sz, wool] of [[22, 34, B.RED_WOOL], [22, 52, B.BLUE_WOOL], [35, 39, B.YELLOW_WOOL], [35, 57, B.GREEN_WOOL]]) {
-    for (const dx of [0, 2]) for (const dz of [0, 3]) put(sx + dx, G0, sz + dz, B.OAK_FENCE);
-    box(sx, G0 + 2, sz, sx + 2, G0 + 2, sz + 3, wool);
-    put(sx + 1, G0, sz + 1, B.BARREL); put(sx + 1, G0, sz + 2, B.HAY_BLOCK);
-  }
-
-  // Houses along the avenue: taller 2-storey town villas under red roofs
-  const house = (x0, z0, w, d, door, h = 5) => {
-    const x1 = x0 + w - 1, z1 = z0 + d - 1;
-    shell(x0, z0, x1, z1, G0, h, B.QUARTZ_BRICKS ?? B.STONE_BRICKS, { door, windows: B.YELLOW_STAINED_GLASS ?? B.GLASS });
-    box(x0, G0, z0, x1, G0 + 2, z0, B.STONE_BRICKS); box(x0, G0, z1, x1, G0 + 2, z1, B.STONE_BRICKS); box(x0, G0, z0, x0, G0 + 2, z1, B.STONE_BRICKS); box(x1, G0, z0, x1, G0 + 2, z1, B.STONE_BRICKS);
-    shell(x0, z0, x1, z1, G0, 3, B.STONE_BRICKS, { door });
-    for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) box(x, G0, z, x, G0 + h - 1, z, B.QUARTZ_PILLAR);
-    box(x0, G0 + h - 1, z0, x1, G0 + h - 1, z0, B.GOLD_BLOCK); box(x0, G0 + h - 1, z1, x1, G0 + h - 1, z1, B.GOLD_BLOCK);
-    for (const y of [G0 + 4, G0 + 5]) { for (let x = x0 + 2; x < x1 - 1; x += 3) for (const z of [z0, z1]) put(x, y, z, B.YELLOW_STAINED_GLASS ?? B.GLASS); for (let z = z0 + 2; z < z1 - 1; z += 3) for (const x of [x0, x1]) put(x, y, z, B.YELLOW_STAINED_GLASS ?? B.GLASS); }
-    roof(x0, z0, x1, z1, G0 + h, { oh: 1, tile: B.DEEPSLATE_TILES, ridge: B.GOLD_BLOCK });
-  };
-  for (const [x, z, w, d, door] of [
-    [12, 26, 9, 7, 'east'], [12, 36, 8, 8, 'east'], [13, 48, 8, 7, 'east'], [12, 59, 9, 8, 'east'],
-    [37, 25, 9, 8, 'west'], [38, 37, 8, 7, 'west'], [37, 48, 9, 8, 'west'], [38, 60, 8, 7, 'west'],
-    [-2, 28, 9, 8, 'south'], [-4, 44, 10, 8, 'south'], [-3, 58, 9, 9, 'south'],
-    [50, 30, 10, 8, 'south'], [52, 46, 9, 9, 'south'], [54, 60, 10, 8, 'south'],
-  ]) house(x, z, w, d, door, 7 + Math.floor(rand(x, z, 3) * 2));
-  for (const [x, z] of [[24, 30], [34, 52], [24, 66], [6, 40], [48, 42], [62, 70], [-10, 20], [68, 26]]) tree(x, z, rand(x, z, 9) < .45 ? 'cherry' : 'oak');
-
-  // Grand & Luxurious Imperial Palace Basilica (z=-13..-2, x=11..47): marble colonnades, gold frieze, dome & banners
-  const P = { x0: 11, z0: -13, x1: 47, z1: -3 };
-  box(P.x0 - 1, G0, P.z0 - 1, P.x1 + 1, G0 + 1, P.z1 + 1, B.QUARTZ_BLOCK);
-  shell(P.x0 + 1, P.z0, P.x1 - 1, P.z1 - 3, G0 + 2, 11, B.SMOOTH_QUARTZ ?? B.QUARTZ_BLOCK, { windows: B.YELLOW_STAINED_GLASS ?? B.GLASS });
-  for (let x = P.x0 + 1; x <= P.x1 - 1; x += 3) {
-    box(x, G0 + 2, P.z1, x, G0 + 11, P.z1, B.QUARTZ_PILLAR);
-    put(x, G0 + 2, P.z1, B.GOLD_BLOCK);
-    put(x, G0 + 11, P.z1, B.GOLD_BLOCK);
-  }
-  box(P.x0, G0 + 12, P.z0 - 1, P.x1, G0 + 12, P.z1 + 1, B.GOLD_BLOCK);
-  box(P.x0, G0 + 13, P.z0 - 1, P.x1, G0 + 13, P.z1 + 1, B.QUARTZ_BLOCK);
-  for (let k = 0; k < 5; k++) {
-    box(P.x0 + 2 + k * 3, G0 + 14 + k, P.z1 + 1, P.x1 - 2 - k * 3, G0 + 14 + k, P.z1 + 1, k % 2 ? B.GOLD_BLOCK : B.CHISELED_QUARTZ_BLOCK ?? B.QUARTZ_BLOCK);
-  }
-  roof(P.x0, P.z0 - 1, P.x1, P.z1, G0 + 14, { oh: 0, tile: B.RED_TERRACOTTA, ridge: B.GOLD_BLOCK });
-  // Gilded Imperial Dome crowned with an emerald star above the Basilica center
-  for (let y = 0; y < 5; y++) {
-    const r = 5 - y;
-    box(gx - r, G0 + 16 + y, P.z0 + 4 - r, gx + r, G0 + 16 + y, P.z0 + 4 + r, y % 2 ? B.GOLD_BLOCK : B.YELLOW_TERRACOTTA);
-  }
-  put(gx, G0 + 21, P.z0 + 4, B.EMERALD_BLOCK);
-  for (let x = P.x0 + 2; x < P.x1 - 1; x += 3) {
-    box(x, G0 + 5, P.z1 - 2, x, G0 + 10, P.z1 - 2, B.RED_WOOL);
-    put(x, G0 + 7, P.z1 - 2, B.GOLD_BLOCK);
-  }
-  // Golden obelisk lamps flanking palace steps
-  for (const x of [P.x0 + 2, P.x1 - 2]) {
-    box(x, G0 + 2, P.z1 + 2, x, G0 + 4, P.z1 + 2, B.GOLD_BLOCK);
-    put(x, G0 + 5, P.z1 + 2, B.LANTERN);
-  }
-
-  // The Imperial Keep: a great castle behind the basilica, on the north wall, so the Citadel reads as a palace from
-  // every side: a keep of stone and quartz with a gold band, an upper hall, four corner towers and a central tower,
-  // all crowned with slate spires and gold, banners on its face (x 15..43, z -42..-15; nothing is staged there)
-  {
-    const K = { x0: 15, z0: -42, x1: 43, z1: -15 }, kx = 29, kz = -28;
-    box(K.x0 - 1, G0, K.z0 - 1, K.x1 + 1, G0 + 2, K.z1 + 1, B.STONE_BRICKS); // the plinth
-    shell(K.x0, K.z0, K.x1, K.z1, G0 + 3, 24, B.STONE_BRICKS, { windows: B.YELLOW_STAINED_GLASS ?? B.GLASS });
-    for (let y = G0 + 7; y < G0 + 27; y += 6) { box(K.x0, y, K.z0, K.x1, y, K.z0, B.QUARTZ_BLOCK); box(K.x0, y, K.z1, K.x1, y, K.z1, B.QUARTZ_BLOCK); box(K.x0, y, K.z0, K.x0, y, K.z1, B.QUARTZ_BLOCK); box(K.x1, y, K.z0, K.x1, y, K.z1, B.QUARTZ_BLOCK); }
-    box(K.x0, G0 + 27, K.z0, K.x1, G0 + 27, K.z1, B.GOLD_BLOCK);
-    crenel(K.x0, K.z0, K.x1, K.z1, G0 + 28, B.QUARTZ_BLOCK);
-    for (let x = K.x0 + 3; x <= K.x1 - 3; x += 4) { box(x, G0 + 3, K.z1 + 1, x, G0 + 26, K.z1 + 1, B.QUARTZ_PILLAR); } // buttresses on the face
-    for (let x = K.x0 + 5; x <= K.x1 - 5; x += 4) { box(x, G0 + 14, K.z1 + 1, x, G0 + 24, K.z1 + 1, B.RED_WOOL); put(x, G0 + 19, K.z1 + 1, B.GOLD_BLOCK); } // banners
-    // the upper hall: quartz, gold-banded, a steep slate roof with a gold ridge
-    shell(K.x0 + 4, K.z0 + 4, K.x1 - 4, K.z1 - 4, G0 + 28, 8, B.SMOOTH_QUARTZ ?? B.QUARTZ_BLOCK, { windows: B.YELLOW_STAINED_GLASS ?? B.GLASS });
-    box(K.x0 + 4, G0 + 35, K.z0 + 4, K.x1 - 4, G0 + 35, K.z1 - 4, B.GOLD_BLOCK);
-    roof(K.x0 + 4, K.z0 + 4, K.x1 - 4, K.z1 - 4, G0 + 36, { oh: 1, tile: B.DEEPSLATE_TILES, ridge: B.GOLD_BLOCK, under: B.QUARTZ_BLOCK });
-    // four corner towers and the high central tower
-    for (const [x, z] of [[K.x0, K.z0], [K.x1, K.z0], [K.x0, K.z1], [K.x1, K.z1]]) tower(x, z, 3, G0, 34);
-    for (const x of [K.x0 + 9, K.x1 - 9]) tower(x, K.z1, 2, G0, 30); // two more over the face, flanking the great banner
-    tower(kx, kz, 4, G0 + 30, 16);
-    box(kx - 2, G0 + 22, K.z1 + 1, kx + 2, G0 + 26, K.z1 + 1, B.GOLD_BLOCK); put(kx, G0 + 24, K.z1 + 2, B.EMERALD_BLOCK); // the laurel over the gate of the keep
-  }
-
-  // Luxurious Imperial Throne Dais (keeps top at G0+3 = DAIS_Y and step edge at z=6..7 so STEP_Z=9 stays clear!)
-  const [thx, thz] = SITES.citadel.throne;
-  for (let k = 0; k < 3; k++) box(thx - 6 + k, G0 + k, thz - 4 + k, thx + 6 - k, G0 + k, thz + 5 - k, k === 2 ? B.SMOOTH_QUARTZ ?? B.QUARTZ_BLOCK : B.CHISELED_QUARTZ_BLOCK ?? B.STONE_BRICKS);
-  box(thx - 1, G0 + 2, thz + 2, thx + 1, G0 + 2, thz + 4, B.RED_WOOL);
-  for (const [x, z] of [[thx - 3, thz - 1], [thx + 3, thz - 1], [thx - 3, thz + 2], [thx + 3, thz + 2]]) {
-    box(x, G0 + 3, z, x, G0 + 7, z, B.QUARTZ_PILLAR);
-    put(x, G0 + 3, z, B.GOLD_BLOCK);
-  }
-  box(thx - 4, G0 + 8, thz - 2, thx + 4, G0 + 8, thz + 3, B.GOLD_BLOCK);
-  box(thx - 3, G0 + 9, thz - 1, thx + 3, G0 + 9, thz + 2, B.RED_WOOL);
-  box(thx - 2, G0 + 10, thz, thx + 2, G0 + 10, thz + 1, B.EMERALD_BLOCK);
-  for (const x of [thx - 2, thx + 2]) { put(x, G0 + 3, thz + 3, B.GOLD_BLOCK); put(x, G0 + 4, thz + 3, B.LANTERN); }
-
-  // The East Garden: marble fountain, cherry trees, flowers, velvet pavilion canopy
-  const [fx, fz] = SITES.citadel.fountain;
-  for (let x = fx - 5; x <= fx + 5; x++) for (let z = fz - 5; z <= fz + 5; z++) {
-    const e = Math.hypot(x - fx, z - fz); if (e > 5.4) continue;
-    if (e > 4.4) { put(x, G0, z, B.QUARTZ_BLOCK); put(x, G0 - 1, z, B.QUARTZ_BLOCK); }
-    else { put(x, G0 - 1, z, B.WATER); put(x, G0 - 2, z, B.QUARTZ_BLOCK); }
-  }
-  box(fx, G0 - 1, fz, fx, G0 + 1, fz, B.QUARTZ_PILLAR); put(fx, G0 + 2, fz, B.GOLD_BLOCK);
-  const [cx0, cz0] = SITES.citadel.couch;
-  for (const [x, z] of [[cx0 - 3, cz0 - 2], [cx0 + 3, cz0 - 2], [cx0 - 3, cz0 + 1], [cx0 + 3, cz0 + 1]]) box(x, G0, z, x, G0 + 3, z, B.QUARTZ_PILLAR);
-  box(cx0 - 4, G0 + 4, cz0 - 3, cx0 + 4, G0 + 4, cz0 + 2, B.RED_WOOL); box(cx0 - 3, G0 + 5, cz0 - 2, cx0 + 3, G0 + 5, cz0 + 1, B.GOLD_BLOCK);
-  for (const [x, z] of [[48, -1], [68, 0], [68, 15], [48, 16], [52, 18], [66, 18]]) tree(x, z, 'cherry');
-  for (let k = 0; k < 56; k++) {
-    const x = 47 + Math.floor(rand(k, 1) * 26), z = -6 + Math.floor(rand(k, 2) * 26);
-    if (Math.hypot(x - fx, z - fz) > 6.5 && world.getVoxel(x, G0, z) === B.AIR && Math.abs(x - cx0) > 4) put(x, G0, z, rand(k, 3) < .5 ? B.PINK_PETALS ?? B.POPPY : B.POPPY);
-  }
-
-  // South Imperial Highway & Living Countryside (all full-height blocks—no 15/16 path gaps—and wide gx±6 lanterns)
-  for (let z = W.z1 + 5; z < 127; z++) {
-    for (let x = gx - 3; x <= gx + 3; x++) {
-      put(x, G0 - 1, z, Math.abs(x - gx) === 3 ? B.COBBLESTONE : rand(x, z, 11) < .35 ? B.GRAVEL : B.ANDESITE);
+    for (const [tx, tz] of [[W.x0, 22], [W.x0, 50], [W.x1, 22], [W.x1, 50], [2, W.z0], [58, W.z0]]) tower(tx, tz, 2, G0, 16);
+    // Triumphal south gate with golden imperial frieze & gatehouse towers
+    box(gx - 3, G0, W.z1 - 2, gx + 3, G0 + 6, W.z1, B.AIR);
+    box(gx - 3, G0 + 6, W.z1 - 2, gx - 3, G0 + 6, W.z1, B.STONE_BRICKS); box(gx + 3, G0 + 6, W.z1 - 2, gx + 3, G0 + 6, W.z1, B.STONE_BRICKS);
+    box(gx - 4, G0 + 7, W.z1, gx + 4, G0 + 7, W.z1, B.GOLD_BLOCK);
+    put(gx, G0 + 8, W.z1, B.EMERALD_BLOCK);
+    for (const tx of [gx - 7, gx + 7]) {
+      box(tx - 2, G0, W.z1 - 4, tx + 2, G0 + 15, W.z1 + 1, B.STONE_BRICKS);
+      box(tx - 2, G0 + 15, W.z1 - 4, tx + 2, G0 + 15, W.z1 + 1, B.GOLD_BLOCK);
+      crenel(tx - 2, W.z1 - 4, tx + 2, W.z1 + 1, G0 + 16, B.QUARTZ_BLOCK);
+      for (const y of [G0 + 6, G0 + 10]) put(tx, y, W.z1 + 1, B.LANTERN);
+      box(tx, G0 + 11, W.z1 + 2, tx, G0 + 14, W.z1 + 2, B.RED_WOOL);
+      put(tx, G0 + 13, W.z1 + 2, B.YELLOW_WOOL);
+      spire(tx - 2, W.z1 - 4, tx + 2, W.z1 + 1, G0 + 17, { steep: 3 });
     }
-    if (z % 14 === 0 && z >= 88 && z <= 122) {
-      lampPost(gx - 6, z, G0, B.STONE_BRICKS);
-      lampPost(gx + 6, z, G0, B.STONE_BRICKS);
+    box(gx - 4, G0 + W.h, W.z1 - 2, gx + 4, G0 + W.h, W.z1 - 2, B.AIR);
+    for (let x = gx - 4; x <= gx + 4; x++) put(x, G0 + W.h, W.z1, x % 2 ? B.QUARTZ_PILLAR : B.GOLD_BLOCK);
+
+    // Moat & triumphal stone bridge with lantern bollards
+    for (let x = W.x0 - 3; x <= W.x1 + 3; x++) for (let z = W.z1 + 2; z <= W.z1 + 4; z++) {
+      if (Math.abs(x - gx) <= 3) { put(x, G0 - 1, z, x === gx - 3 || x === gx + 3 ? B.QUARTZ_BLOCK : B.STONE_BRICKS); continue; }
+      put(x, G0 - 1, z, B.WATER); put(x, G0 - 2, z, B.WATER); put(x, G0 - 3, z, B.MUD); put(x, G0, z, B.AIR);
     }
-  }
-  // Roadside wheat farms, haystack wagons & rustic farm cottages flanking the highway meadow
-  for (const [cx, cz, sx, dir] of [[-12, 102, -4, 'east'], [62, 104, 54, 'west']]) {
-    shell(cx, cz, cx + 6, cz + 5, G0, 3, B.COBBLESTONE, { door: dir, floor: B.OAK_PLANKS, windows: B.GLASS });
-    roof(cx, cz, cx + 6, cz + 5, G0 + 3, { oh: 1, tile: B.HAY_BLOCK, ridge: B.OAK_PLANKS });
-    put(cx + 7 * (dir === 'east' ? 1 : 0) - (dir === 'west' ? 1 : 0), G0, cz + 2, B.LANTERN);
-    for (let fx2 = sx - 4; fx2 <= sx + 4; fx2++) for (let fz2 = cz - 5; fz2 <= cz + 6; fz2++) {
-      if (fx2 >= cx - 1 && fx2 <= cx + 7 && fz2 >= cz - 1 && fz2 <= cz + 6) continue;
-      if (fx2 === sx - 4 || fx2 === sx + 4 || fz2 === cz - 5 || fz2 === cz + 6) {
-        if ((fx2 + fz2) % 2 === 0) put(fx2, G0, fz2, B.OAK_FENCE);
-      } else {
-        put(fx2, G0 - 1, fz2, B.FARMLAND ?? B.DIRT);
-        put(fx2, G0, fz2, B.WHEAT);
+    for (const x of [gx - 4, gx + 4]) for (const z of [W.z1 + 2, W.z1 + 4]) { put(x, G0, z, B.QUARTZ_PILLAR); put(x, G0 + 1, z, B.LANTERN); }
+
+    // Grand Marble Avenue (carpeted down center, clear of path blockers x=26..33) & Marble Forum
+    // (build-critic round 02, G03-06, Gstruct-02: the land's grass and flowers stood on the carpet and the marble, the floor laid
+    //  under them) what grew on the ground the floor is laid on is taken up with it
+    const unplant = (x, z) => { for (const y of [G0, G0 + 1]) if ([B.SHORT_GRASS, B.TALL_GRASS, B.POPPY, B.DANDELION].includes(world.getVoxel(x, y, z))) put(x, y, z, B.AIR); };
+    for (let z = 22; z < W.z1 - 2; z++) for (let x = gx - 4; x <= gx + 4; x++) {
+      unplant(x, z);
+      const id = Math.abs(x - gx) <= 1 ? B.RED_WOOL
+        : Math.abs(x - gx) === 2 ? B.YELLOW_WOOL
+          : Math.abs(x - gx) === 4 ? B.CHISELED_QUARTZ_BLOCK ?? B.QUARTZ_BLOCK
+            : B.SMOOTH_QUARTZ ?? B.QUARTZ_BLOCK;
+      put(x, G0 - 1, z, id);
+    }
+    for (let z = 5; z < 22; z++) for (let x = 10; x <= 48; x++) {
+      unplant(x, z);
+      const carpet = Math.abs(x - gx) <= 1 && z >= 6 ? B.RED_WOOL : Math.abs(x - gx) === 2 && z >= 6 ? B.YELLOW_WOOL : null;
+      put(x, G0 - 1, z, carpet ?? ((x + z) % 2 ? B.SMOOTH_QUARTZ ?? B.QUARTZ_BLOCK : B.POLISHED_ANDESITE));
+    }
+    // Marble lantern curbs along avenue (strictly outside x=25..34 so camera tracks stay unobstructed)
+    for (let z = 28; z <= 70; z += 10) {
+      lampPost(gx - 5, z, G0, B.QUARTZ_PILLAR);
+      lampPost(gx + 5, z, G0, B.QUARTZ_PILLAR);
+    }
+    // Colonnaded Forum wings (x=11..12, 46..47) + colorful market stalls along outer avenue sides
+    for (let z = 8; z <= 20; z += 4) for (const x of [11, 47]) {
+      box(x, G0, z, x, G0 + 5, z, B.QUARTZ_PILLAR);
+      put(x, G0 + 6, z, B.GOLD_BLOCK);
+    }
+    for (const [sx, sz, wool] of [[22, 34, B.RED_WOOL], [22, 52, B.BLUE_WOOL], [35, 39, B.YELLOW_WOOL], [35, 57, B.GREEN_WOOL]]) {
+      for (const dx of [0, 2]) for (const dz of [0, 3]) put(sx + dx, G0, sz + dz, B.OAK_FENCE);
+      box(sx, G0 + 2, sz, sx + 2, G0 + 2, sz + 3, wool);
+      put(sx + 1, G0, sz + 1, B.BARREL); put(sx + 1, G0, sz + 2, B.HAY_BLOCK);
+    }
+
+    // Houses along the avenue: taller 2-storey town villas under red roofs
+    const house = (x0, z0, w, d, door, h = 5) => {
+      const x1 = x0 + w - 1, z1 = z0 + d - 1;
+      shell(x0, z0, x1, z1, G0, h, B.QUARTZ_BRICKS ?? B.STONE_BRICKS, { door, windows: B.YELLOW_STAINED_GLASS ?? B.GLASS });
+      box(x0, G0, z0, x1, G0 + 2, z0, B.STONE_BRICKS); box(x0, G0, z1, x1, G0 + 2, z1, B.STONE_BRICKS); box(x0, G0, z0, x0, G0 + 2, z1, B.STONE_BRICKS); box(x1, G0, z0, x1, G0 + 2, z1, B.STONE_BRICKS);
+      shell(x0, z0, x1, z1, G0, 3, B.STONE_BRICKS, { door });
+      for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) box(x, G0, z, x, G0 + h - 1, z, B.QUARTZ_PILLAR);
+      box(x0, G0 + h - 1, z0, x1, G0 + h - 1, z0, B.GOLD_BLOCK); box(x0, G0 + h - 1, z1, x1, G0 + h - 1, z1, B.GOLD_BLOCK);
+      for (const y of [G0 + 4, G0 + 5]) { for (let x = x0 + 2; x < x1 - 1; x += 3) for (const z of [z0, z1]) put(x, y, z, B.YELLOW_STAINED_GLASS ?? B.GLASS); for (let z = z0 + 2; z < z1 - 1; z += 3) for (const x of [x0, x1]) put(x, y, z, B.YELLOW_STAINED_GLASS ?? B.GLASS); }
+      roof(x0, z0, x1, z1, G0 + h, { oh: 1, tile: B.DEEPSLATE_TILES, ridge: B.GOLD_BLOCK });
+    };
+    for (const [x, z, w, d, door] of [
+      [12, 26, 9, 7, 'east'], [12, 36, 8, 8, 'east'], [13, 48, 8, 7, 'east'], [12, 59, 9, 8, 'east'],
+      [37, 25, 9, 8, 'west'], [38, 37, 8, 7, 'west'], [37, 48, 9, 8, 'west'], [38, 60, 8, 7, 'west'],
+      [-2, 28, 9, 8, 'south'], [-4, 44, 10, 8, 'south'], [-3, 58, 9, 9, 'south'],
+      [50, 30, 10, 8, 'south'], [52, 46, 9, 9, 'south'], [54, 60, 10, 8, 'south'],
+    ]) house(x, z, w, d, door, 7 + Math.floor(rand(x, z, 3) * 2));
+    for (const [x, z] of [[24, 30], [34, 52], [24, 66], [6, 40], [48, 42], [62, 70], [-10, 20], [68, 26]]) tree(x, z, rand(x, z, 9) < .45 ? 'cherry' : 'oak');
+
+    // Grand & Luxurious Imperial Palace Basilica (z=-13..-2, x=11..47): marble colonnades, gold frieze, dome & banners
+    const P = { x0: 11, z0: -13, x1: 47, z1: -3 };
+    box(P.x0 - 1, G0, P.z0 - 1, P.x1 + 1, G0 + 1, P.z1 + 1, B.QUARTZ_BLOCK);
+    shell(P.x0 + 1, P.z0, P.x1 - 1, P.z1 - 3, G0 + 2, 11, B.SMOOTH_QUARTZ ?? B.QUARTZ_BLOCK, { windows: B.YELLOW_STAINED_GLASS ?? B.GLASS });
+    for (let x = P.x0 + 1; x <= P.x1 - 1; x += 3) {
+      box(x, G0 + 2, P.z1, x, G0 + 11, P.z1, B.QUARTZ_PILLAR);
+      put(x, G0 + 2, P.z1, B.GOLD_BLOCK);
+      put(x, G0 + 11, P.z1, B.GOLD_BLOCK);
+    }
+    box(P.x0, G0 + 12, P.z0 - 1, P.x1, G0 + 12, P.z1 + 1, B.GOLD_BLOCK);
+    box(P.x0, G0 + 13, P.z0 - 1, P.x1, G0 + 13, P.z1 + 1, B.QUARTZ_BLOCK);
+    for (let k = 0; k < 5; k++) {
+      box(P.x0 + 2 + k * 3, G0 + 14 + k, P.z1 + 1, P.x1 - 2 - k * 3, G0 + 14 + k, P.z1 + 1, k % 2 ? B.GOLD_BLOCK : B.CHISELED_QUARTZ_BLOCK ?? B.QUARTZ_BLOCK);
+    }
+    roof(P.x0, P.z0 - 1, P.x1, P.z1, G0 + 14, { oh: 0, tile: B.RED_TERRACOTTA, ridge: B.GOLD_BLOCK });
+    // Gilded Imperial Dome crowned with an emerald star above the Basilica center
+    for (let y = 0; y < 5; y++) {
+      const r = 5 - y;
+      box(gx - r, G0 + 16 + y, P.z0 + 4 - r, gx + r, G0 + 16 + y, P.z0 + 4 + r, y % 2 ? B.GOLD_BLOCK : B.YELLOW_TERRACOTTA);
+    }
+    put(gx, G0 + 21, P.z0 + 4, B.EMERALD_BLOCK);
+    for (let x = P.x0 + 2; x < P.x1 - 1; x += 3) {
+      box(x, G0 + 5, P.z1 - 2, x, G0 + 10, P.z1 - 2, B.RED_WOOL);
+      put(x, G0 + 7, P.z1 - 2, B.GOLD_BLOCK);
+    }
+    // Golden obelisk lamps flanking palace steps
+    for (const x of [P.x0 + 2, P.x1 - 2]) {
+      box(x, G0 + 2, P.z1 + 2, x, G0 + 4, P.z1 + 2, B.GOLD_BLOCK);
+      put(x, G0 + 5, P.z1 + 2, B.LANTERN);
+    }
+
+    // The Imperial Keep: a great castle behind the basilica, on the north wall, so the Citadel reads as a palace from
+    // every side: a keep of stone and quartz with a gold band, an upper hall, four corner towers and a central tower,
+    // all crowned with slate spires and gold, banners on its face (x 15..43, z -42..-15; nothing is staged there)
+    {
+      const K = { x0: 15, z0: -42, x1: 43, z1: -15 }, kx = 29, kz = -28;
+      box(K.x0 - 1, G0, K.z0 - 1, K.x1 + 1, G0 + 2, K.z1 + 1, B.STONE_BRICKS); // the plinth
+      shell(K.x0, K.z0, K.x1, K.z1, G0 + 3, 24, B.STONE_BRICKS, { windows: B.YELLOW_STAINED_GLASS ?? B.GLASS });
+      for (let y = G0 + 7; y < G0 + 27; y += 6) { box(K.x0, y, K.z0, K.x1, y, K.z0, B.QUARTZ_BLOCK); box(K.x0, y, K.z1, K.x1, y, K.z1, B.QUARTZ_BLOCK); box(K.x0, y, K.z0, K.x0, y, K.z1, B.QUARTZ_BLOCK); box(K.x1, y, K.z0, K.x1, y, K.z1, B.QUARTZ_BLOCK); }
+      box(K.x0, G0 + 27, K.z0, K.x1, G0 + 27, K.z1, B.GOLD_BLOCK);
+      crenel(K.x0, K.z0, K.x1, K.z1, G0 + 28, B.QUARTZ_BLOCK);
+      for (let x = K.x0 + 3; x <= K.x1 - 3; x += 4) { box(x, G0 + 3, K.z1 + 1, x, G0 + 26, K.z1 + 1, B.QUARTZ_PILLAR); } // buttresses on the face
+      for (let x = K.x0 + 5; x <= K.x1 - 5; x += 4) { box(x, G0 + 14, K.z1 + 1, x, G0 + 24, K.z1 + 1, B.RED_WOOL); put(x, G0 + 19, K.z1 + 1, B.GOLD_BLOCK); } // banners
+      // the upper hall: quartz, gold-banded, a steep slate roof with a gold ridge
+      shell(K.x0 + 4, K.z0 + 4, K.x1 - 4, K.z1 - 4, G0 + 28, 8, B.SMOOTH_QUARTZ ?? B.QUARTZ_BLOCK, { windows: B.YELLOW_STAINED_GLASS ?? B.GLASS });
+      box(K.x0 + 4, G0 + 35, K.z0 + 4, K.x1 - 4, G0 + 35, K.z1 - 4, B.GOLD_BLOCK);
+      roof(K.x0 + 4, K.z0 + 4, K.x1 - 4, K.z1 - 4, G0 + 36, { oh: 1, tile: B.DEEPSLATE_TILES, ridge: B.GOLD_BLOCK, under: B.QUARTZ_BLOCK });
+      // four corner towers and the high central tower
+      for (const [x, z] of [[K.x0, K.z0], [K.x1, K.z0], [K.x0, K.z1], [K.x1, K.z1]]) tower(x, z, 3, G0, 34);
+      for (const x of [K.x0 + 9, K.x1 - 9]) tower(x, K.z1, 2, G0, 30); // two more over the face, flanking the great banner
+      tower(kx, kz, 4, G0 + 30, 16);
+      box(kx - 2, G0 + 22, K.z1 + 1, kx + 2, G0 + 26, K.z1 + 1, B.GOLD_BLOCK); put(kx, G0 + 24, K.z1 + 2, B.EMERALD_BLOCK); // the laurel over the gate of the keep
+    }
+
+    // Luxurious Imperial Throne Dais (keeps top at G0+3 = DAIS_Y and step edge at z=6..7 so STEP_Z=9 stays clear!)
+    const [thx, thz] = SITES.citadel.throne;
+    for (let k = 0; k < 3; k++) box(thx - 6 + k, G0 + k, thz - 4 + k, thx + 6 - k, G0 + k, thz + 5 - k, k === 2 ? B.SMOOTH_QUARTZ ?? B.QUARTZ_BLOCK : B.CHISELED_QUARTZ_BLOCK ?? B.STONE_BRICKS);
+    box(thx - 1, G0 + 2, thz + 2, thx + 1, G0 + 2, thz + 4, B.RED_WOOL);
+    for (const [x, z] of [[thx - 3, thz - 1], [thx + 3, thz - 1], [thx - 3, thz + 2], [thx + 3, thz + 2]]) {
+      box(x, G0 + 3, z, x, G0 + 7, z, B.QUARTZ_PILLAR);
+      put(x, G0 + 3, z, B.GOLD_BLOCK);
+    }
+    box(thx - 4, G0 + 8, thz - 2, thx + 4, G0 + 8, thz + 3, B.GOLD_BLOCK);
+    box(thx - 3, G0 + 9, thz - 1, thx + 3, G0 + 9, thz + 2, B.RED_WOOL);
+    box(thx - 2, G0 + 10, thz, thx + 2, G0 + 10, thz + 1, B.EMERALD_BLOCK);
+    for (const x of [thx - 2, thx + 2]) { put(x, G0 + 3, thz + 3, B.GOLD_BLOCK); put(x, G0 + 4, thz + 3, B.LANTERN); }
+
+    // The East Garden: marble fountain, cherry trees, flowers, velvet pavilion canopy
+    const [fx, fz] = SITES.citadel.fountain;
+    for (let x = fx - 5; x <= fx + 5; x++) for (let z = fz - 5; z <= fz + 5; z++) {
+      const e = Math.hypot(x - fx, z - fz); if (e > 5.4) continue;
+      if (e > 4.4) { put(x, G0, z, B.QUARTZ_BLOCK); put(x, G0 - 1, z, B.QUARTZ_BLOCK); }
+      else { put(x, G0 - 1, z, B.WATER); put(x, G0 - 2, z, B.QUARTZ_BLOCK); }
+    }
+    box(fx, G0 - 1, fz, fx, G0 + 1, fz, B.QUARTZ_PILLAR); put(fx, G0 + 2, fz, B.GOLD_BLOCK);
+    const [cx0, cz0] = SITES.citadel.couch;
+    for (const [x, z] of [[cx0 - 3, cz0 - 2], [cx0 + 3, cz0 - 2], [cx0 - 3, cz0 + 1], [cx0 + 3, cz0 + 1]]) box(x, G0, z, x, G0 + 3, z, B.QUARTZ_PILLAR);
+    box(cx0 - 4, G0 + 4, cz0 - 3, cx0 + 4, G0 + 4, cz0 + 2, B.RED_WOOL); box(cx0 - 3, G0 + 5, cz0 - 2, cx0 + 3, G0 + 5, cz0 + 1, B.GOLD_BLOCK);
+    for (const [x, z] of [[48, -1], [68, 0], [68, 15], [48, 16], [52, 18], [66, 18]]) tree(x, z, 'cherry');
+    for (let k = 0; k < 56; k++) {
+      const x = 47 + Math.floor(rand(k, 1) * 26), z = -6 + Math.floor(rand(k, 2) * 26);
+      if (Math.hypot(x - fx, z - fz) > 6.5 && world.getVoxel(x, G0, z) === B.AIR && Math.abs(x - cx0) > 4) put(x, G0, z, rand(k, 3) < .5 ? B.PINK_PETALS ?? B.POPPY : B.POPPY);
+    }
+
+    // South Imperial Highway & Living Countryside (all full-height blocks—no 15/16 path gaps—and wide gx±6 lanterns)
+    for (let z = W.z1 + 5; z < 127; z++) {
+      for (let x = gx - 3; x <= gx + 3; x++) {
+        put(x, G0 - 1, z, Math.abs(x - gx) === 3 ? B.COBBLESTONE : rand(x, z, 11) < .35 ? B.GRAVEL : B.ANDESITE);
+      }
+      if (z % 14 === 0 && z >= 88 && z <= 122) {
+        lampPost(gx - 6, z, G0, B.STONE_BRICKS);
+        lampPost(gx + 6, z, G0, B.STONE_BRICKS);
       }
     }
+    // Roadside wheat farms, haystack wagons & rustic farm cottages flanking the highway meadow
+    for (const [cx, cz, sx, dir] of [[-12, 102, -4, 'east'], [62, 104, 54, 'west']]) {
+      shell(cx, cz, cx + 6, cz + 5, G0, 3, B.COBBLESTONE, { door: dir, floor: B.OAK_PLANKS, windows: B.GLASS });
+      roof(cx, cz, cx + 6, cz + 5, G0 + 3, { oh: 1, tile: B.HAY_BLOCK, ridge: B.OAK_PLANKS });
+      put(cx + 7 * (dir === 'east' ? 1 : 0) - (dir === 'west' ? 1 : 0), G0, cz + 2, B.LANTERN);
+      for (let fx2 = sx - 4; fx2 <= sx + 4; fx2++) for (let fz2 = cz - 5; fz2 <= cz + 6; fz2++) {
+        if (fx2 >= cx - 1 && fx2 <= cx + 7 && fz2 >= cz - 1 && fz2 <= cz + 6) continue;
+        if (fx2 === sx - 4 || fx2 === sx + 4 || fz2 === cz - 5 || fz2 === cz + 6) {
+          if ((fx2 + fz2) % 2 === 0) put(fx2, G0, fz2, B.OAK_FENCE);
+        } else {
+          put(fx2, G0 - 1, fz2, B.FARMLAND ?? B.DIRT);
+          put(fx2, G0, fz2, B.WHEAT);
+        }
+      }
+    }
+    for (const [hx, hz] of [[6, 94], [54, 118], [4, 116], [56, 90]]) {
+      box(hx, G0, hz, hx + 1, G0 + 1, hz + 1, B.HAY_BLOCK);
+      put(hx + 2, G0, hz, B.BARREL);
+    }
+    for (const [x, z] of [[-14, 118], [72, 120], [-16, 94], [74, 92], [-4, 122], [62, 123], [-10, 86], [70, 86]]) tree(x, z, 'oak');
   }
-  for (const [hx, hz] of [[6, 94], [54, 118], [4, 116], [56, 90]]) {
-    box(hx, G0, hz, hx + 1, G0 + 1, hz + 1, B.HAY_BLOCK);
-    put(hx + 2, G0, hz, B.BARREL);
-  }
-  for (const [x, z] of [[-14, 118], [72, 120], [-16, 94], [74, 92], [-4, 122], [62, 123], [-10, 86], [70, 86]]) tree(x, z, 'oak');
 
   // ---------------------------------------------------------------- II. THE HUMBLED SMALLER EASTERN PALACE (East-Hollow Keep)
-  // Deliberately small, cramped timber-and-cobble manor at SITES.eastPalace = [68, -34] for sharp contrast!
-  const [epx, epz] = SITES.eastPalace;
-  for (let x = epx - 9; x <= epx + 9; x++) for (let z = epz - 9; z <= epz + 11; z++) {
-    put(x, G0 - 1, z, rand(x, z, 88) < .28 ? B.GRAVEL : rand(x, z, 89) < .5 ? B.COARSE_DIRT : B.GRASS);
+  function eastPalace() {
+    // Deliberately small, cramped timber-and-cobble manor at SITES.eastPalace = [68, -34] for sharp contrast!
+    const [epx, epz] = SITES.eastPalace;
+    for (let x = epx - 9; x <= epx + 9; x++) for (let z = epz - 9; z <= epz + 11; z++) {
+      put(x, G0 - 1, z, rand(x, z, 88) < .28 ? B.GRAVEL : rand(x, z, 89) < .5 ? B.COARSE_DIRT : B.GRASS);
+    }
+    for (let x = epx - 2; x <= epx + 2; x++) for (let z = epz + 2; z <= epz + 10; z++) put(x, G0 - 1, z, B.COBBLESTONE);
+    // Low mossy stone perimeter fence with narrow gate
+    for (let x = epx - 8; x <= epx + 8; x++) { if (Math.abs(x - epx) > 1) put(x, G0, epz + 9, B.MOSSY_COBBLESTONE); put(x, G0, epz - 8, B.COBBLESTONE); }
+    for (let z = epz - 8; z <= epz + 9; z++) { put(epx - 8, G0, z, B.COBBLESTONE); put(epx + 8, G0, z, B.COBBLESTONE); }
+    // Tiny 9x6 cobble-and-oak hall (just 4 blocks tall, no marble, no gold, patched dark oak & brick roof)
+    shell(epx - 4, epz - 5, epx + 4, epz, G0, 4, B.COBBLESTONE, { door: 'south', floor: B.OAK_PLANKS, windows: B.GLASS });
+    for (const [x, z] of [[epx - 4, epz - 5], [epx + 4, epz - 5], [epx - 4, epz], [epx + 4, epz]]) box(x, G0, z, x, G0 + 3, z, B.OAK_LOG);
+    box(epx - 3, G0, epz - 4, epx + 3, G0, epz - 4, B.OAK_PLANKS);
+    roof(epx - 4, epz - 5, epx + 4, epz, G0 + 4, { oh: 1, tile: B.SPRUCE_PLANKS, ridge: B.MOSSY_COBBLESTONE, under: B.OAK_PLANKS });
+    // One lonely porch lantern + wood crates + small oak grove around it
+    lampPost(epx - 2, epz + 2, G0, B.OAK_FENCE);
+    put(epx + 4, G0, epz + 2, B.BARREL); put(epx + 5, G0, epz + 2, B.HAY_BLOCK);
+    for (const [x, z] of [[epx - 12, epz - 6], [epx + 12, epz - 5], [epx - 11, epz + 7], [epx + 12, epz + 8]]) tree(x, z, 'oak');
   }
-  for (let x = epx - 2; x <= epx + 2; x++) for (let z = epz + 2; z <= epz + 10; z++) put(x, G0 - 1, z, B.COBBLESTONE);
-  // Low mossy stone perimeter fence with narrow gate
-  for (let x = epx - 8; x <= epx + 8; x++) { if (Math.abs(x - epx) > 1) put(x, G0, epz + 9, B.MOSSY_COBBLESTONE); put(x, G0, epz - 8, B.COBBLESTONE); }
-  for (let z = epz - 8; z <= epz + 9; z++) { put(epx - 8, G0, z, B.COBBLESTONE); put(epx + 8, G0, z, B.COBBLESTONE); }
-  // Tiny 9x6 cobble-and-oak hall (just 4 blocks tall, no marble, no gold, patched dark oak & brick roof)
-  shell(epx - 4, epz - 5, epx + 4, epz, G0, 4, B.COBBLESTONE, { door: 'south', floor: B.OAK_PLANKS, windows: B.GLASS });
-  for (const [x, z] of [[epx - 4, epz - 5], [epx + 4, epz - 5], [epx - 4, epz], [epx + 4, epz]]) box(x, G0, z, x, G0 + 3, z, B.OAK_LOG);
-  box(epx - 3, G0, epz - 4, epx + 3, G0, epz - 4, B.OAK_PLANKS);
-  roof(epx - 4, epz - 5, epx + 4, epz, G0 + 4, { oh: 1, tile: B.SPRUCE_PLANKS, ridge: B.MOSSY_COBBLESTONE, under: B.OAK_PLANKS });
-  // One lonely porch lantern + wood crates + small oak grove around it
-  lampPost(epx - 2, epz + 2, G0, B.OAK_FENCE);
-  put(epx + 4, G0, epz + 2, B.BARREL); put(epx + 5, G0, epz + 2, B.HAY_BLOCK);
-  for (const [x, z] of [[epx - 12, epz - 6], [epx + 12, epz - 5], [epx - 11, epz + 7], [epx + 12, epz + 8]]) tree(x, z, 'oak');
 
   // ---------------------------------------------------------------- III. THE GREAT BEACON
-  const [lx, lz] = SITES.peak.top, peakY = G0 + landHeight(lx, lz);
-  box(lx - 3, peakY - 4, lz - 3, lx + 3, peakY + 6, lz + 3, B.STONE_BRICKS);
-  for (let y = peakY - 3; y < peakY + 6; y += 3) box(lx - 3, y, lz - 3, lx + 3, y, lz + 3, B.CHISELED_STONE_BRICKS ?? B.STONE_BRICKS);
-  box(lx - 3, peakY + 7, lz - 3, lx + 3, peakY + 7, lz + 3, B.SMOOTH_STONE);
-  for (let x = lx - 3; x <= lx + 3; x += 2) for (const z of [lz - 3, lz + 3]) put(x, peakY + 8, z, B.STONE_BRICKS);
-  for (let z = lz - 3; z <= lz + 3; z += 2) for (const x of [lx - 3, lx + 3]) put(x, peakY + 8, z, B.STONE_BRICKS);
-  beaconBase(lx, peakY + 8, lz);
-  for (let k = 0; k < 7; k++) box(lx + 4, peakY + k, lz - 2 + k, lx + 5, peakY + k, lz - 2 + k, B.STONE_BRICKS);
-  const hx = lx + 7, hz = lz + 5, hy = at(hx, hz);
-  shell(hx - 2, hz - 2, hx + 2, hz + 2, hy, 3, B.SPRUCE_PLANKS, { door: 'north' });
-  roof(hx - 2, hz - 2, hx + 2, hz + 2, hy + 3, { oh: 1, tile: B.DARK_OAK_PLANKS, ridge: B.DARK_OAK_PLANKS });
-  put(hx - 2, hy, hz - 3, B.BARREL);
-  for (let k = 0; k < 76; k++) {
-    const a = rand(k, 3) * Math.PI * 2, r = 8 + rand(k, 4) * 28, x = Math.round(lx + Math.cos(a) * r), z = Math.round(lz + Math.sin(a) * r);
-    if (Math.hypot(x - lx, z - lz) < 7 || Math.hypot(x - hx, z - hz) < 4 || landAt(x, z) !== 'plain' || x > -46) continue;
-    tree(x, z, 'pine');
+  function beacon() {
+    const [lx, lz] = SITES.peak.top, peakY = G0 + heightOf(lx, lz);
+    box(lx - 3, peakY - 4, lz - 3, lx + 3, peakY + 6, lz + 3, B.STONE_BRICKS);
+    for (let y = peakY - 3; y < peakY + 6; y += 3) box(lx - 3, y, lz - 3, lx + 3, y, lz + 3, B.CHISELED_STONE_BRICKS ?? B.STONE_BRICKS);
+    box(lx - 3, peakY + 7, lz - 3, lx + 3, peakY + 7, lz + 3, B.SMOOTH_STONE);
+    for (let x = lx - 3; x <= lx + 3; x += 2) for (const z of [lz - 3, lz + 3]) put(x, peakY + 8, z, B.STONE_BRICKS);
+    for (let z = lz - 3; z <= lz + 3; z += 2) for (const x of [lx - 3, lx + 3]) put(x, peakY + 8, z, B.STONE_BRICKS);
+    beaconBase(lx, peakY + 8, lz);
+    for (let k = 0; k < 7; k++) box(lx + 4, peakY + k, lz - 2 + k, lx + 5, peakY + k, lz - 2 + k, B.STONE_BRICKS);
+    const hx = lx + 7, hz = lz + 5, hy = at(hx, hz);
+    shell(hx - 2, hz - 2, hx + 2, hz + 2, hy, 3, B.SPRUCE_PLANKS, { door: 'north' });
+    roof(hx - 2, hz - 2, hx + 2, hz + 2, hy + 3, { oh: 1, tile: B.DARK_OAK_PLANKS, ridge: B.DARK_OAK_PLANKS });
+    put(hx - 2, hy, hz - 3, B.BARREL);
+    for (let k = 0; k < 76; k++) {
+      const a = rand(k, 3) * Math.PI * 2, r = 8 + rand(k, 4) * 28, x = Math.round(lx + Math.cos(a) * r), z = Math.round(lz + Math.sin(a) * r);
+      if (Math.hypot(x - lx, z - lz) < 7 || Math.hypot(x - hx, z - hz) < 4 || kindOf(x, z) !== 'plain' || x > -46) continue;
+      tree(x, z, 'pine');
+    }
   }
 
   // ---------------------------------------------------------------- IV. QIN — THE REDSTONE LEGION
-  for (const [mx, mz, w, d, h] of [[-106, -40, 7, 9, 15], [-104, 4, 7, 6, 12], [-62, -44, 5, 5, 9], [-108, -22, 4, 6, 18], [-58, 8, 4, 4, 7]]) {
-    for (let y = 0; y < h; y++) box(mx - (y > h - 3 ? 0 : 1), G0 + y, mz - (y > h - 3 ? 0 : 1), mx + w, G0 + y, mz + d, TERRA[(y + Math.abs(mx)) % TERRA.length]);
+  function qin() {
+    for (const [mx, mz, w, d, h] of [[-106, -40, 7, 9, 15], [-104, 4, 7, 6, 12], [-62, -44, 5, 5, 9], [-108, -22, 4, 6, 18], [-58, 8, 4, 4, 7]]) {
+      for (let y = 0; y < h; y++) box(mx - (y > h - 3 ? 0 : 1), G0 + y, mz - (y > h - 3 ? 0 : 1), mx + w, G0 + y, mz + d, TERRA[(y + Math.abs(mx)) % TERRA.length]);
+    }
+    for (const [lx2, lz2, w, d] of [[-74, -30, 3, 2], [-96, 8, 2, 3], [-62, -20, 2, 2]]) {
+      box(lx2, G0 - 1, lz2, lx2 + w, G0 - 1, lz2 + d, B.LAVA);
+      box(lx2 - 1, G0 - 1, lz2 - 1, lx2 + w + 1, G0 - 1, lz2 - 1, B.MAGMA_BLOCK);
+    }
+    const QW = SITES.qin.wall, [qgx] = SITES.qin.gate;
+    box(QW[0], G0, QW[1] - 2, QW[2], G0 + 9, QW[3], B.POLISHED_BLACKSTONE_BRICKS);
+    for (let y = G0 + 2; y < G0 + 9; y += 3) box(QW[0], y, QW[3], QW[2], y, QW[3], y === G0 + 5 ? B.REDSTONE_BLOCK : B.DEEPSLATE_BRICKS);
+    box(QW[0], G0 + 10, QW[3], QW[2], G0 + 10, QW[3], B.AIR);
+    for (let x = QW[0]; x <= QW[2]; x += 2) put(x, G0 + 10, QW[3], B.POLISHED_BLACKSTONE);
+    box(qgx - 4, G0, QW[1] - 4, qgx + 4, G0 + 14, QW[3] + 1, B.POLISHED_BLACKSTONE_BRICKS);
+    box(qgx - 4, G0 + 14, QW[1] - 4, qgx + 4, G0 + 14, QW[3] + 1, B.POLISHED_BLACKSTONE);
+    crenel(qgx - 4, QW[1] - 4, qgx + 4, QW[3] + 1, G0 + 15, B.BLACKSTONE);
+    box(qgx - 2, G0, QW[3] + 1, qgx + 2, G0 + 4, QW[3] + 1, B.AIR);
+    box(qgx - 2, G0, QW[1] - 4, qgx + 2, G0 + 4, QW[3], B.AIR);
+    for (const x of [qgx - 3, qgx + 3]) for (const y of [G0 + 7, G0 + 11]) put(x, y, QW[3] + 1, B.SHROOMLIGHT ?? B.GLOWSTONE);
+    for (let x = QW[0] + 2; x <= QW[2] - 2; x += 5) if (Math.abs(x - qgx) > 6) { box(x, G0 + 3, QW[3] + 1, x, G0 + 7, QW[3] + 1, B.RED_WOOL); put(x, G0 + 5, QW[3] + 1, B.GOLD_BLOCK); }
+    for (const [sx, sz, h] of [[-96, -16, 18], [-90, -22, 22], [-78, -18, 16], [-72, -26, 20], [-102, -28, 14]]) {
+      box(sx, G0, sz, sx + 2, G0 + h, sz + 2, B.BASALT);
+      box(sx, G0 + h + 1, sz, sx + 1, G0 + h + 3, sz + 1, B.POLISHED_BASALT ?? B.BASALT);
+    }
+    // Redstone supply tents on mustering field edge
+    for (const [tx, tz] of [[-95, 2], [-72, 2]]) {
+      shell(tx - 2, tz - 2, tx + 2, tz + 2, G0, 3, B.RED_WOOL, { door: 'south' });
+      put(tx, G0, tz - 3, B.LANTERN);
+    }
+    beaconBase(qgx, G0 + 15, QW[1] - 2);
   }
-  for (const [lx2, lz2, w, d] of [[-74, -30, 3, 2], [-96, 8, 2, 3], [-62, -20, 2, 2]]) {
-    box(lx2, G0 - 1, lz2, lx2 + w, G0 - 1, lz2 + d, B.LAVA);
-    box(lx2 - 1, G0 - 1, lz2 - 1, lx2 + w + 1, G0 - 1, lz2 - 1, B.MAGMA_BLOCK);
-  }
-  const QW = SITES.qin.wall, [qgx] = SITES.qin.gate;
-  box(QW[0], G0, QW[1] - 2, QW[2], G0 + 9, QW[3], B.POLISHED_BLACKSTONE_BRICKS);
-  for (let y = G0 + 2; y < G0 + 9; y += 3) box(QW[0], y, QW[3], QW[2], y, QW[3], y === G0 + 5 ? B.REDSTONE_BLOCK : B.DEEPSLATE_BRICKS);
-  box(QW[0], G0 + 10, QW[3], QW[2], G0 + 10, QW[3], B.AIR);
-  for (let x = QW[0]; x <= QW[2]; x += 2) put(x, G0 + 10, QW[3], B.POLISHED_BLACKSTONE);
-  box(qgx - 4, G0, QW[1] - 4, qgx + 4, G0 + 14, QW[3] + 1, B.POLISHED_BLACKSTONE_BRICKS);
-  box(qgx - 4, G0 + 14, QW[1] - 4, qgx + 4, G0 + 14, QW[3] + 1, B.POLISHED_BLACKSTONE);
-  crenel(qgx - 4, QW[1] - 4, qgx + 4, QW[3] + 1, G0 + 15, B.BLACKSTONE);
-  box(qgx - 2, G0, QW[3] + 1, qgx + 2, G0 + 4, QW[3] + 1, B.AIR);
-  box(qgx - 2, G0, QW[1] - 4, qgx + 2, G0 + 4, QW[3], B.AIR);
-  for (const x of [qgx - 3, qgx + 3]) for (const y of [G0 + 7, G0 + 11]) put(x, y, QW[3] + 1, B.SHROOMLIGHT ?? B.GLOWSTONE);
-  for (let x = QW[0] + 2; x <= QW[2] - 2; x += 5) if (Math.abs(x - qgx) > 6) { box(x, G0 + 3, QW[3] + 1, x, G0 + 7, QW[3] + 1, B.RED_WOOL); put(x, G0 + 5, QW[3] + 1, B.GOLD_BLOCK); }
-  for (const [sx, sz, h] of [[-96, -16, 18], [-90, -22, 22], [-78, -18, 16], [-72, -26, 20], [-102, -28, 14]]) {
-    box(sx, G0, sz, sx + 2, G0 + h, sz + 2, B.BASALT);
-    box(sx, G0 + h + 1, sz, sx + 1, G0 + h + 3, sz + 1, B.POLISHED_BASALT ?? B.BASALT);
-  }
-  // Redstone supply tents on mustering field edge
-  for (const [tx, tz] of [[-95, 2], [-72, 2]]) {
-    shell(tx - 2, tz - 2, tx + 2, tz + 2, G0, 3, B.RED_WOOL, { door: 'south' });
-    put(tx, G0, tz - 3, B.LANTERN);
-  }
-  beaconBase(qgx, G0 + 15, QW[1] - 2);
 
   // ---------------------------------------------------------------- V. CHU — THE BOG-BENDERS
-  for (let k = 0; k < 48; k++) {
-    const x = -110 + Math.floor(rand(k, 21) * 54), z = 18 + Math.floor(rand(k, 22) * 64);
-    if ((x > -96 && x < -58 && z > 30 && z < 50) || Math.hypot(x + 84, z - 40) < 14) continue;
-    tree(x, z, 'mangrove');
+  function chu() {
+    for (let k = 0; k < 48; k++) {
+      const x = -110 + Math.floor(rand(k, 21) * 54), z = 18 + Math.floor(rand(k, 22) * 64);
+      if ((x > -96 && x < -58 && z > 30 && z < 50) || Math.hypot(x + 84, z - 40) < 14) continue;
+      tree(x, z, 'mangrove');
+    }
+    const [dkx, dkz] = SITES.chu.deck;
+    for (let x = dkx - 9; x <= dkx + 9; x++) for (let z = dkz - 7; z <= dkz + 7; z++) if (world.getVoxel(x, G0 - 1, z) !== B.WATER) { put(x, G0 - 1, z, B.WATER); put(x, G0, z, B.AIR); }
+    box(dkx - 9, G0 + 1, dkz - 7, dkx + 9, G0 + 1, dkz + 7, B.MANGROVE_PLANKS);
+    for (let x = dkx - 9; x <= dkx + 9; x += 3) for (let z = dkz - 7; z <= dkz + 7; z += 3) box(x, G0 - 2, z, x, G0, z, B.MANGROVE_LOG);
+    shell(dkx - 8, dkz - 6, dkx - 1, dkz + 6, G0 + 2, 5, B.MOSSY_STONE_BRICKS, { door: 'east', doorW: 2, windows: B.GLASS });
+    shell(dkx - 7, dkz - 5, dkx - 2, dkz + 5, G0 + 7, 4, B.MANGROVE_PLANKS, { windows: B.GLASS });
+    roof(dkx - 7, dkz - 5, dkx - 2, dkz + 5, G0 + 11, { oh: 1, tile: B.DARK_OAK_PLANKS, ridge: B.MOSSY_COBBLESTONE, under: B.MANGROVE_PLANKS });
+    for (const z of [dkz - 6, dkz + 6]) for (const x of [dkx - 6, dkx - 3]) box(x, G0 + 3, z + (z < dkz ? -1 : 1), x, G0 + 6, z + (z < dkz ? -1 : 1), B.CYAN_WOOL);
+    for (const [x, z] of [[dkx + 2, dkz - 7], [dkx + 8, dkz - 7], [dkx + 2, dkz + 7], [dkx + 8, dkz + 7]]) { box(x, G0 + 2, z, x, G0 + 3, z, B.MANGROVE_LOG); put(x, G0 + 4, z, B.SEA_LANTERN); }
+    put(dkx + 2, G0 + 2, dkz - 3, B.BARREL); put(dkx + 2, G0 + 2, dkz + 3, B.BARREL);
+    const [dox, doz] = SITES.chu.dock;
+    for (let x = dkx + 10; x <= dox + 8; x++) for (let z = doz - 1; z <= doz + 2; z++) { put(x, G0 + 1, z, B.MANGROVE_PLANKS); put(x, G0 - 1, z, B.WATER); put(x, G0, z, B.AIR); }
+    for (let x = dkx + 10; x <= dox + 8; x += 3) for (const z of [doz - 1, doz + 2]) box(x, G0 - 2, z, x, G0, z, B.MANGROVE_LOG);
+    for (let x = dkx + 8; x <= dox + 14; x++) for (let z = doz - 8; z <= doz + 10; z++) if (!(z >= doz - 1 && z <= doz + 2 && x <= dox + 8)) { put(x, G0 - 1, z, B.WATER); put(x, G0 - 2, z, B.MUD); put(x, G0, z, B.AIR); }
+    const [ctx, ctz] = SITES.chu.tower;
+    box(ctx - 1, G0 - 2, ctz - 1, ctx + 1, G0 + 10, ctz + 1, B.MOSSY_STONE_BRICKS); box(ctx - 2, G0 + 11, ctz - 2, ctx + 2, G0 + 11, ctz + 2, B.MANGROVE_PLANKS);
+    for (const [x, z] of [[ctx - 2, ctz - 2], [ctx + 2, ctz - 2], [ctx - 2, ctz + 2], [ctx + 2, ctz + 2]]) put(x, G0 + 12, z, B.SEA_LANTERN);
+    beaconBase(ctx, G0 + 12, ctz);
   }
-  const [dkx, dkz] = SITES.chu.deck;
-  for (let x = dkx - 9; x <= dkx + 9; x++) for (let z = dkz - 7; z <= dkz + 7; z++) if (world.getVoxel(x, G0 - 1, z) !== B.WATER) { put(x, G0 - 1, z, B.WATER); put(x, G0, z, B.AIR); }
-  box(dkx - 9, G0 + 1, dkz - 7, dkx + 9, G0 + 1, dkz + 7, B.MANGROVE_PLANKS);
-  for (let x = dkx - 9; x <= dkx + 9; x += 3) for (let z = dkz - 7; z <= dkz + 7; z += 3) box(x, G0 - 2, z, x, G0, z, B.MANGROVE_LOG);
-  shell(dkx - 8, dkz - 6, dkx - 1, dkz + 6, G0 + 2, 5, B.MOSSY_STONE_BRICKS, { door: 'east', doorW: 2, windows: B.GLASS });
-  shell(dkx - 7, dkz - 5, dkx - 2, dkz + 5, G0 + 7, 4, B.MANGROVE_PLANKS, { windows: B.GLASS });
-  roof(dkx - 7, dkz - 5, dkx - 2, dkz + 5, G0 + 11, { oh: 1, tile: B.DARK_OAK_PLANKS, ridge: B.MOSSY_COBBLESTONE, under: B.MANGROVE_PLANKS });
-  for (const z of [dkz - 6, dkz + 6]) for (const x of [dkx - 6, dkx - 3]) box(x, G0 + 3, z + (z < dkz ? -1 : 1), x, G0 + 6, z + (z < dkz ? -1 : 1), B.CYAN_WOOL);
-  for (const [x, z] of [[dkx + 2, dkz - 7], [dkx + 8, dkz - 7], [dkx + 2, dkz + 7], [dkx + 8, dkz + 7]]) { box(x, G0 + 2, z, x, G0 + 3, z, B.MANGROVE_LOG); put(x, G0 + 4, z, B.SEA_LANTERN); }
-  put(dkx + 2, G0 + 2, dkz - 3, B.BARREL); put(dkx + 2, G0 + 2, dkz + 3, B.BARREL);
-  const [dox, doz] = SITES.chu.dock;
-  for (let x = dkx + 10; x <= dox + 8; x++) for (let z = doz - 1; z <= doz + 2; z++) { put(x, G0 + 1, z, B.MANGROVE_PLANKS); put(x, G0 - 1, z, B.WATER); put(x, G0, z, B.AIR); }
-  for (let x = dkx + 10; x <= dox + 8; x += 3) for (const z of [doz - 1, doz + 2]) box(x, G0 - 2, z, x, G0, z, B.MANGROVE_LOG);
-  for (let x = dkx + 8; x <= dox + 14; x++) for (let z = doz - 8; z <= doz + 10; z++) if (!(z >= doz - 1 && z <= doz + 2 && x <= dox + 8)) { put(x, G0 - 1, z, B.WATER); put(x, G0 - 2, z, B.MUD); put(x, G0, z, B.AIR); }
-  const [ctx, ctz] = SITES.chu.tower;
-  box(ctx - 1, G0 - 2, ctz - 1, ctx + 1, G0 + 10, ctz + 1, B.MOSSY_STONE_BRICKS); box(ctx - 2, G0 + 11, ctz - 2, ctx + 2, G0 + 11, ctz + 2, B.MANGROVE_PLANKS);
-  for (const [x, z] of [[ctx - 2, ctz - 2], [ctx + 2, ctz - 2], [ctx - 2, ctz + 2], [ctx + 2, ctz + 2]]) put(x, G0 + 12, z, B.SEA_LANTERN);
-  beaconBase(ctx, G0 + 12, ctz);
 
   // ---------------------------------------------------------------- VI. THE ASHEN MARCH & OBSIDIAN DOOR
-  for (let k = 0; k < 20; k++) {
-    const x = -110 + Math.floor(rand(k, 31) * 58), z = 88 + Math.floor(rand(k, 32) * 38);
-    if (Math.hypot(x - SITES.ash.door[0], z - SITES.ash.door[1]) < 9) continue;
-    tree(x, z, 'dead');
-  }
-  const [ddx, ddz] = SITES.ash.door;
-  for (let x = ddx - 9; x <= ddx + 9; x++) for (let z = ddz - 7; z <= ddz + 7; z++) {
-    if (Math.hypot(x - ddx, (z - ddz) * 1.2) < 8 && rand(x, z, 33) < .72) put(x, G0 - 1, z, rand(x, z, 34) < .5 ? B.END_STONE : B.OBSIDIAN);
-  }
-  box(ddx - 4, G0, ddz, ddx + 4, G0 + 10, ddz, B.OBSIDIAN); box(ddx - 3, G0 + 1, ddz, ddx + 3, G0 + 9, ddz, B.AIR);
-  for (const [x, y] of [[ddx - 4, G0 + 3], [ddx + 4, G0 + 6], [ddx - 1, G0 + 10], [ddx + 2, G0 + 10], [ddx - 4, G0 + 8]]) put(x, y, ddz, B.CRYING_OBSIDIAN);
-  box(ddx - 5, G0, ddz - 1, ddx + 5, G0, ddz + 1, B.OBSIDIAN);
-  const camp = SITES.ash.camp;
-  for (const [x, z] of [[camp[0] - 8, camp[1] - 3], [camp[0] + 8, camp[1] - 2]]) {
-    shell(x - 2, z - 2, x + 2, z + 2, G0, 3, B.GRAY_WOOL, { door: 'south' });
-    box(x - 1, G0 + 3, z - 1, x + 1, G0 + 3, z + 1, B.GRAY_WOOL);
+  function ash() {
+    for (let k = 0; k < 20; k++) {
+      const x = -110 + Math.floor(rand(k, 31) * 58), z = 88 + Math.floor(rand(k, 32) * 38);
+      if (Math.hypot(x - SITES.ash.door[0], z - SITES.ash.door[1]) < 9) continue;
+      tree(x, z, 'dead');
+    }
+    const [ddx, ddz] = SITES.ash.door;
+    for (let x = ddx - 9; x <= ddx + 9; x++) for (let z = ddz - 7; z <= ddz + 7; z++) {
+      if (Math.hypot(x - ddx, (z - ddz) * 1.2) < 8 && rand(x, z, 33) < .72) put(x, G0 - 1, z, rand(x, z, 34) < .5 ? B.END_STONE : B.OBSIDIAN);
+    }
+    box(ddx - 4, G0, ddz, ddx + 4, G0 + 10, ddz, B.OBSIDIAN); box(ddx - 3, G0 + 1, ddz, ddx + 3, G0 + 9, ddz, B.AIR);
+    for (const [x, y] of [[ddx - 4, G0 + 3], [ddx + 4, G0 + 6], [ddx - 1, G0 + 10], [ddx + 2, G0 + 10], [ddx - 4, G0 + 8]]) put(x, y, ddz, B.CRYING_OBSIDIAN);
+    box(ddx - 5, G0, ddz - 1, ddx + 5, G0, ddz + 1, B.OBSIDIAN);
+    const camp = SITES.ash.camp;
+    for (const [x, z] of [[camp[0] - 8, camp[1] - 3], [camp[0] + 8, camp[1] - 2]]) {
+      shell(x - 2, z - 2, x + 2, z + 2, G0, 3, B.GRAY_WOOL, { door: 'south' });
+      box(x - 1, G0 + 3, z - 1, x + 1, G0 + 3, z + 1, B.GRAY_WOOL);
+    }
   }
 
   // ---------------------------------------------------------------- VII. JIN — UNITED HOUSE (NO SPLIT)
-  const [jkx, jkz] = SITES.jin.keep;
-  for (let x = -38; x <= 52; x++) for (let z = -110; z <= -98; z++) {
-    if (landHeight(x, z) === 0 && (x < -10 || x > 30)) { put(x, G0 - 1, z, B.FARMLAND ?? B.DIRT); if (rand(x, z, 41) < .8) put(x, G0, z, B.WHEAT); }
+  function jin() {
+    const [jkx, jkz] = SITES.jin.keep;
+    for (let x = -38; x <= 52; x++) for (let z = -110; z <= -98; z++) {
+      if (heightOf(x, z) === 0 && (x < -10 || x > 30)) { put(x, G0 - 1, z, B.FARMLAND ?? B.DIRT); if (rand(x, z, 41) < .8) put(x, G0, z, B.WHEAT); }
+    }
+    const JW = { x0: jkx - 16, z0: jkz - 14, x1: jkx + 16, z1: jkz + 18 };
+    for (const [x0, z0, x1, z1] of [[JW.x0, JW.z0, JW.x1, JW.z0 + 1], [JW.x0, JW.z1 - 1, JW.x1, JW.z1], [JW.x0, JW.z0, JW.x0 + 1, JW.z1], [JW.x1 - 1, JW.z0, JW.x1, JW.z1]]) {
+      box(x0, G0, z0, x1, G0 + 6, z1, B.STONE_BRICKS);
+      box(x0, G0 + 2, z0, x1, G0 + 2, z1, B.MOSSY_STONE_BRICKS);
+    }
+    crenel(JW.x0, JW.z0, JW.x1, JW.z1, G0 + 7, B.OXIDIZED_COPPER);
+    box(jkx - 2, G0, JW.z1 - 1, jkx + 2, G0 + 3, JW.z1, B.AIR);
+    for (const [x, z] of [[JW.x0, JW.z0], [JW.x1, JW.z0], [JW.x0, JW.z1], [JW.x1, JW.z1]]) {
+      box(x - 2, G0, z - 2, x + 2, G0 + 10, z + 2, B.STONE_BRICKS);
+      box(x - 2, G0 + 11, z - 2, x + 2, G0 + 11, z + 2, B.OXIDIZED_CUT_COPPER ?? B.OXIDIZED_COPPER);
+      crenel(x - 2, z - 2, x + 2, z + 2, G0 + 12, B.OXIDIZED_COPPER);
+    }
+    box(jkx - 5, G0, jkz - 5, jkx + 5, G0 + 15, jkz + 5, B.STONE_BRICKS); box(jkx - 4, G0, jkz - 4, jkx + 4, G0 + 14, jkz + 4, B.AIR);
+    box(jkx - 1, G0, jkz + 5, jkx + 1, G0 + 2, jkz + 5, B.AIR);
+    box(jkx - 5, G0 + 15, jkz - 5, jkx + 5, G0 + 15, jkz + 5, B.SMOOTH_STONE); crenel(jkx - 5, jkz - 5, jkx + 5, jkz + 5, G0 + 16, B.OXIDIZED_COPPER);
+    for (const [x, z] of [[jkx - 3, jkz + 6], [jkx + 3, jkz + 6]]) { box(x, G0 + 7, z - 1, x, G0 + 13, z - 1, B.PURPLE_WOOL); put(x, G0 + 10, z - 1, B.GOLD_BLOCK); }
+    beaconBase(jkx, G0 + 16, jkz);
+    box(jkx - 5, G0, jkz + 7, jkx + 5, G0, jkz + 13, B.STONE_BRICKS); box(jkx - 5, G0 + 1, jkz + 7, jkx + 5, G0 + 1, jkz + 7, B.STONE_BRICKS);
+    for (const sx of [JW.x0 + 3, JW.x1 - 7]) {
+      shell(sx, JW.z1 - 8, sx + 4, JW.z1 - 3, G0, 3, B.BRICKS, { door: sx < jkx ? 'east' : 'west' });
+      roof(sx, JW.z1 - 8, sx + 4, JW.z1 - 3, G0 + 3, { oh: 0, tile: B.CUT_COPPER ?? B.BRICKS, ridge: B.OXIDIZED_COPPER });
+      put(sx + 2, G0, JW.z1 - 6, B.BLAST_FURNACE ?? B.FURNACE);
+    }
+    lampPost(jkx - 3, JW.z1 - 2, G0, B.OAK_FENCE); lampPost(jkx + 3, JW.z1 - 2, G0, B.OAK_FENCE);
   }
-  const JW = { x0: jkx - 16, z0: jkz - 14, x1: jkx + 16, z1: jkz + 18 };
-  for (const [x0, z0, x1, z1] of [[JW.x0, JW.z0, JW.x1, JW.z0 + 1], [JW.x0, JW.z1 - 1, JW.x1, JW.z1], [JW.x0, JW.z0, JW.x0 + 1, JW.z1], [JW.x1 - 1, JW.z0, JW.x1, JW.z1]]) {
-    box(x0, G0, z0, x1, G0 + 6, z1, B.STONE_BRICKS);
-    box(x0, G0 + 2, z0, x1, G0 + 2, z1, B.MOSSY_STONE_BRICKS);
-  }
-  crenel(JW.x0, JW.z0, JW.x1, JW.z1, G0 + 7, B.OXIDIZED_COPPER);
-  box(jkx - 2, G0, JW.z1 - 1, jkx + 2, G0 + 3, JW.z1, B.AIR);
-  for (const [x, z] of [[JW.x0, JW.z0], [JW.x1, JW.z0], [JW.x0, JW.z1], [JW.x1, JW.z1]]) {
-    box(x - 2, G0, z - 2, x + 2, G0 + 10, z + 2, B.STONE_BRICKS);
-    box(x - 2, G0 + 11, z - 2, x + 2, G0 + 11, z + 2, B.OXIDIZED_CUT_COPPER ?? B.OXIDIZED_COPPER);
-    crenel(x - 2, z - 2, x + 2, z + 2, G0 + 12, B.OXIDIZED_COPPER);
-  }
-  box(jkx - 5, G0, jkz - 5, jkx + 5, G0 + 15, jkz + 5, B.STONE_BRICKS); box(jkx - 4, G0, jkz - 4, jkx + 4, G0 + 14, jkz + 4, B.AIR);
-  box(jkx - 1, G0, jkz + 5, jkx + 1, G0 + 2, jkz + 5, B.AIR);
-  box(jkx - 5, G0 + 15, jkz - 5, jkx + 5, G0 + 15, jkz + 5, B.SMOOTH_STONE); crenel(jkx - 5, jkz - 5, jkx + 5, jkz + 5, G0 + 16, B.OXIDIZED_COPPER);
-  for (const [x, z] of [[jkx - 3, jkz + 6], [jkx + 3, jkz + 6]]) { box(x, G0 + 7, z - 1, x, G0 + 13, z - 1, B.PURPLE_WOOL); put(x, G0 + 10, z - 1, B.GOLD_BLOCK); }
-  beaconBase(jkx, G0 + 16, jkz);
-  box(jkx - 5, G0, jkz + 7, jkx + 5, G0, jkz + 13, B.STONE_BRICKS); box(jkx - 5, G0 + 1, jkz + 7, jkx + 5, G0 + 1, jkz + 7, B.STONE_BRICKS);
-  for (const sx of [JW.x0 + 3, JW.x1 - 7]) {
-    shell(sx, JW.z1 - 8, sx + 4, JW.z1 - 3, G0, 3, B.BRICKS, { door: sx < jkx ? 'east' : 'west' });
-    roof(sx, JW.z1 - 8, sx + 4, JW.z1 - 3, G0 + 3, { oh: 0, tile: B.CUT_COPPER ?? B.BRICKS, ridge: B.OXIDIZED_COPPER });
-    put(sx + 2, G0, JW.z1 - 6, B.BLAST_FURNACE ?? B.FURNACE);
-  }
-  lampPost(jkx - 3, JW.z1 - 2, G0, B.OAK_FENCE); lampPost(jkx + 3, JW.z1 - 2, G0, B.OAK_FENCE);
 
   // ---------------------------------------------------------------- VIII. YAN — THE FROST-IRON VIGIL
-  for (let k = 0; k < 64; k++) {
-    const x = 64 + Math.floor(rand(k, 51) * 63), z = -110 + Math.floor(rand(k, 52) * 62);
-    if (Math.hypot(x - 96, z + 70) < 16 || (x > 84 && x < 110 && z > -60) || z > -50) continue;
-    tree(x, z, 'pine');
+  function yan() {
+    for (let k = 0; k < 64; k++) {
+      const x = 64 + Math.floor(rand(k, 51) * 63), z = -110 + Math.floor(rand(k, 52) * 62);
+      if (Math.hypot(x - 96, z + 70) < 16 || (x > 84 && x < 110 && z > -60) || z > -50) continue;
+      tree(x, z, 'pine');
+    }
+    const [ykx, ykz] = SITES.yan.keep, YW = { x0: ykx - 9, z0: ykz - 9, x1: ykx + 9, z1: ykz + 9 };
+    for (const [x0, z0, x1, z1] of [[YW.x0, YW.z0, YW.x1, YW.z0 + 1], [YW.x0, YW.z1 - 1, YW.x1, YW.z1], [YW.x0, YW.z0, YW.x0 + 1, YW.z1], [YW.x1 - 1, YW.z0, YW.x1, YW.z1]]) {
+      box(x0, G0, z0, x1, G0 + 7, z1, B.DEEPSLATE_BRICKS);
+      box(x0, G0 + 7, z0, x1, G0 + 7, z1, B.PACKED_ICE);
+    }
+    crenel(YW.x0, YW.z0, YW.x1, YW.z1, G0 + 8, B.PACKED_ICE); for (let x = YW.x0; x <= YW.x1; x++) put(x, G0 + 8, YW.z1 - 1, B.AIR);
+    box(ykx - 1, G0, YW.z1 - 1, ykx + 1, G0 + 2, YW.z1, B.AIR);
+    box(ykx - 3, G0, ykz - 5, ykx + 3, G0 + 14, ykz + 1, B.DEEPSLATE_TILES);
+    box(ykx - 3, G0 + 15, ykz - 5, ykx + 3, G0 + 15, ykz + 1, B.PACKED_ICE);
+    crenel(ykx - 3, ykz - 5, ykx + 3, ykz + 1, G0 + 16, B.BLUE_ICE ?? B.PACKED_ICE);
+    for (const x of [ykx - 2, ykx + 2]) box(x, G0 + 8, ykz + 2, x, G0 + 13, ykz + 2, B.LIGHT_GRAY_WOOL ?? B.GRAY_WOOL);
+    for (let x = ykx - 3; x <= ykx + 3; x += 2) put(x, G0 + 10, ykz + 2, B.LANTERN);
+    beaconBase(ykx, G0 + 16, ykz - 2);
+    for (let x = YW.x0 + 2; x < YW.x1 - 1; x++) for (let z = YW.z0 + 2; z < YW.z1 - 1; z++) if (world.getVoxel(x, G0, z) === B.AIR && rand(x, z, 53) < .32) put(x, G0 - 1, z, B.PACKED_ICE);
   }
-  const [ykx, ykz] = SITES.yan.keep, YW = { x0: ykx - 9, z0: ykz - 9, x1: ykx + 9, z1: ykz + 9 };
-  for (const [x0, z0, x1, z1] of [[YW.x0, YW.z0, YW.x1, YW.z0 + 1], [YW.x0, YW.z1 - 1, YW.x1, YW.z1], [YW.x0, YW.z0, YW.x0 + 1, YW.z1], [YW.x1 - 1, YW.z0, YW.x1, YW.z1]]) {
-    box(x0, G0, z0, x1, G0 + 7, z1, B.DEEPSLATE_BRICKS);
-    box(x0, G0 + 7, z0, x1, G0 + 7, z1, B.PACKED_ICE);
-  }
-  crenel(YW.x0, YW.z0, YW.x1, YW.z1, G0 + 8, B.PACKED_ICE); for (let x = YW.x0; x <= YW.x1; x++) put(x, G0 + 8, YW.z1 - 1, B.AIR);
-  box(ykx - 1, G0, YW.z1 - 1, ykx + 1, G0 + 2, YW.z1, B.AIR);
-  box(ykx - 3, G0, ykz - 5, ykx + 3, G0 + 14, ykz + 1, B.DEEPSLATE_TILES);
-  box(ykx - 3, G0 + 15, ykz - 5, ykx + 3, G0 + 15, ykz + 1, B.PACKED_ICE);
-  crenel(ykx - 3, ykz - 5, ykx + 3, ykz + 1, G0 + 16, B.BLUE_ICE ?? B.PACKED_ICE);
-  for (const x of [ykx - 2, ykx + 2]) box(x, G0 + 8, ykz + 2, x, G0 + 13, ykz + 2, B.LIGHT_GRAY_WOOL ?? B.GRAY_WOOL);
-  for (let x = ykx - 3; x <= ykx + 3; x += 2) put(x, G0 + 10, ykz + 2, B.LANTERN);
-  beaconBase(ykx, G0 + 16, ykz - 2);
-  for (let x = YW.x0 + 2; x < YW.x1 - 1; x++) for (let z = YW.z0 + 2; z < YW.z1 - 1; z++) if (world.getVoxel(x, G0, z) === B.AIR && rand(x, z, 53) < .32) put(x, G0 - 1, z, B.PACKED_ICE);
 
   // ---------------------------------------------------------------- IX. QI — THE GILDED MARITIME
-  for (let x = 96; x <= 103; x++) for (let z = -6; z <= 76; z++) { put(x, G0 - 1, z, B.SMOOTH_SANDSTONE); put(x, G0, z, B.AIR); put(x, G0 - 2, z, B.SANDSTONE); }
-  for (let z = -6; z <= 76; z++) put(103, G0, z, z % 3 ? B.AIR : B.CUT_SANDSTONE);
-  for (let z = -4; z <= 72; z += 4) box(96, G0, z, 96, G0 + 7, z, B.CUT_SANDSTONE);
-  box(96, G0 + 8, -4, 96, G0 + 9, 72, B.SMOOTH_SANDSTONE);
-  for (let z = -4; z <= 72; z += 4) for (let k = 1; k < 4; k++) put(96, G0 + 7, z + k, k === 2 ? B.AIR : B.CUT_SANDSTONE);
-  for (let z = -4; z <= 72; z += 2) put(96, G0 + 10, z, B.SMOOTH_SANDSTONE);
-  for (let z = 2; z <= 70; z += 8) { box(97, G0 + 4, z, 97, G0 + 7, z, B.BLUE_WOOL); put(97, G0 + 5, z, B.GOLD_BLOCK); put(98, G0, z, B.BARREL); }
-  for (const pz of [16, 46]) {
-    for (let x = 104; x <= 120; x++) for (let z = pz; z <= pz + 2; z++) { put(x, G0 - 1, z, B.SMOOTH_SANDSTONE); put(x, G0 - 2, z, B.SANDSTONE); put(x, G0 - 3, z, B.SANDSTONE); }
-    lampPost(118, pz, G0, B.OAK_FENCE);
+  function qi() {
+    for (let x = 96; x <= 103; x++) for (let z = -6; z <= 76; z++) { put(x, G0 - 1, z, B.SMOOTH_SANDSTONE); put(x, G0, z, B.AIR); put(x, G0 - 2, z, B.SANDSTONE); }
+    for (let z = -6; z <= 76; z++) put(103, G0, z, z % 3 ? B.AIR : B.CUT_SANDSTONE);
+    for (let z = -4; z <= 72; z += 4) box(96, G0, z, 96, G0 + 7, z, B.CUT_SANDSTONE);
+    box(96, G0 + 8, -4, 96, G0 + 9, 72, B.SMOOTH_SANDSTONE);
+    for (let z = -4; z <= 72; z += 4) for (let k = 1; k < 4; k++) put(96, G0 + 7, z + k, k === 2 ? B.AIR : B.CUT_SANDSTONE);
+    for (let z = -4; z <= 72; z += 2) put(96, G0 + 10, z, B.SMOOTH_SANDSTONE);
+    for (let z = 2; z <= 70; z += 8) { box(97, G0 + 4, z, 97, G0 + 7, z, B.BLUE_WOOL); put(97, G0 + 5, z, B.GOLD_BLOCK); put(98, G0, z, B.BARREL); }
+    for (const pz of [16, 46]) {
+      for (let x = 104; x <= 120; x++) for (let z = pz; z <= pz + 2; z++) { put(x, G0 - 1, z, B.SMOOTH_SANDSTONE); put(x, G0 - 2, z, B.SANDSTONE); put(x, G0 - 3, z, B.SANDSTONE); }
+      lampPost(118, pz, G0, B.OAK_FENCE);
+    }
+    const [lhx, lhz] = SITES.qi.lighthouse;
+    for (let x = lhx - 3; x <= lhx + 3; x++) for (let z = lhz - 3; z <= lhz + 3; z++) { put(x, G0 - 1, z, B.SANDSTONE); put(x, G0 - 2, z, B.SANDSTONE); put(x, G0 - 3, z, B.SANDSTONE); }
+    for (let y = G0; y <= G0 + 14; y++) box(lhx - 2, y, lhz - 2, lhx + 2, y, lhz + 2, ((y - G0) >> 2) % 2 ? B.QUARTZ_BLOCK : B.SMOOTH_SANDSTONE);
+    box(lhx - 3, G0 + 15, lhz - 3, lhx + 3, G0 + 15, lhz + 3, B.GOLD_BLOCK);
+    beaconBase(lhx, G0 + 16, lhz);
+    const [vx, vz] = SITES.qi.villa;
+    box(vx - 5, G0 - 1, vz - 5, vx + 5, G0 - 1, vz + 5, B.SMOOTH_SANDSTONE);
+    shell(vx - 5, vz - 5, vx + 5, vz + 5, G0, 5, B.SMOOTH_SANDSTONE, { door: 'west', floor: B.OAK_PLANKS });
+    box(vx - 5, G0 + 4, vz - 5, vx + 5, G0 + 4, vz + 5, B.GOLD_BLOCK); box(vx - 4, G0 + 4, vz - 4, vx + 4, G0 + 4, vz + 4, B.AIR);
+    roof(vx - 5, vz - 5, vx + 5, vz + 5, G0 + 5, { oh: 1, tile: B.BLUE_WOOL, ridge: B.YELLOW_WOOL, under: B.SMOOTH_SANDSTONE });
+    box(vx + 5, G0 + 1, vz - 2, vx + 5, G0 + 3, vz + 2, B.GLASS); box(vx - 4, G0 + 3, vz + 4, vx - 4, G0 + 3, vz + 4, B.LANTERN);
+    for (let x = vx - 4; x <= vx + 4; x++) for (let z = vz - 4; z <= vz + 4; z++) put(x, G0 - 1, z, (x + z) % 2 ? B.BLUE_WOOL : B.LIGHT_BLUE_WOOL ?? B.BLUE_WOOL);
   }
-  const [lhx, lhz] = SITES.qi.lighthouse;
-  for (let x = lhx - 3; x <= lhx + 3; x++) for (let z = lhz - 3; z <= lhz + 3; z++) { put(x, G0 - 1, z, B.SANDSTONE); put(x, G0 - 2, z, B.SANDSTONE); put(x, G0 - 3, z, B.SANDSTONE); }
-  for (let y = G0; y <= G0 + 14; y++) box(lhx - 2, y, lhz - 2, lhx + 2, y, lhz + 2, ((y - G0) >> 2) % 2 ? B.QUARTZ_BLOCK : B.SMOOTH_SANDSTONE);
-  box(lhx - 3, G0 + 15, lhz - 3, lhx + 3, G0 + 15, lhz + 3, B.GOLD_BLOCK);
-  beaconBase(lhx, G0 + 16, lhz);
-  const [vx, vz] = SITES.qi.villa;
-  box(vx - 5, G0 - 1, vz - 5, vx + 5, G0 - 1, vz + 5, B.SMOOTH_SANDSTONE);
-  shell(vx - 5, vz - 5, vx + 5, vz + 5, G0, 5, B.SMOOTH_SANDSTONE, { door: 'west', floor: B.OAK_PLANKS });
-  box(vx - 5, G0 + 4, vz - 5, vx + 5, G0 + 4, vz + 5, B.GOLD_BLOCK); box(vx - 4, G0 + 4, vz - 4, vx + 4, G0 + 4, vz + 4, B.AIR);
-  roof(vx - 5, vz - 5, vx + 5, vz + 5, G0 + 5, { oh: 1, tile: B.BLUE_WOOL, ridge: B.YELLOW_WOOL, under: B.SMOOTH_SANDSTONE });
-  box(vx + 5, G0 + 1, vz - 2, vx + 5, G0 + 3, vz + 2, B.GLASS); box(vx - 4, G0 + 3, vz + 4, vx - 4, G0 + 3, vz + 4, B.LANTERN);
-  for (let x = vx - 4; x <= vx + 4; x++) for (let z = vz - 4; z <= vz + 4; z++) put(x, G0 - 1, z, (x + z) % 2 ? B.BLUE_WOOL : B.LIGHT_BLUE_WOOL ?? B.BLUE_WOOL);
 
-  return { groundAt, landHeight };
+  if (!apart) { // today's world: the land of the one square, then every section in this order
+    layLand(-112, -112, 128, 128); swamp(-112, 15, -54, 84);
+    citadel(); eastPalace(); beacon(); qin(); chu(); ash(); jin(); yan(); qi();
+    return { groundAt, landHeight };
+  }
+
+  // ---------------------------------------------------------------- the 'apart' layout: each place where it stands
+  // (the user, 2026-12-03: "each realm should be far away from the Hallowed Citadel and from each other")
+  // What a realm's land holds beyond what today's square held of it, so that it runs on to its own horizon (STORY.md
+  // "Places": Qin's mesas and lava "running to the horizon on every side" (I.3), Chu's mangroves and black water (I.4),
+  // Yan's spruce on the snow, the Ashen March's dead trees): more of the same, in the margin round the old square's part.
+  const SQUARE = { qin: [-112, -49, -55, 14], chu: [-112, 15, -55, 83], ash: [-112, 85, -55, 127], yan: [60, -112, 127, -46] };
+  const inSquare = (name, x, z, m = 0) => { const s = SQUARE[name]; return x >= s[0] - m && x <= s[2] + m && z >= s[1] - m && z <= s[3] + m; };
+  const scatter = (name, n, seed, f) => { const [x0, z0, x1, z1] = PLACES[name].box;
+    for (let k = 0; k < n; k++) { const x = x0 + 6 + Math.floor(rand(k, seed) * (x1 - x0 - 12)), z = z0 + 6 + Math.floor(rand(k, seed + 1) * (z1 - z0 - 12)); if (!inSquare(name, x, z, 4)) f(x, z, k); } };
+  const MORE = {
+    qin() { // mesas of banded terracotta and pools of lava, as section IV's
+      for (const [mx, mz, w, d, h] of [[-150, -66, 8, 7, 16], [-146, 26, 6, 8, 13], [-130, -74, 5, 6, 11], [-46, -66, 6, 5, 10], [-48, 30, 5, 6, 12], [-152, -14, 7, 6, 17], [-104, 34, 6, 5, 9], [-80, -72, 7, 6, 14]]) {
+        for (let y = 0; y < h; y++) box(mx - (y > h - 3 ? 0 : 1), G0 + y, mz - (y > h - 3 ? 0 : 1), mx + w, G0 + y, mz + d, TERRA[(y + Math.abs(mx)) % TERRA.length]);
+      }
+      for (const [x, z, w, d] of [[-132, -30, 3, 2], [-44, -24, 2, 3], [-120, 30, 2, 2], [-60, -60, 3, 2]]) {
+        box(x, G0 - 1, z, x + w, G0 - 1, z + d, B.LAVA); box(x - 1, G0 - 1, z - 1, x + w + 1, G0 - 1, z - 1, B.MAGMA_BLOCK);
+      }
+      // (2026-12-03, round 02's fix of clip 1, F-03 and U-3: STORY's "channels of lava" and I.3's "lava glowing between
+      //  them [the mesas], running to the horizon on every side": channels, not only pools.) Winding channels of lava
+      //  that cross the land between the mesas from edge to edge of Qin's box, a bank of magma here and there and black
+      //  rock (basalt, blackstone) heaped along them; none on the parade ground (x -104..-56, z -10..20: the fortress, the
+      //  Legion, the tents and clip 1's close lenses) and none under a mesa. One short channel runs from the pool behind
+      //  the Legion (-96..-94, 8..11) west to the great western channel, between the mesas at (-104, 4) and (-104, 34).
+      const free = (x, z) => world.getVoxel(x, G0, z) === B.AIR && world.getVoxel(x, G0 - 1, z) !== B.LAVA;
+      const yard = (x, z) => x >= -104 && x <= -56 && z >= -10 && z <= 20;
+      const channel = (points, width, seed) => { // points: [x, z] along its middle; width in blocks
+        for (let i = 0; i + 1 < points.length; i++) {
+          const [ax, az] = points[i], [bx, bz] = points[i + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az) * 2);
+          for (let k = 0; k <= n; k++) {
+            const cx = ax + (bx - ax) * k / n, cz = az + (bz - az) * k / n;
+            for (let dx = -width; dx <= width; dx++) for (let dz = -width; dz <= width; dz++) {
+              const x = Math.round(cx + dx / 2), z = Math.round(cz + dz / 2), r = Math.hypot(dx / 2, dz / 2);
+              if (x < -159 || x > -34 || z < -79 || z > 46 || yard(x, z) || !free(x, z)) continue;
+              if (r <= width / 2) put(x, G0 - 1, z, B.LAVA);
+            }
+          }
+        }
+        // the banks: magma where the lava meets the sand now and then, and black rock heaped along them
+        for (let i = 0; i + 1 < points.length; i++) {
+          const [ax, az] = points[i], [bx, bz] = points[i + 1], L = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / L, nz = (bx - ax) / L;
+          for (let s = 0; s < L; s += 2) {
+            for (const side of [-1, 1]) {
+              const x = Math.round(ax + (bx - ax) * s / L + nx * side * (width / 2 + 1)), z = Math.round(az + (bz - az) * s / L + nz * side * (width / 2 + 1));
+              if (yard(x, z) || !free(x, z)) continue;
+              const r = rand(x, z, seed);
+              if (r < .22) put(x, G0 - 1, z, B.MAGMA_BLOCK);
+              else if (r < .34) { const h = 1 + Math.floor(rand(z, x, seed + 1) * 3); for (let y = 0; y < h; y++) put(x, G0 + y, z, y ? B.BLACKSTONE : B.BASALT); }
+            }
+          }
+        }
+      };
+      const wind = (from, to, amp, period, seed) => { // a channel that winds: from [x, z] to [x, z], swinging `amp` blocks every `period`
+        const L = Math.hypot(to[0] - from[0], to[1] - from[1]), n = Math.ceil(L / 4), nx = -(to[1] - from[1]) / L, nz = (to[0] - from[0]) / L, ph = rand(seed, 3) * 6.28;
+        return Array.from({ length: n + 1 }, (_, i) => { const k = i / n, s = amp * Math.sin(k * L / period * 6.28 + ph); return [from[0] + (to[0] - from[0]) * k + nx * s, from[1] + (to[1] - from[1]) * k + nz * s]; });
+      };
+      channel(wind([-116, -80], [-122, 47], 5, 34, 81), 3, 81);   // the great western channel, north to south
+      channel(wind([-160, 28], [-34, 24], 4, 30, 82), 2, 82);     // the southern channel, west to east, before the mesas at z 26-39
+      channel(wind([-160, -46], [-34, -50], 4, 38, 83), 2, 83);   // the northern channel, behind the fortress
+      channel(wind([-44, -80], [-50, 47], 3, 26, 84), 2, 84);     // the eastern channel
+      channel(wind([-97, 12], [-118, 13], 1.5, 14, 85), 2, 85);   // from the pool behind the Legion west to the great channel
+    },
+    chu() { scatter('chu', 70, 23, (x, z) => { if (Math.hypot(x + 84, z - 40) > 16) tree(x, z, 'mangrove'); }); },
+    ash() { scatter('ash', 26, 35, (x, z) => { if (Math.hypot(x - SITES.ash.door[0], z - SITES.ash.door[1]) > 12) tree(x, z, 'dead'); }); },
+    yan() { scatter('yan', 90, 55, (x, z) => { if (heightOf(x, z) < 20) tree(x, z, 'pine'); }); },
+  };
+  const BUILD = { citadel: [citadel, beacon], eastPalace: [eastPalace], qin: [qin], chu: [chu], ash: [ash], jin: [jin], yan: [yan], qi: [qi] };
+  const built = [];
+  for (const name of Object.keys(PLACES)) {
+    if (places && !places.includes(name)) continue;
+    const p = PLACES[name], [x0, z0, x1, z1] = p.box;
+    O = p.offset; ({ height: heightOf, kind: kindOf } = LANDS[name]);
+    for (let cx = (x0 + O[0]) >> 4; cx <= (x1 + O[0]) >> 4; cx++) for (let cz = (z0 + O[1]) >> 4; cz <= (z1 + O[1]) >> 4; cz++) stage.world.getOrCreateChunk?.(cx, cz);
+    layLand(x0, z0, x1 + 1, z1 + 1);
+    if (name === 'chu') swamp(x0, z0, x1 + 1, z1 + 1);
+    for (const f of BUILD[name]) f();
+    MORE[name]?.();
+    built.push(name);
+  }
+  O = [0, 0]; heightOf = landHeight; kindOf = landAt;
+  stage.world.light?.relightAll?.(); // every chunk lit now (meshWorld's update has a time budget; 600-odd chunks are more than today's 225)
+  return { groundAt: groundIn(stage.world), landHeight: (x, z) => apartHeight(x, z), layout, places: built };
 }
 
 // ------------------------------------------------------------------ props
@@ -735,11 +964,24 @@ export function gateLeaves(scene, [x, y, z]) {
   return g;
 }
 
+/**
+ * The Imperial Throne (episode 1, I-190; episode 2's Gilded Throne Hall). Its origin is the middle of the seat's old
+ * square on the floor; the sitter faces local -z, his hips 0.05 in front of the origin (episode 1's mark (29.5, 7, 2.05)
+ * with the throne at (29.5, 7, 2.0) turned to face south).
+ * Built round the poses taken in it (B-69, 2026-12-09). The user, on clip 4 of *Ashes of the Oath*, where the laughing
+ * emperor's crown went into the throne's back: "Be sure to apply the safety distance rule we previously discussed to
+ * leave sufficient space for object movements to avoid collision like that". Measured on clip 4's laugh (the torso back
+ * 0.3 rad, the head 0.5 rad more, the crown on it: build-critic/clip04/crown/seat.mjs), the old back (2.0 m high, its
+ * face 0.35 m behind the hips) had the upper back 0.13 m inside it and the crown 0.75 m. Now the back's face is 0.575
+ * behind the hips (0.1 m clear of the torso at its farthest) and its top is 0.76 m over the seat, at his shoulders
+ * (0.1 m under the lowest point of the thrown-back head that passes over it). The seat and the arms run back to it; the
+ * seat's front edge, the arms' front ends and the sitter's mark are where they were.
+ */
 export function throne(scene) {
   const g = new T.Group(); scene.add(g);
-  part(g, [1.4, .54, .95], [0, .27, 0], { all: '#e8c040', top: '#b81f2a' }, { metalness: .65, roughness: .3 });
-  part(g, [1.5, 2.0, .24], [0, 1.0, .42], { all: '#e8c040', front: g2 => { g2.r(0, 0, 1, 1, '#e8c040'); g2.r(.12, .12, .76, .76, '#b81f2a'); g2.r(.42, .2, .16, .16, '#2ee86a'); } }, { metalness: .65, roughness: .3 });
-  for (const s of [-1, 1]) part(g, [.18, .48, .92], [s * .7, .62, 0], '#e8c040', { metalness: .65 });
+  part(g, [1.4, .54, 1.12], [0, .27, .085], { all: '#e8c040', top: '#b81f2a' }, { metalness: .65, roughness: .3 });
+  part(g, [1.5, 1.3, .24], [0, .65, .645], { all: '#e8c040', front: g2 => { g2.r(0, 0, 1, 1, '#e8c040'); g2.r(.12, .12, .76, .76, '#b81f2a'); g2.r(.42, .2, .16, .16, '#2ee86a'); } }, { metalness: .65, roughness: .3 });
+  for (const s of [-1, 1]) part(g, [.18, .48, .985], [s * .7, .62, .0325], '#e8c040', { metalness: .65 });
   return g;
 }
 

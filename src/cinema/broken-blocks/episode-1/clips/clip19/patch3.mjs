@@ -1,0 +1,10 @@
+import fs from 'node:fs';
+const [f] = process.argv.slice(2); let s = fs.readFileSync(f, 'utf8');
+const rep = (a, b) => { if (!s.includes(a)) { console.log('MISSING: ' + a.slice(0, 70)); return; } s = s.replace(a, b); };
+rep("MORD_AT = M(28.0, 79.8, yawTo([28.0, 79.8], [28.4, 75.8])), IL_AT = M(29.6, 80.9, yawTo([29.6, 80.9], [28.6, 76.4]));", "MORD_AT = M(29.3, 81.2, yawTo([29.3, 81.2], [28.6, 76.4])), IL_AT = M(31.0, 82.2, yawTo([31.0, 82.2], [28.6, 76.4]));");
+rep("[[28.6, 86.5], [28.3, 83], [28.0, 79.8]]", "[[29.6, 88.0], [29.4, 84.5], [29.3, 81.2]]");
+rep("[[30.6, 87.4], [30.2, 84.2], [29.6, 80.9]]", "[[31.4, 89.0], [31.2, 85.5], [31.0, 82.2]]");
+rep("gate: few(fixed([28.8, gy(28.8, 66.5) + 1.7, 66.5], [29.0, gy(29, 77) + .9, 77], 40, .04, S.gate)", "gate: few(fixed([30.8, gy(30.8, 68) + 2.8, 68], [28.9, gy(29, 76.6) + .7, 76.6], 38, .04, S.gate)");
+rep("column: few(fixed([36.4, RY + 6.5, 55], [29.8, RY + 1.2, 67], 44, .04, S.column)", "column: few(fixed([36.4, RY + 6.5, 58], [29.8, RY + 1.2, 72], 44, .04, S.column)");
+rep("pos: P(47, RY + 1.6, 91), look: headOf(ilian).add(V(-4, 3.2, -1)), fov: 40", "pos: P(43.5, RY + 1.6, 92), look: headOf(ilian).add(V(-3, 2.6, -1)), fov: 36");
+fs.writeFileSync(f, s);

@@ -10,20 +10,26 @@ import { poseFigure } from '../../ironFigure.js';
 import { reach, posesFor } from '../../cineActing.js';
 import { createArcher } from '../../cineArchery.js';
 import { createMinecraftSword } from '../../minecraftWeapons.js';
-import { dressFigure, siegeArms, gameItems, LORDS } from './brokenDressGemini4.js';
+import { dressFigure, siegeArms, gameItems, LORDS, tuskerAxeArm } from './brokenDressGemini4.js';
 
 export const FILM = { title: 'The Age of Broken Blocks', episode: 'Episode 1 · Ashes of the Oath', page: 'broken-blocks-gemini4.html' };
 
 const P = (id, name, group, make, note = '') => ({ id, name, group, make, note, lord: LORDS.has(id) });
+// (build-critic round 02, the user on this page, 2026-12-03: "Qin soldier doesn't have hair") a person with neither hair
+// nor a covered head says why the story leaves it without (castChecks.js hairFindings; CHARACTER_DESIGN.md section 1:
+// the game's illagers, piglins and endermen have none)
+const bald = (entry, why) => ({ ...entry, bald: why });
 const armed = (make, arms) => async () => { const f = make(); await arms(f); return f; };
 const CITADEL = 'The Hallowed Citadel', QIN = 'Qin · the Redstone Legion', CHU = 'Chu · the Bog-Benders', QI = 'Qi · the Gilded Maritime',
   YAN = 'Yan · the Frost-Iron Vigil', JIN = 'Jin · the Grand Citadel', END = 'The End-Walkers', BEASTS = 'Beasts';
 
 export const CAST = [
-  P('emperor', 'High King Aurelian', CITADEL, C.emperor, 'the king who lights the beacon for a laugh'),
-  P('consort', 'Selene', CITADEL, C.consort, 'the consort who never laughs'),
+  P('emperor', 'Emperor Aurelian', CITADEL, C.emperor, 'Young Aurelian, the Old Emperor\'s son, crowned in III.1: the emperor who lights the beacon for a laugh (the story, 2026-12-03: "Emperor", never "King"; B-16, 2026-12-04: from clip 6 on)'),
+  P('oldEmperor', 'The Old Emperor', CITADEL, C.oldEmperor, 'Young Aurelian\'s father, who made the Beacon Oath and ruled well for decades: the emperor of chapter I, clips 1-4 (B-16-B-18, 2026-12-04); his son\'s regalia'),
+  P('consort', 'Selene', CITADEL, C.consort, 'the consort who never laughs; the silver-haired, pale-blue-and-gold design with the bell skirt (2026-12-04, replaces the old plum gown)'),
   P('maren', 'Queen Maren', CITADEL, C.maren, 'cast aside for Selene'),
   P('princeIlian', 'Crown Prince Ilian', CITADEL, C.princeIlian, "Maren's son, crowned in the Eastern Keep"),
+  P('emperorIlian', 'Emperor Ilian', CITADEL, C.emperorIlian, "Ilian crowned with the sooted laurel in the ruins (VIII.3), emperor in the Eastern Keep from VIII.5; the next episode's emperor (B-58: the crown is fixed to his head, so it turns and bows with it)"),
   P('princeValen', 'Prince Valen', CITADEL, C.princeValen, "Selene's son, the heir in Ilian's place"),
   P('vesper', 'Vesper', CITADEL, C.vesper, 'the courtier with the plan'),
   P('bram', 'Commander Bram', CITADEL, armed(C.bram, f => siegeArms({ BR: f })), 'holds the gate alone; armed as at the siege'),
@@ -32,23 +38,23 @@ export const CAST = [
   P('jester', 'The jester', CITADEL, C.jester),
   P('mordrek', 'Mordrek', CITADEL, C.mordrek, "Maren's father, who opens the obsidian door"),
   P('courtier', 'A courtier', CITADEL, () => C.courtier(0), 'six in the film, each its own'),
-  P('guardSpear', 'A citadel guard', CITADEL, () => C.citadelGuard(1, 'spear'), 'with a spear, as at the oath'),
-  P('guardSword', 'A guard at the gate', CITADEL, armed(() => C.citadelGuard(2, 'spear'), f => siegeArms({ guards: [f] })), 'sword and shield, as at the siege'),
-  { ...P('archer', 'The archer on the west wall', CITADEL, () => {
+  // (the story, 2026-12-03, C9: no spears or pikes; the Praetorians hold sword and shield, at the oath and at the siege)
+  P('guardSword', 'A Praetorian', CITADEL, armed(() => C.citadelGuard(2, 'sword'), f => siegeArms({ guards: [f] })), 'sword and shield, at the oath and at the siege'),
+  { ...P('archer', 'The young archer of the west wall', CITADEL, () => {
     const a = C.citadelGuard(11, 'sword');
     for (const k of ['sword', 'spear', 'shield']) if (a.props[k]) { a.props[k].parent?.remove(a.props[k]); delete a.props[k]; }
     a.props.bow = C.bow(a.handL); a.props.bow.rotation.x = -Math.PI / 2; a.props.bow.scale.setScalar(1.25);
     return a;
-  }, 'looses the siege\'s first arrow'), archer: { cheek: .045, arm: [-.55, -.7, .45] } },
-  P('ignis', 'Warlord Ignis', QIN, C.ignis, 'lord of Qin'),
+  }, 'a boy in his first battle; looses the siege\'s first arrow'), archer: { cheek: .045, arm: [-.55, -.7, .45] } },
+  bald(P('ignis', 'Warlord Ignis', QIN, C.ignis, 'lord of Qin'), "STORY: \"a pillager warlord\"; the game's pillagers have no hair (his soldiers have, the user's note of 2026-12-03)"),
   P('qinCrossbow', 'A Qin soldier', QIN, () => C.qinSoldier(0, 'crossbow'), 'with a crossbow'),
-  P('qinPike', 'A Qin soldier', QIN, () => C.qinSoldier(5, 'pike'), 'with a pike'),
-  P('ravager', 'A ravager', QIN, () => C.beast({ kind: 'ravager', name: 'ravager0' }), "the kit's stand-in, not yet the game's mob (INVENTIONS.md, the realms' beasts)"),
+  // (build-critic round 02, the user on this page, 2026-12-03: "Ravager can't walk or turn head": it was the kit's box stand-in)
+  P('ravager', 'A ravager', QIN, gameBeast('ravager', { name: 'ravager0' }), "the game's ravager: vanilla's model on vanilla's ravager.png (src/ravagerModel.js, as src/mobs.js spawnRavager builds it) at 1.2 of its size, built to walk from a route (cineRide.js createRideBeast); led out snorting (V.5), at the Legion's flanks (V.10); nobody rides one"),
   P('vira', 'Spymaster Vira', CHU, C.vira, 'lord of Chu'),
   P('bogAssassin', 'A bog assassin', CHU, C.bogAssassin),
   { ...P('bogArcher', 'A bog archer', CHU, () => C.bogArcher(0)), archer: { quiver: false, fists: false, arm: [-.55, -.7, .45] } },
   P('bogBoatman', 'A bog boatman', CHU, () => C.bogBoatman(0)),
-  P('frog', 'A giant frog', CHU, () => C.beast({ kind: 'frog', name: 'frog0' }), "the kit's stand-in, not yet the game's mob (INVENTIONS.md, the realms' beasts)"),
+  P('frog', 'A giant frog', CHU, gameBeast('frog', { name: 'frog0' }), "the game's frog: vanilla's model on vanilla's cold_frog.png, the cold variant (the user: \"green with texture like https://minecraft.wiki/w/Frog#Cold\"; src/frogBehavior.js FROG_MODEL, as src/mobs.js spawnFrog builds it), at 2.4 of its size (cineRide.js createRideBeast); it hops, as the game's frog does: Walk shows its hops"),
   P('florin', 'Lord Florin', QI, C.florin, 'lord of Qi'),
   // (build-critic round 02, N-20) the second look the story gives him: Vesper, "sprinting here in their nightshirts"
   { ...P('florinNight', 'Lord Florin in his nightclothes', QI, C.florin, 'woken by the beacon, "sprinting here in their nightshirts" (clips 8, 9, 12): a striped linen nightshirt with a collar, horn buttons and cuffs, his hands bare, a striped nightcap'), after: f => f.wear('pyjamas') },
@@ -62,17 +68,19 @@ export const CAST = [
   // the game's dire-wolf, built as the film builds Aaron's (cineRide createRideBeast: src/mobs.js's wolf, the game's wolf.png)
   P('wolf', 'A dire-wolf of Yan', YAN, gameBeast('wolf', { name: 'wolfAaron', size: 2.4, collar: '#4a5a6a' }), "the game's wolf at 2.4 of its size, with the Yan's collar (cineRide.js createRideBeast); Aaron and his scouts ride them"),
   P('george', 'Old George', JIN, C.george, 'lord of Jin'),
-  P('tusker', 'Tusker-Khan', JIN, C.tusker, 'lord of Jin, beside George'),
+  bald(P('tusker', 'Tusker-Khan', JIN, C.tusker, 'lord of Jin, beside George'), "STORY: \"a towering piglin\"; the game's piglins have no hair"),
   P('jinWarden', 'A Wei warden', JIN, () => C.jinWarden(0)),
   P('jinZhaoRider', 'The Zhao rider', JIN, C.jinZhaoRider),
   P('jinHanSmith', 'The Han smith', JIN, C.jinHanSmith),
-  P('piglinBrute', 'A piglin brute', JIN, () => C.piglinBrute(0)),
+  bald(P('piglinBrute', 'A piglin brute', JIN, () => C.piglinBrute(0)), "the game's piglin brutes have no hair"),
   P('horse', "George's horse", JIN, () => createRideHorse({ name: 'horse', coat: 'white', size: 1.68 }), "the game's horse at 1.68 of its size (HORSE_RIDING.md)"),
-  P('vexAhl', 'Vex-Ahl', END, armed(C.vexAhl, f => siegeArms({ VL: f })), 'lord of the End-Walkers; armed as at the gate'),
-  P('endWalker', 'An End-Walker', END, armed(() => C.endWalker(1), f => siegeArms({ enders: [f] })), 'ten in the film'),
+  bald(P('vexAhl', 'Vex-Ahl', END, armed(C.vexAhl, f => siegeArms({ VL: f })), 'lord of the End-Walkers; armed as at the gate'), "STORY: \"Sculk-dark skin. Curved horns tipped with cyan light\": an End-Walker's lord, horned, no hair"),
+  bald(P('endWalker', 'An End-Walker', END, armed(() => C.endWalker(1), f => siegeArms({ enders: [f] })), 'ten in the film'), "STORY: \"tall, thin and black, with long arms and legs and purple eyes\": the game's endermen have no hair"),
   P('witherCultist', 'A wither cultist', END, () => C.witherCultist(0)),
   P('pig', 'The pig', BEASTS, gameBeast('pig', { name: 'pigFlorin', size: 1.5 }), "the game's pig at 1.5 of its size, saddled (cineRide.js createRideBeast); Florin rides it with a carrot on a stick (clip 10)"),
-  P('hoglin', 'A hoglin', BEASTS, () => C.beast({ kind: 'hoglin', name: 'hoglin' }), "the kit's stand-in, not yet the game's mob (INVENTIONS.md, the realms' beasts)"),
+  P('hoglin', "Tusker's hoglin", BEASTS, gameBeast('hoglin', { name: 'hoglin' }), "the game's hoglin: vanilla's model on vanilla's hoglin.png, its eyes and tusks the sheet's (src/hoglinModel.js, as src/mobs.js spawnHoglin builds it) at 1.25 of its size, its back 1.875 m up (cineRide.js createRideBeast); Tusker rides it in the ride (story V.9-V.10, C12), seated behind its mane in the game's riding pose, his legs forward over its broad back"),
+  // (build-critic round 02, the brief: the hoglin "carries a rider on a seat that fits") Tusker on it, as the ride seats him
+  P('tuskerHoglin', 'Tusker-Khan on his hoglin', BEASTS, tuskerOnHoglin, `"Tusker-Khan heaves himself onto a great hoglin" (V.9; the ride, V.10, C12): the game's hoglin at 1.25, no saddle. He sits behind its mane with his legs forward and holds his golden axe beside his right shoulder.`),
 ];
 
 /** Florin on the game's pig (cineRide createRideBeast and the riding kit's seat), the carrot on a stick held as the film holds it (holdRod). */
@@ -94,6 +102,19 @@ async function florinOnPig() {
   //  points forward and up at 45 degrees over the pig's head and the carrot hangs straight down from its tip
   const up = new T.Vector3(0, 1, 0), Y = fwd.clone().add(up).normalize(), Z = up.clone().sub(fwd).normalize(), X = Y.clone().cross(Z);
   rod.quaternion.copy(fl.handL.getWorldQuaternion(new T.Quaternion()).invert().multiply(new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(X, Y, Z))));
+  return g;
+}
+
+/** Tusker on the game's hoglin (cineRide createRideBeast and the riding kit's seat: the forward seat, legs over the back),
+ *  his axe outboard in his right hand, as he rides in V.9–V.10. */
+async function tuskerOnHoglin() {
+  const g = new T.Group(); g.name = 'tuskerHoglin'; g.props = {};
+  const hog = createRideBeast({ kind: 'hoglin', name: 'hoglinTusker', size: 1.25 }), tu = C.tusker();
+  await gameItems(tu); dressFigure(tu);
+  g.add(hog, tu);
+  const path = ridePath([[0, 0, 0, { stop: true }], [1, 0, 0, { stop: true }]], { horse: hog }), st = path.at(.5), m = createMount(hog, tu, q => poseFigure(tu, { phase: 0, stride: 0, ...q }));
+  m.ride(st, { path, hands: 'none', steady: .76, extra: { armL: [.36, -.27], elbowL: .73, ...tuskerAxeArm() } });
+  g.updateMatrixWorld(true);
   return g;
 }
 

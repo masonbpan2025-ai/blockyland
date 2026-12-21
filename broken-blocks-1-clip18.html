@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Summit · Ashes of the Oath, clip 18</title>
+  <link rel="stylesheet" href="/src/cinema/filmPreview.css">
+</head>
+<body>
+  <main>
+    <header><div><a href="./movies.html">← Movies</a><h1>烽火台顶 · <small>The Summit</small></h1></div>
+      <span><a href="?theater">Theater mode</a></span></header>
+    <div id="stage"><p>Building the world…</p></div>
+    <div class="controls"><button id="play" disabled>Play film</button><button id="restart" disabled>Restart</button>
+      <input id="seek" aria-label="Film position" type="range" min="0" max="59.7" step=".0333" value="0"><span id="time">0:00 / 0:60</span></div>
+    <footer><span id="shot">The Summit</span></footer>
+  </main>
+  <script type="module">
+    import('/src/cinema/broken-blocks/episode-1/clips/clip18.js').catch(error => {
+      console.error('Clip 18 failed to start', error);
+      const message = document.createElement('p');
+      message.role = 'alert';
+      message.textContent = /WebGL/i.test(error.message)
+        ? 'Clip 18 could not start because the browser could not initialize WebGL.'
+        : 'Clip 18 could not start. ' + error.message;
+      (document.getElementById('stage') ?? document.body).replaceChildren(message);
+    });
+  </script>
+</body>
+</html>

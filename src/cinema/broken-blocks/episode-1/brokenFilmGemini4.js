@@ -2242,8 +2242,8 @@ const [g0, g1, g2, g3, g4, g5, g6] = guards;
 // and for the pairs themselves; after his man is down each End-Walker blinks to the gate for Vex-Ahl.
 const PAIRS = { B_, M_, e3In: B_ + .3, clash: B_ + 1.4, over3: B_ + 6.2, e5In: B_ + 1.4, cut6: B_ + 3.6333, kill6: M_ + 1.5, out3: M_ + 2.9, in3: M_ + 3.7, out5: M_ + 2.7, in5: M_ + 3.9 };
 const PT = gatePairTimes(PAIRS);
-// The blows, to the sword rules (film/guides/SWORD_FIGHT.md, the user's review of 2026-11-27, and AGENTS.md "Fight
-// scenes"): a sword fight is SWINGS (chop: from over the head; slash: across; sweep: back across) that land on the
+// The blows, to the sword rules (film/guides/SWORD_FIGHT.md, the user's review of 2026-11-27, and film/README.md
+// guideline 12): a sword fight is SWINGS (chop: from over the head; slash: across; sweep: back across) that land on the
 // other man's blade (parry) or shield (block), or that he ducks out of (dodge); a thrust is rare (3 in 46 blade blows)
 // and never at a shield. A blade that reaches a regular soldier puts him DOWN WHERE HE STANDS (kill: he falls on the
 // spot and fights no more); a blade throws nobody. Only a shove or a bash (an End-Walker's arm, a shield) or a heavy
