@@ -1,7 +1,7 @@
-// When the game's music plays, as Minecraft's does: not all the time, but a piece now and then, with quiet between.
+// When the game's music plays, one piece after another, with a second's rest between.
 //
 // The first piece starts a few seconds after the player enters a world, so the music is heard on arrival. After a
-// piece ends the director waits a while before the next. A change of dimension fades the piece out and the place's
+// piece ends the director rests a second, then starts the next. A change of dimension fades the piece out and the place's
 // own music follows; leaving the world, or switching music off, fades it out and starts nothing.
 //
 // Pure: it is handed the time that passed and what the game is doing, and answers with what to do. gameMusic.js
@@ -10,8 +10,8 @@
 export const MUSIC_TIMING = Object.freeze({
   /** Seconds from entering a world to the first piece. */
   firstDelay: [3, 8],
-  /** Seconds of quiet between one piece and the next. */
-  gap: [60, 180],
+  /** Seconds of rest between one piece and the next. */
+  gap: [1, 1],
   /** Seconds after a change of dimension before the new place's music. */
   moodChangeDelay: [5, 9],
   /** Seconds a piece takes to fade out. */
@@ -92,7 +92,7 @@ export class MusicDirector {
     }
 
     if (this.started) {
-      // the piece that was asked for has ended: quiet for a while
+      // the piece that was asked for has ended: a short rest
       this.started = false;
       this.mood = null;
       this.countdown = this.between(this.timing.gap);

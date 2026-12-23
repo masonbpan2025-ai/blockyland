@@ -81,12 +81,12 @@ test('the first piece starts a few seconds after the player enters a world', () 
   assert.deepEqual(until(director(), { ...IN_WORLD, inWorld: false }, 60), [Infinity, []]);
 });
 
-test('one piece at a time, then a quiet minute or more before the next', () => {
+test('one piece at a time, then a second of rest and the next one starts', () => {
   const d = director(11);
   until(d, IN_WORLD, 30);
   assert.deepEqual(until(d, { ...IN_WORLD, playing: true }, 300), [Infinity, []], 'nothing while a piece plays');
-  const [gap, [next]] = until(d, IN_WORLD, 400);
-  assert.ok(gap >= MUSIC_TIMING.gap[0] && gap <= MUSIC_TIMING.gap[1] + 0.5, `the next piece came after ${gap}s`);
+  const [gap, [next]] = until(d, IN_WORLD, 400, 0.05);
+  assert.ok(gap >= 1 - 1e-6 && gap <= 1.1, `the next piece came after ${gap}s`);
   assert.equal(next.type, 'play');
 });
 
@@ -104,7 +104,7 @@ test('leaving the world fades the music out; entering again starts it on arrival
   until(d, IN_WORLD, 30);
   assert.deepEqual(d.update(0.1, { ...IN_WORLD, inWorld: false, playing: true }), [{ type: 'stop', fade: MUSIC_TIMING.fadeOnLeave }]);
   const [at] = until(d, IN_WORLD, 30);
-  assert.ok(at <= MUSIC_TIMING.firstDelay[1] + 0.25, 'not the long gap: the player has just arrived');
+  assert.ok(at <= MUSIC_TIMING.firstDelay[1] + 0.25, 'soon after arriving');
 });
 
 test('going through a portal fades the piece out and the new place\'s music follows', () => {

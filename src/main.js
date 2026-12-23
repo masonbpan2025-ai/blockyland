@@ -283,7 +283,7 @@ export class Game {
 
     // Subsystems
     this.sounds = new SoundEngine();
-    // The game's music: a calm piece now and then while a world is open, or the player's own files (music/).
+    // The game's music: calm pieces one after another while a world is open, or the player's own files (music/).
     this.music = new GameMusic(this);
     this.textures = new TextureManager();
     // The renderer, so an animated tile can be copied into the atlas on the GPU instead of re-uploading it all.

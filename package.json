@@ -30,6 +30,7 @@
     "test:render": "node scripts/test.mjs render",
     "test:persist": "node scripts/test.mjs persist",
     "dev": "vite",
+    "play": "node scripts/play-mod.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "deploy:cloudflare:share": "npx wrangler deploy --config cloudflare/share/wrangler.jsonc",
