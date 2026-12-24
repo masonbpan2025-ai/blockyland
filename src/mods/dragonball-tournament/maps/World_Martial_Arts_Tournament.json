@@ -38,34 +38,22 @@
       {
         "id": "golden_apple",
         "isBlock": false,
-        "count": 16
-      },
-      {
-        "id": "firework_rocket",
-        "isBlock": false,
         "count": 64
       },
       {
-        "id": 16,
+        "id": 20,
         "isBlock": true,
         "count": 64
       },
-      {
-        "id": 34,
-        "isBlock": true,
-        "count": 64
-      },
+      null,
+      null,
       null,
       null,
       null,
       null
     ],
     "storage": [
-      {
-        "id": "diamond_sword",
-        "isBlock": false,
-        "count": 1
-      },
+      null,
       null,
       null,
       null,

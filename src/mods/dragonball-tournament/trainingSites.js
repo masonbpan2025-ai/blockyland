@@ -16,7 +16,7 @@ export class TrainingSitesManager {
         managerRole: 'Parkour Master',
         managerPos: new THREE.Vector3(0, 21.0, 32.0),
         bounds: { minX: -16, maxX: 16, minZ: 30, maxZ: 70 },
-        dialogue: "Welcome to the Parkour Training Ground! Sprint, leap across the floating pillars, and test your precision jumping skills to reach the golden beacon at the end!",
+        dialogue: "Welcome to the Parkour Training Ground! Leap across the pillars and bridge the gaps with your obsidian to reach the golden beacon at the end. Placing blocks is all you may do here!",
         color: '#22c55e'
       },
       {
@@ -26,7 +26,7 @@ export class TrainingSitesManager {
         managerRole: 'Punching Master',
         managerPos: new THREE.Vector3(32.0, 21.0, 0.0),
         bounds: { minX: 30, maxX: 70, minZ: -16, maxZ: 16 },
-        dialogue: "Welcome to the Punching Training Yard! Step into the combat arena, chase down the hostile combatants, and knock them out with powerful punches and sword strikes!",
+        dialogue: "Welcome to the Punching Training Yard! Step into the combat arena and knock out the hostile combatants. Punch [U] and dodge [N], nothing else!",
         color: '#f97316'
       },
       {
@@ -36,7 +36,7 @@ export class TrainingSitesManager {
         managerRole: 'Kamehameha Master',
         managerPos: new THREE.Vector3(-32.0, 21.0, 0.0),
         bounds: { minX: -70, maxX: -30, minZ: -16, maxZ: 16 },
-        dialogue: "Welcome to the Kamehameha Training Range! Stand on the firing platform, hold [J] to gather your Ki, and release to blast the distant target mobs with a massive energy beam!",
+        dialogue: "Welcome to the Kamehameha Training Range! Stand on the firing platform, hold [J] to gather your Ki, and release to blast the distant target mobs with a massive energy beam. No other attack is allowed here!",
         color: '#00f0ff'
       },
       {
@@ -46,7 +46,7 @@ export class TrainingSitesManager {
         managerRole: 'Spirit Bomb Master',
         managerPos: new THREE.Vector3(0, 24.0, -32.0),
         bounds: { minX: -16, maxX: 16, minZ: -70, maxZ: -30 },
-        dialogue: "Welcome to the Genki Dama Crater! Raise your hands, hold [K] to draw universal energy into a giant Spirit Bomb above your head, then release it to obliterate the crowd below!",
+        dialogue: "Welcome to the Genki Dama Crater! Raise your hands, hold [K] to draw universal energy into a giant Spirit Bomb above your head, then release it to obliterate the crowd below. No other attack is allowed here!",
         color: '#38bdf8'
       }
     ];

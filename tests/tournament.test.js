@@ -349,7 +349,7 @@ test('Player starts with fist in hand (no sword in hand) in both new world and t
   assert.equal(inv.getActiveItem(), null, 'Active item at start of new world must be null (fist)');
   assert.equal(inv.hotbar[0], null, 'Hotbar slot 0 must be empty so player starts with just fist');
   // A fresh inventory carries nothing at all, which is what the constructor documents and what
-  // survivalStart's 'a fresh inventory is completely empty' asserts. The Tournament sword is not a property
+  // survivalStart's 'a fresh inventory is completely empty' asserts. The Tournament kit is not a property
   // of Inventory; it is part of the map, and the next section reads it from the map's own save file.
   assert.equal(inv.storage.filter(Boolean).length, 0, 'and no storage slots are prefilled');
 
@@ -358,7 +358,12 @@ test('Player starts with fist in hand (no sword in hand) in both new world and t
   const content = JSON.parse(fs.readFileSync(savePath, 'utf8'));
   assert.equal(content.inventory.activeSlot, 0, 'Tournament activeSlot must be 0');
   assert.equal(content.inventory.hotbar[0], null, 'Tournament hotbar slot 0 must be empty so player starts with fist');
-  assert.ok(content.inventory.storage.some(it => it && it.id === 'diamond_sword'), 'Tournament map has sword in storage rather than in hand');
+  assert.deepEqual([...content.inventory.hotbar, ...content.inventory.storage].filter(Boolean), [
+    { id: 'golden_apple', isBlock: false, count: 64 }, { id: BLOCKS.OBSIDIAN, isBlock: true, count: 64 },
+  ], 'and carries only 64 golden apples and 64 obsidian');
+  // A build serves the copy in public/ in place of the mod's own (vite.config.js), so the live site plays that one.
+  const publicPath = path.resolve(__dirname, '..', 'public/designed_worlds', 'World_Martial_Arts_Tournament.json');
+  assert.deepEqual(JSON.parse(fs.readFileSync(publicPath, 'utf8')), content, 'the copy in public/ is the same map');
 });
 
 test('Player health bar is 3x long (60 max HP and 30 hearts) in the world tournament map', () => {

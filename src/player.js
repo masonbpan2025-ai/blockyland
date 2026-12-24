@@ -405,6 +405,8 @@ export class Player {
 
   triggerPunch() {
     if (this.areControlsDisabled() || this.isPunching || this.punchCooldown > 0 || this.isGatheringKi) return false;
+    // The world's own game may forbid the move here (a mod).
+    if (this.game?.modRuntime?.canUseMove?.('punch') === false) return false;
     this.isPunching = true;
     this.punchTimer = this.punchDuration;
     this.punchCooldown = 0.28;
@@ -418,6 +420,7 @@ export class Player {
 
   triggerDodgeRoll() {
     if (this.areControlsDisabled() || this.isRolling || this.rollCooldown > 0 || this.isGatheringKi) return false;
+    if (this.game?.modRuntime?.canUseMove?.('roll') === false) return false;
     this.isRolling = true;
     this.rollTimer = this.rollDuration;
     this.rollCooldown = this.maxRollCooldown;

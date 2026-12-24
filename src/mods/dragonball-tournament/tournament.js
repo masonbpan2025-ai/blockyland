@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BOSS_PRIZE, TWO_PLAYER_PRIZE } from './arenas.js';
 
 export const TOURNAMENT_STATE = {
   WAITING_FOR_TALK: 'WAITING_FOR_TALK',
@@ -274,6 +275,11 @@ export class TournamentManager {
       }, { signal: this.events.signal });
     });
 
+    document.getElementById('tournament-shop')?.addEventListener('click', (e) => {
+      const what = e.target.closest?.('[data-buy]')?.dataset.buy;
+      if (what) this.refreshShop(this.game.arenaRules?.buy(what).message);
+    }, { signal: this.events.signal });
+
     const btnConfirm = document.getElementById('btn-confirm-start-fight');
     btnConfirm?.addEventListener('click', () => {
       this.hideSetupModal();
@@ -309,8 +315,16 @@ export class TournamentManager {
     }, { signal: this.events.signal });
   }
 
+  /** The gold in the player's inventory, and what came of the last purchase, in the announcer's window. */
+  refreshShop(message = 'Clear an arena or fight Jackie Chun to earn gold.') {
+    const gold = document.getElementById('tournament-shop-gold'), line = document.getElementById('tournament-shop-message');
+    if (gold) gold.textContent = String(this.game.arenaRules?.goldHeld() ?? 0);
+    if (line) line.textContent = message;
+  }
+
   showSetupModal() {
     if (this.setupModal) {
+      this.refreshShop();
       this.setupModal.classList.remove('hidden');
       if (typeof document !== 'undefined' && document.exitPointerLock) {
         document.exitPointerLock();
@@ -557,8 +571,8 @@ export class TournamentManager {
   // Triggered when player right-clicks or approaches the Host
   talkToHost() {
     if (!this.isTournamentMap) return;
-    if (this.state === TOURNAMENT_STATE.FIGHTING || this.state === TOURNAMENT_STATE.VICTORY) return;
-
+    // After a match the announcer can be talked to again: to spend the prize, or for a rematch.
+    if (this.state === TOURNAMENT_STATE.FIGHTING) return;
     this.hasTalked = true;
     this.state = TOURNAMENT_STATE.STAGE_READY;
 
@@ -676,6 +690,14 @@ export class TournamentManager {
       4.5
     );
 
+    // Whoever is left of the last match goes: a Jackie Chun who won it, his shadows.
+    const mobs = this.game.mobs;
+    for (const old of mobs.mobs.filter((m) => m.type === 'jackie_chun')) {
+      mobs.removeJackieChargeSphere?.(old);
+      this.game.scene?.remove(old.mesh);
+      mobs.mobs.splice(mobs.mobs.indexOf(old), 1);
+    }
+
     // Dramatic spawn at center-back of fighting stage
     const spawnPos = new THREE.Vector3(0, 24.5, -4.5);
     this.game.entities?.spawnEndermanParticles(spawnPos.clone().add(new THREE.Vector3(0, 1.2, 0)), 40);
@@ -744,6 +766,9 @@ export class TournamentManager {
     if (this.game.player) {
       this.game.player.isDungeonMode = false;
     }
+
+    this.game.arenaRules?.removePlacedBlocks();
+    this.game.arenaRules?.awardGold(this.isTwoPlayer ? TWO_PLAYER_PRIZE.won : BOSS_PRIZE[this.difficulty], 'for defeating Jackie Chun');
 
     // Play Grand Victory Fanfare
     if (this.game.sounds?.playVictoryFanfare) {
@@ -855,7 +880,11 @@ export class TournamentManager {
     if (this.game.player) {
       this.game.player.isDungeonMode = false;
       this.game.player.health = this.game.player.maxHealth || 20;
+      // Back on his feet: no defeat screen follows a two-player match, so nothing else would revive him.
+      this.game.player.isDead = false;
+      this.game.player.deathDropsDone = false;
     }
+    this.game.arenaRules?.awardGold(TWO_PLAYER_PRIZE.lost, 'for a match well fought');
 
     if (this.game.sounds?.playVictoryFanfare) {
       this.game.sounds.playVictoryFanfare();

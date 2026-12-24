@@ -10,6 +10,7 @@ import { TournamentManager } from './tournament.js';
 import { DragonballSkillsManager } from './dragonballSkills.js';
 import { TrainingSitesManager } from './trainingSites.js';
 import { DungeonModeManager } from './dungeonMode.js';
+import { ArenaRules } from './arenas.js';
 import { registerMobs } from './mobs.js';
 import { createRuntime } from './runtime.js';
 import { registerSounds } from './audio.js';
@@ -69,6 +70,9 @@ export function mechanismDefinition() {
         game.tournament.reset?.();
         game.tournament.ensureHost?.();
       }
+      // Forget which grounds were cleared: the world's mobs are back, and they only fight in the view from above.
+      game.dungeonMode?.reset?.();
+      game.arenaRules?.reset();
       if (game.trainingSites) {
         game.trainingSites.reset?.();
         game.trainingSites.ensureSiteManagers?.();
@@ -155,6 +159,7 @@ export function register(api, { game = null } = {}) {
     api.attach('skills', game.dragonballSkills);
     api.attach('trainingSites', new TrainingSitesManager(game));
     api.attach('dungeonMode', new DungeonModeManager(game));
+    api.attach('arenaRules', new ArenaRules(game));
     api.attach('modRuntime', createRuntime(game, mechanismDefinition().activate));
     const managers = [game.tournament, game.dragonballSkills];
     api.onDispose(() => managers.forEach(manager => manager.events?.abort()));

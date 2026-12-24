@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { ARENA_MOBS, startingInventory } from './arenas.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -640,40 +641,13 @@ const mobsData = [
     health: 100
   },
 
-  // 3. Punching Site Hostile Mobs (Sparring combatants to chase and punch)
-  { type: 'zombie', position: { x: 42.0, y: 21.0, z: -4.0 }, yaw: 0, health: 30 },
-  { type: 'zombie', position: { x: 48.0, y: 21.0, z: 5.0 }, yaw: 0, health: 30 },
-  { type: 'pillager', position: { x: 54.0, y: 21.0, z: -3.0 }, yaw: 0, health: 30 },
-  { type: 'zombie', position: { x: 58.0, y: 21.0, z: 4.0 }, yaw: 0, health: 30 },
-
-  // 4. Kamehameha Target Range Hostile Mobs (Targets lined up down the lane)
-  { type: 'skeleton', position: { x: -45.0, y: 22.0, z: 0.0 }, yaw: Math.PI / 2, health: 25 },
-  { type: 'zombie', position: { x: -55.0, y: 22.0, z: -3.0 }, yaw: Math.PI / 2, health: 30 },
-  { type: 'skeleton', position: { x: -55.0, y: 22.0, z: 3.0 }, yaw: Math.PI / 2, health: 25 },
-  { type: 'zombie', position: { x: -65.0, y: 22.0, z: 0.0 }, yaw: Math.PI / 2, health: 40 },
-
-  // 5. Genki Dama Crater Hostile Mobs (Dense cluster in the sunken basin for AoE)
-  { type: 'zombie', position: { x: -3.0, y: 19.0, z: -48.0 }, yaw: 0, health: 35 },
-  { type: 'zombie', position: { x: 3.0, y: 19.0, z: -48.0 }, yaw: 0, health: 35 },
-  { type: 'skeleton', position: { x: 0.0, y: 19.0, z: -52.0 }, yaw: 0, health: 30 },
-  { type: 'zombie', position: { x: -4.0, y: 19.0, z: -54.0 }, yaw: 0, health: 35 },
-  { type: 'pillager', position: { x: 4.0, y: 19.0, z: -54.0 }, yaw: 0, health: 35 },
-  { type: 'zombie', position: { x: 0.0, y: 19.0, z: -58.0 }, yaw: 0, health: 40 }
+  // 3-5. The training arenas' hostile mobs (arenas.js, which also brings them back)
+  ...Object.values(ARENA_MOBS).flat()
 ];
 
 // ========================================================
 // 9. PLAYER INVENTORY & MAP OBJECT
 // ========================================================
-const hotbar = Array(9).fill(null);
-hotbar[0] = null; // Fist in hand at start
-hotbar[1] = { id: 'golden_apple', isBlock: false, count: 16 };
-hotbar[2] = { id: 'firework_rocket', isBlock: false, count: 64 };
-hotbar[3] = { id: BLOCKS.GOLD_ORE, isBlock: true, count: 64 };
-hotbar[4] = { id: BLOCKS.STONE_BRICKS, isBlock: true, count: 64 };
-
-const storage = Array(27).fill(null);
-storage[0] = { id: 'diamond_sword', isBlock: false, count: 1 };
-
 const tournamentMapData = {
   format: 'minecraft-web-map',
   version: 1,
@@ -700,11 +674,7 @@ const tournamentMapData = {
     exp: 100,
     level: 10
   },
-  inventory: {
-    hotbar,
-    storage,
-    activeSlot: 0
-  },
+  inventory: startingInventory(),
   chunks: chunksData,
   mobs: mobsData,
   gemini: {

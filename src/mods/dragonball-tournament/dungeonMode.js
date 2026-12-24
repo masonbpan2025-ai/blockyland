@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ARENA_MOVES } from './arenas.js';
 
 export class DungeonModeManager {
   constructor(game) {
@@ -10,7 +11,7 @@ export class DungeonModeManager {
 
     this.isActive = false;
     this.currentZone = null; // 'punching' | 'kamehameha' | 'genki_dama' | 'arena'
-    this.clearedZones = new Set();
+    this.clearedZones = new Set(); // cleared, and not left since: a zone opens again once the player has walked out
     this.exitTimer = 0;
     this.isExiting = false;
 
@@ -20,13 +21,13 @@ export class DungeonModeManager {
         id: 'punching',
         name: 'Punching Combat Yard',
         bounds: { minX: 30, maxX: 70, minZ: -16, maxZ: 16 },
-        hint: 'Defeat all combatants with punches [U] or skills!'
+        hint: 'Defeat all combatants with punches [U], and dodge with [N]!'
       },
       {
         id: 'kamehameha',
         name: 'Kamehameha Target Range',
         bounds: { minX: -70, maxX: -30, minZ: -16, maxZ: 16 },
-        hint: 'Defeat target mobs using Kamehameha [J] or melee strikes!'
+        hint: 'Defeat the target mobs using Kamehameha [J]!'
       },
       {
         id: 'genki_dama',
@@ -275,11 +276,16 @@ export class DungeonModeManager {
     if (this.hudContainer) {
       this.hudContainer.classList.remove('hidden');
       if (this.zoneTitleEl) this.zoneTitleEl.textContent = zone.name;
+      // Show only the keys this arena allows.
+      const moves = ARENA_MOVES[zone.id];
+      for (const el of this.hudContainer.querySelectorAll('[data-move]')) {
+        el.style.display = !moves || moves.includes(el.dataset.move) ? '' : 'none';
+      }
     }
 
     this.game.sounds?.playHostSpeak?.();
     this.game.ui?.addChatMessage?.(
-      `<span style="color:#f59e0b;font-weight:bold;">⚔️ [Dungeon Mode]</span> Entered <strong>${zone.name}</strong>! Defeat all enemies to clear the area!`
+      `<span style="color:#f59e0b;font-weight:bold;">⚔️ [Dungeon Mode]</span> Entered <strong>${zone.name}</strong>! ${zone.hint}`
     );
   }
 
@@ -298,6 +304,7 @@ export class DungeonModeManager {
 
     if (wasCleared && this.currentZone) {
       this.clearedZones.add(this.currentZone.id);
+      this.game.arenaRules?.restock(this.currentZone.id);
       this.showClearedBanner(this.currentZone);
     }
 
@@ -353,6 +360,8 @@ export class DungeonModeManager {
       if (enemiesCount === 0 && !this.isExiting) {
         this.isExiting = true;
         this.exitTimer = 1.8; // Brief victory delay
+        // The stage's own prize is the tournament's (tournament.js).
+        if (this.currentZone.id !== 'arena') this.game.arenaRules?.arenaCleared(this.currentZone.name);
         this.game.sounds?.playVictoryFanfare?.();
         this.game.ui?.addChatMessage?.(
           `<span style="color:#22c55e;font-weight:bold;">★ [Dungeon Mode]</span> ${this.currentZone.name} CLEARED! Exiting Dungeon Mode...`
@@ -387,7 +396,7 @@ export class DungeonModeManager {
     // 1. Check Tournament Arena Boss Battle
     if (this.game.tournament?.state === 'FIGHTING') {
       const arenaZone = this.zones.find(z => z.id === 'arena');
-      if (arenaZone && !this.clearedZones.has('arena')) {
+      if (arenaZone) {
         const enemies = this.getEnemiesInZone(arenaZone);
         if (enemies > 0) {
           this.enterDungeonMode(arenaZone);
@@ -404,14 +413,16 @@ export class DungeonModeManager {
       const inside = (p.x >= b.minX && p.x <= b.maxX && p.z >= b.minZ && p.z <= b.maxZ);
 
       if (inside) {
-        // If not already cleared and hostile enemies exist
         if (!this.clearedZones.has(zone.id)) {
-          const enemies = this.getEnemiesInZone(zone);
-          if (enemies > 0) {
+          // Empty although not just cleared (a save, or a death as the last one fell): bring its mobs back first.
+          if (this.getEnemiesInZone(zone) === 0) this.game.arenaRules?.restock(zone.id);
+          if (this.getEnemiesInZone(zone) > 0) {
             this.enterDungeonMode(zone);
             break;
           }
         }
+      } else {
+        this.clearedZones.delete(zone.id);
       }
     }
   }

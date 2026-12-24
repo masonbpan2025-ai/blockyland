@@ -67,6 +67,7 @@ export class DragonballSkillsManager {
   }
 
   startCharge(skillType) {
+    if (this.game.modRuntime?.canUseMove?.(skillType) === false) return;
     this.activeSkill = skillType;
     this.chargeTime = 0;
     this.soundTimer = 0;
@@ -428,6 +429,8 @@ export class DragonballSkillsManager {
     if (this.game.mobs?.mobs) {
       for (const mob of this.game.mobs.mobs) {
         if (mob.health <= 0 || mob.dying) continue;
+        // One thrown from the courtyard does nothing in an arena of another attack.
+        if (mob.trainingGround?.zone && mob.trainingGround.zone !== 'genki_dama') continue;
         const dist = mob.mesh.position.distanceTo(pos);
         if (dist <= radius) {
           const falloff = Math.max(0.3, 1.0 - (dist / radius));

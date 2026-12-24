@@ -2,7 +2,7 @@
 // the mod's real registration and the game's own mob update, at noon under an open sky:
 //   * the announcer, the trainers and the spectating villagers cannot be hurt by the player;
 //   * zombies and skeletons do not burn in daylight;
-//   * zombies, skeletons and pillagers stay on their training ground.
+//   * zombies, skeletons and pillagers stay in the pit of their training ground, and only attack in the view from above.
 // And none of it outside the tournament world.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -87,21 +87,76 @@ test('outside it, they still burn', () => {
 
 // --- the training grounds -------------------------------------------------------------
 
-test('a zombie, a skeleton and a pillager chasing the player off their training ground stop at its edge', () => {
+/** Open the view from above on a zone, as DungeonModeManager does. */
+const viewFromAbove = (manager, id) => { manager.game.dungeonMode = { isActive: true, currentZone: { id } }; };
+
+test('a zombie, a skeleton and a pillager chasing the player off their training ground stop at the edge of the pit', () => {
   const { manager, player, run } = noon();
-  // The Punching Yard runs x 28 to 72; the player stands past its east edge.
-  const mobs = ['zombie', 'skeleton', 'pillager'].map((type, i) => manager.spawnMob(type, 68, 1, -4 + i * 4));
-  player.position.set(80, 1, 0);
+  viewFromAbove(manager, 'punching');
+  // The Punching Yard's sand pit runs x 36 to 67; the player stands past its east edge.
+  const mobs = ['zombie', 'skeleton', 'pillager'].map((type, i) => manager.spawnMob(type, 62, 1, -4 + i * 4));
+  player.position.set(76, 1, 0);
   run(8);
   for (const mob of mobs) {
-    assert.ok(mob.mesh.position.x <= 72, `${mob.type} is still in the yard (x ${mob.mesh.position.x.toFixed(2)})`);
-    assert.ok(mob.mesh.position.x > 69, `${mob.type} came to the edge, chasing (x ${mob.mesh.position.x.toFixed(2)})`);
+    assert.ok(mob.mesh.position.x <= 67, `${mob.type} is still in the pit (x ${mob.mesh.position.x.toFixed(2)})`);
+    assert.ok(mob.mesh.position.x > 65, `${mob.type} came to the edge, chasing (x ${mob.mesh.position.x.toFixed(2)})`);
   }
   // Knocked out by a blow, it is put straight back.
   const zombie = mobs[0];
   zombie.mesh.position.x = 75;
   run(0.05);
-  assert.ok(zombie.mesh.position.x <= 72, 'put back on the yard');
+  assert.ok(zombie.mesh.position.x <= 67, 'put back in the pit');
+});
+
+test('the crater mobs stay inside its round rim', () => {
+  const { manager, player, run } = noon();
+  viewFromAbove(manager, 'genki_dama');
+  const zombie = manager.spawnMob('zombie', 4, 1, -46);
+  player.position.set(14, 1, -38);   // past the rim, on the diagonal
+  run(8);
+  const p = zombie.mesh.position;
+  const r = Math.hypot(p.x - 0.5, (p.z + 50.5) * 0.9);
+  assert.ok(r <= 12, `inside the rim (${r.toFixed(2)})`);
+  assert.ok(r > 10, `it came to the rim, chasing (${r.toFixed(2)})`);
+});
+
+test('the training mobs do not go after the spectators', () => {
+  const { manager, run } = noon();
+  manager.spawnMob('villager', 18, 1, 5);
+  const zombie = manager.spawnMob('zombie', 45, 1, 5);
+  // Every wander goal refused, so only a hunt could move it.
+  manager.random = () => 0.1;
+  run(4);
+  assert.ok(Math.abs(zombie.mesh.position.x - 45) < 0.5, `it stayed (x ${zombie.mesh.position.x.toFixed(2)})`);
+});
+
+test('the training mobs only attack once the view from above opens on their own ground', () => {
+  const { manager, player, run } = noon();
+  let hurt = 0, shots = 0;
+  player.takeDamage = () => { hurt++; };
+  manager.spawnArrow = () => { shots++; };
+  manager.random = () => 0.1;
+  manager.spawnMob('zombie', 50, 1, 0);
+  manager.spawnMob('skeleton', 50, 1, 7);
+  manager.spawnMob('pillager', 50, 1, -7);
+  player.position.set(51, 1, 0);
+  run(5);
+  assert.deepEqual([hurt, shots], [0, 0], 'left alone in the ordinary view');
+
+  viewFromAbove(manager, 'kamehameha');
+  run(5);
+  assert.deepEqual([hurt, shots], [0, 0], 'and while the view is open on another ground');
+
+  viewFromAbove(manager, 'punching');
+  run(5);
+  assert.ok(hurt > 0, 'the zombie hits');
+  assert.ok(shots >= 2, 'the skeleton and the pillager shoot');
+
+  manager.game.dungeonMode.isActive = false;
+  run(0.1);
+  hurt = 0; shots = 0;
+  run(5);
+  assert.deepEqual([hurt, shots], [0, 0], 'they stop when the view closes');
 });
 
 test('outside the tournament a zombie follows the player wherever', () => {

@@ -9,13 +9,13 @@ export const ZOMBIE_KIN = new Set(['zombie', 'husk', 'zombie_villager', 'drowned
 export const VILLAGER_HUNT_RANGE = 35;
 export const CONVERSION_CHANCE = { peaceful: 0, easy: 0, normal: 0.5, hard: 1 };
 
-/** The villager a zombie goes after, or null when the player is the nearer target (or none is in range). */
+/** The villager a zombie goes after (never one that cannot be hurt), or null when the player is the nearer target (or none is in range). */
 export function villagerTarget(mob, mobs, player) {
   if (!ZOMBIE_KIN.has(mob.type) || mob.health <= 0 || !mob.mesh) return null;
   const pos = mob.mesh.position;
   let best = null, bestD = VILLAGER_HUNT_RANGE;
   for (const v of mobs) {
-    if ((v.type !== 'villager' && v.type !== 'wandering_trader') || v.health <= 0 || !v.mesh) continue;
+    if ((v.type !== 'villager' && v.type !== 'wandering_trader') || v.health <= 0 || v.invulnerable || !v.mesh) continue;
     const d = v.mesh.position.distanceTo(pos);
     if (d < bestD) { bestD = d; best = v; }
   }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { applyTournamentRules, keepToTrainingGrounds, trainingGroundAt } from './trainingGrounds.js';
+import { applyTournamentRules, isCalmTrainingMob, keepToTrainingGrounds, trainingGroundAt } from './trainingGrounds.js';
 import { createBoxWithUV } from '../../mobs.js';
 
 // Bound to a manager instance only while this mod is loaded.
@@ -895,6 +895,9 @@ export function registerMobs(api, game) {
   // The tournament's house rules (trainingGrounds.js), around the game's own mob update and only in this world: mark
   // the mobs before they move, keep the training mobs on their grounds after.
   const updateMobs = manager.update;
+  const updateMobType = manager.updateMobTypeBehavior;
+  const damageMob = manager.damageMob;
+  const FAR_AWAY = new THREE.Vector3(1e6, 0, 1e6);
   api.extend(manager, {
     update(dt, player) {
       const tournament = game.tournament?.isTournamentMap;
@@ -902,6 +905,20 @@ export function registerMobs(api, game) {
       const result = updateMobs.call(this, dt, player);
       if (tournament) keepToTrainingGrounds(this.mobs);
       return result;
+    },
+    // Nor can it be hurt until then: a Kamehameha from the courtyard, or a fist once the ground is cleared, does nothing.
+    damageMob(mob, ...hit) {
+      if (game.tournament?.isTournamentMap && mob?.trainingGround?.zone && isCalmTrainingMob(mob, game.dungeonMode)) return false;
+      return damageMob.call(this, mob, ...hit);
+    },
+    // Until the view from above opens on its ground, a training mob is shown a player too far off to notice, so it
+    // wanders its pit.
+    updateMobTypeBehavior(mob, dt, player, distToPlayer) {
+      if (!player || !game.tournament?.isTournamentMap || !isCalmTrainingMob(mob, game.dungeonMode)) {
+        return updateMobType.call(this, mob, dt, player, distToPlayer);
+      }
+      const unseen = Object.create(player, { position: { value: FAR_AWAY } });
+      return updateMobType.call(this, mob, dt, unseen, FAR_AWAY.length());
     },
   });
   api.extend(manager, Object.fromEntries(Object.entries(mobMethods).map(([key, fn]) => [key, fn.bind(manager)])));

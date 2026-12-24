@@ -20,6 +20,7 @@ export function createRuntime(game, activateWorld = null) {
     if (game.dungeonMode && (game.mechanisms ? game.mechanisms.isFeatureEnabled('hasDungeonCombatMode') : game.tournament?.isTournamentMap)) {
       game.dungeonMode.update(dt);
     }
+    if (game.tournament?.isTournamentMap) game.arenaRules?.update(game.player);
 
     },
     constrainMovement(player, newPos) {
@@ -48,6 +49,10 @@ export function createRuntime(game, activateWorld = null) {
     }
 
     },
+    // What each arena allows (arenas.js).
+    canUseMove: move => game.arenaRules?.canUseMove(move) ?? true,
+    canPlaceBlock: (x, y, z) => game.arenaRules?.canPlaceBlock(x, y, z) ?? true,
+    canBreakBlock: (x, y, z) => game.arenaRules?.canBreakBlock(x, y, z) ?? true,
     canChangeGameMode() {
       if (!game.tournament?.isTournamentMap) return true;
       game.ui?.addChatMessage('The World Martial Arts Tournament is survival mode only!', 'system');
