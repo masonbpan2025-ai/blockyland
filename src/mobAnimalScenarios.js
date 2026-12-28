@@ -4,6 +4,11 @@ import * as THREE from 'three';
 import { MOB_WIKI_DATA } from './mobWikiData.js';
 import { BLOCKS } from './blocks.js';
 import { pufferfishStage } from './fishBehavior.js';
+import { GOLEM_PLAYER_DAMAGE } from './ironGolemBehavior.js';
+import { PROFESSIONS, structureSpawnOptions, tradeUntilLevelUp, addGossip } from './villagerEconomy.js';
+import { VILLAGER_TYPES } from './villagerAppearance.js';
+import { ringBell } from './villagerLife.js';
+import { putInBag, foodInBag } from './villagerBreeding.js';
 
 const equip = (s, id) => { s.inventory.active = id ? { id, count: 64, isBlock: typeof id === 'number' } : null; };
 const use = (s, id, mob = s.mob) => { equip(s, id); return s.manager.animalBehaviors.interact(mob, s.player, s.inventory); };
@@ -83,11 +88,92 @@ function mooshroomScenarios() {
   ];
 }
 
+/** Beds for a scenario: one at each foot, its head to the east. */
+function layBeds(s, feet) {
+  const beds = new Map();
+  for (const [x, y, z] of feet) {
+    const bed = { footPos: [x, y, z], headPos: [x + 1, y, z], dir: 0 };
+    beds.set(`${x},${y},${z}`, bed); beds.set(`${x + 1},${y},${z}`, bed);
+  }
+  s.manager.game.bedManager = { beds, getBed: (x, y, z) => beds.get(`${x},${y},${z}`) ?? null };
+}
+const clock = (s, ticks) => { s.manager.game.worldTime = ticks; s.manager.game.isDaytime = ticks < 12000; };
+const jobVillager = (s, profession, x, z, options = {}) => s.manager.spawnMob('villager', x, 0, z, { profession, ...options });
+
 function villagerScenarios() {
   return [{
+    id: 'villager_uniforms', label: 'Every job has its uniform, in the outfit of each biome', duration: 6,
+    setup(s) {
+      far(s); s.manager.removeMob(s.mob, 'test');
+      s.line = Object.keys(PROFESSIONS).concat('nitwit').map((job, n) => jobVillager(s, job, (n % 7) * 1.4 - 4.2, n < 7 ? 0 : -2, { villagerType: VILLAGER_TYPES[n % 7] }));
+      for (const v of s.line) { v.frozen = true; v.yaw = 0; }
+    },
+    check(s) { const looks = new Set(s.line.map((v) => v.mat.map.villagerLayers.join())); s.checkDetail = `${looks.size} looks on ${s.line.length} villagers`; return looks.size === 14; }
+  }, {
+    id: 'villager_badges', label: 'The badge on the belt: stone, iron, gold, emerald, diamond', duration: 6,
+    setup(s) {
+      far(s); s.manager.removeMob(s.mob, 'test');
+      s.line = [1, 2, 3, 4, 5].map((level) => { const v = jobVillager(s, 'librarian', level * 1.3 - 3.9, 0); while (v.level < level && tradeUntilLevelUp(v, s.inventory)); v.yaw = 0; return v; });
+    },
+    check(s) { const worn = s.line.map((v) => v.mat.map.villagerLayers.at(-1).split('/').pop().replace('.png', '')); s.checkDetail = worn.join(', '); return worn.join() === 'stone,iron,gold,emerald,diamond'; }
+  }, {
+    id: 'villager_sleeps', label: 'At night it walks to its bed and sleeps in it', duration: 6,
+    setup(s) { far(s); night(s); layBeds(s, [[3, 0, 0]]); },
+    check(s) { s.checkDetail = `asleep=${!!s.mob.isSleeping}`; return s.mob.isSleeping === true; }
+  }, {
+    id: 'villager_works', label: 'From tick 2000 it works at its job site', duration: 6,
+    setup(s) { far(s); s.manager.removeMob(s.mob, 'test'); clock(s, 3000); s.world.setVoxel(5, 0, 0, BLOCKS.LECTERN); s.worker = jobVillager(s, 'librarian', 0, 0); },
+    check(s) { const d = flat(s.worker.mesh.position, { x: 5.5, z: 0.5 }); s.checkDetail = `${d.toFixed(1)} blocks from its lectern`; return !!s.worker.workstation && d < 2.5; }
+  }, {
+    id: 'villager_gathers', label: 'From tick 9000 they gather at the bell, and gossip', duration: 14,
+    setup(s) {
+      far(s); clock(s, 9000); s.manager.removeMob(s.mob, 'test'); s.world.setVoxel(0, 0, 0, BLOCKS.BELL);
+      s.crowd = [[-9, 0], [9, 1], [0, 9], [1, -9]].map(([x, z]) => jobVillager(s, 'mason', x, z));
+      addGossip(s.crowd[0], 'player', 'major_negative', 100);
+      s.arrived = new Set();
+    },
+    // They stroll about it once there, so what counts is that each has come.
+    update(s) { for (const v of s.crowd) if (flat(v.mesh.position, { x: 0.5, z: 0.5 }) < 5) s.arrived.add(v); },
+    check(s) { s.checkDetail = `${s.arrived.size} of 4 came to the bell`; return s.arrived.size === 4;
+    }
+  }, {
+    id: 'villager_bell_hides', label: 'A rung bell sends them indoors to a bed', duration: 5,
+    setup(s) { far(s); clock(s, 6000); layBeds(s, [[7, 0, 0]]); ringBell(s.manager, { x: 0, y: 0, z: 3 }); },
+    check(s) { const d = flat(s.mob.mesh.position, { x: 7.5, z: 0.5 }); s.checkDetail = `${d.toFixed(1)} blocks from the bed`; return d < 3; }
+  }, {
+    id: 'villager_shares_food', label: 'A farmer with plenty throws food to a hungry villager', duration: 12,
+    setup(s) {
+      far(s); clock(s, 11000); s.manager.removeMob(s.mob, 'test');
+      s.farmer = jobVillager(s, 'farmer', 0, 0); s.other = jobVillager(s, 'mason', 1.5, 0); putInBag(s.farmer, 'bread', 40);
+    },
+    check(s) { const left = s.farmer.bag?.bread ?? 0; s.checkDetail = `farmer keeps ${left} of 40 bread, the other has ${foodInBag(s.other)} food points`; return left < 40; }
+  }, {
     id: 'villager_panics', label: 'Runs from a zombie within 8 blocks', duration: 3,
     setup(s) { far(s); night(s); s.zombie = s.manager.spawnMob('zombie', 0, 0, 4); s.startGap = flat(s.mob.mesh.position, s.zombie.mesh.position); },
     check(s) { const gap = flat(s.mob.mesh.position, s.zombie.mesh.position); s.checkDetail = `gap ${s.startGap.toFixed(1)} -> ${gap.toFixed(1)}`; return gap > s.startGap + 1.5; }
+  }, {
+    id: 'villager_random_jobs', label: 'The villagers of a new village have random jobs', duration: 3,
+    setup(s) {
+      far(s); s.village = [];
+      for (let n = 0; n < 24; n++) {
+        const request = { type: 'villager', x: (n % 6) * 2 - 5, y: 0, z: Math.floor(n / 6) * 2 - 8, options: { persistent: true } };
+        s.village.push(s.manager.spawnMob('villager', request.x, request.y, request.z, structureSpawnOptions(request, 1)));
+      }
+    },
+    check(s) {
+      const jobs = new Set(s.village.map((v) => v.profession));
+      s.checkDetail = [...jobs].join(', ');
+      return jobs.size >= 6 && [...jobs].every((job) => PROFESSIONS[job]);
+    }
+  }, {
+    id: 'villager_trades_up', label: 'Enough trades raise it to master, with new offers at every level', duration: 1,
+    setup(s) {
+      far(s); s.manager.removeMob(s.mob, 'test');
+      s.trader = s.manager.spawnMob('villager', 0, 0, 0, { profession: 'toolsmith' });
+      s.steps = [s.trader.trades.length];
+      while (s.trader.level < 5 && tradeUntilLevelUp(s.trader, s.inventory)) s.steps.push(s.trader.trades.length);
+    },
+    check(s) { s.checkDetail = `level ${s.trader.level}, offers ${s.steps.join(' -> ')}`; return s.trader.level === 5 && s.steps.length === 5 && s.steps.every((n, i) => i === 0 || n > s.steps[i - 1]); }
   }];
 }
 
@@ -205,6 +291,22 @@ function golemScenarios() {
     id: 'golem_repair_with_iron', label: 'An iron ingot heals a damaged iron golem by 25 HP', duration: 0.5,
     setup(s) { s.player.gamemode = 'survival'; s.mob.health = 50; s.accepted = use(s, 'iron_ingot'); },
     check(s) { s.checkDetail = `health 50 -> ${s.mob.health}`; return s.mob.health === 75; }
+  }, {
+    id: 'golem_ignores_player', label: 'Leaves a player who has not hurt it alone', duration: 5,
+    setup(s) { survival(s, 2); },
+    check(s) { s.checkDetail = `${s.player.damageEvents} hits`; return s.player.damageEvents === 0; }
+  }, {
+    id: 'golem_built_is_loyal', label: 'One the player built never fights them, even when hurt', duration: 6,
+    setup(s) { survival(s, 2); s.mob.playerCreated = true; s.hit(1); },
+    check(s) { s.checkDetail = `${s.player.damageEvents} hits`; return s.mob.health < s.mob.maxHealth && s.player.damageEvents === 0; }
+  }, {
+    id: 'golem_fights_back', label: 'Hurt by the player, it chases and hits them (7.5-21.5 on Normal)', duration: 8,
+    setup(s) { survival(s, 6); s.player.health = 1000; s.hit(1); s.angry = s.mob.playerAngerTime > 0; },
+    check(s) {
+      const hits = s.player.damageEvents, each = (1000 - s.player.health) / Math.max(1, hits), [min, max] = GOLEM_PLAYER_DAMAGE.normal;
+      s.checkDetail = `angry=${s.angry}, ${hits} hits, ${each.toFixed(1)} each`;
+      return s.angry && hits > 0 && each >= min && each <= max;
+    }
   }];
 }
 

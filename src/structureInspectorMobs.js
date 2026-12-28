@@ -6,6 +6,7 @@
 // Browser-side (it loads entity textures through three), so the Node tests cover the stand-ins' shape and the page
 // is the check for the pictures.
 import * as THREE from 'three';
+import { structureSpawnOptions } from './villagerEconomy.js';
 
 /** The stand-in the mob manager reads as "the player": spectator, so nothing targets or hurts it. */
 export function createInspectorPlayer() {
@@ -48,7 +49,7 @@ export async function createInspectorMobs({ scene, built }) {
   const failed = [];
   for (const request of built.recorder.mobs) {
     try {
-      const mob = manager.spawnMob(request.type, request.x, request.y, request.z, request.options);
+      const mob = manager.spawnMob(request.type, request.x, request.y, request.z, structureSpawnOptions(request, built.world.seed));
       if (!mob) failed.push(`${request.type}: not spawned`);
     } catch (error) {
       failed.push(`${request.type}: ${error.message}`);
@@ -72,7 +73,7 @@ export async function createInspectorMobs({ scene, built }) {
       }
     },
     positions() {
-      return manager.mobs.map((mob) => ({ type: mob.type, x: mob.mesh.position.x, y: mob.mesh.position.y, z: mob.mesh.position.z }));
+      return manager.mobs.map((mob) => ({ type: mob.profession ? `${mob.type} (${mob.profession})` : mob.type, x: mob.mesh.position.x, y: mob.mesh.position.y, z: mob.mesh.position.z }));
     },
     dispose() {
       const materials = new Set();

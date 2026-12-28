@@ -40,13 +40,14 @@ import { BLOCKS, BLOCK_DEFS, ITEMS } from './blocks.js';
  */
 const BLOCK_NAMES_BY_ID = new Map();
 import { steerGround, PATH_FRAME_NODES } from './netherMobAI.js';
-import { updateGolemTarget, pursueGolemTarget, golemCanHit } from './ironGolemBehavior.js';
+import { updateGolemTarget, pursueGolemTarget, golemCanHit, provokeGolem, golemPlayerTarget, golemHitPlayer, GOLEM_REACH_UP } from './ironGolemBehavior.js';
 import { wanderMob, moveGroundMob, moveFlyingMob, updateHazardEscape, findSafeMobSpawnPosition, knockbackVector } from './mobMotion.js';
 import { locomotionFor, updateAmbientLocomotion } from './ambientLocomotion.js';
 import { shulkerBulletData, steerShulkerBullet } from './shulkerBullet.js';
 import { createWildEndermanState, isProvoked, provoke, tickAnger, gazeProvokes,
   ENDERMAN_ATTACK_DAMAGE, ENDERMAN_ATTACK_REACH, ENDERMAN_ATTACK_COOLDOWN,
-  ENDERMAN_CHASE_SPEED, pickTeleportDestination, isValidTeleportDestination } from './endermanBehavior.js';
+  ENDERMAN_CHASE_SPEED, ANGRY_TELEPORT_RANGE, DAYLIGHT_TELEPORT_RATE, pickTeleportDestination, isValidTeleportDestination } from './endermanBehavior.js';
+import { endermanMayBe } from './spawning/spawnClock.js';
 import { MobLibrary } from './mobLibrary.js';
 import { AnimalBehaviors } from './animalBehaviors.js';
 import { sheepApplyWool, SHEEP_COLOR_HEX, isJebSheep, rollNaturalSheepColor } from './sheepBehavior.js';
@@ -108,7 +109,10 @@ import { createEntityBox, createBoxFromFaces } from './mobVisuals/entityBox.js';
 import { RAVAGER_SKIN_PATH, createRavagerModel, ravagerMaterial } from './ravagerModel.js';
 import { HOGLIN_SKIN_PATH, ZOGLIN_SKIN_PATH, HOGLIN_HEAD_REST, HOGLIN_HEAD_ATTACK, createHoglinModel, hoglinMaterial } from './hoglinModel.js';
 import { mobStep, MobViewCheck } from './mobLod.js';
-import { initVillagerEconomy, JOB_SITE_BLOCKS, updateVillagerWorkstation, updateZombieVillagerCuring, updateVillagerRegeneration, recordAttack, recordKill, decayGossip } from './villagerEconomy.js';
+import { buildVillagerModel, dressVillager, villagerTypeForBiome } from './villagerAppearance.js';
+import { updateVillagerLife, villagerHurt } from './villagerLife.js';
+import { villagePoints } from './villagePoi.js';
+import { initVillagerEconomy, randomProfession, serializeVillager, JOB_SITE_BLOCKS, updateVillagerWorkstation, updateZombieVillagerCuring, updateVillagerRegeneration, recordAttack, recordKill, decayGossip } from './villagerEconomy.js';
 
 // Helper to create box with UV mapping on a specific texture sheet
 export function createBoxWithUV(w, h, d, u, v, texW = 64, texH = 64, pw, ph, pd) {  const geo = new THREE.BoxGeometry(w, h, d);
@@ -373,7 +377,6 @@ const PIGLIN_BRUTE_SKIN_PATH = '/assets/entity/piglin/piglin_brute.png';
 /** The real 32x32 breeze sheet. `breeze_wind.png` is a separate 128x128 EFFECT atlas, not a variant. */
 const BREEZE_SKIN_PATH = '/assets/entity/breeze/breeze.png';
 const PHANTOM_SKIN_PATH = '/assets/entity/phantom.png';
-const ZOMBIE_VILLAGER_SKIN_PATH = '/assets/entity/zombie_villager/zombie_villager.png';
 const ENDERMITE_SKIN_PATH = '/assets/entity/endermite.png';
 /**
  * The endermite's real model, decompiled from `EndermiteEntityModel`.
@@ -1183,7 +1186,13 @@ export class MobManager {
       if (def && !def.isBuiltin) return this.spawnCustomMob(def, x, y, z);
     }
     switch (type) {
-      case 'villager': return this.spawnVillager(x, y, z);
+      case 'villager': {
+        const villager = this.spawnVillager(x, y, z, options.profession);
+        // Spawned with a job (a village's, an igloo's): it is theirs, whatever job sites stand around them.
+        if (options.profession) villager.jobAssigned = true;
+        if (options.villagerType) { villager.villagerType = options.villagerType; dressVillager(this, villager); }
+        return villager;
+      }
       case 'enderman': return this.spawnEnderman(x, y, z, options);
       case 'iron_golem': return this.spawnIronGolem(x, y, z);
       case 'pillager': return this.spawnPillager(x, y, z);
@@ -1192,7 +1201,7 @@ export class MobManager {
         return options.natural ? applyNaturalZombieSpawn(zombie, { chickens: this.mobs, spawnChicken: (cx, cy, cz) => this.spawnChicken(cx, cy, cz) }) : zombie;
       }
       case 'giant': return this.spawnGiant(x, y, z, options);
-      case 'zombie_villager': return this.spawnZombieVillager(x, y, z);
+      case 'zombie_villager': return this.spawnZombieVillager(x, y, z, options);
       case 'skeleton': return this.spawnSkeleton(x, y, z);
       case 'creeper': return this.spawnCreeper(x, y, z);
       case 'spider': return this.withSpiderJockeyRoll(this.spawnSpider(x, y, z, options), options);
@@ -3238,6 +3247,8 @@ export class MobManager {
     if (b === BLOCKS.AIR || b === BLOCKS.WATER || b === BLOCKS.FIRE) return false;
 
     const def = BLOCK_DEFS[b];
+    // Villagers open wooden doors (villagerLife.js), so a closed one does not stop them.
+    if (mobType === 'villager' && def?.door && !def.isIron) return false;
     return def && def.solid !== false && !def.plant;
   }
 
@@ -3596,45 +3607,9 @@ export class MobManager {
 
   // --- VILLAGER ---
   spawnVillager(x, y, z, profession = 'unemployed') {
-    const group = new THREE.Group();
-    const mat = new THREE.MeshLambertMaterial({ map: this.textures.villager, transparent: true, alphaTest: 0.1 });
-
-    // Head (8x10x8)
-    const headGeo = createBoxWithUV(0.5, 0.625, 0.5, 0, 0, 64, 64, 8, 10, 8);
-    const head = new THREE.Mesh(headGeo, mat);
-    head.position.y = 1.35;
-    group.add(head);
-
-    // Nose (2x4x2)
-    const noseGeo = createBoxWithUV(0.125, 0.25, 0.125, 24, 0, 64, 64, 2, 4, 2);
-    const nose = new THREE.Mesh(noseGeo, mat);
-    nose.position.set(0, -0.15, 0.31);
-    head.add(nose);
-
-    // Torso / Robe (8x12x6)
-    const torsoGeo = createBoxWithUV(0.5, 0.75, 0.375, 16, 20, 64, 64, 8, 12, 6);
-    const torso = new THREE.Mesh(torsoGeo, mat);
-    torso.position.y = 0.75;
-    group.add(torso);
-
-    // Crossed Arms (8x8x6)
-    const armsGeo = createBoxWithUV(0.55, 0.35, 0.35, 40, 38, 64, 64, 8, 8, 6);
-    const arms = new THREE.Mesh(armsGeo, mat);
-    arms.position.set(0, 0.82, 0.16);
-    group.add(arms);
-
-    // Legs (4x12x4)
-    const legGeo = createBoxWithUV(0.24, 0.45, 0.24, 0, 22, 64, 64, 4, 12, 4);
-    const leftLeg = new THREE.Mesh(legGeo, mat);
-    leftLeg.position.set(-0.13, 0.22, 0);
-    group.add(leftLeg);
-
-    const rightLeg = new THREE.Mesh(legGeo, mat);
-    rightLeg.position.set(0.13, 0.22, 0);
-    group.add(rightLeg);
-
+    // Java's model, dressed for its biome, job and level (villagerAppearance.js).
+    const { group, mat, head, arms, leftLeg, rightLeg } = buildVillagerModel();
     group.position.set(x, y, z);
-    group.traverse(obj => { if (obj.isMesh) obj.castShadow = obj.receiveShadow = true; });
     this.scene.add(group);
 
     const mob = {
@@ -3642,6 +3617,8 @@ export class MobManager {
       name: 'Villager',
       mesh: group,
       head: head,
+      arms: arms,
+      villagerType: villagerTypeForBiome(this.world?.getBiome?.(Math.floor(x), Math.floor(z))),
       leftLeg: leftLeg,
       rightLeg: rightLeg,
       mat: mat,
@@ -3655,72 +3632,16 @@ export class MobManager {
     };
 
     initVillagerEconomy(mob, profession);
+    dressVillager(this, mob);
     this.mobs.push(mob);
     return mob;
   }
 
   // --- ZOMBIE VILLAGER ---
-  spawnZombieVillager(x, y, z) {
-    // The real model and both real sheets. Vanilla uses a 64x64 body sheet plus a 64x32 overlay for the robe and hat;
-    // a single 64x64 sheet carries the visible result here, which is why this is the project's first two-size mob.
-    // ZOMBIE_VILLAGER_MODEL
-    // NO alphaTest here, unlike every other skin in this project. This mob's sheet has transparent PADDING inside the
-    // head rectangle (the vanilla hat region on rows 0-7), so an alpha test DISCARDED the very face fragments it was
-    // meant to keep and the head rendered as noise -- while the plain zombie, whose head rectangle is fully opaque,
-    // renders correctly from the same code. Six other explanations were eliminated by measurement first; see the
-    // audit. Transparency is still enabled, so the real alpha channel applies. // ZV_NO_ALPHATEST
-    const bodyMat = new THREE.MeshLambertMaterial({ color: 0x4d7c0f, transparent: true });
-    adoptTexture(bodyMat, this.loadTexture(ZOMBIE_VILLAGER_SKIN_PATH), 0x4d7c0f);
-    const clothesMat = new THREE.MeshLambertMaterial({ color: 0x57534e, transparent: true });
-    adoptTexture(clothesMat, this.loadTexture(ZOMBIE_VILLAGER_SKIN_PATH), 0x57534e);
-
-    const group = new THREE.Group();
-    const u = 1 / 16;
-    const box = (w, h, d, uu, vv, tw, th, td, mat) => new THREE.Mesh(
-      createBoxWithUV(w * u, h * u, d * u, uu, vv, 64, 64, tw, th, td), mat);
-
-    // Head (8x10x8)
-    const head = box(8, 10, 8, 0, 0, 8, 10, 8, bodyMat);
-    head.position.y = 1.35;
-    group.add(head);
-
-    // The villager's long nose (2x4x2), sits proudly on the front face of the head
-    const nose = box(2, 4, 2, 24, 0, 2, 4, 2, bodyMat);
-    nose.position.set(0, -0.15, 0.31);
-    head.add(nose);
-
-    // Torso (8x12x6)
-    const body = box(8, 12, 6, 16, 20, 8, 12, 6, clothesMat);
-    body.position.set(0, 0.75, 0);
-    group.add(body);
-
-    // Robe overlay (8x12x6 slightly expanded)
-    const robe = box(8.2, 12.2, 6.2, 0, 38, 8, 12, 6, clothesMat);
-    robe.position.set(0, 0.75, 0);
-    group.add(robe);
-
-    // Arms outstretched forward (zombie pose)
-    const leftArm = box(4, 12, 4, 44, 22, 4, 12, 4, bodyMat);
-    leftArm.position.set(-0.38, 0.75, 0.25);
-    leftArm.rotation.x = -Math.PI / 2;
-    group.add(leftArm);
-
-    const rightArm = box(4, 12, 4, 44, 22, 4, 12, 4, bodyMat);
-    rightArm.position.set(0.38, 0.75, 0.25);
-    rightArm.rotation.x = -Math.PI / 2;
-    group.add(rightArm);
-
-    // Legs (4x12x4)
-    const leftLeg = box(4, 12, 4, 0, 22, 4, 12, 4, clothesMat);
-    leftLeg.position.set(-0.13, 0.38, 0);
-    group.add(leftLeg);
-
-    const rightLeg = box(4, 12, 4, 0, 22, 4, 12, 4, clothesMat);
-    rightLeg.position.set(0.13, 0.38, 0);
-    group.add(rightLeg);
-
+  spawnZombieVillager(x, y, z, options = {}) {
+    // The villager's own model and clothes, on the zombie villager's sheets. ZOMBIE_VILLAGER_MODEL
+    const { group, mat, head, leftArm, rightArm, leftLeg, rightLeg } = buildVillagerModel({ zombie: true });
     group.position.set(x, y, z);
-    group.traverse((obj) => { if (obj.isMesh) obj.castShadow = obj.receiveShadow = true; });
     this.scene.add(group);
 
     const mob = {
@@ -3732,7 +3653,7 @@ export class MobManager {
       rightArm,
       leftLeg,
       rightLeg,
-      mat: bodyMat,
+      mat,
       health: 20,
       maxHealth: 20,
       hasWeakness: false,
@@ -3745,6 +3666,11 @@ export class MobManager {
       hitCooldown: 0
     };
 
+    mob.villagerType = options.villagerType ?? villagerTypeForBiome(this.world?.getBiome?.(Math.floor(x), Math.floor(z)));
+    // Java: one that spawns by itself has any job at random; one that was a villager is given its own afterwards.
+    mob.savedProfession = options.profession ?? randomProfession();
+    mob.savedLevel = 1;
+    dressVillager(this, mob);
     this.mobs.push(mob);
     return mob;
   }
@@ -8761,16 +8687,18 @@ export class MobManager {
       arenaChallenger: options.arenaChallenger === true,
       // Wiki: the block it is carrying drops on death. Not yet implemented; the slot
       // exists so the drop path and telemetry can report it.
-      carriedBlock: options.carriedBlock ?? null
+      carriedBlock: options.carriedBlock ?? null,
+      // One that spawned by itself leaves the open at sunrise (despawnManager.js).
+      naturalSpawn: !!options.natural
     };
     this.mobs.push(mob);
     return mob;
   }
 
-  teleportEnderman(mob, targetX = null, targetY = null, targetZ = null) {
-    if (!mob || !mob.mesh) return;
+  /** Teleport to the target, or else to a random spot around itself (or around `near`). False when nowhere will hold it. */
+  teleportEnderman(mob, targetX = null, targetY = null, targetZ = null, near = null) {
+    if (!mob || !mob.mesh) return false;
     const oldPos = mob.mesh.position.clone();
-    this.entities?.spawnEndermanParticles(oldPos.clone().add(new THREE.Vector3(0, 1.4, 0)), 22);
 
     let newX = targetX;
     let newY = targetY;
@@ -8791,17 +8719,18 @@ export class MobManager {
         // could leave it inside rock. A wild enderman now teleports near itself, only to somewhere it fits,
         // and stays put when there is nowhere. Teleporting is not spawning: the natural-spawn distance rules
         // do not apply to a destination, but the destination still has to be able to hold it.
-        const origin = mob.mesh.position;
+        const origin = near ?? mob.mesh.position;
+        const world = this.world;
         const destination = pickTeleportDestination({
           origin: { x: origin.x, y: origin.y, z: origin.z },
+          range: near ? ANGRY_TELEPORT_RANGE : undefined,
           random: Math.random,
-          isValid: (x, y, z) => isValidTeleportDestination(
-            this.game?.world ?? this.world,
-            x, y, z,
-            {
-              isSolid: (id) => this.isBlockSolid(Math.floor(x), Math.floor(y), Math.floor(z))
-                || (id !== 0 && id !== undefined && this.game?.world?.isSolidBlock?.(id) === true),
-              isFluid: (id) => this.game?.world?.isFluidBlock?.(id) === true,
+          // Each cell is asked about itself. This asked about the feet's cell every time, which had to be both empty
+          // (to stand in) and solid (to stand on), so no destination ever passed.
+          isValid: (x, y, z) => (!world.getChunk || !!world.getChunk(Math.floor(x / 16), Math.floor(z / 16)))
+            && isValidTeleportDestination(world, x, y, z, {
+              isSolid: (id, cx, cy, cz) => this.isBlockSolid(cx, cy, cz),
+              isFluid: (id) => !!(BLOCK_DEFS[id]?.liquid || BLOCK_DEFS[id]?.waterPlant),
               width: mob.width,
             }),
         });
@@ -8815,6 +8744,7 @@ export class MobManager {
       }
     }
 
+    this.entities?.spawnEndermanParticles(oldPos.add(new THREE.Vector3(0, 1.4, 0)), 22);
     mob.mesh.position.set(newX, newY, newZ);
     mob.velocity.set(0, 0, 0);
 
@@ -8822,6 +8752,7 @@ export class MobManager {
     if (this.sounds?.playEndermanTeleport) {
       this.sounds.playEndermanTeleport();
     }
+    return true;
   }
 
   /**
@@ -9832,8 +9763,10 @@ export class MobManager {
     // Wiki: "Attacking the villager" is a `minor_negative` gossip worth 25, which is what makes the prices
     // an abusive player is quoted rise. Only the player's own hits count; a zombie's do not.
     if (mob.type === 'villager' && attacker === this.game?.player) recordAttack(mob);
+    if (mob.type === 'villager') villagerHurt(this, mob, attacker);
     if (mob.type === 'villager') mob.lastHurtByType = attacker?.type ?? (attacker === this.game?.player ? 'player' : null);
     if(isPackEquine(mob))hurtPackEquine(this,mob,attacker);
+    if (mob.type === 'iron_golem' && amount > 0 && attacker && attacker === this.game?.player) provokeGolem(this, mob, attacker);
     if(mob.type==='wither_skeleton')hurtWitherSkeleton(this,mob,attacker);
     if (mob.type === 'hoglin') retaliateHoglins(this, mob, attacker || (knockbackOrigin ? (this.game?.player || { position: knockbackOrigin }) : null));
     mob.hitCooldown = isPunch ? 0.15 : 0.35;
@@ -10284,7 +10217,13 @@ export class MobManager {
     if (!mob.dying && mob.type === 'villager' && !mob.converted && convertsOnDeath(mob.lastHurtByType, this.game?.difficulty)) {
       mob.converted = true;
       const p = mob.mesh.position, zv = this.spawnMob('zombie_villager', p.x, p.y, p.z);
-      if (zv) { zv.savedProfession = mob.profession; zv.isBaby = !!mob.isBaby; zv.persistent = true; if (mob.isBaby) zv.mesh?.scale?.setScalar?.(0.5); }
+      if (zv) {
+        // Still in its clothes, and with its career to take up again if it is cured.
+        zv.savedProfession = mob.profession; zv.savedLevel = mob.level; zv.villagerType = mob.villagerType;
+        zv.savedVillager = serializeVillager(mob);
+        zv.isBaby = !!mob.isBaby; zv.persistent = true;
+        dressVillager(this, zv);
+      }
       this.removeMob(mob, 'converted');
       return;
     }
@@ -13033,6 +12972,7 @@ export class MobManager {
         }
       }
     } else if (mob.type === 'villager') {
+      dressVillager(this, mob);
       // Periodically check workstation claims and restocking. The day counter is what caps a villager at the
       // wiki's "twice per day", so it has to travel with the call rather than be recomputed from a clock that
       // wraps every 24000 ticks.
@@ -13045,7 +12985,8 @@ export class MobManager {
         mob.workstationCheckTimer = Math.min(mob.workstationCheckTimer, 2.0);
       }
       if (mob.workstationCheckTimer <= 0) {
-        updateVillagerWorkstation(mob, this.world, this.mobs, { day: this.game?.dayCount ?? 0 });
+        const sites = mob.workstation ? null : villagePoints(this.world, mob.mesh.position);
+        updateVillagerWorkstation(mob, this.world, this.mobs, { day: this.game?.dayCount ?? 0, sites });
         if (mob.workstation || mob.profession === 'nitwit') {
           mob.jobSearchFailures = 0;
           mob.workstationCheckTimer = 2.0;
@@ -13090,32 +13031,11 @@ export class MobManager {
         mob.velocity.z = 0;
         mob.yaw = Math.atan2(player.position.x - mob.mesh.position.x, player.position.z - mob.mesh.position.z);
       } else {
-        // Flee from nearby zombies or zombie villagers
-        let threat = null;
-        let threatDist = 12;
-        for (const other of this.mobs) {
-          if (other.health > 0 && (other.type === 'zombie' || other.type === 'zombie_villager' || other.type === 'husk')) {
-            const d = mob.mesh.position.distanceTo(other.mesh.position);
-            if (d < threatDist) {
-              threatDist = d;
-              threat = other;
-            }
-          }
-        }
-        if (threat) {
-          const fleeYaw = Math.atan2(mob.mesh.position.x - threat.mesh.position.x, mob.mesh.position.z - threat.mesh.position.z);
-          mob.yaw = fleeYaw;
-          mob.velocity.x = Math.sin(fleeYaw) * 3.2;
-          mob.velocity.z = Math.cos(fleeYaw) * 3.2;
-        } else if (distToPlayer < 2.5) {
-          mob.yaw = Math.atan2(player.position.x - mob.mesh.position.x, player.position.z - mob.mesh.position.z);
-          mob.velocity.x *= 0.5;
-          mob.velocity.z *= 0.5;
-        } else {
-          wanderMob(this, mob, dt, 1.2);
-        }
+        // Its day: work, company, bed, and running from what it fears (villagerLife.js).
+        if (updateVillagerLife(this, mob, player, dt)) return false;
       }
     } else if (mob.type === 'zombie_villager') {
+      dressVillager(this, mob);
       // Check curing progression
       updateZombieVillagerCuring(mob, dt, this);
       if (mob.isCuring) {
@@ -13138,19 +13058,23 @@ export class MobManager {
     } else if (mob.type === 'iron_golem') {
       // The wiki's targets, only ones it can see, kept until they die or get away, and chased along a route
       // (ironGolemBehavior.js): it used to charge any zombie within 16 blocks through the ground, and jitter.
-      const nearestHostile = updateGolemTarget(this, mob, dt);
+      // A player who hurt it comes before any of them.
+      const playerTarget = golemPlayerTarget(this, mob, player, dt);
+      const nearestHostile = playerTarget ?? updateGolemTarget(this, mob, dt);
 
       if (nearestHostile) {
         pursueGolemTarget(this, mob, nearestHostile, dt);
 
         // Attack when close
-        if (golemCanHit(mob, nearestHostile) && mob.attackCooldown <= 0) {
+        if (golemCanHit(mob, nearestHostile) && mob.attackCooldown <= 0
+          && (!playerTarget || meleeCanReach(this.world, mob, player, { vertical: GOLEM_REACH_UP }))) {
           mob.attackCooldown = 1.0;
           this.sounds.playIronGolem();
           // Uppercut punch animation
           mob.rightArm.rotation.x = -Math.PI / 1.5;
           setTimeout(() => { if (mob.rightArm) mob.rightArm.rotation.x = 0; }, 300);
-          this.damageMob(nearestHostile, 18, mob.mesh.position);
+          if (playerTarget) golemHitPlayer(this, mob, player);
+          else this.damageMob(nearestHostile, 18, mob.mesh.position);
         }
       } else {
         // Patrol slowly
@@ -13732,13 +13656,24 @@ export class MobManager {
             spec: { role: 'passive', speed: 1.0, range: 0, damage: 0, attackReach: 0 }
           });
         }
-        // No periodic teleport while neutral. The arena teleport was the reason an untouched enderman
-        // appeared next to a new player's spawn.
+        // Wiki: "at a sufficient light level under the sky during the day, they teleport randomly, typically ending up in
+        // caves". No periodic teleport while neutral otherwise: the arena's was why an untouched one appeared beside a new
+        // player.
+        const at = mob.mesh.position, x = Math.floor(at.x), y = Math.floor(at.y + 0.1), z = Math.floor(at.z);
+        const skyLight = () => this.world.getSkyLight?.(x, y, z) ?? (canSeeSky(this.world, at.x, at.y + 2.6, at.z) ? 15 : 0);
+        const time = this.game?.worldTime;
+        if (time === undefined || endermanMayBe(time, 15, this.world.dimension) || endermanMayBe(time, skyLight())) mob.daylightSeconds = 0;
+        else {
+          mob.daylightSeconds = (mob.daylightSeconds ?? 0) + dt;
+          if (Math.random() < DAYLIGHT_TELEPORT_RATE * dt) this.teleportEnderman(mob);
+        }
       } else {
-        // Periodic arena teleportation, now only for an enderman that is actually hostile.
+        // Periodic teleportation, only for an enderman that is actually hostile: to a spot near the player it is after.
+        mob.teleportCooldown = (mob.teleportCooldown ?? 0) - dt;
         if (mob.teleportCooldown <= 0) {
           mob.teleportCooldown = 4.0 + Math.random() * 3.5;
-          this.teleportEnderman(mob);
+          if (mob.arenaChallenger) this.teleportEnderman(mob);
+          else this.teleportEnderman(mob, null, null, null, player.position);
         }
 
         const dir = player.position.clone().sub(mob.mesh.position);

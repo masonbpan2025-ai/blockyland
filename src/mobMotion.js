@@ -115,7 +115,8 @@ function stepIsRefused(hazards, manager, mob, cell, grounded, knockback, waterId
   // A step is supported if there is solid ground at floor level (cell.y - 1)
   // or a step down. Normal mobs refuse drops of 2+ blocks.
   // Iron golems are 2.7 blocks tall and immune to fall damage, so they tolerate drops up to 3 blocks.
-  const maxDrop = mob.type === 'iron_golem' ? 3 : 2;
+  // Wiki (Villager): villagers avoid drops of more than 3 blocks, and take the rest.
+  const maxDrop = mob.type === 'villager' ? 4 : mob.type === 'iron_golem' ? 3 : 2;
   let hasFloor = false;
   for (let dy = 1; dy <= maxDrop; dy++) {
     // Stepping off a ledge into water is walking into water: a cat by a sunken pool walked over the rim,

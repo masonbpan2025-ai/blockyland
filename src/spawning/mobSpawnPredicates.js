@@ -30,6 +30,7 @@ import {
   isPeaceful,
 } from './spawnValidation.js';
 import {
+  endermanMayBe,
   SKY_DARKEN_MONSTER_THUNDER,
   monsterSpawnBlockLightLimit,
   sampleMonsterSpawnLightLevel,
@@ -221,6 +222,12 @@ function hostileFloorRules({ blockBelow }) {
  */
 export function genericMonsterPredicate(context) {
   return commonHostileRules(context) && !isDamagingBlock(context.blockAt);
+}
+
+/** Enderman: the common rules, and by day only in dark places (spawnClock.js says why). */
+export function endermanPredicate(context) {
+  if (context.worldTime !== undefined && !endermanMayBe(context.worldTime, context.skyLight ?? 0, context.dimension)) return false;
+  return genericMonsterPredicate(context);
 }
 
 /** Husk: "The location of the spawn must have sky access." */
@@ -662,7 +669,7 @@ export function registerDefaultSpawnPlacements() {
 
   // --- common overworld monsters ---
   const commonMonsters = [
-    'zombie', 'skeleton', 'creeper', 'spider', 'zombie_villager', 'witch', 'enderman',
+    'zombie', 'skeleton', 'creeper', 'spider', 'zombie_villager', 'witch',
     'bogged', 'cave_spider', 'silverfish', 'endermite', 'vindicator', 'evoker', 'illusioner',
     'pillager', 'ravager', 'vex', 'warden', 'breeze', 'giant', 'piglin', 'piglin_brute',
   ];
@@ -671,6 +678,10 @@ export function registerDefaultSpawnPlacements() {
     note: 'shared hostile rules: dark enough (with the 0..7 roll), solid non-glass floor, no damaging block',
   });
 
+  registerSpawnPlacement('enderman', {
+    placement: G, heightmap: HM, predicate: endermanPredicate,
+    note: 'shared hostile rules; by day only in caves and other dark places',
+  });
   registerSpawnPlacement('husk', {
     placement: G, heightmap: HM, predicate: huskPredicate,
     note: 'hostile rules plus sky access',

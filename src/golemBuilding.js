@@ -4,7 +4,8 @@
 // pumpkin or jack o'lantern on top of the middle block"; "the bottom corners must be air" -- replaceable blocks such as
 // snow layers or grass also do. Wiki (Snow Golem): "two snow blocks stacked on top of each other, with a carved pumpkin or
 // jack o'lantern placed on top". The head goes on last (placing it is what checks the shape), the blocks are removed and
-// the golem appears where the shape stood; a built iron golem is player-created, so it never attacks the player.
+// the golem appears where the shape stood; a built iron golem is player-created, so it never attacks the player, even
+// one who hurts it (ironGolemBehavior.js provokeGolem).
 // Found by the wiki-tutorial play-test (Advancement guide, "Hired Help"; iron farms): there was no way to build either.
 import { BLOCKS } from './blocks.js';
 

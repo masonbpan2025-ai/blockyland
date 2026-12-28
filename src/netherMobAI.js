@@ -49,6 +49,8 @@ const STEER_DWELL = 0.6;
  */
 function routeAimPoint(manager, mob, destination, dt) {
   const pos = mob.mesh.position;
+  // A villager's feet rest a hair below the block top; floored, its search began inside the ground, or in a cave below.
+  const feet = mob.type === 'villager' ? { x: pos.x, y: pos.y + 0.1, z: pos.z } : pos;
   mob.pathCooldown = Math.max(0, (mob.pathCooldown || 0) - dt);
 
 
@@ -80,7 +82,7 @@ function routeAimPoint(manager, mob, destination, dt) {
 
   // Re-plan when the goal has moved a long way, on the cadence, or after getting stuck.
   const goalMoved = !mob.pathGoal || Math.hypot(mob.pathGoal.x - destination.x, mob.pathGoal.z - destination.z) > 2.5;
-  const needsRoute = () => !directRouteIsSafe(manager, mob, pos, destination);
+  const needsRoute = () => !directRouteIsSafe(manager, mob, feet, destination);
 
   if (stuck) {
     // Remember that this spot is not yielding progress, so the next plan routes around it
@@ -105,8 +107,8 @@ function routeAimPoint(manager, mob, destination, dt) {
   if ((!mob.path || mob.path.length === 0 || goalMoved || stuck) && !waitingForBudget) {
     if (mob.pathCooldown <= 0 && needsRoute()) {
       const avoidSet = mob.avoidCells && mob.avoidCells.size ? new Set(mob.avoidCells.keys()) : null;
-      const limits = mob.pathFailures ? { maxNodes: RETRY_NODES } : {};
-      const plan = findPath(manager, mob, pos, destination, avoidSet ? { ...limits, avoid: avoidSet } : limits);
+      const limits = mob.pathMaxNodes ? { maxNodes: mob.pathMaxNodes } : mob.pathFailures ? { maxNodes: RETRY_NODES } : {};
+      const plan = findPath(manager, mob, feet, destination, avoidSet ? { ...limits, avoid: avoidSet } : limits);
       if (manager.pathNodesLeft !== undefined) manager.pathNodesLeft -= plan.nodes;
       mob.path = plan.path;
       mob.pathGoal = { x: destination.x, y: destination.y, z: destination.z };

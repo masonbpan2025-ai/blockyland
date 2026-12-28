@@ -1,3 +1,5 @@
+import { serializeVillager, restoreVillager } from './villagerEconomy.js';
+
 /**
  * Per-mob state persistence.
  *
@@ -19,6 +21,8 @@ export const PERSISTED_MOB_FIELDS = [
   'isBaby', 'babyGrowthTimer', 'ageLocked', 'ageLockCooldown',
   // Identity a player can see.
   'name', 'persistent',
+  // An iron golem the player built, which never fights them.
+  'playerCreated', 'isPlayerBuilt',
   // Sheep.
   'isSheared', 'woolColor',
   // Mooshroom.
@@ -35,8 +39,12 @@ export const PERSISTED_MOB_FIELDS = [
   'angerTimer', 'lifetime', 'moistness', 'breedingCooldown', 'inLove', 'retreatTimer',
   // Enderman and dolphin extras.
   'carriedBlock', 'gotFish',
+  // Whether it spawned by itself: such an enderman leaves the open at sunrise.
+  'naturalSpawn',
   // Drowned: whether it holds a trident, which only some do.
   'hasTrident',
+  // Zombie villager: the clothes and job of the villager it was.
+  'savedProfession', 'savedLevel', 'villagerType',
   // Roles.
   'isLeader', 'isRaidCaptain', 'canPickUpLoot', 'lootingLevel', 'slimeSize'
 ];
@@ -88,6 +96,10 @@ export function serializeMobState(mob, game = null) {
   // Its status effects (mobEffects.js), as `[name, seconds left, level]`.
   if (mob.effects?.size) state.effects = [...mob.effects].map(([name, data]) => [name, Math.max(0, data.duration), data.level]);
 
+  // Its job, career level and offers (villagerEconomy.js).
+  if (mob.type === 'villager') { const villager = serializeVillager(mob); if (villager) state.villager = villager; }
+  if (mob.type === 'zombie_villager' && mob.savedVillager) state.villager = mob.savedVillager;
+
   return Object.keys(state).length ? state : null;
 }
 
@@ -128,6 +140,12 @@ export function restoreMobState(mob, state, { player = null, applyAppearance = n
 
   // Put back when the mob is next given its effects (mobEffects.js installMobEffects).
   if (Array.isArray(state.effects)) mob.savedEffects = state.effects.filter((e) => Array.isArray(e) && typeof e[0] === 'string' && e[1] > 0);
+
+  if (mob.type === 'villager') restoreVillager(mob, state.villager);
+  if (mob.type === 'zombie_villager' && state.villager) mob.savedVillager = state.villager;
+
+  // A save from before this was kept cannot say, and nearly all of its endermen spawned by themselves.
+  if (mob.type === 'enderman' && state.naturalSpawn === undefined) mob.naturalSpawn = undefined;
 
   if (applyAppearance) applyAppearance(mob);
   return mob;

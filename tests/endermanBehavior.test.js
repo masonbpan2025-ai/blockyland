@@ -143,12 +143,13 @@ test('an unloaded chunk is not a destination', () => {
     'an unloaded cell inside the clearance is not air');
 });
 
-test('fluid is refused in the space it occupies but allowed underfoot', () => {
+test('fluid is refused in the space it occupies and underfoot', () => {
   const w = world();
-  w.setVoxel(0, 10, 0, 9);   // water below: it can stand in that
+  w.setVoxel(0, 10, 0, 9);   // water below: it would sink in, and water hurts it
   assert.equal(isValidTeleportDestination(w, 0, 11, 0, {
     isSolid: (id) => id === 1, isFluid: (id) => id === 9,
-  }), true);
+  }), false);
+  w.setVoxel(0, 10, 0, 1);
   w.setVoxel(0, 11, 0, 9);   // water where it would be
   assert.equal(isValidTeleportDestination(w, 0, 11, 0, {
     isSolid: (id) => id === 1, isFluid: (id) => id === 9,

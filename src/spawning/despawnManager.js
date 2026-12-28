@@ -39,6 +39,7 @@ import {
 } from './mobCategories.js';
 import { Difficulty, difficultyRank } from './spawnValidation.js';
 import { isPiglinBrute } from '../piglinBruteBehavior.js';
+import { isProvoked, DAYLIGHT_SECONDS } from '../endermanBehavior.js';
 
 /**
  * `MobCategory.getNoDespawnDistance()`: the radius inside which `noActionTime` resets.
@@ -56,6 +57,9 @@ export const NO_DESPAWN_DISTANCE = 32;
  * about ten seconds rather than thirty.
  */
 export const NO_ACTION_TIME_THRESHOLD = 600;
+
+/** An enderman that found no dark place by day leaves with one chance in this many a tick: five seconds or so, not all at once. */
+export const ENDERMAN_LEAVE_BOUND = 100;
 
 /** The denominator of the random despawn roll: one chance in 800 per tick once eligible. */
 export const DESPAWN_ROLL_BOUND = 800;
@@ -186,9 +190,12 @@ export class DespawnManager {
       this.stats.checks++;
       const outcome = this.checkDespawn(mob, players, { peaceful, random });
       if (!outcome) continue;
+      // It teleports away rather than blinking out.
+      if (outcome === 'daylight') this.manager.game?.entities?.spawnEndermanParticles?.(mob.mesh.position.clone(), 22);
       this.manager.removeMob(mob, outcome);
       removed++;
-      if (outcome === 'peaceful') { reasons.peaceful++; this.stats.peacefulRemovals++; }
+      if (outcome === 'daylight') reasons.daylight = (reasons.daylight ?? 0) + 1;
+      else if (outcome === 'peaceful') { reasons.peaceful++; this.stats.peacefulRemovals++; }
       else if (outcome === 'hard') { reasons.hard++; this.stats.hardRemovals++; }
       else { reasons.random++; this.stats.randomRemovals++; }
       this.stats.byType[mob.type] = (this.stats.byType[mob.type] || 0) + 1;
@@ -226,7 +233,7 @@ export class DespawnManager {
   /**
    * `Mob.checkDespawn()` for one mob. Returns the reason to remove, or null to keep.
    *
-   * @returns {'peaceful'|'hard'|'random'|null}
+   * @returns {'peaceful'|'daylight'|'hard'|'random'|null}
    */
   checkDespawn(mob, players, { peaceful, random }) {
     // 1. Peaceful. This fires regardless of distance and regardless of persistence.
@@ -237,6 +244,13 @@ export class DespawnManager {
 
     // 2. Persistence. A named, tamed, leashed or equipment-holding mob is never removed by distance.
     if (this.isPersistent(mob)) return null;
+
+    // 2b. An enderman in daylight teleports about until it finds a dark place (mobs.js); one that has found none leaves for
+    // good, however near the player, for it does not burn and the rules below keep whatever is within 32 blocks. One that
+    // is angry finishes its fight first, and one that was put there (a spawn egg, an arena) stays.
+    if (mob.type === 'enderman' && mob.naturalSpawn !== false && !mob.arenaChallenger && !isProvoked(mob)
+      && mob.daylightSeconds > DAYLIGHT_SECONDS
+      && random.nextInt(ENDERMAN_LEAVE_BOUND) === 0) return 'daylight';
 
     // 3. No non-spectator player: nothing to despawn relative to.
     const nearest = nearestPlayerSq(players, mob.mesh.position);

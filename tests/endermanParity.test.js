@@ -118,8 +118,8 @@ test('other enderman teleport and pursuit behaviour still works', () => {
   player.position.set(50, 1, 50);
   const enderman = manager.spawnEnderman(40, 1, 40);
   manager.teleportEnderman(enderman);
-  const distFromSpawn = enderman.mesh.position.distanceTo(new THREE.Vector3(40, 1, 40));
-  assert.ok(distFromSpawn < 30, 'teleports locally');
+  const distFromSpawn = Math.max(Math.abs(enderman.mesh.position.x - 40), Math.abs(enderman.mesh.position.z - 40));
+  assert.ok(distFromSpawn > 0 && distFromSpawn <= 33, 'teleports, within 32 blocks each way');
   assert.ok(enderman.mesh.position.distanceTo(new THREE.Vector3(0, 24.5, 0)) > 20,
     'and never snaps to the tournament arena');
 
@@ -148,6 +148,66 @@ test('other enderman teleport and pursuit behaviour still works', () => {
   manager.update(0.1, player);
   assert.ok(enderman.velocity.x > 0, 'a provoked enderman pursues the player');
   assert.equal(enderman.state, 'provoked');
+});
+
+// --- Teleporting, in a world of blocks ---
+
+/** A cavern of the given height everywhere, between stone; y 1 is its floor's top. */
+function cavern(height, extra = () => null) {
+  const f = fixture();
+  f.manager.world.getVoxel = (x, y, z) => extra(x, y, z) ?? (y < 1 || y >= 1 + height ? BLOCKS.STONE : BLOCKS.AIR);
+  f.manager.isBlockSolid = MobManager.prototype.isBlockSolid;
+  return f;
+}
+
+test('an enderman teleports to a space three blocks tall or more, and never to one of two or one', () => {
+  for (const height of [1, 2, 3, 4, 30]) {
+    const { manager } = cavern(height);
+    const enderman = manager.spawnEnderman(0.5, 1, 0.5);
+    let went = 0;
+    for (let i = 0; i < 40; i++) {
+      enderman.mesh.position.set(0.5, 1, 0.5);
+      if (!manager.teleportEnderman(enderman)) continue;
+      went++;
+      assert.equal(enderman.mesh.position.y, 1, 'it stands on the floor');
+      assert.equal(manager.checkMobCollision(enderman, enderman.mesh.position), false, 'and in no block');
+    }
+    if (height < 3) assert.equal(went, 0, `${height} tall: never`);
+    else assert.ok(went >= 35, `${height} tall: ${went} of 40`);
+  }
+});
+
+test('it finds the tall spots among low ones, and keeps out of water and lava', () => {
+  // Four strips along x: two blocks tall, water, lava, and room to stand.
+  const strip = (x) => ((Math.floor(x) % 4) + 4) % 4;
+  const { manager } = cavern(10, (x, y) => (strip(x) === 0 && y === 3 ? BLOCKS.STONE
+    : y === 0 && strip(x) === 1 ? BLOCKS.WATER : y === 0 && strip(x) === 2 ? BLOCKS.LAVA : null));
+  const enderman = manager.spawnEnderman(3.5, 1, 0.5);
+  let low = 0;
+  for (let i = 0; i < 60; i++) {
+    enderman.mesh.position.set(3.5, 1, 0.5);
+    if (!manager.teleportEnderman(enderman)) continue;
+    const p = enderman.mesh.position;
+    if (p.y === 1) { low++; assert.equal(strip(p.x), 3); } else assert.deepEqual([strip(p.x), p.y], [0, 4], 'on top of the low roof');
+  }
+  assert.ok(low > 5);
+});
+
+test('an angry enderman keeps teleporting, to near the player', () => {
+  const { manager, player } = fixture();
+  const enderman = manager.spawnEnderman(0, 1, 0);
+  const teleports = [], original = manager.teleportEnderman;
+  manager.teleportEnderman = function (...args) {
+    const done = original.apply(this, args);
+    if (done) teleports.push(Math.max(Math.abs(enderman.mesh.position.x - 50), Math.abs(enderman.mesh.position.z - 50)));
+    return done;
+  };
+  for (let t = 0; t < 5; t += .1) manager.update(.1, player);
+  assert.equal(teleports.length, 0, 'not while it is calm');
+  provoke(enderman, 'damage');
+  for (let t = 0; t < 19; t += .1) manager.update(.1, player);
+  assert.ok(teleports.length >= 2, `${teleports.length} teleports in 19 s`);
+  assert.ok(teleports.every((d) => d <= 9), `${teleports}`);
 });
 
 // --- Melee reach in three dimensions ---

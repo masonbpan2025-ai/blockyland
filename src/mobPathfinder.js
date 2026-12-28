@@ -220,6 +220,8 @@ export function findPath(manager, mob, start, goal, options = {}) {
       candidates.push({ y: current.y, cost: 1, kind: 'walk' });
       candidates.push({ y: current.y + 1, cost: 1 + opt.jumpCost, kind: 'step' });
       for (let fall = 1; fall <= opt.maxFall; fall++) {
+        // Only down an open shaft: without this look a route could lead through a solid floor to the room below.
+        if (!canOccupy(ctx, current.x + dx, current.y - fall + 1, current.z + dz, bodyHeight)) break;
         candidates.push({ y: current.y - fall, cost: 1 + fall * opt.fallCostPerBlock, kind: 'fall' });
       }
 

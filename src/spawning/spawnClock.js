@@ -118,6 +118,20 @@ export function isNight(worldTime) {
   return t >= 13000 && t <= 23000;
 }
 
+/** The most sky light a place can have and still be dark by day (caves, deep shade): the monsters' own limit. */
+export const DARK_PLACE_SKY_LIGHT = 7;
+
+/**
+ * May an enderman be here now? In the Overworld's open only from dusk (12000) through the night to the end of dawn
+ * (24000); in a cave or another dark place at any hour. The Nether and the End have no day.
+ *
+ * The user's own rule (2026-12-28: "way too many endermen in the Overworld"; "also spawn in caves and other dark
+ * places"). Those still in the open by day teleport away (mobs.js).
+ */
+export function endermanMayBe(worldTime, skyLight, dimension = 'overworld') {
+  return dimension !== 'overworld' || wrapDayTime(worldTime) >= TICK_SUNSET || skyLight <= DARK_PLACE_SKY_LIGHT;
+}
+
 /**
  * The sky-darken value: how much is subtracted from raw sky light.
  *

@@ -28,6 +28,14 @@ export const GOLEM_SIGHT = 16;
 export const GOLEM_REACH_UP = 2.75;
 /** Seconds a target may stay out of sight before the golem gives it up. */
 export const GOLEM_FORGET_SECONDS = 4;
+/** How long a golem stays angry at a player who hurt it (Java: 20 to 39 s, started again by every hit). */
+export const GOLEM_ANGER_SECONDS = [20, 39];
+/** How far an angry golem follows that player: past its sight, so an archer cannot shoot it for free. */
+export const GOLEM_ANGER_RANGE = 32;
+/** What its swing does to a player. Wiki: 4.75-11.75 on Easy, 7.5-21.5 on Normal, 11.25-32.25 on Hard. */
+export const GOLEM_PLAYER_DAMAGE = Object.freeze({ easy: [4.75, 11.75], normal: [7.5, 21.5], hard: [11.25, 32.25] });
+/** Blocks per second upward: the golem's swing throws its victim into the air. */
+export const GOLEM_TOSS_SPEED = 8;
 const RESCAN_SECONDS = 0.5;
 const EYE = 2.3;
 
@@ -75,6 +83,45 @@ export function updateGolemTarget(manager, golem, dt) {
   golem.golemTarget = findGolemTarget(manager, golem);
   golem.targetUnseen = 0;
   return golem.golemTarget;
+}
+
+/** Can a golem be angry at this player at all: alive, in a mode that takes damage, and not on Peaceful. */
+function golemCanFight(manager, player) {
+  return !!player && !player.isDead && !['creative', 'spectator'].includes(player.gamemode)
+    && manager.game?.difficulty !== 'peaceful';
+}
+
+/** The player hurt this golem: it turns on them, unless a player built it (golemBuilding.js), which never does. */
+export function provokeGolem(manager, golem, player, random = Math.random) {
+  if (golem.playerCreated || !golemCanFight(manager, player)) return false;
+  const [min, max] = GOLEM_ANGER_SECONDS;
+  golem.playerAngerTime = min + random() * (max - min);
+  return true;
+}
+
+/**
+ * The player as this golem's target (in the shape of a mob, so pursuit and reach treat both alike), or null when it is
+ * not angry. The anger ends with time, when the player dies or cannot be fought, or when they get far enough away.
+ */
+export function golemPlayerTarget(manager, golem, player, dt) {
+  if (!(golem.playerAngerTime > 0)) return null;
+  golem.playerAngerTime -= dt;
+  if (golem.playerAngerTime <= 0 || !golemCanFight(manager, player)
+    || golem.mesh.position.distanceTo(player.position) > GOLEM_ANGER_RANGE) {
+    golem.playerAngerTime = 0;
+    return null;
+  }
+  return { isPlayer: true, mesh: { position: player.position }, width: 0.6, height: 1.8 };
+}
+
+/** The golem's swing landing on the player: the damage, and the throw into the air unless a shield stopped it. */
+export function golemHitPlayer(manager, golem, player, random = Math.random) {
+  const [min, max] = GOLEM_PLAYER_DAMAGE[manager.game?.difficulty] ?? GOLEM_PLAYER_DAMAGE.normal;
+  const before = player.health + (player.absorption ?? 0);
+  player.takeDamage?.(min + random() * (max - min), golem.mesh.position, golem.type, golem);
+  if (player.health + (player.absorption ?? 0) >= before || !player.velocity) return;
+  player.velocity.y = Math.max(player.velocity.y, GOLEM_TOSS_SPEED);
+  player.onGround = false;
 }
 
 /** In reach of the golem's swing: close, and not 2.75 blocks or more above it. */

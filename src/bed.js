@@ -159,6 +159,31 @@ export function getBedBlocksFor(bedItemOrColour) {
   return { colour, footBlock, headBlock, dropItem };
 }
 
+/** How many times one landing on a bed bounces the player. */
+export const MAX_BED_BOUNCES = 3;
+
+/** How high above the bed's underside its top is, and how far the feet of someone lying in it are from its middle. */
+const BED_TOP = 0.5625, LYING_FEET = 0.85, LYING_EYES = 0.55;
+/** A sleeper's eyes above the bed's top, looking along the bed to its foot (Java: eye height 0.2, camera 0.3 up). */
+export const SLEEPING_EYE_HEIGHT = 0.5;
+
+/**
+ * How someone lies in this bed: on their back, along it, head on the pillow.
+ * @returns {{feet: THREE.Vector3, bodyYaw: number, eye: THREE.Vector3, lookYaw: number}}
+ */
+export function lyingInBed(bed) {
+  const [fx, fy, fz] = bed.footPos, [hx, , hz] = bed.headPos;
+  // From the foot to the pillow. A bed known by one block only has no direction of its own but its `dir`.
+  const [dx, , dz] = hx === fx && hz === fz ? BED_DIRECTIONS[bed.dir] ?? BED_DIRECTIONS[3] : [hx - fx, 0, hz - fz];
+  const middle = new THREE.Vector3((fx + hx) / 2 + 0.5, fy + BED_TOP, (fz + hz) / 2 + 0.5);
+  return {
+    feet: new THREE.Vector3(middle.x - dx * LYING_FEET, middle.y, middle.z - dz * LYING_FEET),
+    bodyYaw: Math.atan2(dz, -dx), // the sleeping pose lays the head toward -X at yaw 0
+    eye: new THREE.Vector3(middle.x + dx * LYING_EYES, middle.y + SLEEPING_EYE_HEIGHT, middle.z + dz * LYING_EYES),
+    lookYaw: Math.atan2(dx, dz),
+  };
+}
+
 export class BedManager {
   constructor(game) {
     this.game = game;
@@ -444,13 +469,18 @@ export class BedManager {
       const def = BLOCK_DEFS[voxel];
       const isHead = Boolean(def?.isHead || voxel === BLOCKS.RED_BED_HEAD);
       const colour = def?.bedColour || 'red';
-      bed = {
-        footPos: isHead ? [x, y, z] : [x, y, z],
-        headPos: isHead ? [x, y, z] : [x, y, z],
-        dir: 0,
-        colour
-      };
+      // Its other half is the bed block beside it that is the other end; without that a sleeper lay across the bed.
+      const cell = [x, y, z].map(Math.floor);
+      const other = (step) => cell.map((v, i) => v + (isHead ? -step[i] : step[i]));
+      const dir = BED_DIRECTIONS.findIndex((step) => {
+        const id = this.game.world?.getVoxel(...other(step)), half = BLOCK_DEFS[id];
+        return (half?.bed || id === BLOCKS.RED_BED_FOOT || id === BLOCKS.RED_BED_HEAD)
+          && Boolean(half?.isHead || id === BLOCKS.RED_BED_HEAD) !== isHead && (half?.bedColour || 'red') === colour;
+      });
+      const mate = dir < 0 ? cell : other(BED_DIRECTIONS[dir]);
+      bed = { footPos: isHead ? mate : cell, headPos: isHead ? cell : mate, dir: Math.max(0, dir), colour };
       this.beds.set(key, bed);
+      this.beds.set(this.getKey(...mate), bed);
     }
 
     // 1. Dimension Check: Nether Explosion!
@@ -654,16 +684,32 @@ export class BedManager {
     }
   }
 
-  handleBedBounce(player, blockBelow) {
-    if (blockBelow !== BLOCKS.RED_BED_FOOT && blockBelow !== BLOCKS.RED_BED_HEAD && !BLOCK_DEFS[blockBelow]?.bed) return false;
+  /**
+   * The player came down on `blockBelow`: bounce them if it is a bed. A landing bounces MAX_BED_BOUNCES times, then
+   * stops. `resting` says they already stood there: in a slow frame gravity alone passes the bounce speed, so a player
+   * asleep or standing on a bed bounced, with the sound, over and over.
+   */
+  handleBedBounce(player, blockBelow, resting = false) {
+    const isBed = blockBelow === BLOCKS.RED_BED_FOOT || blockBelow === BLOCKS.RED_BED_HEAD || !!BLOCK_DEFS[blockBelow]?.bed;
+    if (!isBed || resting || player.isSleeping) {
+      player.bedBounces = 0;
+      return false;
+    }
+    if ((player.bedBounces ?? 0) >= MAX_BED_BOUNCES) {
+      player.bedBounces = 0;
+      player.fallDistance = 0; // the bed takes the last fall too
+      return false;
+    }
 
     // Bed bounce: 66% velocity reflection, negates fall damage
     if (player.velocity && player.velocity.y < -1.5) {
       player.velocity.y = -player.velocity.y * 0.66;
       player.fallDistance = 0;
+      player.bedBounces = (player.bedBounces ?? 0) + 1;
       this.game.sounds?.playBedBounce?.();
       return true;
     }
+    player.bedBounces = 0;
     return false;
   }
 }

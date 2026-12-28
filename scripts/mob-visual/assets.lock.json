@@ -542,6 +542,474 @@
       "sha256": "d8f69ad356c5d7c67bf666858ea27a07aeaf7928a773e2e1c3630a4211dff35f",
       "bytes": 636,
       "for": "rabbit (white splotched)"
+    },
+    "villager_type_desert": {
+      "path": "entity/villager/type/desert.png",
+      "dest": "assets/entity/villager/type/desert.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/type/desert.png",
+      "ref": "1.21.4",
+      "sha256": "3a23d21dc48b2946c0e4b5f62a3fbd1d198f0dffd7965fb3c5c87efbbe86230d",
+      "bytes": 676,
+      "for": "villager type (desert)"
+    },
+    "villager_type_jungle": {
+      "path": "entity/villager/type/jungle.png",
+      "dest": "assets/entity/villager/type/jungle.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/type/jungle.png",
+      "ref": "1.21.4",
+      "sha256": "ff51fd676cedbe0c28d6da8a82cdbbdfb9bf5b7a49127b54b76276825612c62b",
+      "bytes": 759,
+      "for": "villager type (jungle)"
+    },
+    "villager_type_plains": {
+      "path": "entity/villager/type/plains.png",
+      "dest": "assets/entity/villager/type/plains.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/type/plains.png",
+      "ref": "1.21.4",
+      "sha256": "a55cbe4c976f52a3fc6b39cd1823fa3b7c71e85512fffce1650e24692e3c5c5a",
+      "bytes": 779,
+      "for": "villager type (plains)"
+    },
+    "villager_type_savanna": {
+      "path": "entity/villager/type/savanna.png",
+      "dest": "assets/entity/villager/type/savanna.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/type/savanna.png",
+      "ref": "1.21.4",
+      "sha256": "634e7945d75f6b7e98bff581a6afe5f5f7ee0d4f736a00578bf3a8f1ade57578",
+      "bytes": 869,
+      "for": "villager type (savanna)"
+    },
+    "villager_type_snow": {
+      "path": "entity/villager/type/snow.png",
+      "dest": "assets/entity/villager/type/snow.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/type/snow.png",
+      "ref": "1.21.4",
+      "sha256": "7b88763972b02732ab5a6f680746d05f2078a3373f9367409ac74f4a3e77a038",
+      "bytes": 899,
+      "for": "villager type (snow)"
+    },
+    "villager_type_swamp": {
+      "path": "entity/villager/type/swamp.png",
+      "dest": "assets/entity/villager/type/swamp.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/type/swamp.png",
+      "ref": "1.21.4",
+      "sha256": "d56426f82bb9ae4e92de9d207933c1b555a5f38157bb85392725f3ea285f1eb1",
+      "bytes": 922,
+      "for": "villager type (swamp)"
+    },
+    "villager_type_taiga": {
+      "path": "entity/villager/type/taiga.png",
+      "dest": "assets/entity/villager/type/taiga.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/type/taiga.png",
+      "ref": "1.21.4",
+      "sha256": "e33847bf1a573175aa264980c20f1ac5f1d1513cc7e5d7817f44b3ab36f7330e",
+      "bytes": 789,
+      "for": "villager type (taiga)"
+    },
+    "villager_profession_armorer": {
+      "path": "entity/villager/profession/armorer.png",
+      "dest": "assets/entity/villager/profession/armorer.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/profession/armorer.png",
+      "ref": "1.21.4",
+      "sha256": "f3126ad0ff497103cd75a2b79dda22accd0261abf2817bc32d245200e21d6cfc",
+      "bytes": 790,
+      "for": "villager profession (armorer)"
+    },
+    "villager_profession_butcher": {
+      "path": "entity/villager/profession/butcher.png",
+      "dest": "assets/entity/villager/profession/butcher.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/profession/butcher.png",
+      "ref": "1.21.4",
+      "sha256": "c6d5137fecc564cb441a972178d1585332851ec9f8efca24b4f25483a61db964",
+      "bytes": 665,
+      "for": "villager profession (butcher)"
+    },
+    "villager_profession_cartographer": {
+      "path": "entity/villager/profession/cartographer.png",
+      "dest": "assets/entity/villager/profession/cartographer.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/profession/cartographer.png",
+      "ref": "1.21.4",
+      "sha256": "75fb7e706cfe4aee04591f7bfc0a5db8c3955b21e7ae5869d4da9e6816203a4a",
+      "bytes": 313,
+      "for": "villager profession (cartographer)"
+    },
+    "villager_profession_cleric": {
+      "path": "entity/villager/profession/cleric.png",
+      "dest": "assets/entity/villager/profession/cleric.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/profession/cleric.png",
+      "ref": "1.21.4",
+      "sha256": "0ab536de4adb5b74d8463893444c761a90cc17cff20c50746db3a995a402fb08",
+      "bytes": 414,
+      "for": "villager profession (cleric)"
+    },
+    "villager_profession_farmer": {
+      "path": "entity/villager/profession/farmer.png",
+      "dest": "assets/entity/villager/profession/farmer.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/profession/farmer.png",
+      "ref": "1.21.4",
+      "sha256": "c4270c8900d731ca64e3db74ff8f90072c1dc53439f0379a8493f6a89e9c8f82",
+      "bytes": 773,
+      "for": "villager profession (farmer)"
+    },
+    "villager_profession_fisherman": {
+      "path": "entity/villager/profession/fisherman.png",
+      "dest": "assets/entity/villager/profession/fisherman.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/profession/fisherman.png",
+      "ref": "1.21.4",
+      "sha256": "8b41bbcb666f599899ea5b3d048d75a36a96dc379aa60a967694b7259e48656e",
+      "bytes": 606,
+      "for": "villager profession (fisherman)"
+    },
+    "villager_profession_fletcher": {
+      "path": "entity/villager/profession/fletcher.png",
+      "dest": "assets/entity/villager/profession/fletcher.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/profession/fletcher.png",
+      "ref": "1.21.4",
+      "sha256": "d984b04a263bab0e6370fa19ad5ff285b6334373cd92007ff74680de0ec2633f",
+      "bytes": 597,
+      "for": "villager profession (fletcher)"
+    },
+    "villager_profession_leatherworker": {
+      "path": "entity/villager/profession/leatherworker.png",
+      "dest": "assets/entity/villager/profession/leatherworker.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/profession/leatherworker.png",
+      "ref": "1.21.4",
+      "sha256": "2a432126dfc107b4320fac784b941213752c9b61cc2f1dd8b2eea1d6f1f62d4c",
+      "bytes": 489,
+      "for": "villager profession (leatherworker)"
+    },
+    "villager_profession_librarian": {
+      "path": "entity/villager/profession/librarian.png",
+      "dest": "assets/entity/villager/profession/librarian.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/profession/librarian.png",
+      "ref": "1.21.4",
+      "sha256": "3144e846ddf68623d3d3cbf54828813e5d573892d382f68190849ce1b2ff665f",
+      "bytes": 470,
+      "for": "villager profession (librarian)"
+    },
+    "villager_profession_mason": {
+      "path": "entity/villager/profession/mason.png",
+      "dest": "assets/entity/villager/profession/mason.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/profession/mason.png",
+      "ref": "1.21.4",
+      "sha256": "f7b3394433c84e6118491844215d71667e8f285e7084574e96684c4ca95416b4",
+      "bytes": 398,
+      "for": "villager profession (mason)"
+    },
+    "villager_profession_nitwit": {
+      "path": "entity/villager/profession/nitwit.png",
+      "dest": "assets/entity/villager/profession/nitwit.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/profession/nitwit.png",
+      "ref": "1.21.4",
+      "sha256": "35fe6aef7537658962e623c957a17747b601b3718716deaa3654c84df9ccf75f",
+      "bytes": 384,
+      "for": "villager profession (nitwit)"
+    },
+    "villager_profession_shepherd": {
+      "path": "entity/villager/profession/shepherd.png",
+      "dest": "assets/entity/villager/profession/shepherd.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/profession/shepherd.png",
+      "ref": "1.21.4",
+      "sha256": "3639f16cc2c3813c6941d85fdc18bac3e9f8c7aedd4fbad4d385894d9de788ee",
+      "bytes": 612,
+      "for": "villager profession (shepherd)"
+    },
+    "villager_profession_toolsmith": {
+      "path": "entity/villager/profession/toolsmith.png",
+      "dest": "assets/entity/villager/profession/toolsmith.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/profession/toolsmith.png",
+      "ref": "1.21.4",
+      "sha256": "e18f9cf8d105b084d7baaad8967c108b8372682e1e3756516b90230d571fc23e",
+      "bytes": 756,
+      "for": "villager profession (toolsmith)"
+    },
+    "villager_profession_weaponsmith": {
+      "path": "entity/villager/profession/weaponsmith.png",
+      "dest": "assets/entity/villager/profession/weaponsmith.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/profession/weaponsmith.png",
+      "ref": "1.21.4",
+      "sha256": "433c84e59254a15e9664c09409adf5cc7edf0a744fa8fca07f8c11f3286e1841",
+      "bytes": 1004,
+      "for": "villager profession (weaponsmith)"
+    },
+    "villager_profession_level_stone": {
+      "path": "entity/villager/profession_level/stone.png",
+      "dest": "assets/entity/villager/profession_level/stone.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/profession_level/stone.png",
+      "ref": "1.21.4",
+      "sha256": "3d74f25a112baa39a423b86aed0bf43fdd0451082fa9b8c20b94597d649c5076",
+      "bytes": 134,
+      "for": "villager profession_level (stone)"
+    },
+    "villager_profession_level_iron": {
+      "path": "entity/villager/profession_level/iron.png",
+      "dest": "assets/entity/villager/profession_level/iron.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/profession_level/iron.png",
+      "ref": "1.21.4",
+      "sha256": "922b6435dffe6845140f7b9ce5209ce8d7f16679197f0e0a7183eda9c34b86c4",
+      "bytes": 130,
+      "for": "villager profession_level (iron)"
+    },
+    "villager_profession_level_gold": {
+      "path": "entity/villager/profession_level/gold.png",
+      "dest": "assets/entity/villager/profession_level/gold.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/profession_level/gold.png",
+      "ref": "1.21.4",
+      "sha256": "fa3a8332d780318d0298eb4d54ef72f7066931f1561c15552a514c589bd31159",
+      "bytes": 132,
+      "for": "villager profession_level (gold)"
+    },
+    "villager_profession_level_emerald": {
+      "path": "entity/villager/profession_level/emerald.png",
+      "dest": "assets/entity/villager/profession_level/emerald.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/profession_level/emerald.png",
+      "ref": "1.21.4",
+      "sha256": "b58b86f5b3737d40db3a04a20f3fb933e05479129e744d022c62e3844caa09bb",
+      "bytes": 135,
+      "for": "villager profession_level (emerald)"
+    },
+    "villager_profession_level_diamond": {
+      "path": "entity/villager/profession_level/diamond.png",
+      "dest": "assets/entity/villager/profession_level/diamond.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/villager/profession_level/diamond.png",
+      "ref": "1.21.4",
+      "sha256": "9294d842fff92c0c3d48b53f9990e7cae53eb123440e023c62f022b6bbbd199a",
+      "bytes": 132,
+      "for": "villager profession_level (diamond)"
+    },
+    "zombie_villager_type_desert": {
+      "path": "entity/zombie_villager/type/desert.png",
+      "dest": "assets/entity/zombie_villager/type/desert.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/type/desert.png",
+      "ref": "1.21.4",
+      "sha256": "f95e55efa8680a85a070cee0dbf25ea1219f5f0385c398255f4ea02977c8af07",
+      "bytes": 927,
+      "for": "zombie_villager type (desert)"
+    },
+    "zombie_villager_type_jungle": {
+      "path": "entity/zombie_villager/type/jungle.png",
+      "dest": "assets/entity/zombie_villager/type/jungle.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/type/jungle.png",
+      "ref": "1.21.4",
+      "sha256": "88e2650960c7c24c6a89e0a9be846184d4ebfa8c0335dde89cd97e624f7b13b9",
+      "bytes": 719,
+      "for": "zombie_villager type (jungle)"
+    },
+    "zombie_villager_type_plains": {
+      "path": "entity/zombie_villager/type/plains.png",
+      "dest": "assets/entity/zombie_villager/type/plains.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/type/plains.png",
+      "ref": "1.21.4",
+      "sha256": "d71284b924ec0f445b717936f9032fb0f0c4049afecc6b60c9fbd3ff53f4c87f",
+      "bytes": 747,
+      "for": "zombie_villager type (plains)"
+    },
+    "zombie_villager_type_savanna": {
+      "path": "entity/zombie_villager/type/savanna.png",
+      "dest": "assets/entity/zombie_villager/type/savanna.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/type/savanna.png",
+      "ref": "1.21.4",
+      "sha256": "bf14c3d8f26197ea3932d43b9cf0dbbf9e0224993cd8b3fccc854f39786f66ca",
+      "bytes": 854,
+      "for": "zombie_villager type (savanna)"
+    },
+    "zombie_villager_type_snow": {
+      "path": "entity/zombie_villager/type/snow.png",
+      "dest": "assets/entity/zombie_villager/type/snow.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/type/snow.png",
+      "ref": "1.21.4",
+      "sha256": "a41f77f00f4fd5a2ae8f3ff7b1d5236ffae7cb066fb546cc2ee941d570d1d26b",
+      "bytes": 896,
+      "for": "zombie_villager type (snow)"
+    },
+    "zombie_villager_type_swamp": {
+      "path": "entity/zombie_villager/type/swamp.png",
+      "dest": "assets/entity/zombie_villager/type/swamp.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/type/swamp.png",
+      "ref": "1.21.4",
+      "sha256": "f33e843fdc10030220fe211dbd1b2b927fcf5d2205b0d8643602ad72bd7c49ab",
+      "bytes": 1101,
+      "for": "zombie_villager type (swamp)"
+    },
+    "zombie_villager_type_taiga": {
+      "path": "entity/zombie_villager/type/taiga.png",
+      "dest": "assets/entity/zombie_villager/type/taiga.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/type/taiga.png",
+      "ref": "1.21.4",
+      "sha256": "c6832c0f785fa4af8ef44b59f07d327907cb07cd4ce7c78bf45d4cd40fcf5232",
+      "bytes": 804,
+      "for": "zombie_villager type (taiga)"
+    },
+    "zombie_villager_profession_armorer": {
+      "path": "entity/zombie_villager/profession/armorer.png",
+      "dest": "assets/entity/zombie_villager/profession/armorer.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/profession/armorer.png",
+      "ref": "1.21.4",
+      "sha256": "bee7095561cb932172d7727e8bcbb5140208910d52893d0a8a23dc818b18b3f2",
+      "bytes": 739,
+      "for": "zombie_villager profession (armorer)"
+    },
+    "zombie_villager_profession_butcher": {
+      "path": "entity/zombie_villager/profession/butcher.png",
+      "dest": "assets/entity/zombie_villager/profession/butcher.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/profession/butcher.png",
+      "ref": "1.21.4",
+      "sha256": "c6d5137fecc564cb441a972178d1585332851ec9f8efca24b4f25483a61db964",
+      "bytes": 665,
+      "for": "zombie_villager profession (butcher)"
+    },
+    "zombie_villager_profession_cartographer": {
+      "path": "entity/zombie_villager/profession/cartographer.png",
+      "dest": "assets/entity/zombie_villager/profession/cartographer.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/profession/cartographer.png",
+      "ref": "1.21.4",
+      "sha256": "75fb7e706cfe4aee04591f7bfc0a5db8c3955b21e7ae5869d4da9e6816203a4a",
+      "bytes": 313,
+      "for": "zombie_villager profession (cartographer)"
+    },
+    "zombie_villager_profession_cleric": {
+      "path": "entity/zombie_villager/profession/cleric.png",
+      "dest": "assets/entity/zombie_villager/profession/cleric.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/profession/cleric.png",
+      "ref": "1.21.4",
+      "sha256": "0ab536de4adb5b74d8463893444c761a90cc17cff20c50746db3a995a402fb08",
+      "bytes": 414,
+      "for": "zombie_villager profession (cleric)"
+    },
+    "zombie_villager_profession_farmer": {
+      "path": "entity/zombie_villager/profession/farmer.png",
+      "dest": "assets/entity/zombie_villager/profession/farmer.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/profession/farmer.png",
+      "ref": "1.21.4",
+      "sha256": "c4270c8900d731ca64e3db74ff8f90072c1dc53439f0379a8493f6a89e9c8f82",
+      "bytes": 773,
+      "for": "zombie_villager profession (farmer)"
+    },
+    "zombie_villager_profession_fisherman": {
+      "path": "entity/zombie_villager/profession/fisherman.png",
+      "dest": "assets/entity/zombie_villager/profession/fisherman.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/profession/fisherman.png",
+      "ref": "1.21.4",
+      "sha256": "8b41bbcb666f599899ea5b3d048d75a36a96dc379aa60a967694b7259e48656e",
+      "bytes": 606,
+      "for": "zombie_villager profession (fisherman)"
+    },
+    "zombie_villager_profession_fletcher": {
+      "path": "entity/zombie_villager/profession/fletcher.png",
+      "dest": "assets/entity/zombie_villager/profession/fletcher.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/profession/fletcher.png",
+      "ref": "1.21.4",
+      "sha256": "d984b04a263bab0e6370fa19ad5ff285b6334373cd92007ff74680de0ec2633f",
+      "bytes": 597,
+      "for": "zombie_villager profession (fletcher)"
+    },
+    "zombie_villager_profession_leatherworker": {
+      "path": "entity/zombie_villager/profession/leatherworker.png",
+      "dest": "assets/entity/zombie_villager/profession/leatherworker.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/profession/leatherworker.png",
+      "ref": "1.21.4",
+      "sha256": "2a432126dfc107b4320fac784b941213752c9b61cc2f1dd8b2eea1d6f1f62d4c",
+      "bytes": 489,
+      "for": "zombie_villager profession (leatherworker)"
+    },
+    "zombie_villager_profession_librarian": {
+      "path": "entity/zombie_villager/profession/librarian.png",
+      "dest": "assets/entity/zombie_villager/profession/librarian.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/profession/librarian.png",
+      "ref": "1.21.4",
+      "sha256": "3144e846ddf68623d3d3cbf54828813e5d573892d382f68190849ce1b2ff665f",
+      "bytes": 470,
+      "for": "zombie_villager profession (librarian)"
+    },
+    "zombie_villager_profession_mason": {
+      "path": "entity/zombie_villager/profession/mason.png",
+      "dest": "assets/entity/zombie_villager/profession/mason.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/profession/mason.png",
+      "ref": "1.21.4",
+      "sha256": "f7b3394433c84e6118491844215d71667e8f285e7084574e96684c4ca95416b4",
+      "bytes": 398,
+      "for": "zombie_villager profession (mason)"
+    },
+    "zombie_villager_profession_nitwit": {
+      "path": "entity/zombie_villager/profession/nitwit.png",
+      "dest": "assets/entity/zombie_villager/profession/nitwit.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/profession/nitwit.png",
+      "ref": "1.21.4",
+      "sha256": "bb5999e28730fab8477a8524b43528ee4b0ff5e04a5fc658aaedc193ae9d7efa",
+      "bytes": 415,
+      "for": "zombie_villager profession (nitwit)"
+    },
+    "zombie_villager_profession_shepherd": {
+      "path": "entity/zombie_villager/profession/shepherd.png",
+      "dest": "assets/entity/zombie_villager/profession/shepherd.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/profession/shepherd.png",
+      "ref": "1.21.4",
+      "sha256": "3639f16cc2c3813c6941d85fdc18bac3e9f8c7aedd4fbad4d385894d9de788ee",
+      "bytes": 612,
+      "for": "zombie_villager profession (shepherd)"
+    },
+    "zombie_villager_profession_toolsmith": {
+      "path": "entity/zombie_villager/profession/toolsmith.png",
+      "dest": "assets/entity/zombie_villager/profession/toolsmith.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/profession/toolsmith.png",
+      "ref": "1.21.4",
+      "sha256": "e18f9cf8d105b084d7baaad8967c108b8372682e1e3756516b90230d571fc23e",
+      "bytes": 756,
+      "for": "zombie_villager profession (toolsmith)"
+    },
+    "zombie_villager_profession_weaponsmith": {
+      "path": "entity/zombie_villager/profession/weaponsmith.png",
+      "dest": "assets/entity/zombie_villager/profession/weaponsmith.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/profession/weaponsmith.png",
+      "ref": "1.21.4",
+      "sha256": "6b79ad4c4b5a22c4e70b39805fe66000f210ed6cc08707d94669ae4f41c29b3d",
+      "bytes": 671,
+      "for": "zombie_villager profession (weaponsmith)"
+    },
+    "zombie_villager_profession_level_stone": {
+      "path": "entity/zombie_villager/profession_level/stone.png",
+      "dest": "assets/entity/zombie_villager/profession_level/stone.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/profession_level/stone.png",
+      "ref": "1.21.4",
+      "sha256": "3d74f25a112baa39a423b86aed0bf43fdd0451082fa9b8c20b94597d649c5076",
+      "bytes": 134,
+      "for": "zombie_villager profession_level (stone)"
+    },
+    "zombie_villager_profession_level_iron": {
+      "path": "entity/zombie_villager/profession_level/iron.png",
+      "dest": "assets/entity/zombie_villager/profession_level/iron.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/profession_level/iron.png",
+      "ref": "1.21.4",
+      "sha256": "922b6435dffe6845140f7b9ce5209ce8d7f16679197f0e0a7183eda9c34b86c4",
+      "bytes": 130,
+      "for": "zombie_villager profession_level (iron)"
+    },
+    "zombie_villager_profession_level_gold": {
+      "path": "entity/zombie_villager/profession_level/gold.png",
+      "dest": "assets/entity/zombie_villager/profession_level/gold.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/profession_level/gold.png",
+      "ref": "1.21.4",
+      "sha256": "fa3a8332d780318d0298eb4d54ef72f7066931f1561c15552a514c589bd31159",
+      "bytes": 132,
+      "for": "zombie_villager profession_level (gold)"
+    },
+    "zombie_villager_profession_level_emerald": {
+      "path": "entity/zombie_villager/profession_level/emerald.png",
+      "dest": "assets/entity/zombie_villager/profession_level/emerald.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/profession_level/emerald.png",
+      "ref": "1.21.4",
+      "sha256": "b58b86f5b3737d40db3a04a20f3fb933e05479129e744d022c62e3844caa09bb",
+      "bytes": 135,
+      "for": "zombie_villager profession_level (emerald)"
+    },
+    "zombie_villager_profession_level_diamond": {
+      "path": "entity/zombie_villager/profession_level/diamond.png",
+      "dest": "assets/entity/zombie_villager/profession_level/diamond.png",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/entity/zombie_villager/profession_level/diamond.png",
+      "ref": "1.21.4",
+      "sha256": "9294d842fff92c0c3d48b53f9990e7cae53eb123440e023c62f022b6bbbd199a",
+      "bytes": 132,
+      "for": "zombie_villager profession_level (diamond)"
     }
   }
 }

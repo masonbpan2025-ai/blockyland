@@ -116,9 +116,9 @@ test('enderman teleports locally in normal world and pursues without jittering i
 
   // In a normal world, teleportEnderman should NOT teleport to arena coordinates (0, 24.5, 0)
   manager.teleportEnderman(enderman);
-  const distFromSpawn = enderman.mesh.position.distanceTo(new THREE.Vector3(40, 1, 40));
+  const distFromSpawn = Math.max(Math.abs(enderman.mesh.position.x - 40), Math.abs(enderman.mesh.position.z - 40));
   const distFromArenaCenter = enderman.mesh.position.distanceTo(new THREE.Vector3(0, 24.5, 0));
-  assert.ok(distFromSpawn < 30, `Enderman should teleport locally, actual pos: ${JSON.stringify(enderman.mesh.position)}`);
+  assert.ok(distFromSpawn <= 33, `Enderman should teleport locally, actual pos: ${JSON.stringify(enderman.mesh.position)}`);
   assert.ok(distFromArenaCenter > 20, 'Enderman should not snap to tournament arena (0, 24.5, 0)');
 
   // Test pursuit without 60Hz jitter.

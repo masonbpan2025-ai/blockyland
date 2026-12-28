@@ -26,6 +26,7 @@ import { PlayerAnimator, applyPlayerPose, armPoseFor, SWING_SECONDS } from './pl
 import { holdItems } from './playerHands.js';
 import { updateFlames } from './burningFlames.js';
 import { FireOverlay, fireView } from './fireOverlay.js';
+import { lyingInBed } from './bed.js';
 import { calculateThirdPersonCamera, getPlayerSightline } from './thirdPersonCamera.js';
 
 /**
@@ -391,7 +392,7 @@ export class Player {
       this.pitch = Math.max(-maxPitch, Math.min(maxPitch, this.pitch));
 
       // Immediately sync camera rotation so view updates
-      if (this.camera && !this.isDungeonMode && this.perspective === 0) {
+      if (this.camera && !this.isDungeonMode && this.perspective === 0 && !this.lying) {
         if (this.camera.up?.set) this.camera.up.set(0, 1, 0);
         this.camera.rotation.order = 'YXZ';
         this.camera.rotation.y = this.yaw;
@@ -583,6 +584,16 @@ export class Player {
       if (this.punchTimer <= 0) {
         this.isPunching = false;
       }
+    }
+
+    // In bed: lying still. Gravity pulled a sleeper into the bed each frame and the bed put them back, so they bounced.
+    if (this.isSleeping) {
+      this.velocity.set(0, 0, 0);
+      this.onGround = true;
+      this.fallDistance = 0;
+      this.isRolling = false;
+      this.updateCameraAndModel(dt);
+      return;
     }
 
     // If rolling (Dodge Roll), override horizontal movement with roll impulse
@@ -1054,13 +1065,16 @@ export class Player {
       const top = this.windChargeFloorY == null ? startY : Math.min(startY, this.windChargeFloorY);
       this.fallDistance += Math.max(0, top - newPos.y);
     }
+    const wasOnGround = this.onGround;
     this.onGround = false;
     if (this.checkCollision(newPos)) {
       if (this.velocity.y < 0) {
         // Bed bounce check
         const blockBelow = this.world?.getVoxel(Math.floor(this.position.x), Math.floor(newPos.y - 0.1), Math.floor(this.position.z));
-        if (this.game?.bedManager?.handleBedBounce(this, blockBelow)) {
+        if (this.game?.bedManager?.handleBedBounce(this, blockBelow, wasOnGround)) {
           this.onGround = false;
+          // Up from the bed's top: left inside it, the next frame could hit its head on the bed and lose the bounce.
+          newPos.y = Math.ceil(newPos.y);
         } else {
           this.onGround = true;
           // Farmland trample check (landing from jump or height on farmland)
@@ -1896,7 +1910,14 @@ export class Player {
     return target.set(this.position.x, eyeY, this.position.z);
   }
 
+  /** How the player lies in the bed they sleep in (bed.js), or null when they are up. */
+  get lying() {
+    const bed = this.isSleeping ? this.game?.bedManager?.sleepingBed : null;
+    return bed ? lyingInBed(bed) : null;
+  }
+
   updateCameraAndModel(dt) {
+    const lying = this.lying;
     const eyeY = this.position.y + (this.isSneaking ? 1.38 : this.eyeHeight);
 
     // Animate 3D Model limbs
@@ -1932,11 +1953,12 @@ export class Player {
     } else if (this.perspective === 0) {
       // 1st Person
       if (this.model) this.model.visible = false;
-      this.camera.position.set(this.position.x, eyeY, this.position.z);
+      if (lying) this.camera.position.copy(lying.eye);
+      else this.camera.position.set(this.position.x, eyeY, this.position.z);
       if (this.camera.up?.set) this.camera.up.set(0, 1, 0);
       this.camera.rotation.order = 'YXZ';
-      this.camera.rotation.y = this.yaw;
-      this.camera.rotation.x = this.pitch;
+      this.camera.rotation.y = lying ? lying.lookYaw : this.yaw;
+      this.camera.rotation.x = lying ? 0 : this.pitch;
       this.camera.rotation.z = 0;
       if (typeof document !== 'undefined') {
         const crosshair = document.getElementById('crosshair');
@@ -1987,7 +2009,7 @@ export class Player {
     // A dead player tips over onto its side, as Java draws one dying.
     this.bodyDeathAge = this.isDead ? (this.bodyDeathAge ?? 0) + step : 0;
     const pose = this.bodyAnimator.pose({
-      pitch: this.isDungeonMode ? 0 : this.pitch,
+      pitch: this.isDungeonMode || this.isSleeping ? 0 : this.pitch,
       crouching: Boolean(this.isSneaking && !this.isFlying && !swimming),
       riding: Boolean(this.ridingMob || this.game?.riding),
       swimming,
@@ -1998,7 +2020,8 @@ export class Player {
       leftArmPose: armPoseFor(off, { using: usingArm === 'left', swinging }),
       usingArm,
     });
-    applyPlayerPose(this.model, pose, { position: this.position, yaw: this.yaw });
+    const lying = this.lying;
+    applyPlayerPose(this.model, pose, { position: lying?.feet ?? this.position, yaw: lying?.bodyYaw ?? this.yaw });
     holdItems(this.model, { right: main, left: off, blocking: this.isBlocking ? usingArm : null, visuals: this.game?.entities?.itemVisuals ?? null });
     // What the body is doing, in words the Player Inspector shows.
     this.bodyState = { swing: this.bodyAnimator.walk.amount(this.bodyAnimator.partial), usingArm, rightArmPose: armPoseFor(main, { using: usingArm === 'right', swinging }), leftArmPose: armPoseFor(off, { using: usingArm === 'left', swinging }), swinging };

@@ -8,8 +8,8 @@
 // it, the block and two above not full blocks. Wiki (Villager, Panicking): a villager panics when it sees a zombie,
 // husk, drowned, zombie villager or vex within 8 blocks, a vindicator or zoglin within 10, an evoker, illusioner or
 // ravager within 12, a pillager within 15. Tutorial:Iron golem farming builds on exactly this ("Panicking ... only
-// requires three villagers"). Villagers here do not sleep in beds, so "slept recently" is read as having a bed within
-// 48 blocks (a village's bed search range). Found by the wiki-tutorial play-test: villagers never summoned golems.
+// requires three villagers"). "Slept recently" is read as having a bed within 48 blocks (a village's bed search range).
+// Wiki (Villager): five villagers gossiping summon one as well. Found by the wiki-tutorial play-test: villagers never summoned golems.
 import { BLOCKS, BLOCK_DEFS } from './blocks.js';
 
 export const PANIC_RADIUS = { zombie: 8, husk: 8, drowned: 8, zombie_villager: 8, vex: 8, vindicator: 10, zoglin: 10, evoker: 12, illusioner: 12, ravager: 12, pillager: 15 };
@@ -41,13 +41,36 @@ export function golemSpawnPoint(world, p, random = Math.random) {
   return null;
 }
 
-function canSee(game, a, b) {
-  const world = game.world, steps = Math.ceil(a.distanceTo(b) * 3);
+export function canSeeMob(world, a, b) {
+  const steps = Math.ceil(a.distanceTo(b) * 3);
   for (let i = 1; i < steps; i++) {
     const t = i / steps, x = a.x + (b.x - a.x) * t, y = a.y + 1.5 + (b.y - a.y) * t, z = a.z + (b.z - a.z) * t;
     if (fullBlock(world.getVoxel(Math.floor(x), Math.floor(y), Math.floor(z)))) return false;
   }
   return true;
+}
+
+/** Summon a golem if enough villagers around this one, itself included, are due one. */
+function summonGolem(game, mob, now, needed) {
+  const pos = mob.mesh.position, mobs = game.mobs?.mobs ?? [];
+  const eligible = (v) => v.type === 'villager' && !v.isBaby && v.health > 0 && hasBedNear(game, v.mesh.position)
+    && now - (v.golemSeenAt ?? -1e9) >= SECONDS.golemMemory && now - (v.summonNearAt ?? -1e9) >= SECONDS.summonMemory;
+  if (!eligible(mob)) return null;
+  const near = mobs.filter((v) => eligible(v) && Math.abs(v.mesh.position.x - pos.x) <= 10 && Math.abs(v.mesh.position.y - pos.y) <= 10 && Math.abs(v.mesh.position.z - pos.z) <= 10);
+  if (near.length < needed) return null;
+  const at = golemSpawnPoint(game.world, pos, game.random ?? Math.random);
+  if (!at) return null;
+  const golem = game.mobs.spawnMob('iron_golem', at.x, at.y, at.z);
+  if (!golem) return null;
+  golem.villageSummoned = true;
+  for (const v of mobs) if (v.type === 'villager' && Math.abs(v.mesh.position.x - pos.x) <= 10 && Math.abs(v.mesh.position.y - pos.y) <= 10 && Math.abs(v.mesh.position.z - pos.z) <= 10) { v.summonNearAt = now; v.golemSeenAt = now; }
+  return golem;
+}
+
+/** Two villagers have just gossiped: with five of them about, they call a golem. */
+export function summonGolemByGossip(manager, mob) {
+  const game = manager.game;
+  return game?.world && game.mobs ? summonGolem(game, mob, game.simSeconds ?? 0, 5) : null;
 }
 
 /** Per-villager update. `now` is game time in seconds. Returns the summoned golem, if any. */
@@ -60,22 +83,11 @@ export function updateGolemSummoning(game, mob, dt, now = game.simSeconds ?? 0) 
     if (mobs.some((m) => m.type === 'iron_golem' && m.health > 0 && Math.abs(m.mesh.position.x - pos.x) <= 16 && Math.abs(m.mesh.position.y - pos.y) <= 16 && Math.abs(m.mesh.position.z - pos.z) <= 16)) mob.golemSeenAt = now;
   }
   // Panic: a threat in sight within its radius.
-  const threat = mobs.find((m) => PANIC_RADIUS[m.type] && m.health > 0 && m.mesh.position.distanceTo(pos) <= PANIC_RADIUS[m.type] && canSee(game, pos, m.mesh.position));
+  const threat = mobs.find((m) => PANIC_RADIUS[m.type] && m.health > 0 && m.mesh.position.distanceTo(pos) <= PANIC_RADIUS[m.type] && canSeeMob(game.world, pos, m.mesh.position));
   if (threat) mob.panicUntil = now + SECONDS.panicLinger;
   mob.isPanicking = (mob.panicUntil ?? -1) > now;
   if (!mob.isPanicking) return null;
   if ((mob.nextSummonTry ?? 0) > now) return null;
   mob.nextSummonTry = now + SECONDS.summonEvery;
-  const eligible = (v) => v.type === 'villager' && !v.isBaby && v.health > 0 && hasBedNear(game, v.mesh.position)
-    && now - (v.golemSeenAt ?? -1e9) >= SECONDS.golemMemory && now - (v.summonNearAt ?? -1e9) >= SECONDS.summonMemory;
-  if (!eligible(mob)) return null;
-  const near = mobs.filter((v) => eligible(v) && Math.abs(v.mesh.position.x - pos.x) <= 10 && Math.abs(v.mesh.position.y - pos.y) <= 10 && Math.abs(v.mesh.position.z - pos.z) <= 10);
-  if (near.length < 3) return null;
-  const at = golemSpawnPoint(game.world, pos, game.random ?? Math.random);
-  if (!at) return null;
-  const golem = game.mobs.spawnMob('iron_golem', at.x, at.y, at.z);
-  if (!golem) return null;
-  golem.villageSummoned = true;
-  for (const v of mobs) if (v.type === 'villager' && Math.abs(v.mesh.position.x - pos.x) <= 10 && Math.abs(v.mesh.position.y - pos.y) <= 10 && Math.abs(v.mesh.position.z - pos.z) <= 10) { v.summonNearAt = now; v.golemSeenAt = now; }
-  return golem;
+  return summonGolem(game, mob, now, 3);
 }

@@ -3715,19 +3715,23 @@ html, body {
 .sleeping-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.92);
   display: flex;
-  align-items: center;
+  align-items: flex-end;
+  padding-bottom: 12vh;
   justify-content: center;
   z-index: 2000;
-  opacity: 0;
   pointer-events: none;
-  transition: opacity 1.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* The world darkens over the whole sleep (BedManager.sleepDuration), so you are seen lying down first. */
 .sleeping-overlay.visible {
-  opacity: 1;
   pointer-events: auto;
+  animation: fall-asleep 3.5s ease-in forwards;
+}
+
+@keyframes fall-asleep {
+  from { background: rgba(0, 0, 0, 0); }
+  to { background: rgba(0, 0, 0, 0.92); }
 }
 
 .sleeping-content {

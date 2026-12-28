@@ -36,6 +36,17 @@ export const TELEPORT_CLEARANCE_HEIGHT = 2.9;
 /** Teleport search radius, and how many destinations to try before giving up. */
 export const TELEPORT_RANGE = 32;
 export const TELEPORT_ATTEMPTS = 16;
+/** How far below the height it picked a destination may be: the search goes down from there to a floor. */
+export const TELEPORT_DROP = 64;
+/** An angry one teleports to somewhere this close to the player, so it never gives up the chase by its own teleport. */
+export const ANGRY_TELEPORT_RANGE = 8;
+/** Seconds from being angered to its first such teleport. */
+export const ANGRY_TELEPORT_DELAY = 2;
+
+/** Chance a second that a calm one in daylight teleports, at random, until it lands somewhere dark (Java: .04 a tick). */
+export const DAYLIGHT_TELEPORT_RATE = 0.8;
+/** Seconds of daylight without a dark place found, after which one that spawned by itself is gone (despawnManager.js). */
+export const DAYLIGHT_SECONDS = 20;
 
 /** Vanilla's melee damage, and the reach it needs. */
 export const ENDERMAN_ATTACK_DAMAGE = 5;
@@ -74,6 +85,7 @@ export function isProvoked(mob) {
 export function provoke(mob, reason, seconds = ANGER_SECONDS) {
   if (!mob) return false;
   const wasProvoked = isProvoked(mob);
+  if (!wasProvoked) mob.teleportCooldown = Math.max(mob.teleportCooldown ?? 0, ANGRY_TELEPORT_DELAY);
   mob.state = 'provoked';
   mob.provoked = true;
   mob.anger = Math.max(mob.anger ?? 0, seconds);
@@ -143,7 +155,8 @@ export function gazeProvokes(input = {}) {
  * @param {number} x
  * @param {number} y
  * @param {number} z
- * @param {{isSolid?:(id:number)=>boolean, isFluid?:(id:number)=>boolean, width?:number}} [options]
+ * @param {{isSolid?:(id:number, x:number, y:number, z:number)=>boolean, isFluid?:(id:number)=>boolean,
+ *          width?:number}} [options] `isSolid` is also given the cell it is asked about
  */
 export function isValidTeleportDestination(world, x, y, z, options = {}) {
   if (!world?.getVoxel) return false;
@@ -162,22 +175,23 @@ export function isValidTeleportDestination(world, x, y, z, options = {}) {
         const id = world.getVoxel(bx + dx, by + dy, bz + dz);
         // `undefined` means the chunk is not loaded; a teleport into unloaded terrain would drop the mob.
         if (id === undefined) return false;
-        if (isSolid(id)) return false;
-        // No fluid anywhere in the space it would occupy, feet included. The block it stands ON may be fluid
-        // -- it can stand in water -- and that is checked separately below. The first version of this guarded
+        if (isSolid(id, bx + dx, by + dy, bz + dz)) return false;
+        // No fluid anywhere in the space it would occupy, feet included. The first version of this guarded
         // on `dy > 0`, which skipped the feet, so an enderman would happily teleport into water.
         if (isFluid(id)) return false;
       }
     }
   }
-  // Somewhere to stand: the block below must be solid, or it arrives mid-air and falls.
+  // Somewhere to stand: the block below must be solid, or it arrives mid-air and falls. Not the top of water: it would
+  // sink in, and water hurts it.
   const below = world.getVoxel(bx, by - 1, bz);
   if (below === undefined) return false;
-  return isSolid(below) || isFluid(below);
+  return isSolid(below, bx, by - 1, bz) && !isFluid(below);
 }
 
 /**
- * Choose a teleport destination.
+ * Choose a teleport destination: a random spot within range, taken down to the first floor it fits on (Java,
+ * EnderMan.teleport). Without the way down, a random height had to be a floor's own by luck.
  *
  * @param {object} context
  * @param {{x:number,y:number,z:number}} context.origin
@@ -185,6 +199,7 @@ export function isValidTeleportDestination(world, x, y, z, options = {}) {
  * @param {(x:number,y:number,z:number) => boolean} context.isValid
  * @param {number} [context.range]
  * @param {number} [context.attempts]
+ * @param {number} [context.drop]
  * @returns {{x:number,y:number,z:number}|null} null when nowhere valid was found, which is a legitimate
  *   outcome rather than a reason to move the mob somewhere it cannot stand.
  */
@@ -193,12 +208,13 @@ export function pickTeleportDestination(context = {}) {
   if (!origin || typeof isValid !== 'function') return null;
   const range = context.range ?? TELEPORT_RANGE;
   const attempts = context.attempts ?? TELEPORT_ATTEMPTS;
+  const drop = context.drop ?? TELEPORT_DROP;
   for (let i = 0; i < attempts; i++) {
-    const x = origin.x + (random() * 2 - 1) * range;
-    const z = origin.z + (random() * 2 - 1) * range;
-    // Vanilla keeps the vertical move modest, and never straight up into the sky.
-    const y = origin.y + (random() * 2 - 1) * 8;
-    if (isValid(x, y, z)) return { x, y, z };
+    // The middle of a block, so that its 0.6 width is clear of the blocks beside it.
+    const x = Math.floor(origin.x + (random() * 2 - 1) * range) + 0.5;
+    const z = Math.floor(origin.z + (random() * 2 - 1) * range) + 0.5;
+    const top = Math.floor(origin.y + (random() * 2 - 1) * range);
+    for (let y = top; y >= top - drop; y--) if (isValid(x, y, z)) return { x, y, z };
   }
   return null;
 }

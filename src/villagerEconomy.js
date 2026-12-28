@@ -3,6 +3,8 @@ import { BLOCKS, BLOCK_DEFS, ITEMS, stackLimitFor } from './blocks.js';
 import { baseBlockDrop } from './blockDrops.js';
 import { addPlayerExperience } from './experience.js';
 import { rollEnchantmentFor } from './enchanting.js';
+import { lootSeedFor } from './villageLoot.js';
+import { JavaRandom } from './spawning/spawnRandom.js';
 
 /**
  * Villager trading, and the wandering trader's table, against https://minecraft.wiki/w/Trading.
@@ -72,6 +74,21 @@ export const JOB_SITE_BLOCKS = new Set(Object.keys(WORKSTATION_TO_PROFESSION).ma
  * bob their head" when a player tries, which is Java's answer and therefore this game's.
  */
 export const NON_TRADING_PROFESSIONS = ['unemployed', 'nitwit'];
+
+/** One of the thirteen jobs, each as likely: what a villager of a new village is given. */
+export function randomProfession(random = Math.random) {
+  return pickRandom(Object.keys(PROFESSIONS), 1, random)[0];
+}
+
+/**
+ * The spawn options of a mob a structure asks for: every villager gets a random job, the same one each time this seed
+ * generates. The world and the Structure Inspector both spawn through this.
+ */
+export function structureSpawnOptions(request, seed = 0) {
+  if (request.type !== 'villager' || request.options?.profession) return request.options;
+  const random = new JavaRandom(lootSeedFor(Math.floor(request.x), Math.floor(request.y), Math.floor(request.z), Number(seed)));
+  return { ...request.options, profession: randomProfession(() => random.nextDouble()) };
+}
 
 /** Wiki: the five career levels and the total villager experience each one needs. */
 export const VILLAGER_LEVELS = [
@@ -660,6 +677,54 @@ export function resetVillagerTrades(villager, random = Math.random) {
 }
 
 // ---------------------------------------------------------------------------------------------------
+// Saving
+// ---------------------------------------------------------------------------------------------------
+
+/** The plain villager fields a save keeps as they are. */
+const SAVED_VILLAGER_FIELDS = ['profession', 'level', 'xp', 'jobAssigned', 'cured', 'hasBeenCured', 'restockCount', 'restocksToday', 'restockDay', 'gossipClock', 'villagerType', 'growUpTimer', 'breedCooldown', 'giftSeconds'];
+
+/**
+ * A villager's job, career and offers for a save. Without it a loaded villager was unemployed at level one, whatever
+ * the player had traded it up to. An offer is its row's key and what was rolled or has changed since.
+ */
+export function serializeVillager(villager) {
+  if (!villager?.profession) return null;
+  const out = {};
+  for (const field of SAVED_VILLAGER_FIELDS) if (villager[field] !== undefined) out[field] = villager[field];
+  if (villager.workstation) out.workstation = { ...villager.workstation };
+  if (villager.bedPos) out.bedPos = [...villager.bedPos];
+  if (villager.bag && Object.keys(villager.bag).length) out.bag = { ...villager.bag };
+  if (villager.gossip && Object.keys(villager.gossip).length) out.gossip = structuredClone(villager.gossip);
+  out.trades = (villager.trades ?? []).filter((t) => t.key).map((t) => ({
+    key: t.key, cost: t.cost?.count, cost2: t.cost2?.count, reward: t.reward?.count, uses: t.uses, demand: t.demand
+  }));
+  return out;
+}
+
+/** Put a saved career back on a freshly spawned villager; a save from before this kept none, and changes nothing. */
+export function restoreVillager(villager, saved) {
+  if (!villager || !saved?.profession) return villager;
+  for (const field of SAVED_VILLAGER_FIELDS) if (saved[field] !== undefined) villager[field] = saved[field];
+  villager.workstation = saved.workstation ? { ...saved.workstation } : null;
+  if (saved.bedPos) villager.bedPos = [...saved.bedPos];
+  if (saved.bag) villager.bag = { ...saved.bag };
+  villager.gossip = structuredClone(saved.gossip ?? {});
+  villager.trades = [];
+  for (const offer of saved.trades ?? []) {
+    // By the key's own profession: a row this version no longer has is dropped.
+    const row = PROFESSION_TRADES[String(offer.key).split(':')[0]]?.find((r) => r.key === offer.key);
+    if (!row) continue;
+    const trade = instantiateTrade(row);
+    for (const side of ['cost', 'cost2', 'reward']) if (trade[side] && offer[side] > 0) trade[side].count = offer[side];
+    trade.uses = offer.uses ?? 0;
+    trade.demand = offer.demand ?? trade.demand;
+    trade.disabled = trade.uses >= trade.maxUses;
+    villager.trades.push(trade);
+  }
+  return villager;
+}
+
+// ---------------------------------------------------------------------------------------------------
 // Gossip and reputation
 // ---------------------------------------------------------------------------------------------------
 
@@ -842,6 +907,7 @@ export function villagerCanTrade(villager) {
  * its head". Returns null when the villager can trade.
  */
 export function tradeRefusal(villager) {
+  if (villager?.isSleeping) return { reason: 'asleep', response: null };
   if (villagerCanTrade(villager)) return null;
   if (!villager) return { reason: 'missing', response: null };
   if (villager.isBaby) return { reason: 'baby', response: 'grunts_and_bobs' };
@@ -1015,6 +1081,21 @@ export function executeTrade(trade, villager, playerInventory, sounds = null, op
 }
 
 /**
+ * Trade until the villager gains a level, restocking when it sells out: for the Inspector and its test cases, where
+ * trades are free. False when it is a master already or has nothing to sell.
+ */
+export function tradeUntilLevelUp(villager, inventory) {
+  const level = villager.level ?? 1;
+  for (let n = 0; n < 500 && villager.level < 5 && villagerCanTrade(villager); n++) {
+    const trade = villager.trades.find((t) => t.uses < t.maxUses);
+    if (!trade) { restockVillager(villager, { force: true }); continue; }
+    executeTrade(trade, villager, inventory, null, { isCreative: true });
+    if (villager.level > level) return true;
+  }
+  return false;
+}
+
+/**
  * Heal a villager through the Regeneration I a level-up granted.
  *
  * Regeneration I restores one hit point every 50 ticks (2.5 seconds), which is the four points the wiki
@@ -1071,19 +1152,24 @@ export function restockVillager(villager, { day = null, force = false } = {}) {
  * Wiki, in order: a novice that has not traded "can lose their profession and change back into unemployed
  * villagers if their claimed job site block is removed"; a villager that has traded "keeps its profession
  * forever"; and a villager with no experience that has its job site block replaced "resets its trades".
+ *
+ * Not the wiki's: a villager spawned with its job (`jobAssigned`) keeps it as one that has traded does, and restocks
+ * without a job site while it has none. A village seldom has the job site of every random job, and a villager that
+ * sold out for good could never be traded up to the next level.
  */
 export function updateVillagerWorkstation(villager, world, allVillagers = [], options = {}) {
   if (villager.profession === 'nitwit') return null;
   const random = options.random ?? Math.random;
   const day = options.day ?? null;
   let changed = null;
+  const keepsJob = villager.xp > 0 || villager.jobAssigned === true;
 
   // 1. If villager has a claimed workstation, verify it still exists in the world
   if (villager.workstation) {
     const ws = villager.workstation;
     const currentBlock = world.getVoxel(ws.x, ws.y, ws.z);
     if (currentBlock !== ws.blockId) {
-      if (villager.xp > 0) {
+      if (keepsJob) {
         // Locked profession: keeps profession, just loses current workstation instance
         villager.workstation = null;
       } else {
@@ -1110,26 +1196,31 @@ export function updateVillagerWorkstation(villager, world, allVillagers = [], op
     let bestDistSq = Infinity;
     let foundWorkstation = null;
 
-    for (let x = vx - radius; x <= vx + radius; x++) {
-      for (let y = Math.max(1, vy - 4); y <= Math.min(62, vy + 4); y++) {
-        for (let z = vz - radius; z <= vz + radius; z++) {
-          const block = world.getVoxel(x, y, z);
-          const prof = WORKSTATION_TO_PROFESSION[block];
-          if (!prof) continue;
-          // If villager is locked into a profession, must match that profession
-          if (villager.xp > 0 && villager.profession !== 'unemployed' && villager.profession !== prof) continue;
-          claimedCoords ??= new Set(
-            allVillagers
-              .filter((v) => v !== villager && v.workstation)
-              .map((v) => `${v.workstation.x},${v.workstation.y},${v.workstation.z}`)
-          );
-          if (claimedCoords.has(`${x},${y},${z}`)) continue;
-
-          const distSq = (x - vx) ** 2 + (y - vy) ** 2 + (z - vz) ** 2;
-          if (distSq < bestDistSq) {
-            bestDistSq = distSq;
-            foundWorkstation = { x, y, z, blockId: block, profession: prof };
-          }
+    // Wiki: the nearest unclaimed job site within 48 blocks. `options.sites` lists them (villagePoi.js); a world that
+    // cannot is read cell by cell, over a smaller box.
+    const consider = (x, y, z, block) => {
+      const prof = WORKSTATION_TO_PROFESSION[block];
+      if (!prof) return;
+      // If villager is locked into a profession, must match that profession
+      if (keepsJob && villager.profession !== 'unemployed' && villager.profession !== prof) return;
+      claimedCoords ??= new Set(
+        allVillagers
+          .filter((v) => v !== villager && v.workstation)
+          .map((v) => `${v.workstation.x},${v.workstation.y},${v.workstation.z}`)
+      );
+      if (claimedCoords.has(`${x},${y},${z}`)) return;
+      const distSq = (x - vx) ** 2 + (y - vy) ** 2 + (z - vz) ** 2;
+      if (distSq < bestDistSq) {
+        bestDistSq = distSq;
+        foundWorkstation = { x, y, z, blockId: block, profession: prof };
+      }
+    };
+    if (options.sites) {
+      for (const site of options.sites) consider(site.x, site.y, site.z, site.block);
+    } else {
+      for (let x = vx - radius; x <= vx + radius; x++) {
+        for (let y = Math.max(1, vy - 4); y <= Math.min(62, vy + 4); y++) {
+          for (let z = vz - radius; z <= vz + radius; z++) consider(x, y, z, world.getVoxel(x, y, z));
         }
       }
     }
@@ -1162,6 +1253,8 @@ export function updateVillagerWorkstation(villager, world, allVillagers = [], op
       const hasDepleted = villager.trades?.some((t) => t.uses >= t.maxUses);
       if (hasDepleted && restockVillager(villager, { day })) changed = changed ?? 'restocked';
     }
+  } else if (villager.jobAssigned && villager.trades?.some((t) => t.uses >= t.maxUses)) {
+    if (restockVillager(villager, { day })) changed = changed ?? 'restocked';
   }
 
   return changed;
@@ -1225,8 +1318,14 @@ export function updateZombieVillagerCuring(zombieVillager, dt, mobManager, optio
         newVillager.cured = true;
         newVillager.profession = zombieVillager.savedProfession || 'unemployed';
         newVillager.gossip = {};
+        newVillager.villagerType = zombieVillager.villagerType ?? newVillager.villagerType;
+        newVillager.isBaby = zombieVillager.isBaby === true;
         newVillager.hasBeenCured = zombieVillager.hasBeenCured === true;
-        if (newVillager.profession !== 'unemployed' && newVillager.profession !== 'nitwit') {
+        // One that was a villager before is that villager again: its level, offers and gossip.
+        if (zombieVillager.savedVillager) {
+          restoreVillager(newVillager, zombieVillager.savedVillager);
+          newVillager.cured = true;
+        } else if (newVillager.profession !== 'unemployed' && newVillager.profession !== 'nitwit') {
           unlockTradesForLevel(newVillager, 1, options.random);
         }
         recordCure(newVillager, playerKey);

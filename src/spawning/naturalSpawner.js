@@ -675,6 +675,7 @@ export class NaturalSpawner {
       skyDarken: this.manager.skyDarken,
       thunder: !!this.manager.thunder,
       isNight: !!this.manager.isNight,
+      worldTime: this.manager.game?.worldTime,
       // The internal light level, which is what the passive (light >= 9) rule reads.
       lightLevel: world.getLightLevel
         ? world.getLightLevel(bx, y, bz, this.manager.skyDarken)

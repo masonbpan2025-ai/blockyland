@@ -1,3 +1,4 @@
+import { Player } from '../src/player.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -376,4 +377,98 @@ test('Colored bed: placement, sleeping, breaking, and bounce', () => {
   assert.equal(world.getVoxel(2, 11, 2), BLOCKS.AIR);
   assert.equal(droppedItems.length, 1);
   assert.equal(droppedItems[0].id, 'white_bed');
+});
+
+/** The real player's physics over a white bed on a stone floor (its top at y = 12). */
+function playerOverBed() {
+  const cells = new Map(), heard = [];
+  const world = {
+    getVoxel: (x, y, z) => cells.get([x, y, z].map(Math.floor).join()) ?? (y < 11 ? BLOCKS.STONE : BLOCKS.AIR),
+    setVoxel: (x, y, z, id) => { cells.set([x, y, z].join(), id); },
+    dimension: 'overworld', getBiome: () => 'plains', getHeightAt: () => 11, isFluidBlock: () => false, getChunk: () => null
+  };
+  const sounds = new Proxy({}, { get: (_, name) => () => { heard.push(name); } });
+  const player = new Player(new THREE.PerspectiveCamera(), new THREE.Scene(), world, sounds);
+  const game = { world, sounds, player, worldTime: 18000, ui: { addChatMessage() {} }, mobs: { mobs: [] }, rebuildChunkMesh() {} };
+  const beds = new BedManager(game);
+  Object.assign(game, { bedManager: beds });
+  player.game = game; player.gamemode = 'survival';
+  beds.placeBed(world, [2, 11, 2], 3, 'white_bed');
+  return { player, beds, bounces: () => heard.filter((name) => name === 'playBedBounce').length };
+}
+
+test('landing on a bed bounces the player three times, then stops, at any frame rate', () => {
+  for (const fps of [144, 60, 20, 12]) for (const height of [1.3, 5, 20]) {
+    const { player, bounces } = playerOverBed(), health = player.health;
+    const settle = () => { for (let i = 0; i < fps * 12; i++) player.update(1 / fps); };
+    player.position.set(2.5, 12 + height, 2.2); player.onGround = false;
+    settle();
+    const where = `${height} blocks at ${fps} fps`;
+    assert.equal(bounces(), 3, where);
+    assert.equal(player.position.y, 12, `${where}: at rest on the bed`);
+    assert.equal(player.health, health, `${where}: no fall damage`);
+    player.position.y = 14; player.onGround = false;
+    settle();
+    assert.equal(bounces(), 6, `${where}: a new landing bounces again`);
+  }
+});
+
+test('sleeping makes no bounce sound, at any frame rate', () => {
+  for (const fps of [60, 20, 12]) {
+    const { player, beds, bounces } = playerOverBed();
+    player.position.set(2.5, 11, 3.5);
+    assert.equal(beds.interact(2, 11, 2, player).success, true);
+    for (let i = 0; i < fps * 8; i++) { player.update(1 / fps); beds.update(1 / fps); }
+    assert.equal(beds.isSleeping, false, 'slept and woke');
+    assert.equal(bounces(), 0, `${fps} fps`);
+  }
+});
+
+/** A player in a flat world with a bed of that direction, right-clicked at midnight. */
+function inBed(dir, { registered = true } = {}) {
+  const { world, fakeGame } = setupWorld();
+  const camera = new THREE.PerspectiveCamera();
+  const player = new Player(camera, new THREE.Scene(), world, null);
+  fakeGame.player = player; player.game = fakeGame;
+  player.position.set(1.5, 11, 1.5);
+  const beds = new BedManager(fakeGame); fakeGame.bedManager = beds;
+  const { bed } = beds.placeBed(world, [0, 11, 0], dir);
+  if (!registered) beds.beds.clear(); // a loaded world: the blocks are there and nothing else
+  player.yaw = 0.7; player.pitch = -0.4;
+  assert.equal(beds.interact(0, 11, 0, player).success, true);
+  return { player, beds, bed, camera };
+}
+
+test('asleep, the body lies flat along the bed with its head on the pillow, whichever way the bed and player face', () => {
+  for (const registered of [true, false]) for (let dir = 0; dir < 4; dir++) {
+    const { player, bed } = inBed(dir, { registered });
+    player.update(1 / 60);
+    player.model.updateMatrixWorld(true);
+    const at = (part) => part.getWorldPosition(new THREE.Vector3());
+    const head = at(player.model.head), leg = at(player.model.leftLeg);
+    assert.ok(Math.abs(head.y - leg.y) < 0.2, `flat: head at ${head.y}, leg at ${leg.y}`);
+    assert.deepEqual([Math.floor(head.x), Math.floor(head.z)], [bed.headPos[0], bed.headPos[2]], `dir ${dir}: head on the pillow`);
+    const across = bed.headPos[0] === bed.footPos[0] ? Math.abs(head.x - 0.5) : Math.abs(head.z - 0.5);
+    assert.ok(across < 0.05, 'straight along the bed');
+  }
+});
+
+test('asleep, the body and the view keep still, low over the pillow and looking to the foot of the bed', () => {
+  const { player, beds, bed, camera } = inBed(0);
+  for (const perspective of [0, 1, 2]) {
+    player.perspective = perspective;
+    const heights = new Set();
+    for (const dt of [1 / 144, 1 / 60, 1 / 20, 1 / 60]) {
+      beds.sleepTimer = 0;
+      player.update(dt); beds.update(dt);
+      heights.add(`${player.position.y} ${player.model.position.y} ${camera.position.y}`);
+    }
+    assert.equal(heights.size, 1, [...heights].join(' | '));
+  }
+  player.perspective = 0; player.update(1 / 60);
+  assert.ok(camera.position.y < 11 + 1.2, `eyes at ${camera.position.y}`);
+  assert.equal(Math.floor(camera.position.x), bed.headPos[0]);
+  assert.ok(camera.getWorldDirection(new THREE.Vector3()).x < -0.99);
+  beds.leaveBed(); player.update(1 / 60);
+  assert.ok(Math.abs(camera.position.y - player.position.y - 1.62) < 0.05, 'up again, at standing height');
 });

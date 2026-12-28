@@ -19,6 +19,7 @@ import { isChorus, collapseChorusSupport } from './chorus.js';
 import { decorateEndReturnGateway, restoreEndGatewaysInChunk } from './endProgression.js';
 import { winningSpacingScale, winningSpacingOverrides } from './dataPackRuntime.js';
 import { lootSeedFor } from './villageLoot.js';
+import { structureSpawnOptions } from './villagerEconomy.js';
 import { rollStructureLoot } from './structureLoot.js';
 import { BED_DIRECTIONS } from './bed.js';
 import { isWallAttached, attachStateForStructure, rememberAttachment } from './wallAttached.js';
@@ -559,6 +560,7 @@ export class World {
       if (cart && request.options?.lootTable) cart.items = rollStructureLoot(request.options.lootTable, lootSeedFor(Math.floor(request.x), Math.floor(request.y), Math.floor(request.z), this.seed));
       return true;
     }
+    const options = structureSpawnOptions(request, this.seed); // a villager's job, from the spot it was asked for at
     if (request.type === 'iron_golem' || request.type === 'villager' || request.type === 'camel') {
       const safe = findSafeMobSpawnPosition(this, mobs, request.type, request.x, request.y, request.z);
       if (safe) {
@@ -567,7 +569,7 @@ export class World {
         request.z = safe.z;
       }
     }
-    const mob = mobs.spawnMob(request.type, request.x, request.y, request.z, request.options);
+    const mob = mobs.spawnMob(request.type, request.x, request.y, request.z, options);
     if (!mob) return false;
     // Structure mobs do not despawn by distance (the wiki, for the hut's witch and cat, and the same rule
     // holds for a village's golem and animals): the despawn pass reads this flag.

@@ -119,7 +119,14 @@ export const ASSETS = [
   { id: 'vex_charging_skin', path: 'entity/illager/vex_charging.png', dest: 'assets/entity/illager/vex_charging.png', for: 'vex charging state' },
   { id: 'witch_skin', path: 'entity/witch.png', dest: 'assets/entity/witch.png', for: 'witch' },
   // --- Reference skins for families this pass will reach next ---------------------------------
-  { id: 'iron_golem_skin', path: 'entity/iron_golem/iron_golem.png', dest: 'assets/entity/iron_golem/iron_golem.png', for: 'iron_golem' }
+  { id: 'iron_golem_skin', path: 'entity/iron_golem/iron_golem.png', dest: 'assets/entity/iron_golem/iron_golem.png', for: 'iron_golem' },
+  // --- Villager clothing: biome robe, job uniform and level badge, drawn over the skin in that order
+  // (src/villagerAppearance.js). The zombie villager wears its own copies of the same three layers.
+  ...['villager', 'zombie_villager'].flatMap((mob) => [
+    ...['desert', 'jungle', 'plains', 'savanna', 'snow', 'swamp', 'taiga'].map((name) => ['type', name]),
+    ...['armorer', 'butcher', 'cartographer', 'cleric', 'farmer', 'fisherman', 'fletcher', 'leatherworker', 'librarian', 'mason', 'nitwit', 'shepherd', 'toolsmith', 'weaponsmith'].map((name) => ['profession', name]),
+    ...['stone', 'iron', 'gold', 'emerald', 'diamond'].map((name) => ['profession_level', name])
+  ].map(([kind, name]) => ({ id: `${mob}_${kind}_${name}`, path: `entity/${mob}/${kind}/${name}.png`, dest: `assets/entity/${mob}/${kind}/${name}.png`, for: `${mob} ${kind} (${name})` }))),
 ];
 
 const DEST_ROOT = join(repoRoot, 'public');

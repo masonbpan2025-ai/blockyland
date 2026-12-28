@@ -2,6 +2,7 @@ import { installWitherSkeletonInspector } from './witherSkeletonInspector.js';
 import { installSquidInspector } from './squidInspector.js';
 import { installZombifiedInspector } from './zombifiedPiglinInspector.js';
 import { installStriderInspector } from './striderInspector.js';
+import { installVillagerInspector } from './villagerInspector.js';
 import { installHorseInspector } from './horseInspector.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -180,7 +181,7 @@ $('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Play':'Pau
 function tickShowcase(){if(showcase?.running)showcase.tick(1/60);}
 function tick(){if(selected==='zombified_piglin')session.mob.frozen=$('mode').value==='inspect';session.player.gamemode=$('mode').value==='combat'?'survival':'spectator';session.tick(1/60);dummy.position.copy(session.player.position).y+=.9;dummy.visible=$('mode').value==='combat';}
 $('step').onclick=()=>{paused=true;$('pause').textContent='Play';try{for(let i=0;i<6;i++)tick();updateReadout();}catch(e){fail(e);}};
-$('hit').onclick=()=>{session.hit();updateReadout();};$('kill').onclick=()=>{session.hit(10000);updateReadout();};
+$('hit').onclick=()=>{session.player.gamemode=$('mode').value==='combat'?'survival':'spectator';session.hit();updateReadout();};$('kill').onclick=()=>{session.hit(10000);updateReadout();};
 $('distance').oninput=()=>{session.player.position.set(0,0,+$('distance').value);$('distance-value').textContent=$('distance').value;};
 $('lighting').onchange=()=>{const nether=$('lighting').value==='nether';sun.intensity=2;ambient.intensity=2;ambient.color.set(nether?0xff7133:0xffffff);ambient.groundColor.set(nether?0x371718:0x708099);sun.color.set(nether?0xff9d28:0xffffff);scene.background.set(nether?0x360f12:0x233044);};
 $('fluid').onchange=()=>{session.world.fluid=({air:BLOCKS.AIR,water:BLOCKS.WATER,lava:BLOCKS.LAVA})[$('fluid').value];fluidMesh.visible=$('fluid').value!=='air';fluidMesh.material.color.set($('fluid').value==='lava'?0xff7700:0x2786cb);};
@@ -207,6 +208,7 @@ $('content-source').onchange = async () => {
   } finally { $('content-source').disabled = false; }
 };
 installHorseInspector(session,log);
+installVillagerInspector(session,log,updateReadout);
 installSquidInspector(session,log);
 installWitherSkeletonInspector(session,log);
 installZombifiedInspector(session,log);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BLOCKS, BLOCK_DEFS } from './blocks.js';
+import { SLEEPING_EYE_HEIGHT } from './bed.js';
 
 /**
  * Checks whether a given block voxel is solid and obstructs camera line of sight.
@@ -62,7 +63,7 @@ export function traceCameraCollision(world, origin, targetPos, padding = 0.22, m
  * - Reach is 5.0 blocks.
  */
 export function getPlayerSightline(player) {
-  const eyeY = player.position.y + (player.isSneaking ? 1.38 : (player.eyeHeight || 1.62));
+  const eyeY = player.position.y + (player.isSleeping ? SLEEPING_EYE_HEIGHT : player.isSneaking ? 1.38 : (player.eyeHeight || 1.62));
   const eyePos = new THREE.Vector3(player.position.x, eyeY, player.position.z);
 
   const yaw = player.yaw || 0;

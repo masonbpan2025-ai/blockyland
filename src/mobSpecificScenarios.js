@@ -7,6 +7,9 @@
 import * as THREE from 'three';
 import { MOB_WIKI_DATA } from './mobWikiData.js';
 import { BLOCKS } from './blocks.js';
+import { endermanPredicate } from './spawning/mobSpawnPredicates.js';
+import { skyDarkenFor } from './spawning/spawnClock.js';
+import { JavaRandom } from './spawning/spawnRandom.js';
 import { CREEPER_FUSE_SECONDS, explosionDamage } from './creeperBehavior.js';
 import { animalScenarios } from './mobAnimalScenarios.js';
 
@@ -158,6 +161,18 @@ function spiderScenarios(type) {
   return cases;
 }
 
+/** The Overworld at that hour, with the target out of the way. */
+function outdoors(s, worldTime) {
+  s.world.dimension = 'overworld'; s.manager.game.worldTime = worldTime; s.manager.game.isDaytime = worldTime < 12000;
+  s.player.position.set(0, 0, 80);
+}
+function countTeleports(s) {
+  const original = s.manager.teleportEnderman;
+  s.tries = 0;
+  s.restoreTeleport = () => { s.manager.teleportEnderman = original; };
+  s.manager.teleportEnderman = (...a) => { s.tries++; return original.apply(s.manager, a); };
+}
+
 function endermanScenarios() {
   return [
     {
@@ -181,6 +196,53 @@ function endermanScenarios() {
       id: 'enderman_retaliates', label: 'Attacks the player once provoked', duration: 6,
       setup(s) { survival(s, 1.5); recordHits(s); s.manager.damageMob(s.mob, 1, s.player.position, true, s.player); },
       check(s) { stopRecording(s); s.checkDetail = `${s.hits.length} hits`; return s.hits.length > 0; }
+    },
+    {
+      id: 'enderman_daylight_teleports', label: 'Daylight: teleports away at random until it is somewhere dark', duration: 8,
+      setup(s) { outdoors(s, 6000); countTeleports(s); },
+      check(s) { s.restoreTeleport(); s.checkDetail = `${s.tries} teleports, health ${s.mob.health}/${s.mob.maxHealth}`; return s.tries >= 1 && s.mob.health === s.mob.maxHealth; }
+    },
+    {
+      id: 'enderman_dark_by_day', label: 'By day in a cave or under a roof: stays', duration: 8,
+      setup(s) {
+        outdoors(s, 6000); countTeleports(s);
+        for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) s.world.setVoxel(x, 3, z, BLOCKS.OAK_PLANKS);
+      },
+      update(s) { s.mob.mesh.position.x = 0; s.mob.mesh.position.z = 0; }, // it would stroll out into the sun
+      check(s) { s.restoreTeleport(); s.checkDetail = `${s.tries} teleports`; return s.tries === 0; }
+    },
+    {
+      id: 'enderman_night_stays', label: 'Night, dusk and dawn: stays out in the open', duration: 9,
+      setup(s) { outdoors(s, 12500); countTeleports(s); },
+      update(s, t) { s.manager.game.worldTime = t < 3 ? 12500 : t < 6 ? 18000 : 23500; },
+      check(s) { s.restoreTeleport(); s.checkDetail = `${s.tries} teleports`; return s.tries === 0; }
+    },
+    {
+      id: 'enderman_angry_by_day', label: 'Daylight does not end a fight: an angry one keeps after the player', duration: 6,
+      setup(s) { outdoors(s, 6000); survival(s, 1.5); recordHits(s); s.manager.damageMob(s.mob, 1, s.player.position, true, s.player); },
+      check(s) { stopRecording(s); s.checkDetail = `${s.hits.length} hits`; return s.hits.length > 0; }
+    },
+    {
+      id: 'enderman_rain', label: 'Rain: hurts it, and it teleports to look for a dry spot', duration: 1.5,
+      setup(s) { outdoors(s, 18000); countTeleports(s); s.manager.game.weather.weatherType = 'rain'; },
+      check(s) { s.restoreTeleport(); s.checkDetail = `${s.tries} teleports, health ${s.mob.health}/${s.mob.maxHealth}`; return s.tries >= 1 && s.mob.health < s.mob.maxHealth; }
+    },
+    {
+      id: 'enderman_where_it_spawns', label: 'Spawns in the open from dusk to dawn, and in dark places at any hour', duration: 0.1,
+      setup() {},
+      check(s) {
+        const random = new JavaRandom(1);
+        const share = (worldTime, skyLight, blockLight = 0) => {
+          let n = 0;
+          for (let i = 0; i < 400; i++) n += endermanPredicate({ worldTime, skyLight, blockLight, random, dimension: 'overworld',
+            skyDarken: skyDarkenFor(worldTime), blockAt: BLOCKS.AIR, blockBelow: BLOCKS.STONE });
+          return Math.round(n / 4);
+        };
+        const open = { noon: share(6000, 15), dusk: share(12500, 15), midnight: share(18000, 15), dawn: share(22600, 15) };
+        const cave = share(6000, 0), torch = share(6000, 0, 10);
+        s.checkDetail = `tries that pass: in the open ${Object.entries(open).map(([k, v]) => `${k} ${v}%`).join(', ')}; cave at noon ${cave}%, with a torch ${torch}%`;
+        return open.noon === 0 && open.dusk > 0 && open.midnight > 0 && open.dawn > 0 && cave > 0 && torch === 0;
+      }
     },
   ];
 }

@@ -3,6 +3,7 @@
 //
 // DOM-free (the page supplies a texture manager), so the building, the loot and block-entity views and the
 // walk-through start can all be tested in Node.
+import { structureSpawnOptions } from './villagerEconomy.js';
 import { createAuditWorld } from './structureAudit.js';
 import { locateNearestStructure } from './worldStructures.js';
 import { structureArrival, ensureBoxLoaded } from './teleport.js';
@@ -131,7 +132,7 @@ export function blockEntitiesView(built) {
   for (const chest of recorder.chests) rows.push({ kind: 'chest', pos: chest.pos.map(Math.floor), detail: `facing ${FACING[chest.facing] ?? chest.facing}, ${(chest.items ?? []).length} stack(s)` });
   for (const door of recorder.doors) rows.push({ kind: 'door', pos: door.pos.map(Math.floor), detail: `facing ${FACING[door.facing] ?? door.facing}, hinge ${door.hinge}` });
   for (const bed of recorder.beds) rows.push({ kind: 'bed', pos: bed.foot.map(Math.floor), detail: `head at ${bed.head.map(Math.floor).join(',')}` });
-  for (const mob of recorder.mobs) rows.push({ kind: 'mob', pos: [mob.x, mob.y, mob.z].map(Math.floor), detail: `${mob.type}${mob.options?.variant ? ` (${mob.options.variant})` : ''}${mob.options?.persistent ? ' persistent' : ''}` });
+  for (const mob of recorder.mobs) rows.push({ kind: 'mob', pos: [mob.x, mob.y, mob.z].map(Math.floor), detail: `${mob.type}${mob.options?.variant ? ` (${mob.options.variant})` : ''}${mob.type === 'villager' ? ` (${structureSpawnOptions(mob, built.world.seed).profession})` : ''}${mob.options?.persistent ? ' persistent' : ''}` });
   const counts = {};
   for (const row of rows) counts[row.kind] = (counts[row.kind] ?? 0) + 1;
   return { rows, counts };

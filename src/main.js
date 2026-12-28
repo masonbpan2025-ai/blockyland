@@ -102,6 +102,7 @@ import { useRespawnAnchor } from './respawnAnchor.js';
 import { WeatherManager } from './weather.js';
 import { WorldAgent } from './worldAgent.js';
 import { encodeScreenshotDataUrl } from './screenshotEncoding.js';
+import { ringBell } from './villagerLife.js';
 import { startZombieVillagerCure, tradeRefusal } from './villagerEconomy.js';
 import {
   DEFAULT_BATCH_SIZE,
@@ -827,7 +828,7 @@ export class Game {
         } else if (this.renderer && this.scene && this.camera) {
           this.renderer.render(this.scene, this.camera);
         }
-        if (this.heldItemRenderer?.render && this.renderer && this.player?.perspective === 0 && !this.player?.isDungeonMode) {
+        if (this.heldItemRenderer?.render && this.renderer && this.player?.perspective === 0 && !this.player?.isDungeonMode && !this.player?.isSleeping) {
           this.heldItemRenderer.render(this.renderer);
         }
       } catch (err) {
@@ -852,7 +853,7 @@ export class Game {
       } else if (this.renderer && this.scene && this.camera) {
         this.renderer.render(this.scene, this.camera);
       }
-      if (this.heldItemRenderer?.render && this.renderer && this.player?.perspective === 0 && !this.player?.isDungeonMode) {
+      if (this.heldItemRenderer?.render && this.renderer && this.player?.perspective === 0 && !this.player?.isDungeonMode && !this.player?.isSleeping) {
         this.heldItemRenderer.render(this.renderer);
       }
     } catch (e) {}
@@ -3177,6 +3178,8 @@ export class Game {
             ? 'The nitwit grunts and shakes its head.'
             : refusal.reason === 'baby'
               ? 'Baby villagers cannot trade.'
+              : refusal.reason === 'asleep'
+              ? 'This villager is asleep.'
               : 'This villager has no offers.', 'system');
         return;
       }
@@ -3282,6 +3285,12 @@ export class Game {
         const chunk = this.world.getChunk(Math.floor(bX / 16), Math.floor(bZ / 16));
         if (chunk) this.rebuildChunkMesh(chunk);
       }
+      return;
+    }
+
+    // A bell rings: villagers near it run indoors (villagerLife.js).
+    if (this.world.getVoxel(bX, bY, bZ) === BLOCKS.BELL && !this.player.isSneaking) {
+      ringBell(this.mobs, { x: bX, y: bY, z: bZ });
       return;
     }
 

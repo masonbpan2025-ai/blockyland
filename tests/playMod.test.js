@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { build, preview } from 'vite';
-import { buildGame, findMods, modPath, readBuild, serveGame, staleReason } from '../server/playMod.js';
+import { PAGES, buildGame, findMods, modPath, readBuild, serveGame, staleReason } from '../server/playMod.js';
 import { loadModTable } from '../src/mods/manifestFile.js';
 
 const { mods } = loadModTable();
@@ -24,11 +24,27 @@ test('a mod is found by the words a person types', () => {
   assert.equal(modPath(findMods(mods, 'tournament')[0]), '/?mod=World_Martial_Arts_Tournament.json');
 });
 
-/** A small project shaped like the game: two pages, a script, a worker, a mod and a public file. */
+test('every page the Inspector buttons and links open is built', () => {
+  const pages = ['src/main.js', 'inspector.html'].flatMap((file) =>
+    [...fs.readFileSync(file, 'utf8').matchAll(/['"`]\/([a-z-]+(?:-inspector|-debug)\.html)/g)].map((match) => match[1]));
+  assert.equal(new Set(pages).size, 7, 'the seven Inspectors');
+  for (const page of new Set(pages)) assert.ok(PAGES.includes(page), `${page} would open the title screen instead`);
+});
+
+test('the Movies button and the films\' 3D previews open built pages', () => {
+  assert.match(fs.readFileSync('index.html', 'utf8'), /id="start-movies" href="\.\/movies\.html"/);
+  assert.ok(PAGES.includes('movies.html'));
+  const previews = [...fs.readFileSync('src/cinema/movieCatalog.js', 'utf8').matchAll(/preview: `\$\{base\}([\w-]+\.html)`/g)].map((match) => match[1]);
+  assert.ok(previews.length >= 3);
+  for (const page of previews) assert.ok(PAGES.includes(page), page);
+});
+
+/** A small project shaped like the game: its pages, a script, a worker, a mod and a public file. */
 function project(t) {
   const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'play-mod-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
   const write = (file, text) => { fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); fs.writeFileSync(path.join(root, file), text); };
+  for (const page of PAGES) write(page, `<!DOCTYPE html><title>${page}</title>`);
   write('index.html', '<!DOCTYPE html><title>game</title><script type="module" src="/src/main.js"></script>');
   write('mod.html', '<!DOCTYPE html><title>mods page</title>');
   write('src/main.js', "import { a } from './a.js'; console.log(a); new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });");
@@ -80,6 +96,7 @@ test('the server gives the bundle, the public files and the dev server\'s own an
   assert.ok(script, game);
   assert.match(await (await get(script)).text(), /first/);
   assert.match(await (await get('/mod')).text(), /mods page/);
+  assert.match(await (await get('/mob-debug.html?mob=villager')).text(), /<title>mob-debug\.html/, 'an Inspector, not the title screen');
   assert.equal(await (await get('/api/hello')).text(), 'hello');
   const stone = await get('/assets/stone.json');
   assert.deepEqual(await stone.json(), { stone: true });
