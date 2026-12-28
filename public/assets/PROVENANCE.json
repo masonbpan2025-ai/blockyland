@@ -18,12 +18,42 @@
   },
   "entries": [
     {
+      "source": "generated",
+      "by": "scripts/generate-beacon-texture.mjs",
+      "files": [
+        "blocks/beacon.png"
+      ]
+    },
+    {
       "source": "third-party",
       "from": "https://github.com/google/fonts/tree/main/ofl/pixelifysans (Pixelify Sans by eifetx, https://github.com/eifetx/Pixelify-Sans)",
       "license": "SIL Open Font License 1.1, text in fonts/PixelifySans-OFL.txt",
       "files": [
         "fonts/PixelifySans-OFL.txt",
         "fonts/PixelifySans.ttf"
+      ]
+    },
+    {
+      "source": "vanilla-derived",
+      "by": "scripts/generate-stained-glass-textures.mjs",
+      "note": "The vanilla glass.png in each dye colour (src/colourPalette.js), its clear middle a see-through wash of the colour.",
+      "files": [
+        "blocks/black_stained_glass.png",
+        "blocks/blue_stained_glass.png",
+        "blocks/brown_stained_glass.png",
+        "blocks/cyan_stained_glass.png",
+        "blocks/gray_stained_glass.png",
+        "blocks/green_stained_glass.png",
+        "blocks/light_blue_stained_glass.png",
+        "blocks/light_gray_stained_glass.png",
+        "blocks/lime_stained_glass.png",
+        "blocks/magenta_stained_glass.png",
+        "blocks/orange_stained_glass.png",
+        "blocks/pink_stained_glass.png",
+        "blocks/purple_stained_glass.png",
+        "blocks/red_stained_glass.png",
+        "blocks/white_stained_glass.png",
+        "blocks/yellow_stained_glass.png"
       ]
     },
     {
@@ -758,6 +788,32 @@
         "entity/tadpole/tadpole.png",
         "entity/turtle/big_sea_turtle.png",
         "entity/villager.png",
+        "entity/villager/profession/armorer.png",
+        "entity/villager/profession/butcher.png",
+        "entity/villager/profession/cartographer.png",
+        "entity/villager/profession/cleric.png",
+        "entity/villager/profession/farmer.png",
+        "entity/villager/profession/fisherman.png",
+        "entity/villager/profession/fletcher.png",
+        "entity/villager/profession/leatherworker.png",
+        "entity/villager/profession/librarian.png",
+        "entity/villager/profession/mason.png",
+        "entity/villager/profession/nitwit.png",
+        "entity/villager/profession/shepherd.png",
+        "entity/villager/profession/toolsmith.png",
+        "entity/villager/profession/weaponsmith.png",
+        "entity/villager/profession_level/diamond.png",
+        "entity/villager/profession_level/emerald.png",
+        "entity/villager/profession_level/gold.png",
+        "entity/villager/profession_level/iron.png",
+        "entity/villager/profession_level/stone.png",
+        "entity/villager/type/desert.png",
+        "entity/villager/type/jungle.png",
+        "entity/villager/type/plains.png",
+        "entity/villager/type/savanna.png",
+        "entity/villager/type/snow.png",
+        "entity/villager/type/swamp.png",
+        "entity/villager/type/taiga.png",
         "entity/warden/warden.png",
         "entity/witch.png",
         "entity/wither/wither.png",
@@ -769,6 +825,32 @@
         "entity/zombie/drowned.png",
         "entity/zombie/husk.png",
         "entity/zombie/zombie.png",
+        "entity/zombie_villager/profession/armorer.png",
+        "entity/zombie_villager/profession/butcher.png",
+        "entity/zombie_villager/profession/cartographer.png",
+        "entity/zombie_villager/profession/cleric.png",
+        "entity/zombie_villager/profession/farmer.png",
+        "entity/zombie_villager/profession/fisherman.png",
+        "entity/zombie_villager/profession/fletcher.png",
+        "entity/zombie_villager/profession/leatherworker.png",
+        "entity/zombie_villager/profession/librarian.png",
+        "entity/zombie_villager/profession/mason.png",
+        "entity/zombie_villager/profession/nitwit.png",
+        "entity/zombie_villager/profession/shepherd.png",
+        "entity/zombie_villager/profession/toolsmith.png",
+        "entity/zombie_villager/profession/weaponsmith.png",
+        "entity/zombie_villager/profession_level/diamond.png",
+        "entity/zombie_villager/profession_level/emerald.png",
+        "entity/zombie_villager/profession_level/gold.png",
+        "entity/zombie_villager/profession_level/iron.png",
+        "entity/zombie_villager/profession_level/stone.png",
+        "entity/zombie_villager/type/desert.png",
+        "entity/zombie_villager/type/jungle.png",
+        "entity/zombie_villager/type/plains.png",
+        "entity/zombie_villager/type/savanna.png",
+        "entity/zombie_villager/type/snow.png",
+        "entity/zombie_villager/type/swamp.png",
+        "entity/zombie_villager/type/taiga.png",
         "environment/clouds.png",
         "environment/moon_phases.png",
         "environment/sun.png",
@@ -2854,36 +2936,6 @@
         "items/yellow_bed_head.png",
         "items/yellow_cushion.png",
         "items/zombie_pigman_spawn_egg.png"
-      ]
-    },
-    {
-      "source": "vanilla-derived",
-      "by": "scripts/generate-stained-glass-textures.mjs",
-      "note": "The vanilla glass.png in each dye colour (src/colourPalette.js), its clear middle a see-through wash of the colour.",
-      "files": [
-        "blocks/black_stained_glass.png",
-        "blocks/blue_stained_glass.png",
-        "blocks/brown_stained_glass.png",
-        "blocks/cyan_stained_glass.png",
-        "blocks/gray_stained_glass.png",
-        "blocks/green_stained_glass.png",
-        "blocks/light_blue_stained_glass.png",
-        "blocks/light_gray_stained_glass.png",
-        "blocks/lime_stained_glass.png",
-        "blocks/magenta_stained_glass.png",
-        "blocks/orange_stained_glass.png",
-        "blocks/pink_stained_glass.png",
-        "blocks/purple_stained_glass.png",
-        "blocks/red_stained_glass.png",
-        "blocks/white_stained_glass.png",
-        "blocks/yellow_stained_glass.png"
-      ]
-    },
-    {
-      "source": "generated",
-      "by": "scripts/generate-beacon-texture.mjs",
-      "files": [
-        "blocks/beacon.png"
       ]
     }
   ]
