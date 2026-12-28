@@ -2,6 +2,7 @@
 //
 //   * each training arena allows only the moves it teaches (ARENA_MOVES); the stage and the courtyard allow all of them;
 //   * clearing an arena pays gold, takes back every block the player placed, and brings its mobs back;
+//   * dying in an arena costs gold, and the player comes back in front of that arena;
 //   * the announcer sells obsidian and golden apples for gold.
 //
 // The core asks through the mod's runtime (runtime.js): canUseMove, canPlaceBlock and canBreakBlock.
@@ -63,6 +64,15 @@ export const ARENA_PRIZE = 16;
 export const BOSS_PRIZE = { easy: 16, normal: 32, hard: 64 };
 /** What Goku earns in a two-player match. */
 export const TWO_PLAYER_PRIZE = { won: 32, lost: 16 };
+/** What dying costs: in a training arena, and on the stage. A player with less loses what he has. */
+export const DEATH_COST = { training: 4, stage: 8 };
+/** Where a player who died in a training arena comes back: in the courtyard before its entrance, facing it. */
+export const ARENA_RESPAWNS = {
+  punching: { x: 26.5, y: 21, z: 0.5, yaw: -Math.PI / 2 },
+  kamehameha: { x: -25.5, y: 21, z: 0.5, yaw: Math.PI / 2 },
+  genki_dama: { x: 0.5, y: 21, z: -24.5, yaw: 0 },
+  parkour: { x: 0.5, y: 21, z: 26.5, yaw: Math.PI },
+};
 /** What the announcer sells. */
 export const SHOP = {
   obsidian: { name: 'obsidian', id: BLOCKS.OBSIDIAN, isBlock: true, count: 8, price: 16 },
@@ -174,6 +184,33 @@ export class ArenaRules {
     ui?.addChatMessage?.(`You earned ${amount} gold ingots ${why}! Spend them with the announcer.`, 'system');
   }
 
+  /** Take up to this much gold from the player. Returns how much was taken. */
+  takeGold(amount) {
+    const { inventory, ui } = this.game;
+    if (!inventory) return 0;
+    let due = amount;
+    for (const list of [inventory.hotbar, inventory.storage]) {
+      for (let i = 0; i < list.length && due > 0; i++) {
+        if (list[i]?.id !== GOLD) continue;
+        const paid = Math.min(due, list[i].count);
+        due -= paid;
+        list[i].count -= paid;
+        if (list[i].count === 0) list[i] = null;
+      }
+    }
+    ui?.updateHotbar?.();
+    return amount - due;
+  }
+
+  /** The player has died, and is still where it happened: the gold is taken. Returns the training arena, or null. */
+  playerDied(onStage) {
+    const arena = this.currentArena();
+    this.parkourRunning = false;
+    const lost = arena ? this.takeGold(DEATH_COST.training) : onStage ? this.takeGold(DEATH_COST.stage) : 0;
+    if (lost > 0) this.game.ui?.addChatMessage?.(`You lost ${lost} gold ingot${lost === 1 ? '' : 's'}.`, 'system');
+    return arena;
+  }
+
   goldHeld() {
     const { inventory } = this.game;
     return inventory ? [...inventory.hotbar, ...inventory.storage].reduce((n, s) => n + (s?.id === GOLD ? s.count : 0), 0) : 0;
@@ -188,16 +225,7 @@ export class ArenaRules {
     if (inventory.countRoomFor(offer.id, offer.isBlock, offer.count) < offer.count) {
       return { ok: false, message: 'Your inventory is full.' };
     }
-    let due = offer.price;
-    for (const list of [inventory.hotbar, inventory.storage]) {
-      for (let i = 0; i < list.length && due > 0; i++) {
-        if (list[i]?.id !== GOLD) continue;
-        const paid = Math.min(due, list[i].count);
-        due -= paid;
-        list[i].count -= paid;
-        if (list[i].count === 0) list[i] = null;
-      }
-    }
+    this.takeGold(offer.price);
     inventory.addItem(offer.id, offer.isBlock, offer.count);
     ui?.updateHotbar?.();
     return { ok: true, message: `You bought ${offer.count} ${offer.name}.` };

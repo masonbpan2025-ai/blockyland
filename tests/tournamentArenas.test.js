@@ -9,7 +9,7 @@ import { Inventory } from '../src/inventory.js';
 import { decodeVoxelsRLE } from '../src/mapManager.js';
 import { MobManager } from '../src/mobs.js';
 import { Player } from '../src/player.js';
-import { ARENA_MOBS, ArenaRules } from '../src/mods/dragonball-tournament/arenas.js';
+import { ARENA_MOBS, ARENA_RESPAWNS, ArenaRules } from '../src/mods/dragonball-tournament/arenas.js';
 import { DragonballSkillsManager } from '../src/mods/dragonball-tournament/dragonballSkills.js';
 import { DungeonModeManager } from '../src/mods/dragonball-tournament/dungeonMode.js';
 import { TournamentManager } from '../src/mods/dragonball-tournament/tournament.js';
@@ -179,6 +179,32 @@ test('parkour: from the start to the beacon pays 16 gold a run and takes the bri
   assert.equal(t.gold(), 32, 'and again from the start');
 });
 
+test('parkour: falling in the water and climbing out by any stairs does no damage, but a fall on dry ground does', () => {
+  // Off a pillar into the basin, a while bobbing in it, then out: by the middle stairs and by the ones at each wall.
+  // He never touches the bottom: that landing used to hide the fault, the fall still being counted in the water.
+  for (const x of [2.9, -12.5, 14]) {
+    const t = play(), { player } = t;
+    const run = (seconds, keys) => {
+      player.botControls = keys;
+      for (let i = 0; i < seconds * 60; i++) player.update(1 / 60);
+    };
+    player.yaw = 0;   // north, to the stairs
+    player.position.set(x, 28, 39.5);
+    run(1, {});
+    assert.ok(player.inWater && !player.onGround, `x ${x}: in the water`);
+    run(1, { Space: true });
+    run(3, { KeyW: true, Space: true });
+    run(1, {});
+    assert.ok(player.onGround && player.position.y >= 21, `x ${x}: out of it, at ${player.position.toArray()}`);
+    assert.equal(player.health, 60, `x ${x}: unhurt`);
+  }
+  const t = play(), { player } = t;
+  player.position.set(0.5, 29, 30.5);
+  player.botControls = {};
+  for (let i = 0; i < 120; i++) player.update(1 / 60);
+  assert.ok(player.health < 60);
+});
+
 test('blocks a save left on the parkour course still go when an arena is cleared', () => {
   const t = play();
   t.world.setVoxel(0, 25, 40, BLOCKS.OBSIDIAN);
@@ -205,7 +231,58 @@ test('Jackie Chun pays 16, 32 and 64 gold by difficulty; in two-player mode Goku
   assert.equal(match('hard', true, true), 32);
   assert.equal(match('hard', true, false), 16);
   assert.equal(t.player.isDead, false, 'Goku can walk over and spend it');
-  assert.equal(match('hard', false, false), 0, 'losing to the computer pays nothing');
+  assert.equal(match('hard', false, false), -8, 'losing to the computer costs 8');
+});
+
+for (const [zone, toward] of Object.entries({ punching: [1, 0], kamehameha: [-1, 0], genki_dama: [0, -1], parkour: [0, 1] })) {
+  test(`dying in ${zone} costs 4 gold and brings the player back in front of it`, () => {
+    const t = play(), { player, game } = t;
+    game.arenaRules.awardGold(10, '');
+    t.goTo(...PLACES[zone]);
+    player.die();
+    assert.equal(t.gold(), 6);
+    game.tournament.retryDefeat();
+    t.frame();
+    const p = player.position, spot = ARENA_RESPAWNS[zone];
+    assert.deepEqual([p.x, p.y, p.z], [spot.x, spot.y, spot.z]);
+    assert.deepEqual([player.isDead, player.health > 0], [false, true]);
+    assert.deepEqual([Math.round(-Math.sin(player.yaw)) + 0, Math.round(-Math.cos(player.yaw)) + 0], toward, 'facing it');
+    assert.equal(game.dungeonMode.isActive, false, 'outside it, so the fight waits until he walks in');
+    assert.equal(game.arenaRules.currentArena(), null);
+    assert.equal(game.tournament.hasTalked, false, 'and the announcer\'s window stays shut');
+    // Room to stand, on solid ground, under the whole width of the player.
+    for (const dx of [-0.3, 0.3]) for (const dz of [-0.3, 0.3]) {
+      const at = (y) => t.world.getVoxel(Math.floor(p.x + dx), y, Math.floor(p.z + dz));
+      assert.notEqual(at(p.y - 1), BLOCKS.AIR);
+      assert.deepEqual([at(p.y), at(p.y + 1)], [BLOCKS.AIR, BLOCKS.AIR]);
+    }
+    t.goTo(...PLACES[zone]);
+    player.die();
+    game.tournament.retryDefeat();
+    t.goTo(...PLACES[zone]);
+    player.die();
+    assert.equal(t.gold(), 0, 'with 2 left, only 2 go');
+  });
+}
+
+test('dying to Jackie Chun costs 8 gold and the player comes back by the stage; in the courtyard it costs nothing', () => {
+  const t = play(), { player, game } = t, host = game.tournament.hostPosition;
+  game.arenaRules.awardGold(20, '');
+  t.goTo(...PLACES.punching);
+  player.die();
+  game.tournament.retryDefeat();
+  assert.equal(t.gold(), 16);
+  game.tournament.startFight('easy', false);
+  t.frame();
+  player.die();
+  game.tournament.update(0.05, player);
+  assert.equal(t.gold(), 8, 'once');
+  game.tournament.retryDefeat();
+  assert.deepEqual(player.position.toArray(), host.toArray(), 'not where he died before');
+  assert.equal(game.tournament.hasTalked, true, 'and is offered a rematch');
+  t.goTo(...PLACES.courtyard);
+  player.die();
+  assert.equal(t.gold(), 8);
 });
 
 test('the announcer sells 8 obsidian or 4 golden apples for 16 gold', () => {

@@ -79,16 +79,36 @@ test('hunger: regeneration costs 6 exhaustion per HP at full hunger and at 18-19
   }
 });
 
-// Food: "On Hard difficulty, starvation damage does not stop at any health threshold".
-test('hunger: starvation kills on Hard', () => {
-  const p = Object.create(Player.prototype);
-  Object.assign(p, { game: { difficulty: 'hard' }, health: 0.02, maxHealth: 20, hunger: 0, saturation: 0, exhaustion: 0 });
-  for (let i = 0; i < 100; i++) p.updateHungerModel(0.1);
-  assert.equal(p.health, 0);
-  const normal = Object.create(Player.prototype);
-  Object.assign(normal, { game: { difficulty: 'normal' }, health: 3, maxHealth: 20, hunger: 0, saturation: 0, exhaustion: 0 });
-  for (let i = 0; i < 400; i++) normal.updateHungerModel(0.1);
-  assert.equal(normal.health, 1, '"On Normal difficulty, starvation damage stops when the player\'s health is at 1"');
+// This game's own rule, by the user's choice: an empty hunger bar costs 1 HP every second, to the end (Java: every 4
+// seconds, and it stops at 10 HP on Easy and 1 on Normal).
+test('hunger: at zero it takes 1 HP every second, on every difficulty but Peaceful, until the player dies or eats', () => {
+  const starving = (difficulty, more) => {
+    const p = Object.create(Player.prototype);
+    return Object.assign(p, { game: { difficulty }, gamemode: 'survival', health: 20, maxHealth: 20, hunger: 0, saturation: 0, exhaustion: 0,
+      invulnerableTimer: 0, absorption: 0, statusEffects: new Map(), deaths: 0, die() { this.deaths++; this.isDead = true; } }, more);
+  };
+  const wait = (p, seconds) => { for (let i = 0; i < Math.round(seconds * 20); i++) if (!p.isDead) p.updateHungerModel(0.05); };
+  for (const difficulty of ['easy', 'normal', 'hard']) {
+    const p = starving(difficulty);
+    wait(p, 5.5);
+    assert.equal(p.health, 15, difficulty);
+    wait(p, 16);
+    assert.deepEqual([p.health, p.deaths], [0, 1], `${difficulty}: it kills, once`);
+  }
+  const peaceful = starving('peaceful', { health: 10 });
+  wait(peaceful, 5);
+  assert.ok(peaceful.health > 10);
+
+  const fed = starving('normal');
+  wait(fed, 3.5);
+  fed.hunger = 5;
+  wait(fed, 5);
+  assert.equal(fed.health, 17, 'food stops it');
+
+  // Not lost to the moment of safety after a mob's hit, and it gives none; and it does not break off a ki charge.
+  const fighting = starving('normal', { invulnerableTimer: 0.4, isGatheringKi: true });
+  wait(fighting, 1.5);
+  assert.deepEqual([fighting.health, fighting.invulnerableTimer, fighting.isGatheringKi], [19, 0.4, true]);
 });
 
 // Your first 10 minutes: "you are always facing north at the start of the game" -- and the debug screen said south.

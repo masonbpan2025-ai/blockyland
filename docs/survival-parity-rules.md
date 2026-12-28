@@ -66,7 +66,7 @@ Ticked every frame in `mcl_hunger/init.lua`:
 | difficulty 0 (Peaceful) | heal 1 HP/s, and hunger +1 every 0.5 s up to 20 |
 | `food >= 18` | slow regen: 1 HP / 4.0 s, costs `EXHAUST_REGEN` |
 | `food == 20 AND saturation > 0` | fast regen: 1 HP / 0.5 s, costs `EXHAUST_REGEN` |
-| `food == 0` | starvation 1 HP / 4.0 s, floored by difficulty (see 1.7) |
+| `food == 0` | starvation 1 HP / 4.0 s, floored by difficulty (see 1.7). **This game: 1 HP / 1.0 s, no floor** (user's choice) |
 
 Vanilla-identical.
 

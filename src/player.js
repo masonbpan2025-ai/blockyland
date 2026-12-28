@@ -611,8 +611,7 @@ export class Player {
     }
 
     // Check if player is standing in water
-    const blockAtFeet = this.world.getVoxel(Math.floor(this.position.x), Math.floor(this.position.y), Math.floor(this.position.z));
-    this.inWater = blockAtFeet === BLOCKS.WATER && this.position.y % 1 < waterHeight(this.world, Math.floor(this.position.x), Math.floor(this.position.y), Math.floor(this.position.z));
+    this.inWater = this.feetInWater(this.position);
     this.headInWater = this.isEyeInWater();
 
     // A bot owns only its synthetic controls; modal keyboard suppression still
@@ -973,14 +972,9 @@ export class Player {
     if (result.heal > 0 && this.health > 0 && this.health < this.maxHealth) {
       this.health = Math.min(this.maxHealth, this.health + result.heal);
     }
-    if (result.starve > 0 && this.health > 0) {
-      // Starvation is floored by difficulty, so it cannot kill on easy or normal.
-      // Wiki (Food, Starvation): on Hard it "does not stop at any health threshold". The old test
-      // `health - starve > floor` skipped the last fraction, so a starving Hard player hung on at 0.02 HP.
-      const floor = starvationFloor(this.difficultyLevel);
-      if (this.health > floor) {
-        this.health = Math.max(floor, this.health - result.starve);
-      }
+    // A hit like any other, heard and seen: it was taken off the health in silence, and went unnoticed.
+    if (result.starve > 0 && this.health > Math.max(0, starvationFloor(this.difficultyLevel))) {
+      this.takeDamage(result.starve, null, 'starvation');
     }
   }
 
@@ -1065,6 +1059,9 @@ export class Player {
       const top = this.windChargeFloorY == null ? startY : Math.min(startY, this.windChargeFloorY);
       this.fallDistance += Math.max(0, top - newPos.y);
     }
+    // Water ends a fall (Java clears the fall distance of anything in it). Without this the drop into a pool, and every
+    // bob in it, was still counted, and was dealt as damage on the first dry block the swimmer climbed out on.
+    if (this.feetInWater(oldPos) || this.feetInWater(newPos)) this.fallDistance = 0;
     const wasOnGround = this.onGround;
     this.onGround = false;
     if (this.checkCollision(newPos)) {
@@ -1398,6 +1395,12 @@ export class Player {
     }
   }
 
+  /** Whether feet at this position are below the surface of water. */
+  feetInWater(pos) {
+    const x = Math.floor(pos.x), y = Math.floor(pos.y), z = Math.floor(pos.z);
+    return this.world?.getVoxel(x, y, z) === BLOCKS.WATER && pos.y - y < waterHeight(this.world, x, y, z);
+  }
+
   applyFallDamage(fallDistance, blockY) {
     if (!(fallDistance > 0)) return 0;
     // Wiki (Water): "Water of any depth prevents any entity, including the player, from sustaining falling
@@ -1430,7 +1433,8 @@ export class Player {
     // exactly the window a Wither hit opens, so a level III wither did no damage at all beyond its first
     // tick, and the Wither boss's 0.5 s skull cadence was eaten the same way.
     // Void damage too: it applies "irrespective of ... invulnerability" (Void).
-    const effectDamage = damageType === 'wither' || damageType === 'magic' || damageType === 'void';
+    // Starvation too: it is not lost to that window, and opens none.
+    const effectDamage = damageType === 'wither' || damageType === 'magic' || damageType === 'void' || damageType === 'starvation';
     // A hit from another player follows Java's hurt window (pvpCombat.js): inside it only a harder hit counts, for
     // what it adds over the last one, and it does not knock back or restart the window. Other damage keeps the plain
     // window.
@@ -1492,7 +1496,7 @@ export class Player {
     }
 
     // Critical counter-hit: taking damage while gathering Ki cancels skill and deals 1.5x damage
-    if (this.isGatheringKi) {
+    if (this.isGatheringKi && damageType !== 'starvation') {
       amount = Math.round(amount * 1.5);
       this.isGatheringKi = false;
       if (this.onKiInterrupted) {

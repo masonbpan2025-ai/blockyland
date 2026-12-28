@@ -60,14 +60,18 @@ export function createRuntime(game, activateWorld = null) {
     },
     keepInventoryOnDeath: () => !!game.tournament?.isTournamentMap,
     onPlayerDeath() {
-      if (game.dungeonMode?.isActive) game.dungeonMode.exitDungeonMode(false);
-      if (!game.tournament?.isTournamentMap) return false;
+      if (!game.tournament?.isTournamentMap) {
+        if (game.dungeonMode?.isActive) game.dungeonMode.exitDungeonMode(false);
+        return false;
+      }
+      // This closes the view from above itself, once it has seen which arena the player died in.
       game.tournament.handlePlayerDeath?.();
       return true;
     },
     respawn(player) {
       if (!game.tournament?.isTournamentMap) return false;
-      player.position.copy(game.tournament.hostPosition || new THREE.Vector3(3.5, 24, 10.5));
+      if (game.tournament.placeAtRespawn) game.tournament.placeAtRespawn(player);
+      else player.position.copy(game.tournament.hostPosition || new THREE.Vector3(3.5, 24, 10.5));
       game.tournament.reset?.();
       return true;
     },

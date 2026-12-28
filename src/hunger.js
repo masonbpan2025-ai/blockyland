@@ -49,8 +49,8 @@ export const REGEN = {
   slowPerSecond: 1 / 4,
   /** Food at maximum with saturation left regenerates quickly. */
   fastPerSecond: 1 / 0.5,
-  /** Starvation damage: 1 HP every 4 seconds at food 0. */
-  starvePerSecond: 1 / 4,
+  /** Starvation damage: 1 HP every second at food 0. This game's own rule, by the user's choice; Java's is every 4. */
+  starvePerSecond: 1,
 };
 
 /**
@@ -158,7 +158,7 @@ export function tickHunger(state, dt, options = {}) {
 
   // Java's FoodData ticks at 20 Hz with one timer: at full hunger with saturation, every 10 ticks it heals
   // min(saturation, 6) / 6 HP for min(saturation, 6) exhaustion; at 18 or more, every 80 ticks it heals exactly 1 HP
-  // for 6.0; at 0 it starves 1 HP every 80 ticks; otherwise the timer resets. This was a continuous rate, so a player
+  // for 6.0; at 0 it starves 1 HP every 80 ticks (here every 20, see REGEN); otherwise the timer resets. This was a continuous rate, so a player
   // at 18 hunger healed two thirds of a heart and stopped (the first sliver of regeneration dropped hunger to 17),
   // where Java heals one whole HP four seconds in. Found by the Hunger management play-test.
   state.tickAcc = (state.tickAcc ?? 0) + dt * 20;
@@ -184,10 +184,9 @@ export function tickHunger(state, dt, options = {}) {
         state.foodTimer = 0;
       }
     } else if (state.hunger <= 0) {
-      // Starvation. Vanilla floors this by difficulty; the caller applies the floor, because only it knows the
-      // difficulty. Still runs with `naturalRegeneration` off: a player who never eats must still starve.
+      // Starvation. The caller deals it, because only it knows the difficulty. Still runs with `naturalRegeneration` off: a player who never eats must still starve.
       state.foodTimer = (state.foodTimer ?? 0) + 1;
-      if (state.foodTimer >= 80) { starve += 1; state.foodTimer = 0; }
+      if (state.foodTimer >= 20 / REGEN.starvePerSecond) { starve += 1; state.foodTimer = 0; }
     } else {
       state.foodTimer = 0;
     }
@@ -207,15 +206,12 @@ export function canEat(itemId, hunger, { creative = false, maxHunger = MAX_HUNGE
   return creative || hunger < maxHunger || ALWAYS_EDIBLE.has(itemId);
 }
 
-/** Health floor for starvation damage at a given difficulty, so it cannot kill where vanilla forbids. */
+/**
+ * The health at which starvation stops. Java stops it at 10 HP on Easy and 1 on Normal; here an empty hunger bar goes on
+ * hurting until the player eats or dies, on every difficulty but Peaceful, which has no starvation.
+ */
 export function starvationFloor(difficulty) {
-  switch (String(difficulty).toLowerCase()) {
-    case 'peaceful': return Infinity;   // no starvation damage at all
-    case 'easy': return 10;
-    case 'hard': return 0;              // can kill
-    case 'normal':
-    default: return 1;
-  }
+  return String(difficulty).toLowerCase() === 'peaceful' ? Infinity : 0;
 }
 
 /**

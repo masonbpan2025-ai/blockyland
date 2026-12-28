@@ -126,7 +126,7 @@ test('the three regeneration branches are distinct and correctly gated', () => {
   // Starving: food 0 damages.
   const starving = withHealth(0, 0);
   const starveResult = tickHunger(starving, 4, { health: 10, maxHealth: 20 });
-  assert.ok(starveResult.starve > 0, 'food 0 causes starvation damage');
+  assert.equal(starveResult.starve, 4, 'food 0 costs 1 HP every second');
   assert.equal(starveResult.heal, 0);
 });
 
@@ -148,13 +148,9 @@ test('peaceful heals and refills hunger instead of starving', () => {
   assert.ok(state.hunger > 0, 'peaceful refills hunger');
 });
 
-test('starvation is floored by difficulty', () => {
-  // Vanilla forbids starvation from killing on easy and normal, and disables it on peaceful.
+test('starvation goes on to the end on every difficulty but peaceful', () => {
   assert.equal(starvationFloor('peaceful'), Infinity);
-  assert.equal(starvationFloor('easy'), 10);
-  assert.equal(starvationFloor('normal'), 1);
-  assert.equal(starvationFloor('hard'), 0, 'only hard lets starvation kill');
-  assert.equal(starvationFloor(undefined), 1, 'an unknown difficulty should behave like normal');
+  for (const difficulty of ['easy', 'normal', 'hard', undefined]) assert.equal(starvationFloor(difficulty), 0);
 });
 
 test('damage scales by difficulty', () => {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BOSS_PRIZE, TWO_PLAYER_PRIZE } from './arenas.js';
+import { ARENA_RESPAWNS, BOSS_PRIZE, TWO_PLAYER_PRIZE } from './arenas.js';
 
 export const TOURNAMENT_STATE = {
   WAITING_FOR_TALK: 'WAITING_FOR_TALK',
@@ -28,6 +28,9 @@ export class TournamentManager {
 
     // Host position next to front-right stage stairs
     this.hostPosition = new THREE.Vector3(3.5, 24, 10.5);
+
+    // The training arena the player last died in (he comes back in front of it), or null: by the stage
+    this.diedIn = null;
 
     // DOM Elements
     const hasDoc = typeof document !== 'undefined';
@@ -358,18 +361,29 @@ export class TournamentManager {
     }
   }
 
+  /** Put a player who died in front of the arena it happened in. */
+  placeAtRespawn(player) {
+    const spot = ARENA_RESPAWNS[this.diedIn];
+    player.position.copy(spot ?? this.hostPosition);
+    if (!spot) return;
+    player.yaw = spot.yaw;
+    player.pitch = 0;
+  }
+
   retryDefeat() {
+    const inTraining = !!this.diedIn;
     this.hideDefeat();
     if (this.game.player?.respawn) {
       this.game.player.respawn();
     } else if (this.game.player) {
       this.game.player.isDead = false;
       this.game.player.health = this.game.player.maxHealth || 20;
-      this.game.player.position.copy(this.hostPosition);
+      this.placeAtRespawn(this.game.player);
       if (this.game.player.velocity) this.game.player.velocity.set(0, 0, 0);
     }
     this.reset();
-    this.talkToHost();
+    // The announcer offers a rematch by the stage; in front of a training arena he is not there to talk to.
+    if (!inTraining) this.talkToHost();
   }
 
   activateTwoPlayerMode(announce = true) {
@@ -798,8 +812,13 @@ export class TournamentManager {
     this.fireworkTimer = 2.5;
   }
 
-  // Triggered when Player 1 health reaches 0 in single-player match
+  // Triggered when Player 1 health reaches 0 in single-player match, or anywhere outside a match
   triggerDefeat() {
+    // First, while the player is still where he died and the match and the view from above are still on.
+    const player = this.game.player;
+    const onStage = this.state === TOURNAMENT_STATE.FIGHTING || (!!player && this.isOnStage(player.position));
+    this.diedIn = this.game.arenaRules?.playerDied(onStage) ?? null;
+
     this.state = TOURNAMENT_STATE.STAGE_READY;
 
     if (this.bossMob) {
@@ -820,7 +839,7 @@ export class TournamentManager {
       this.game.player.isDungeonMode = false;
       this.game.player.isDead = true;
       this.game.player.health = 0;
-      this.game.player.position.copy(this.hostPosition);
+      this.placeAtRespawn(this.game.player);
       if (this.game.player.velocity) this.game.player.velocity.set(0, 0, 0);
     }
 
@@ -1126,6 +1145,7 @@ export class TournamentManager {
     this.removeStageBarrier();
     this.state = TOURNAMENT_STATE.WAITING_FOR_TALK;
     this.hasTalked = false;
+    this.diedIn = null;
     if (this.bossMob) {
       this.game.mobs?.removeJackieChargeSphere?.(this.bossMob);
     }
