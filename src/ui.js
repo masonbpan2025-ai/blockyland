@@ -1,3 +1,4 @@
+import { StatusBars, buildBar, drawBar } from './statusBars.js';
 import { RecipeBookPanel } from './recipeBookUi.js';
 import { compassTarget, needleAngle } from './compass.js';
 import { renderHorseInventory } from './horseInventory.js';
@@ -34,6 +35,7 @@ import {
   saveMapToDefault,
   loadMapFromDefault,
   deleteSavedMap,
+  readSavedMap,
   saveMapToCustomFile,
   loadMapFromCustomFile
 } from './mapManager.js';
@@ -903,7 +905,6 @@ export class UIManager {
 
   initStatusBarsDOM() {
     this.statsSignature = null; // freshly built bars are drawn on the next updateStats
-    const maxHearts = Math.max(10, Math.ceil((this.player?.maxHealth || 20) / 2));
 
     // Armor shields (10 shields = up to 20 armor points)
     if (this.armorBarEl) {
@@ -915,29 +916,12 @@ export class UIManager {
       }
     }
 
-    // Heart count follows the player's current maximum health.
-    if (this.healthBarEl) {
-      this.healthBarEl.innerHTML = '';
-      for (let i = 0; i < maxHearts; i++) {
-        const heart = document.createElement('div');
-        heart.className = 'stat-icon';
-        heart.style.backgroundImage = 'radial-gradient(circle, #ff2222 60%, #880000 90%)';
-        heart.style.borderRadius = '3px';
-        this.healthBarEl.appendChild(heart);
-      }
-    }
-
-    // 10 Drumsticks
-    if (this.hungerBarEl) {
-      this.hungerBarEl.innerHTML = '';
-      for (let i = 0; i < 10; i++) {
-        const drum = document.createElement('div');
-        drum.className = 'stat-icon';
-        drum.style.backgroundImage = 'radial-gradient(circle, #c87834 60%, #5a2e0a 90%)';
-        drum.style.borderRadius = '3px';
-        this.hungerBarEl.appendChild(drum);
-      }
-    }
+    // The hearts and the ten drumsticks, as Java draws them (statusBars.js). The heart count follows the player's maximum
+    // health and the absorption on top of it.
+    this.statusBars ??= new StatusBars();
+    const look = this.statusBars.look(this.player ?? {});
+    if (this.healthBarEl) buildBar(this.healthBarEl, look.hearts.length);
+    if (this.hungerBarEl) buildBar(this.hungerBarEl, look.food.length);
 
     // 10 Breathing Bubbles
     if (this.airBarEl) {
@@ -950,7 +934,8 @@ export class UIManager {
     }
   }
 
-  updateStats() {
+  /** Draw the bars; `dt` is the time since the last frame, 0 while nothing moves. */
+  updateStats(dt = 0) {
     const isCreative = this.player.gamemode === 'creative';
     const respiration = this.player?.armourEnchantmentLevel ? this.player.armourEnchantmentLevel('respiration') : 0;
     const capacity = 15 + respiration * 15;
@@ -959,10 +944,14 @@ export class UIManager {
     const showAir = !isCreative && (submerged || currentBreath < capacity);
     const bubbleCount = Math.max(0, Math.min(10, Math.ceil((currentBreath / capacity) * 10)));
 
+    this.statusBars ??= new StatusBars();
+    this.statusBars.advance(dt);
+    const look = this.statusBars.look(this.player);
+
     // Called every frame, and it rewrites some forty inline styles (gradients among them) each time. Skipped when
     // nothing it draws has changed; the bars' own child counts are part of the key, so a rebuilt bar is redrawn.
     const signature = isCreative ? 'creative' : [
-      this.player.maxHealth, Math.ceil(this.player.health), !!this.player.hasStatusEffect?.('wither'), Math.ceil(this.player.hunger),
+      JSON.stringify(look),
       this.inv?.getTotalArmorPoints ? this.inv.getTotalArmorPoints() : 0, this.player.level, getExpProgress(this.player),
       this.healthBarEl?.children.length, this.hungerBarEl?.children.length, this.armorBarEl?.children.length,
       showAir, bubbleCount, this.airBarEl?.children.length
@@ -975,9 +964,7 @@ export class UIManager {
     if (expContainer) expContainer.style.display = isCreative ? 'none' : 'block';
     if (isCreative) return;
 
-    const expectedHearts = Math.max(10, Math.ceil((this.player?.maxHealth || 20) / 2));
-
-    if (this.healthBarEl && this.healthBarEl.children.length !== expectedHearts) {
+    if (this.healthBarEl && this.healthBarEl.children.length !== look.hearts.length) {
       this.initStatusBarsDOM();
     }
     if (this.airBarEl && this.airBarEl.children.length !== 10) {
@@ -1012,31 +999,9 @@ export class UIManager {
       }
     }
 
-    // Health hearts
-    const hearts = this.healthBarEl.children;
-    const hp = Math.ceil(this.player.health);
-    const withered = this.player.hasStatusEffect?.('wither');
-    for (let i = 0; i < hearts.length; i++) {
-      const heartVal = (i + 1) * 2;
-      if (hp >= heartVal) {
-        hearts[i].style.opacity = '1';
-        hearts[i].style.background = withered ? 'radial-gradient(circle, #292929 60%, #080808 90%)' : 'radial-gradient(circle, #ff2222 60%, #880000 90%)';
-      } else if (hp >= heartVal - 1) {
-        hearts[i].style.opacity = '1';
-        hearts[i].style.background = withered ? 'linear-gradient(to right, #292929 50%, #444444 50%)' : 'linear-gradient(to right, #ff2222 50%, #444444 50%)';
-      } else {
-        hearts[i].style.opacity = '0.35';
-        hearts[i].style.background = '#222';
-      }
-    }
-
-    // Hunger drumsticks
-    const drumsticks = this.hungerBarEl.children;
-    const hunger = Math.ceil(this.player.hunger);
-    for (let i = 0; i < drumsticks.length; i++) {
-      const val = (i + 1) * 2;
-      drumsticks[i].style.opacity = (hunger >= val) ? '1' : '0.35';
-    }
+    // Health hearts and hunger drumsticks
+    drawBar(this.healthBarEl, look.hearts);
+    drawBar(this.hungerBarEl, look.food);
 
     // Breathing bubbles
     if (this.airBarEl) {
@@ -4754,23 +4719,7 @@ export class UIManager {
           btnExport.disabled = true;
           btnExport.textContent = 'Exporting...';
           try {
-            let mapData = null;
-            if (save.filename) {
-              try {
-                const res = await fetch(`/api/saves/${encodeURIComponent(save.filename)}`);
-                if (res.ok) {
-                  mapData = await res.json();
-                }
-              } catch (err) {}
-            }
-
-            if (!mapData) {
-              const safeName = (save.filename || save.name || 'world').replace(/\.json$/, '');
-              const localRaw = localStorage.getItem(`mc_map_save_${safeName}`);
-              if (localRaw) {
-                mapData = JSON.parse(localRaw);
-              }
-            }
+            const mapData = (await readSavedMap(save.filename || `${save.name || 'world'}.json`))?.map ?? null;
 
             if (!mapData) {
               throw new Error(`Could not find save data for "${save.name || save.filename}"`);
@@ -4793,7 +4742,7 @@ export class UIManager {
         btnDelete.onclick = async () => {
           if (confirm(`Are you sure you want to delete map "${save.name}" from local storage?`)) {
             try {
-              await deleteSavedMap(save.filename);
+              await deleteSavedMap(save.filename, this.game);
               this.playPopSound();
               this.refreshSavedMapsList();
               this.showMapFeedback('load', `Deleted "${save.name}".`, false);

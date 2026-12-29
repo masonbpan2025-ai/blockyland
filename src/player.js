@@ -7,7 +7,8 @@ import { damageTakenMultiplier, attackDamageBonus, tickEffect, speedMultiplier, 
 import { thornsReflect, depthStriderMultiplier, protectionPoints } from './enchantmentEffects.js';
 import { spendDurability } from './durability.js';
 import { shieldWear } from './toolWear.js';
-import { hurtWindow, hitKnockback } from './pvpCombat.js';
+import { hurtWindow, hitKnockback, disablesShield, SHIELD_DISABLE_SECONDS } from './pvpCombat.js';
+import { usesShield, shieldStops, leftHandShield } from './shieldRules.js';
 import { dragKnockback, KNOCKBACK_TICK } from '../packages/blockyland-mcp/knockback.js';
 import { pushImpulse, PUSH_TICK } from '../packages/blockyland-mcp/playerPush.js';
 import * as THREE from 'three';
@@ -624,20 +625,16 @@ export class Player {
       this.isSprinting = false;
     }
 
-    // Validate shield blocking state
+    // A shield an axe knocked out comes back after its 5 seconds.
     if (this.shieldDisabledTimer > 0) {
       this.shieldDisabledTimer = Math.max(0, this.shieldDisabledTimer - dt);
       if (this.shieldDisabledTimer < 1e-4) this.shieldDisabledTimer = 0;
-      this.isBlocking = false;
-    }
-    const hasShield = (this.inventory?.getOffhandItem()?.id === 'shield') ||
-                      (this.inventory?.getActiveItem()?.id === 'shield');
-    if (this.isBlocking && (!hasShield || this.shieldDisabledTimer > 0)) {
-      this.isBlocking = false;
     }
 
     // Determine current speed mode
     this.isSneaking = !controlsDisabled && !!this.keys['ShiftLeft'];
+    // Crouching is what raises the shield in the left hand (shieldRules.js).
+    this.isBlocking = usesShield(this);
     // Either Control or a double-tapped forward key sprints, and vanilla refuses a sprint at or below six
     // hunger points, which is what makes a sprint cost something.
     const wantsSprint = !!this.keys['ControlLeft'] || this.sprintKeyToggled;
@@ -1450,49 +1447,28 @@ export class Player {
 
     if (this.hasStatusEffect('fire_resistance') && ['fire', 'lava', 'burn', 'in_fire', 'on_fire'].includes(damageType)) return;
 
-    // Shield blocking check: 100% deflection within frontal 180° cone (unless disabled by axe)
-    const hasShield = (this.inventory?.getOffhandItem()?.id === 'shield') ||
-                      (this.inventory?.getActiveItem()?.id === 'shield');
-    if (this.isBlocking && hasShield && (this.shieldDisabledTimer ?? 0) <= 0 && !['fall','starvation','void','wither','drowning','suffocation'].includes(damageType)) {
-      let blocked = true;
-      if (sourcePos) {
-        const toSource = new THREE.Vector3(sourcePos.x - this.position.x, 0, sourcePos.z - this.position.z).normalize();
-        const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)).normalize();
-        // Dot product >= 0 means source is within frontal 180-degree cone
-        if (forward.dot(toSource) < 0) {
-          blocked = false;
-        }
+    // The shield (shieldRules.js). `options.from` is where a hit came from when its source position is not that.
+    if (shieldStops(this, { from: options.from ?? sourcePos, type: damageType, hitY: options.hitY ?? null })) {
+      this.sounds?.playShieldBlock?.();
+      if (options.projectile || ['arrow', 'projectile', 'trident', 'fireball', 'snowball', 'egg', 'wind_charge'].includes(damageType)) advancementEvent('deflect');
+      this.invulnerableTimer = 0.2;
+
+      // An axe (or a warden) is stopped like anything else, and knocks the shield out for 5 seconds.
+      if (disablesShield(options.weapon) || options.disablesShield) {
+        this.shieldDisabledTimer = SHIELD_DISABLE_SECONDS;
+        this.isBlocking = false;
+        this.sounds?.playBreak?.('wood');
+        this.ui?.addChatMessage?.('<span style="color:#f59e0b;">🛡 Shield disabled by axe! (5s)</span>');
       }
 
-      if (blocked) {
-        this.sounds?.playShieldBlock?.();
-        if (['arrow', 'projectile', 'trident', 'fireball', 'snowball', 'egg', 'wind_charge'].includes(damageType)) advancementEvent('deflect');
-        this.invulnerableTimer = 0.2;
-
-        // Java Edition PvP: An axe disables the shield for 5 seconds
-        if (options.weapon && /axe/i.test(options.weapon)) {
-          this.shieldDisabledTimer = 5.0;
-          this.isBlocking = false;
-          this.sounds?.playBreak?.('wood');
-          this.ui?.addChatMessage?.('<span style="color:#f59e0b;">🛡 Shield disabled by axe! (5s)</span>');
-        }
-
-        // Blocking costs the shield a point of durability.
-        const shieldCost = shieldWear(amount);
-        if (this.gamemode === 'survival' && shieldCost > 0) {
-          const shield = this.inventory?.getOffhandItem?.()?.id === 'shield'
-            ? this.inventory.getOffhandItem()
-            : this.inventory?.getActiveItem?.();
-          if (shield && shield.id === 'shield') {
-            const roll = typeof this.random === 'function' ? this.random : Math.random;
-            const wear = spendDurability(shield, shieldCost, roll);
-            if (wear.broke) {
-              this.ui?.addChatMessage?.('<span style="color:#ef4444;">Your shield broke.</span>');
-            }
-          }
-        }
-        return;
+      // Blocking costs the shield durability.
+      const shieldCost = shieldWear(amount);
+      if (this.gamemode === 'survival' && shieldCost > 0) {
+        const roll = typeof this.random === 'function' ? this.random : Math.random;
+        const wear = spendDurability(leftHandShield(this), shieldCost, roll);
+        if (wear.broke) this.ui?.addChatMessage?.('<span style="color:#ef4444;">Your shield broke.</span>');
       }
+      return;
     }
 
     // Critical counter-hit: taking damage while gathering Ki cancels skill and deals 1.5x damage
@@ -1804,6 +1780,9 @@ export class Player {
     const bx = Math.floor(bed.x);
     const by = Math.floor(bed.y);
     const bz = Math.floor(bed.z);
+    // A bed far away (a village's, slept in and left) may be in a chunk that is not in the world now: bring it back
+    // before looking, or it reads as air and the respawn point is lost.
+    if (this.world?.dimension === (this.bedDimension ?? 'overworld')) this.world.getOrCreateChunk?.(Math.floor(bx / 16), Math.floor(bz / 16));
     const v = this.world?.getVoxel(bx, by, bz);
     if (v === BLOCKS.RED_BED_FOOT || v === BLOCKS.RED_BED_HEAD || BLOCK_DEFS[v]?.bed) return true;
     return this.game?.bedManager?.getBed?.(bx, by, bz) != null;
@@ -1989,7 +1968,7 @@ export class Player {
   /**
    * The body as it is seen in third person, posed as Minecraft Java poses a player (playerPose.js): the stride at the
    * speed it moves, sneaking, swimming, riding, sleeping, the attack swing, a shield raised, a bow drawn, and what each
-   * hand holds (playerHands.js). Java uses an item from the main hand first, so a shield or bow there is the one used.
+   * hand holds (playerHands.js). A bow in the main hand is drawn before one in the left; the shield is the left hand's.
    * @returns {object} the pose, as humanoidPose gives it
    */
   poseBody(dt = 0) {
@@ -2001,7 +1980,7 @@ export class Player {
     const main = this.inventory?.getActiveItem?.() ?? null;
     const off = this.inventory?.getOffhandItem?.() ?? null;
     const usesFrom = (id) => (main?.id === id ? 'right' : off?.id === id ? 'left' : null);
-    const usingArm = this.isBlocking ? usesFrom('shield') : (this.bowDraw || 0) > 0 ? usesFrom('bow') : null;
+    const usingArm = this.isBlocking && off?.id === 'shield' ? 'left' : (this.bowDraw || 0) > 0 ? usesFrom('bow') : null;
     // The swing is seen over Java's 6 ticks from each punch, whatever the punch's own timer (which paces the clicks).
     if (this.isPunching && !this.bodySwingFrom) this.bodySwingAge = 0;
     this.bodySwingFrom = Boolean(this.isPunching);

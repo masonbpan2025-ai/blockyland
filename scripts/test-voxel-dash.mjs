@@ -24,8 +24,10 @@ try {
     await mod.locator('.dialog [data-action="pause"]').click();await page.waitForFunction(()=>window.game.modRuntime.state.phase==='play');
     await page.screenshot({path:`docs/artifacts/voxel-dash/play-${i}.png`});
     await page.waitForFunction(()=>window.game.modRuntime.state.phase==='dead');
-    assert.match(await mod.locator('.dialog h2').textContent(),/One more jump/);
-    await mod.locator('[data-action="menu"]').click();await page.waitForFunction(()=>window.game.modRuntime.state.phase==='menu');
+    // Blown up, then the next attempt by itself; Escape goes back to the levels.
+    await page.waitForFunction(()=>window.game.modRuntime.state.phase==='play');
+    assert.equal(await mod.locator('.attempt').textContent(),'Attempt 2');
+    await page.keyboard.press('Escape');await page.waitForFunction(()=>window.game.modRuntime.state.phase==='menu');
   }
   await page.setViewportSize({width:390,height:844});await page.screenshot({path:'docs/artifacts/voxel-dash/mobile.png'});
   await mod.locator('[data-action="practice"]').click();await page.waitForFunction(()=>window.game.modRuntime.state.practice);

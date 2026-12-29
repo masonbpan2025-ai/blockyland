@@ -139,7 +139,7 @@ test('the Mob Inspector has a Showcase control', () => {
 
 test('the Inspector drives the scenario engine', () => {
   // The engine moved here when Mob Studio was removed; it must actually be wired up.
-  assert.match(inspectorJs, /import \{ MobShowcase, mobScenarios \} from '\.\/mobShowcase\.js'/, 'it imports the runner');
+  assert.match(inspectorJs, /import \{ MobShowcase, selectionScenarios \} from '\.\/mobShowcase\.js'/, 'it imports the runner');
   assert.match(inspectorJs, /new MobShowcase\(session, ?onShowcaseReport\)/, 'it builds one against its own session');
   assert.match(inspectorJs, /showcase\.start\(selected,/, 'and starts it for the selected mob');
   assert.match(inspectorJs, /showcase\.tick\(/, 'advancing it over time');

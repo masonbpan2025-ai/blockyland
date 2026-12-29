@@ -1,3 +1,4 @@
+import { GamePause } from './gamePause.js';
 import { AdvancementTracker, advancementEvent } from './advancements.js';
 import { GameMusic } from './music/gameMusic.js';
 import { tryBuildGolem } from './golemBuilding.js';
@@ -135,6 +136,7 @@ import { Sky } from './sky.js';
 import {
   saveMapToDefault,
   loadMapFromDefault,
+  createSavedMapKeeper,
   saveMapToCustomFile,
   loadMapFromCustomFile
 } from './mapManager.js';
@@ -428,6 +430,7 @@ export class Game {
 
     // 2. Initialize Player & Controls
     this.player = new Player(this.camera, this.renderer.domElement, this.world, this.sounds, this.settings);
+    this.sounds.listener = this.player; // sounds carry 32 blocks from here (soundRange.js)
     this.player.game = this;
     // Other players push this one, as Java's players push each other (playerPush.js).
     this.player.pushingPlayers = () => this.worldSync?.remotePlayers?.pushers?.() ?? [];
@@ -551,6 +554,10 @@ export class Game {
     this.doorManager = new DoorManager(this);
     this.world.doorManager = this.doorManager;
     this.farmingManager = new FarmingManager(this);
+    // The saved map being played is kept up to date, and as it was left (savedMapKeeper.js).
+    this.savedMaps = createSavedMapKeeper(this);
+    this.savedMaps.listen();
+    this.pause = new GamePause(this);
     // Beacons and conduits: what remembers where they are and applies what they grant. Registered on
     // placement and unregistered on break, like a crop, rather than scanned for.
     this.beaconManager = new BeaconManager(this);
@@ -1022,6 +1029,8 @@ export class Game {
    * that function reports through its progress callback.
    */
   async loadMapWithProgress(work, options = {}) {
+    // The saved map being left, as it is now: from the next line on this world counts as loading, not as played.
+    this.savedMaps?.writeExit();
     if (this.lifecycle) {
       this.lifecycle.phase = 'loading';
       this.lifecycle.startedAt = Date.now();
@@ -1972,6 +1981,10 @@ export class Game {
     if (btnPickInspectorPlayer) {
       btnPickInspectorPlayer.addEventListener('click', (e) => { e.stopPropagation(); this.openInspector('player'); });
     }
+    const btnPickInspectorDash = document.getElementById('btn-pick-inspector-dash');
+    if (btnPickInspectorDash) {
+      btnPickInspectorDash.addEventListener('click', (e) => { e.stopPropagation(); this.openInspector('dash'); });
+    }
   }
 
   // ------------------------------------------------------------------------------------------------
@@ -2319,13 +2332,6 @@ export class Game {
         this.heldItemRenderer.swing();
         this.handleLeftClick();
       } else if (e.button === 2) {
-        // Shield blocking check: if holding shield in off-hand or main hand
-        const hasShield = (this.inventory.getOffhandItem()?.id === 'shield') ||
-                          (this.inventory.getActiveItem()?.id === 'shield');
-        if (hasShield) {
-          this.player.isBlocking = true;
-        }
-
         // Fishing comes first: with a bobber already out, right-click is a REEL rather than a cast, and
         // `cast()` reports which of the two it did. It returns false when the held item is not a rod, so a
         // rod in the hotbar does not stop the click reaching the bow or the block placement below.
@@ -2373,7 +2379,6 @@ export class Game {
       if (e.button === 2) {
         this.bow.release();
         this.eating?.release();
-        this.player.isBlocking = false;
       }
       if (e.button === 0) {
         this.isMouseDown = false;
@@ -2458,6 +2463,13 @@ export class Game {
     return url;
   }
 
+  /** Open the Dash Inspector: Voxel Dash itself beside its cases -- losing, the attempts, Escape. */
+  openDashInspector() {
+    const url = '/voxel-dash-inspector.html';
+    if (typeof window !== 'undefined') window.location.href = url;
+    return url;
+  }
+
   openMobInspector() {
     // Carry the mob the player was last examining, when one is known.
     const mob = this.mobInspectorTarget || '';
@@ -2504,6 +2516,7 @@ export class Game {
     if (kind === 'biome') return this.openBiomeInspector();
     if (kind === 'weather') return this.openWeatherInspector();
     if (kind === 'player') return this.openPlayerInspector();
+    if (kind === 'dash') return this.openDashInspector();
     if (kind === 'item' || kind === 'block') return this.openResourceInspector({ kind });
     return null;
   }
@@ -3104,6 +3117,11 @@ export class Game {
     if (isBucket(bucketItem)) {
       const direction = this.camera.getWorldDirection(new THREE.Vector3());
       const hit = traceBucket(this.world, this.camera.position, direction, bucketItem.id === 'bucket');
+      if (hit && bucketItem.id !== 'bucket') {
+        // Poured where it was aimed, or against that block's face.
+        const n = hit.blockId === BLOCKS.WATER || hit.blockId === BLOCKS.LAVA ? null : hit.normal;
+        if (this.modForbidsPlacing(hit.x + (n?.x || 0), hit.y + (n?.y || 0), hit.z + (n?.z || 0), bucketItem)) return;
+      }
       const result = useBucket(this.world, this.inventory, this.player.gamemode, hit,
         id => this.entities.spawnDroppedItem(this.player.position.clone().add(new THREE.Vector3(0,1,0)), id, false),
         { dimension: this.world?.isNether || this.currentDimension === 'nether' ? 'nether' : this.currentDimension });
@@ -3549,6 +3567,7 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
     // Flint and steel ignition (Nether Portal activation or fire placement)
     if (canPlace && activeItem && activeItem.id === 'flint_and_steel') {
       const norm = this.targetBlock.normal || { x: 0, y: 1, z: 0 };
+      if (this.modForbidsPlacing(bX + (norm.x || 0), bY + (norm.y ?? 1), bZ + (norm.z || 0), activeItem)) return;
       if (this.portalManager?.ignitePortal(this.world, bX, bY, bZ, norm, this.player)) {
         return;
       }
@@ -3720,6 +3739,7 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
         dir = look.z > 0 ? 2 : 3;
       }
 
+      if (this.modForbidsPlacing(placeX, placeY, placeZ, activeItem)) return;
       const res = this.bedManager.placeBed(this.world, [placeX, placeY, placeZ], dir, activeItem);
       if (res.success) {
         this.sounds.playPlace('wood');
@@ -3765,6 +3785,7 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
         ITEMS[activeItem.id]?.blockId === BLOCKS.IRON_DOOR
       );
 
+      if (this.modForbidsPlacing(placeX, placeY, placeZ, activeItem)) return;
       const res = this.doorManager.placeDoor(this.world, [placeX, placeY, placeZ], dir, isIron, doorBlockId);
       if (res.success) {
         this.sounds.playPlace(isIron ? 'metal' : 'wood');
@@ -3809,7 +3830,7 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
         placeZ + 1 > pMinZ && placeZ < pMaxZ
       );
 
-      if (!collidesWithPlayer && !this.placementBlockedByOthers(placeX, placeY, placeZ, BLOCKS.CHEST)) {
+      if (!collidesWithPlayer && !this.placementBlockedByOthers(placeX, placeY, placeZ, BLOCKS.CHEST) && !this.modForbidsPlacing(placeX, placeY, placeZ, activeItem)) {
         const facing = this.chestManager ? this.chestManager.getFacingFromCamera(this.camera) : 0;
         if (this.chestManager) {
           this.chestManager.placeChest(this.world, [placeX, placeY, placeZ], facing);
@@ -3832,6 +3853,11 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
     }
 
     this.placeBlockOnFace(activeItem);
+  }
+
+  /** Whether the world's own game (a mod) keeps this cell clear: asked for blocks, beds, doors, chests, fire and buckets. */
+  modForbidsPlacing(x, y, z, item) {
+    return this.modRuntime?.canPlaceBlock?.(x, y, z, item) === false;
   }
 
   /**
@@ -3886,7 +3912,7 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
       // Nor where it would overlap another player or a mob.
       if (!collidesWithPlayer && this.placementBlockedByOthers(placeX, placeY, placeZ, blockIdForPlacement(activeItem))) { this.lastRefusal = 'a player or mob is in the way'; return; }
       // The world's own game may forbid it: Bed Wars keeps its generators and spawns clear.
-      if (!collidesWithPlayer && this.modRuntime?.canPlaceBlock?.(placeX, placeY, placeZ, activeItem) === false) return;
+      if (!collidesWithPlayer && this.modForbidsPlacing(placeX, placeY, placeZ, activeItem)) return;
       if (!collidesWithPlayer) {
         // Name- or id-keyed, whichever this game used for the item: see lockIdForPlacement.
         const blockIdToPlace = blockIdForPlacement(activeItem);
@@ -5172,10 +5198,21 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
     if (this.player.isSneaking) this.dismount();
   }
 
+  /** A paused frame: the world as it stands, with what the pause menu itself changes (the packs, the mode) shown. */
+  drawPaused() {
+    this.lastUnderwaterCheck = 0; // the eyes do not get used to the water meanwhile
+    this.refreshDirtyChunks();
+    this.ui.updateStats();
+    this.shader.render(0);
+    if (this.player.perspective === 0 && !this.player.isDungeonMode) this.heldItemRenderer.render(this.renderer);
+  }
+
   animate() {
     requestAnimationFrame(() => this.animate());
+    // Paused (gamePause.js): the sounds stop with it, the music among them.
+    const paused = this.pause.update();
     // Music runs on its own clock, before the gates below: it fades out on the title screen and in a mod's game.
-    this.music?.tick(performance.now());
+    if (paused) { if (this.music) this.music.lastTick = null; } else this.music?.tick(performance.now());
     // An explosion's shaders, compiled once a world is up (entities.js prewarm), not in the frame a creeper goes off.
     if (this.worldReady && this.entities && !this.entities.prewarmed) this.entities.prewarm?.(this.camera);
 
@@ -5198,6 +5235,7 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
     // Bounded, because a hidden tab or a slow frame hands back a delta of seconds. Passing that straight into
     // physics and the spawner is how a player returns to a tab already dead.
     const dt = clampDelta(this.clock.getDelta());
+    if (paused) { this.drawPaused(); return; }
     // Game packages may supply their own authoritative controllers and policies. The engine still
     // owns voxel meshing and the renderer; base Survival systems must not run alongside that game.
     if (this.modRuntime?.exclusiveSimulation) {
@@ -5438,6 +5476,7 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
     }
     this.modRuntime?.update?.(dt);
 
+    this.savedMaps?.update(dt);
     this.world.water.update(dt);
     this.world.fallingBlocks?.update(worldDt);
     this.world.leafDecay?.update(worldDt);
@@ -5475,7 +5514,7 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
     this.textures.update(dt, this.sunLight, this.scene.background, this.scene.fog);
 
     // 7. Update UI Stats & Debug Overlay
-    this.ui.updateStats();
+    this.ui.updateStats(dt);
     this.ui.updateDebug(fps, this.renderer.info);
     // The debug renderers (F3+B hitboxes, F3+G chunk borders) draw nothing until they are switched on.
     this.updateDebugOverlays();

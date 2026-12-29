@@ -1,3 +1,4 @@
+import { explosionPuffs, explosionPictures } from './explosion.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -96,6 +97,7 @@ export function createPainter3d(canvas) {
     if (!world) return;
     scene.remove(world.root);
     disposeTree(world.root);
+    for (const m of world.puffMaterials.flat()) { m.map.dispose(); m.dispose(); }
     world.sky.dispose(); scene.background = null;
     world = null;
   }
@@ -261,6 +263,13 @@ export function createPainter3d(canvas) {
     applyBackdrop();
     // The burst of a crash: bits of the player flying apart.
     world.burst = instanced(unitBox, glowMaterial(level.color), 30); world.burst.count = 0; root.add(world.burst);
+    // The blast itself (explosion.js): puffs that face the camera, one material a picture.
+    const puffMaterials = explosionPictures().map((frames) => frames.map((canvas) => {
+      const map = new THREE.CanvasTexture(canvas); map.magFilter = map.minFilter = THREE.NearestFilter; map.generateMipmaps = false; map.colorSpace = THREE.SRGBColorSpace;
+      return new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false });
+    }));
+    world.puffs = Array.from({ length: 34 }, () => { const s = new THREE.Sprite(puffMaterials[0][0]); s.visible = false; root.add(s); return s; });
+    world.puffMaterials = puffMaterials;
     world.checkpoint = new THREE.Group();
     const pole = new THREE.Mesh(unitBox, glowMaterial('#76ffd7')); pole.scale.set(0.1, 2.2, 0.1); pole.position.y = 1.1;
     const flag = new THREE.Mesh(unitBox, glowMaterial('#76ffd7')); flag.scale.set(0.9, 0.5, 0.06); flag.position.set(0.45, 1.95, 0);
@@ -302,8 +311,8 @@ export function createPainter3d(canvas) {
     return { root, spin, head, ship, ball, ufo };
   }
 
-  // Smoothed camera height and the time the player died, for the burst.
-  let cameraBase = 0, lastTime = 0, deadAt = null, lastX = -1;
+  // Smoothed camera height and where the player was last.
+  let cameraBase = 0, lastTime = 0, lastX = -1;
   // The glow is the dearest part of a frame. Where the 3D view cannot hold 45 frames a second with it, it goes, for
   // good: a dash game is played on its frame rate, and looks second.
   const frameTimes = []; let lastFrame = 0;
@@ -377,15 +386,20 @@ export function createPainter3d(canvas) {
       // In the menu the course drifts past with nobody on it.
       p.root.visible = !dead && !menu;
       if (dead) {
-        deadAt ??= t;
-        const age = t - deadAt; world.burst.count = 30;
+        const age = state.lostFor ?? 0; world.burst.count = 30;
         for (let i = 0; i < 30; i++) {
           const a = rand(i) * Math.PI * 2, b = rand(i + 40) * Math.PI - Math.PI / 2, speed = 3 + rand(i + 70) * 5;
           temp.position.set(playerAt.x + Math.cos(a) * Math.cos(b) * speed * age, playerAt.y + Math.sin(b) * speed * age + 2 * age - 6 * age * age, playerAt.z + Math.sin(a) * Math.cos(b) * speed * age);
           temp.rotation.set(age * 5 + i, age * 3, 0); temp.scale.setScalar(Math.max(0, 0.22 * (1 - age))); temp.updateMatrix(); world.burst.setMatrixAt(i, temp.matrix);
         }
         world.burst.instanceMatrix.needsUpdate = true;
-      } else { deadAt = null; world.burst.count = 0; }
+      } else world.burst.count = 0;
+      const puffs = dead ? explosionPuffs(state.lostFor ?? 0) : [];
+      world.puffs.forEach((sprite, i) => {
+        const puff = puffs[i]; sprite.visible = Boolean(puff); if (!puff) return;
+        sprite.material = world.puffMaterials[puff.shade][puff.frame];
+        sprite.position.set(playerAt.x + puff.x / UNIT, playerAt.y + puff.y / UNIT, playerAt.z + puff.z / UNIT); sprite.scale.setScalar(puff.size / UNIT);
+      });
 
       // Moving things near the player: shown, turned and pulsing; collected coins gone, spent orbs dimmed.
       const used = state?.used ?? [];

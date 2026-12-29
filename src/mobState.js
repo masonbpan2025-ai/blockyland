@@ -45,6 +45,8 @@ export const PERSISTED_MOB_FIELDS = [
   'hasTrident',
   // Zombie villager: the clothes and job of the villager it was.
   'savedProfession', 'savedLevel', 'villagerType',
+  // Which hand a skeleton holds its bow in.
+  'leftHanded',
   // Roles.
   'isLeader', 'isRaidCaptain', 'canPickUpLoot', 'lootingLevel', 'slimeSize'
 ];

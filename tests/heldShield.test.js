@@ -102,15 +102,15 @@ test('blocking raises the off-hand shield over a tenth of a second and lowers it
   assert.equal(held.shieldRaise.off, 0, 'back down');
 });
 
-test('a shield in the main hand is held at the lower right and is the one that blocks', () => {
+test('a shield in the main hand is held at the lower right and stays there: the left hand\'s blocks', () => {
   const held = new HeldItemRenderer(camera());
   held.setItem({ id: 'shield', count: 1 });
   held.setOffhandItem({ id: 'shield', count: 1 });
   assert.equal(held.currentMesh.userData.isShield, true);
   held.update(0.2, 0, null, true);
-  assert.equal(held.shieldRaise.main, 1);
-  assert.equal(held.shieldRaise.off, 0, 'one shield blocks: the main hand\'s, as in Java');
-  const pose = shieldPose('main', 1);
+  assert.equal(held.shieldRaise.main, 0);
+  assert.equal(held.shieldRaise.off, 1, 'one shield blocks: the left hand\'s');
+  const pose = shieldPose('main', 0);
   assert.ok(Math.abs(held.container.position.x - pose.position.x) < 0.03);
   assert.ok(Math.abs(held.container.position.y - pose.position.y) < 0.04);
 });

@@ -39,7 +39,7 @@ test('the showcase covers moving, the hands, armour, fire and dying -- walking, 
   const scenarios = playerScenarios();
   const ids = scenarios.map((s) => s.id);
   assert.equal(new Set(ids).size, ids.length, 'ids are unique (the page finds results by id)');
-  assert.deepEqual([...new Set(scenarios.map((s) => s.group))], ['Moving', 'Hands', 'Armour', 'Fire and dying']);
+  assert.deepEqual([...new Set(scenarios.map((s) => s.group))], ['Moving', 'Hands', 'Armour', 'Fire and dying', 'Shield', 'Pausing', 'Health and hunger bars', 'Saved maps']);
   // What the request named: walk, run, holding a shield, wearing armour.
   for (const id of ['walk', 'sprint', 'shield-carry', 'shield-block', 'armour-sets']) assert.ok(ids.includes(id), id);
   for (const s of scenarios) {
@@ -55,7 +55,7 @@ test('the page\'s choices: each action, item and armour can be shown, and an act
   assert.equal(handItem(String(BLOCKS.TORCH)), BLOCKS.TORCH, 'a block by its number');
   assert.equal(handItem(''), null);
   assert.deepEqual(inspectorView({ action: 'block' }).view.off, 'shield');
-  assert.deepEqual(inspectorView({ action: 'block', main: 'shield' }).given, [], 'a main-hand shield is enough');
+  assert.deepEqual(inspectorView({ action: 'block', off: 'shield' }).given, [], 'a left-hand shield is enough');
   assert.equal(inspectorView({ action: 'bow', main: 'iron_sword' }).view.main, 'bow');
   assert.equal(inspectorView({ action: 'eat', main: 'apple' }).view.main, 'apple', 'food already in hand is eaten');
   assert.equal(inspectorView({ action: 'eat' }).view.main, 'cooked_beef');

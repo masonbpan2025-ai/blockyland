@@ -222,8 +222,9 @@ export function humanoidPose({
 
   if (crouching) {
     body.x = SNEAK.bodyTilt;
-    rightArm.x += SNEAK.armRaise;
-    leftArm.x += SNEAK.armRaise;
+    // A shield is raised by crouching (shieldRules.js), so its arm stays up before the chest where Java's drops with it.
+    if (rightArmPose !== 'block') rightArm.x += SNEAK.armRaise;
+    if (leftArmPose !== 'block') leftArm.x += SNEAK.armRaise;
     rightLeg.pz = leftLeg.pz = SNEAK.legZ;
     rightLeg.py = leftLeg.py = SNEAK.legY;
     head.py = SNEAK.headY;

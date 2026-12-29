@@ -1,3 +1,7 @@
+import { gameTimeout } from './gamePause.js';
+import { behindShot, mobWeapon } from './shieldRules.js';
+import { giveSkeletonBow, poseSkeletonBow, skeletonBowDrop } from './skeletonBow.js';
+import { soundsAt, withSoundSource } from './soundRange.js';
 import { updateVillagerBreeding } from './villagerBreeding.js';
 import { rollCanBreakDoors, updateDoorBreaking } from './zombieDoors.js';
 import { updateGolemSummoning } from './golemSummoning.js';
@@ -1131,7 +1135,7 @@ export class MobManager {
           death: true
         });
       } else {
-        setTimeout(() => {
+        gameTimeout(this.game, () => {
           scene.remove(mesh);
           mesh.geometry?.dispose();
           mesh.material?.dispose();
@@ -1202,7 +1206,7 @@ export class MobManager {
       }
       case 'giant': return this.spawnGiant(x, y, z, options);
       case 'zombie_villager': return this.spawnZombieVillager(x, y, z, options);
-      case 'skeleton': return this.spawnSkeleton(x, y, z);
+      case 'skeleton': return this.spawnSkeleton(x, y, z, options);
       case 'creeper': return this.spawnCreeper(x, y, z);
       case 'spider': return this.withSpiderJockeyRoll(this.spawnSpider(x, y, z, options), options);
       case 'cave_spider': return this.withSpiderJockeyRoll(this.spawnCaveSpider(x, y, z, options), options);
@@ -5403,9 +5407,10 @@ export class MobManager {
     body.position.y = 0.95;
     group.add(body);
 
-    const armGeo = createBoxWithUV(0.18, 0.75, 0.18, 40, 16, 64, 32, 2, 12, 2);
-    const leftArm = new THREE.Mesh(armGeo, mat); leftArm.position.set(-0.35, 0.95, 0); group.add(leftArm);
-    const rightArm = new THREE.Mesh(armGeo, mat); rightArm.position.set(0.35, 0.95, 0); group.add(rightArm);
+    // The arms hang from the shoulder, so they lift from there to aim.
+    const armGeo = createBoxWithUV(0.18, 0.75, 0.18, 40, 16, 64, 32, 2, 12, 2).translate(0, -0.375, 0);
+    const leftArm = new THREE.Mesh(armGeo, mat); leftArm.position.set(-0.35, 1.325, 0); group.add(leftArm);
+    const rightArm = new THREE.Mesh(armGeo, mat); rightArm.position.set(0.35, 1.325, 0); group.add(rightArm);
 
     const legGeo = createBoxWithUV(0.18, 0.75, 0.18, 0, 16, 64, 32, 2, 12, 2);
     const leftLeg = new THREE.Mesh(legGeo, mat); leftLeg.position.set(-0.13, 0.38, 0); group.add(leftLeg);
@@ -5434,6 +5439,7 @@ export class MobManager {
       shootCooldown: 2.0,
       hitCooldown: 0
     };
+    giveSkeletonBow(mob, { loadTexture: (path) => this.loadTexture(path), leftHanded: options.leftHanded });
     this.mobs.push(mob);
     return mob;
   }
@@ -9698,7 +9704,12 @@ export class MobManager {
     mob.lastRenderedHealth = mob.health;
   }
 
-  damageMob(mob, amount, knockbackOrigin, isPunch = false, attacker = null, bypassArmor = false) {
+  /** Hurt a mob. Its cries come from where it stands (soundRange.js). */
+  damageMob(mob, ...hit) {
+    return withSoundSource(this.sounds, mob?.mesh?.position, () => this.applyMobDamage(mob, ...hit));
+  }
+
+  applyMobDamage(mob, amount, knockbackOrigin, isPunch = false, attacker = null, bypassArmor = false) {
     // A mob a world's game keeps out of harm's way: Bed Wars' shopkeepers.
     if (mob?.invulnerable) return;
     // An armour stand breaks at the first hit and drops itself and its armour (nothing in Creative).
@@ -9945,7 +9956,7 @@ export class MobManager {
       provoke(mob, 'damage');
       // 45% chance to teleport away on hit to evade combos
       if (Math.random() < 0.45 && mob.health > 0) {
-        setTimeout(() => {
+        gameTimeout(this.game, () => {
           if (mob && mob.health > 0 && !mob.dying) {
             this.teleportEnderman(mob);
           }
@@ -10321,6 +10332,8 @@ export class MobManager {
             this.entities?.spawnDroppedItem(pos, id, isBlock, count, { pickupDelay: 1.2 });
           }
         }
+        const bow = skeletonBowDrop(mob, this.random);
+        if (bow) this.entities?.spawnDroppedItem(pos, bow.id, false, 1, { pickupDelay: 1.2, durability: bow.durability, itemData: bow });
         if (this.entities?.spawnXpOrbs) {
           // Wiki (Experience), "Killing mobs": this list is the 5 + 1-3-per-equipment group, and its BABY
           // variants -- Baby Drowned, Baby Husk, Baby Zombie -- are in the 12 + 1-3 group instead. Drowned
@@ -10672,6 +10685,7 @@ export class MobManager {
       if (dt === 0) continue;
       const animate = !view || view.sees(mob);
       let motionStartX, motionStartY, motionStartZ;
+      if (this.sounds) this.sounds.source = mob.mesh?.position; // everything it does now sounds from there (soundRange.js)
       try {
         motionStartX = mob.mesh.position.x; motionStartY = mob.mesh.position.y; motionStartZ = mob.mesh.position.z;
         // Every mover reads the push as a Vector3. A plain {x, z} (a goat's ram once left one) turned the mob's height
@@ -10829,6 +10843,7 @@ export class MobManager {
         if (mob.mesh && (mob.mesh.userData.flames || isBurning(mob))) updateFlames(mob.mesh, mob.health > 0 && isBurning(mob), dt, () => this.getMobDimensions(mob.type));
         // Species AI may return early for a pose, a ride or aquatic motion. Articulate
         // every surviving quadruped after that path, while preserving its special action.
+        if (animate && mob.bowPictures && !mob.dying) poseSkeletonBow(mob);
         if (animate && !this.brokenMobs.has(mob) && quadrupedMode(mob)) try {
           const p = mob.mesh.position;
           updateQuadrupedMotion(mob, dt, {
@@ -10836,6 +10851,7 @@ export class MobManager {
             inWater: !!mob.inWater || this.world.getVoxel(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)) === BLOCKS.WATER
           });
         } catch (err) { this.brokenMobs.add(mob); this.reportMobError(err, mob); }
+        if (this.sounds) this.sounds.source = null;
       }
     }
 
@@ -10874,10 +10890,12 @@ export class MobManager {
         let hit = false;
         const hitThreshold = p.isDragonFireball ? 1.8 : 1.0;
         if (player && p.mesh.position.distanceTo(player.position) < hitThreshold) {
-          player.takeDamage(p.damage);
+          const before = player.health;
+          player.takeDamage(p.damage, null, 'projectile', null, { from: behindShot(p.mesh.position, p.velocity), projectile: true });
+          const stopped = player.isBlocking && player.health === before;
           // A projectile that carries an effect applies it on hit. Generic rather than special-cased to the
           // shulker, so a future bullet with a different effect needs no change here.
-          if (p.effect?.id) {
+          if (p.effect?.id && !stopped) {
             player.applyStatusEffect?.(p.effect.id, p.effect.seconds, p.effect.level ?? 1);
           }
           if (p.isDragonFireball && player.velocity) {
@@ -10891,7 +10909,7 @@ export class MobManager {
         if (p.life <= 0 || hit) {
           if (p.isDragonFireball) {
             this.entities?.spawnDeathParticles?.(p.mesh.position.clone());
-            if (this.sounds?.playExplosion) this.sounds.playExplosion();
+            soundsAt(this.sounds, p.mesh.position)?.playExplosion?.();
           } else {
             this.entities?.spawnEndermanParticles(p.mesh.position, 8);
           }
@@ -13072,7 +13090,7 @@ export class MobManager {
           this.sounds.playIronGolem();
           // Uppercut punch animation
           mob.rightArm.rotation.x = -Math.PI / 1.5;
-          setTimeout(() => { if (mob.rightArm) mob.rightArm.rotation.x = 0; }, 300);
+          gameTimeout(this.game, () => { if (mob.rightArm) mob.rightArm.rotation.x = 0; }, 300);
           if (playerTarget) golemHitPlayer(this, mob, player);
           else this.damageMob(nearestHostile, 18, mob.mesh.position);
         }
@@ -13165,7 +13183,7 @@ export class MobManager {
         mob.attackCooldown = Math.max(0, (mob.attackCooldown || 0) - dt);
         if (distToPlayer < 1.4 && mob.attackCooldown <= 0 && meleeCanReach(this.world, mob, player)) {
           if (!camelProtectsRiderFrom(mob, player)) {
-            player.takeDamage(mobMeleeDamage(mob, meleeDamage(mob.type, this.game?.difficulty, 3)), mob.mesh.position, mob.type);
+            player.takeDamage(mobMeleeDamage(mob, meleeDamage(mob.type, this.game?.difficulty, 3)), mob.mesh.position, mob.type, null, { weapon: mobWeapon(mob) });
           }
           mob.attackCooldown = 1.0;
         }
@@ -13572,7 +13590,8 @@ export class MobManager {
       if (updateCreeper(this, mob, dt, player, distToPlayer)) return true;
       if (!(distToPlayer < CREEPER_FOLLOW_RANGE && player?.gamemode !== 'creative' && player?.gamemode !== 'spectator')) wanderMob(this, mob, dt, 0.8);
     } else if (mob.type === 'skeleton' || mob.type === 'stray' || mob.type === 'bogged' || mob.type === 'parched') {
-      if (distToPlayer < 18) {
+      mob.aiming = distToPlayer < 18;
+      if (mob.aiming) {
         const dir = player.position.clone().sub(mob.mesh.position);
         dir.y = 0;
         dir.normalize();
@@ -14364,7 +14383,7 @@ export class MobManager {
         mob.attackCooldown = Math.max(0, (mob.attackCooldown || 0) - dt);
         if (distToPlayer < 1.7 && mob.attackCooldown <= 0 && meleeCanReach(this.world, mob, player)) {
           if (!camelProtectsRiderFrom(mob, player)) {
-            player.takeDamage(mobMeleeDamage(mob, mob.attackDamage), mob.mesh.position, mob.type);
+            player.takeDamage(mobMeleeDamage(mob, mob.attackDamage), mob.mesh.position, mob.type, null, { weapon: mobWeapon(mob) });
           }
           mob.attackCooldown = 1.0;
           if (mob.leftArm && mob.rightArm) {
@@ -14614,7 +14633,7 @@ export class MobManager {
     const line = new THREE.Line(geo, mat);
     this.scene.add(line);
     this.entities?.spawnEndermanParticles(toPos, 8);
-    setTimeout(() => {
+    gameTimeout(this.game, () => {
       this.scene.remove(line);
       geo.dispose();
       mat.dispose();
@@ -14625,10 +14644,11 @@ export class MobManager {
     if (!targetPos) return;
 
     // 1. Audio: thunder crack
-    if (this.sounds?.playThunder) {
-      this.sounds.playThunder();
-    } else if (this.sounds?.playFireworkExplode) {
-      this.sounds.playFireworkExplode();
+    const sounds = soundsAt(this.sounds, targetPos);
+    if (sounds?.playThunder) {
+      sounds.playThunder();
+    } else if (sounds?.playFireworkExplode) {
+      sounds.playFireworkExplode();
     }
 
     // 2. 3D Visual Lightning Bolt
@@ -14684,6 +14704,7 @@ export class MobManager {
       // Fast flicker and removal
       let flicker = 0;
       const interval = setInterval(() => {
+        if (this.game?.pause?.paused) return;
         flicker++;
         boltGroup.visible = (flicker % 2 === 0);
         if (flicker >= 6) {

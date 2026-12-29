@@ -19,7 +19,7 @@ import { resolveStaticPath } from './shareServer.js';
  * the game's own page, so its button seems only to reload the title screen.
  */
 export const PAGES = ['index.html', 'mod.html', 'inspector.html', 'structure-inspector.html', 'item-debug.html', 'block-debug.html',
-  'mob-debug.html', 'biome-inspector.html', 'weather-inspector.html', 'player-inspector.html',
+  'mob-debug.html', 'biome-inspector.html', 'weather-inspector.html', 'player-inspector.html', 'voxel-dash-inspector.html',
   'movies.html', 'stump-claude.html', 'well-see-claude.html', 'volume-layers.html'];
 
 const words = (text) => String(text).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);

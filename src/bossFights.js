@@ -1,3 +1,5 @@
+import { behindShot } from './shieldRules.js';
+import { soundsAt } from './soundRange.js';
 import * as THREE from 'three';
 import { BLOCKS } from './blocks.js';
 import { advancementEvent } from './advancements.js';
@@ -89,7 +91,7 @@ export class BossFightManager {
     wither.summonChargeTimer = 11.0; // 11s (220-tick) birth charge
     wither.mesh.scale.set(0.4, 0.4, 0.4);
 
-    if (this.sounds?.playWitherSpawn) this.sounds.playWitherSpawn();
+    soundsAt(this.sounds, wither.mesh.position)?.playWitherSpawn?.();
     this.ui?.setBossBar?.('wither', 'The Wither', 1.0, '#581c87');
     return wither;
   }
@@ -246,7 +248,7 @@ export class BossFightManager {
     if(crystal.placed&&state.respawning){state.respawning=false;state.ritualElapsed=0;this.activateEndExitPortal(false);}
     onCrystalDestroyed(this.mobManager,crystal);
     this.entities?.spawnExplosion?.(crystal.position);
-    this.sounds?.playExplosion?.();
+    soundsAt(this.sounds, crystal.position)?.playExplosion?.();
     const player=this.game?.player;
     if(player?.position && player.position.distanceTo(crystal.position)<6 && !['creative','spectator'].includes(player.gamemode))player.takeDamage?.(Math.max(1,Math.round(30*(1-player.position.distanceTo(crystal.position)/6))),crystal.position,'explosion');
     return true;
@@ -265,7 +267,7 @@ export class BossFightManager {
     dragon.endEncounterManaged=true;
     dragon.endRepeatFight=endStateFor(this.world).kills>0;
 
-    if (this.sounds?.playDragonRoar) this.sounds.playDragonRoar();
+    soundsAt(this.sounds, dragon.mesh.position)?.playDragonRoar?.();
     this.ui?.setBossBar?.('ender_dragon', 'Ender Dragon', 1.0, '#a855f7');
     return dragon;
   }
@@ -324,7 +326,7 @@ export class BossFightManager {
       if (wither.summonChargeTimer <= 0) {
         // Birth Explosion!
         wither.isInvulnerable = false;
-        if (this.sounds?.playExplosion) this.sounds.playExplosion();
+        soundsAt(this.sounds, wither.mesh.position)?.playExplosion?.();
         this.mobManager.spawnParticleBurst?.(wither.mesh.position, 0x38bdf8, 40);
         player?.takeDamage?.(12, 'wither_birth');
       }
@@ -363,7 +365,7 @@ export class BossFightManager {
       const sideTarget2 = player.position.clone().add(new THREE.Vector3(-3, 0, -3));
       this.fireWitherSkull(wither.mesh.position, sideTarget1, Math.random() < 0.2); // 20% blue skull
       this.fireWitherSkull(wither.mesh.position, sideTarget2, false);
-      if (this.sounds?.playWitherShoot) this.sounds.playWitherShoot();
+      soundsAt(this.sounds, wither.mesh.position)?.playWitherShoot?.();
     }
   }
 
@@ -396,8 +398,9 @@ export class BossFightManager {
       let hit = false;
       if (s.position.distanceTo(player.position.clone().add(new THREE.Vector3(0, 1, 0))) < 1.4) {
         hit = true;
-        player.takeDamage?.(s.isBlue ? 14 : 9, 'wither');
-        player.applyStatusEffect?.('wither', 8.0, 2);
+        const before = player.health;
+        player.takeDamage?.(s.isBlue ? 14 : 9, null, 'wither_skull', null, { from: behindShot(s.position, s.velocity), projectile: true });
+        if (player.health < before) player.applyStatusEffect?.('wither', 8.0, 2);
         if (this.sounds?.playExplosion) this.sounds.playExplosion();
       }
 
@@ -419,7 +422,7 @@ export class BossFightManager {
     // Drop Nether Star & XP
     this.entities?.spawnDroppedItem(pos.clone().add(new THREE.Vector3(0, 1, 0)), 'nether_star', false);
     this.mobManager.spawnXpOrbs?.(pos, 50);
-    if (this.sounds?.playExplosion) this.sounds.playExplosion();
+    soundsAt(this.sounds, pos)?.playExplosion?.();
   }
 
   // ==========================================
@@ -548,7 +551,8 @@ export class BossFightManager {
       dragon.healingCrystal = null;
       state.health = 0;
       this.ui?.removeBossBar?.('ender_dragon');
-      if (this.sounds?.playDragonDeath) this.sounds.playDragonDeath(); else this.sounds?.playDragonRoar?.();
+      const sounds = soundsAt(this.sounds, dragon.mesh.position);
+      if (sounds?.playDragonDeath) sounds.playDragonDeath(); else sounds?.playDragonRoar?.();
       for (const c of this.endCrystals) if (c.alive) this.setCrystalBeam(c, null);
       // "Free the End": the kill is the player's once they hurt it (mobs.js grants kills at a mob's death; the managed
       // dragon does not die there).

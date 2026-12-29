@@ -6,6 +6,7 @@
 // dispenser or a breeze. When hit, it opens if closed and vice versa." Candle page: lit "using flint and steel, fire
 // charge, or any flaming projectile"; "Lit candles can be extinguished using water ..., wind charges, or by the player
 // interacting with the candle" (Java: with an empty hand).
+import { soundsAt } from './soundRange.js';
 import { BLOCK_DEFS } from './blocks.js';
 
 export const isFenceGate = (id) => Boolean(BLOCK_DEFS[id]?.fenceGate);
@@ -30,7 +31,7 @@ export function toggleFenceGate(world, x, y, z, { sounds = null } = {}) {
   if (next == null) return null;
   world.setVoxel(x, y, z, next);
   const open = isOpenFenceGate(next);
-  sounds?.playFenceGate?.(open);
+  soundsAt(sounds, [x, y, z])?.playFenceGate?.(open);
   return { open };
 }
 
@@ -39,7 +40,7 @@ export function lightCandle(world, x, y, z, { sounds = null } = {}) {
   const id = world?.getVoxel?.(x, y, z), def = BLOCK_DEFS[id];
   if (!def?.candle || def.lit || def.litId == null) return false;
   world.setVoxel(x, y, z, def.litId);
-  sounds?.playCandleLight?.();
+  soundsAt(sounds, [x, y, z])?.playCandleLight?.();
   return true;
 }
 
@@ -48,7 +49,7 @@ export function extinguishCandle(world, x, y, z, { sounds = null } = {}) {
   const id = world?.getVoxel?.(x, y, z), def = BLOCK_DEFS[id];
   if (!def?.candle || !def.lit || def.unlitId == null) return false;
   world.setVoxel(x, y, z, def.unlitId);
-  sounds?.playCandleExtinguish?.();
+  soundsAt(sounds, [x, y, z])?.playCandleExtinguish?.();
   return true;
 }
 

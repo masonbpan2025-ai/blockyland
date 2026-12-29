@@ -28,6 +28,7 @@
 // In a shared world (multiplayer/), a charge this player threw also reaches the other players: they are bodies here,
 // and a direct hit's damage and the burst's push go to each through the host (worldSyncManager.js windChargeHit),
 // which applies them in their own game. The others see the charge fly (remoteShots.js).
+import { soundsAt } from './soundRange.js';
 import * as THREE from 'three';
 import { BLOCKS, BLOCK_DEFS } from './blocks.js';
 import { knockbackFactor } from './mobEnvironment.js';
@@ -178,7 +179,7 @@ export function windBurstBlocks({ world, center, doors = null, redstone = null, 
           redstone?.interact?.([x, y, z], false, null);
           (id === BLOCKS.LEVER ? out.flipped : out.pressed).push(at);
         } else if (id === BLOCKS.BELL) {
-          sounds?.playBell?.();
+          soundsAt(sounds, [x, y, z])?.playBell?.();
           out.rung.push(at);
         } else if (id === BLOCKS.CHORUS_FLOWER || id === BLOCKS.DECORATED_POT) {
           world.setVoxel(x, y, z, BLOCKS.AIR);
@@ -357,7 +358,7 @@ export class WindChargeSystem {
     }
     const blocks = g.world ? windBurstBlocks({ world: g.world, center, doors: g.doorManager, redstone: g.world.redstone, sounds: g.sounds, entities: g.entities, power: kind.power }) : null;
     if (blocks && (blocks.flipped.length || blocks.pressed.length || blocks.broken.length || blocks.extinguished.length)) g.refreshDirtyChunks?.();
-    g.sounds?.playWindBurst?.();
+    soundsAt(g.sounds, center)?.playWindBurst?.();
     g.mobs?.spawnParticleBurst?.(center.clone(), 0xe4f6ff, 14);
     return { pushed, blocks };
   }

@@ -117,6 +117,27 @@ test('against Jackie Chun every attack is allowed, and in another world everythi
   assert.equal(other.moves().length, 5);
 });
 
+test('the center arena: every attack and the roll, but no block, in a match or out of one, from on it or beside it', () => {
+  for (const match of [false, true]) {
+    const t = play();
+    t.goTo(0, 24, 0);
+    if (match) { t.game.tournament.startFight('easy', false); t.frame(); }
+    assert.deepEqual(t.moves(), ['punch', 'roll', 'kamehameha', 'genki_dama'], match ? 'in a match' : 'before one');
+    assert.ok(t.said.some((line) => /cannot place blocks/.test(line)), 'and it says so');
+  }
+  const t = play();
+  t.goTo(0, 21, 10);
+  for (const [x, z] of [[0, 0], [-8, -8], [7, 7], [-8, 7]]) assert.equal(t.game.modRuntime.canPlaceBlock(x, 24, z), false, `${x},${z}`);
+  assert.equal(t.game.modRuntime.canPlaceBlock(0, 21, 14), true, 'the courtyard may still be built in');
+});
+
+test('the center arena cases are on Jackie Chun\'s page in the Inspector, and pass', () => {
+  const provider = [...play().mobs.mobProviders].find(([name]) => name.endsWith('jackie_chun'))[1];
+  const cases = provider.scenarios();
+  assert.equal(cases.length, 4);
+  for (const c of cases) { const s = {}; c.setup(s); assert.equal(c.check(s), true, `${c.id}: ${s.checkDetail}`); }
+});
+
 test('the arenas cannot be dug up or built in from beside them, and their mobs cannot be hurt from outside', () => {
   const t = play();
   assert.equal(t.game.modRuntime.canPlaceBlock(45, 23, 0), false);

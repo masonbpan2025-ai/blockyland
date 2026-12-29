@@ -1,3 +1,4 @@
+import { mobWeapon } from './shieldRules.js';
 import {setZombifiedBaby,syncZombifiedEquipment} from './zombifiedPiglin.js';
 import * as THREE from 'three';
 import { isPiglinBrute, piglinBruteRetreats, piglinBruteDistractedByGold, piglinBrutePursues } from './piglinBruteBehavior.js';
@@ -219,7 +220,7 @@ export function updatePiglin(behaviors, mob, dt, player) {
       if (ranged) {
         const origin = pos.clone().add(new THREE.Vector3(0, 1.4, 0));
         manager.spawnArrow(origin, player.position.clone().add(new THREE.Vector3(0, 1, 0)).sub(origin).normalize(), mob);
-      } else player.takeDamage?.(manager.game?.difficulty === 'easy' ? 5 : manager.game?.difficulty === 'hard' ? 12 : 8, pos, 'piglin');
+      } else player.takeDamage?.(manager.game?.difficulty === 'easy' ? 5 : manager.game?.difficulty === 'hard' ? 12 : 8, pos, 'piglin', null, { weapon: mobWeapon(mob) });
     }
   } else {
     mob.target = null;

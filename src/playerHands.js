@@ -14,12 +14,12 @@ import { SHIELD_W, SHIELD_H, SHIELD_PLANKS, SHIELD_COLORS, shieldFacePixels } fr
 /**
  * The item models' third-person display transforms (Java's item/generated, item/handheld, item/bow, block/block,
  * item/shield and item/shield_blocking): rotation in degrees (X of Y of Z), translation in pixels, a uniform scale.
- * A left hand mirrors the right one's unless the model gives its own (the shield does).
+ * A left hand mirrors the right one's unless the model gives its own (the shield and the bow do).
  */
 export const DISPLAY = {
   generated: { right: { rotation: [0, 0, 0], translation: [0, 3, 1], scale: 0.55 } },
   handheld: { right: { rotation: [0, -90, 55], translation: [0, 4, 0.5], scale: 0.85 } },
-  bow: { right: { rotation: [-80, 260, -40], translation: [-1, -2, 2.5], scale: 0.9 } },
+  bow: { right: { rotation: [-80, 260, -40], translation: [-1, -2, 2.5], scale: 0.9 }, left: { rotation: [-80, -280, 40], translation: [-1, -2, 2.5], scale: 0.9 } },
   block: { right: { rotation: [75, 45, 0], translation: [0, 2.5, 0], scale: 0.375 } },
   shield: { right: { rotation: [0, 90, 0], translation: [10, 6, -4], scale: 1 }, left: { rotation: [0, 90, 0], translation: [10, 6, 12], scale: 1 } },
   shieldBlocking: { right: { rotation: [45, 135, 0], translation: [3.51, 11, -2], scale: 1 }, left: { rotation: [45, 135, 0], translation: [13.51, 3, 5], scale: 1 } },

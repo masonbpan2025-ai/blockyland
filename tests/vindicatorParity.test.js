@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { MobManager } from '../src/mobs.js';
+import { Player } from '../src/player.js';
 import { BLOCKS, ITEMS } from '../src/blocks.js';
 import {
   VINDICATOR_HEALTH, VINDICATOR_DIMENSIONS, VINDICATOR_SPEED, VINDICATOR_DAMAGE,
@@ -154,7 +155,12 @@ test('vindicator poses arms folded when neutral and raised when hostile', () => 
 });
 
 test('vindicator disables player shield for 5 seconds on block', () => {
-  const { manager, player } = fixture();
+  const { manager } = fixture();
+  const player = new Player(new THREE.PerspectiveCamera(), {}, manager.world, manager.sounds);
+  player.gamemode = 'survival';
+  player.position.set(10, 1, 10);
+  player.yaw = Math.PI; // facing the vindicator, at +Z
+  player.inventory = { armor: {}, getOffhandItem: () => ({ id: 'shield' }), getActiveItem: () => null };
   const vindicator = manager.spawnMob('vindicator', 10, 1, 10.5); // 0.5m away (within reach 1.5)
   player.isBlocking = true;
 
@@ -162,7 +168,7 @@ test('vindicator disables player shield for 5 seconds on block', () => {
 
   assert.equal(player.isBlocking, false, 'shield was disabled');
   assert.equal(player.shieldDisabledTimer, VINDICATOR_SHIELD_DISABLE_SECONDS, 'shield timer set to 5s');
-  assert.ok(player.damageTaken > 0, 'damage dealt through disabled shield');
+  assert.equal(player.health, 20, 'the shield stopped the whole blow');
 });
 
 test('vindicator chases target in update loop at sprint speed', () => {

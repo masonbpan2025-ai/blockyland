@@ -7,6 +7,7 @@
 //
 // Shaped after `BowController`, which is the same kind of thing -- a use-item feature with a state machine
 // driven from the frame loop.
+import { soundsAt } from './soundRange.js';
 import { advancementEvent } from './advancements.js';
 import * as THREE from 'three';
 import { BLOCKS, BLOCK_DEFS } from './blocks.js';
@@ -191,7 +192,7 @@ export class FishingController {
         this.velocity.set(0,0,0);
         this.bobber.position.y = this.surfaceY;
         this.effects.splash(this.bobber.position);
-        this.game.sounds?.playSplash?.();
+        soundsAt(this.game.sounds, this.bobber.position)?.playSplash?.();
         this.beginWait();
         return;
       }
@@ -467,7 +468,7 @@ export class FishingController {
     if (!this.bobber) return;
     this.effects.splash(new THREE.Vector3(this.bobber.position.x, this.surfaceY, this.bobber.position.z));
     this.updateFloat();
-    this.game.sounds?.playSplash?.();
+    soundsAt(this.game.sounds, this.bobber.position)?.playSplash?.();
   }
 
   // --- reeling -----------------------------------------------------------------------------------------

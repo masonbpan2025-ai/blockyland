@@ -26,6 +26,7 @@ const START_BUTTONS = [
   'btn-pick-inspector-mob',
   'btn-pick-inspector-biome',
   'btn-pick-inspector-weather',
+  'btn-pick-inspector-dash',
 ];
 
 function bindStartScreenBody() {

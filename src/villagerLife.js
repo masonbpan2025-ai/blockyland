@@ -3,6 +3,7 @@
 // The day, in ticks: up at 10; the employed work from 2000; everyone but nitwits gathers at the bell from 9000; free time
 // from 11000; bed from 12000. Babies play from 3000 to 6000 and from 10000. Over all of it: they flee what they fear,
 // hide indoors in a raid or when a bell rings, open and close doors, share food and gossip, and thank a village's hero.
+import { soundsAt } from './soundRange.js';
 import * as THREE from 'three';
 import { BLOCKS, BLOCK_DEFS } from './blocks.js';
 import { steerGround, flee } from './netherMobAI.js';
@@ -195,7 +196,7 @@ function closeDoor(manager, mob) {
 
 /** Ring a bell: villagers in earshot run indoors, and raiders near it glow. */
 export function ringBell(manager, at) {
-  manager.sounds?.playBell?.();
+  soundsAt(manager.sounds, at)?.playBell?.();
   const p = new THREE.Vector3(at.x + 0.5, at.y, at.z + 0.5);
   for (const mob of [...manager.mobs]) {
     if (!(mob.health > 0) || !mob.mesh) continue;

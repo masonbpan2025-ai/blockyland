@@ -1,3 +1,5 @@
+import { behindShot } from './shieldRules.js';
+import { soundsAt } from './soundRange.js';
 import * as THREE from 'three';
 import { BLOCKS, BLOCK_DEFS } from './blocks.js';
 import { igniteActor } from './heat.js';
@@ -22,7 +24,7 @@ export function spawnArrow(manager,origin,direction,shooter,options={}){
   if(manager.arrows.length>=256)removeArrow(manager,manager.arrows[0]);
   const mesh=createArrowModel();mesh.position.copy(origin);mesh.quaternion.setFromUnitVectors(forward,direction.clone().normalize());
   const trail=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xffedc2,transparent:true,opacity:.65,vertexColors:true,depthWrite:false}));trail.frustumCulled=false;
-  manager.scene.add(mesh,trail);manager.sounds?.playBowShoot?.();
+  manager.scene.add(mesh,trail);soundsAt(manager.sounds,origin)?.playBowShoot?.();
   // `visual`: another player's arrow in a shared world, drawn flying and sticking but hurting nothing here (the shooter's
   // game and the host decide its hits). This player's own arrows are shown to everyone else (worldSyncManager.js).
   const velocity=direction.clone().normalize().multiplyScalar(options.speed??22);
@@ -93,7 +95,7 @@ export function updateArrows(manager,dt,player){
         const bounds = target.mesh ? projectileHitBounds(manager, target) : { minY: pos.y, maxY: pos.y + 1.8, halfWidth: target.width ?? .6 };
         if(Math.abs(next.x-pos.x)<bounds.halfWidth+.12&&Math.abs(next.z-pos.z)<bounds.halfWidth+.12&&next.y>=bounds.minY&&next.y<=bounds.maxY){
           const healthBefore = target.health;
-          if(target===player)player.takeDamage(arrow.damage, arrow.shooter?.mesh?.position, 'arrow');
+          if(target===player)player.takeDamage(arrow.damage, arrow.shooter?.mesh?.position, 'arrow', null, {from:behindShot(next,arrow.velocity),hitY:next.y,projectile:true});
           else {
             const hitDirection = arrow.velocity.clone().normalize();
             manager.damageMob(target, arrow.damage, next.clone().sub(hitDirection), false, arrow.shooter === 'player' ? manager.game?.player : arrow.shooter);

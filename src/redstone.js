@@ -1,3 +1,4 @@
+import { inEarshot } from './soundRange.js';
 import { BLOCKS as B, BLOCK_DEFS, stackLimitFor } from './blocks.js';
 import { fluidIdTables } from './waterSimulation.js';
 import * as THREE from 'three';
@@ -501,7 +502,7 @@ export class Redstone {
   }
   playNote(s){
     if(this.id(add(s.p,[0,1,0]))!==B.AIR)return;
-    const audio=this.game?.sounds;audio?.ensureContext?.();if(!audio?.ctx||!audio.soundEnabled)return;
+    const audio=this.game?.sounds;if(!inEarshot(audio,s.p))return;audio?.ensureContext?.();if(!audio?.ctx||!audio.soundEnabled)return;
     const ctx=audio.ctx,now=ctx.currentTime;
     const belowId=this.id(add(s.p,[0,-1,0]));
     const note=s.note||0;

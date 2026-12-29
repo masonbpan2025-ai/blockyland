@@ -1,3 +1,4 @@
+import { soundsAt } from './soundRange.js';
 import * as THREE from 'three';
 import AStar from './vendor/mineflayer-pathfinder/astar.js';
 import { RECIPES_2X2, RECIPES_3X3 } from './crafting.js';
@@ -798,7 +799,7 @@ export class PlayerBot {
     const chunk = this.game.world.getChunk?.(Math.floor(x / 16), Math.floor(z / 16));
     if (chunk) this.game.rebuildChunkMesh?.(chunk);
     this.game.worldSync?.onBlockPlaced?.(x, y, z, blockId);
-    this.game.sounds?.playPlace?.('stone');
+    soundsAt(this.game.sounds, [x, y, z])?.playPlace?.('stone');
   }
   lookAt(pos) {
     const p = this.game.player, dx = pos.x - p.position.x, dz = pos.z - p.position.z;
@@ -818,10 +819,14 @@ export class PlayerBot {
       if (SURVIVAL_ACTIONS.includes(t.command.type) && !t.survivalWalk) { this.survival.tick(t); return; }
       if (t.command.type === 'jump') { p.botControls.Space = t.elapsed < .2; if (t.elapsed >= .8) this.finish(true, 'Jump completed.'); return; }
       if (t.command.type === 'shield') {
-        this.equip(s => this.survival.sameItem(s?.id, 'shield'));
-        p.isBlocking = true;
+        // As a player does it: the shield in the left hand, and crouch.
+        const inv = this.game.inventory;
+        if (inv.getOffhandItem?.()?.id !== 'shield' && this.equip(s => this.survival.sameItem(s?.id, 'shield'))) {
+          [inv.offhand, inv.hotbar[inv.activeSlot]] = [inv.hotbar[inv.activeSlot], inv.offhand ?? null];
+          inv.updateHotbar?.();
+        }
+        p.botControls.ShiftLeft = true;
         if (t.elapsed >= (t.command.duration ?? 1.5)) {
-          p.isBlocking = false;
           this.finish(true, `Blocked with shield for ${t.command.duration ?? 1.5}s.`);
         }
         return;
@@ -962,7 +967,7 @@ export class PlayerBot {
             else if (typeof targetCrystal.destroy === 'function') targetCrystal.destroy();
             else { targetCrystal.alive = false; targetCrystal.exploded = true; }
           }
-          this.game.sounds?.playBowShoot?.();
+          soundsAt(this.game.sounds, eyePos)?.playBowShoot?.();
         }
         if (t.drawTimer >= 1.0) {
           p.bowDraw = 0;

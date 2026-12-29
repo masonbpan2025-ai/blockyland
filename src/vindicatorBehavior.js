@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { BLOCKS, ITEMS } from './blocks.js';
 import { wanderMob } from './mobMotion.js';
+import { mobWeapon } from './shieldRules.js';
+import { SHIELD_DISABLE_SECONDS } from './pvpCombat.js';
 
 /**
  * Vindicator rules and combat AI.
@@ -26,7 +28,7 @@ export const VINDICATOR_DAMAGE = {
 };
 export const VINDICATOR_ATTACK_REACH = 1.5;
 export const VINDICATOR_ATTACK_COOLDOWN = 1.0;
-export const VINDICATOR_SHIELD_DISABLE_SECONDS = 5.0;
+export const VINDICATOR_SHIELD_DISABLE_SECONDS = SHIELD_DISABLE_SECONDS;
 
 export const ILLAGER_TYPES = ['vindicator', 'evoker', 'pillager', 'illusioner', 'ravager', 'witch'];
 
@@ -199,13 +201,8 @@ export function updateVindicatorAI(manager, mob, dt, player) {
       mob.attackCooldown = VINDICATOR_ATTACK_COOLDOWN;
 
       if (mob.target.type === 'player' || mob.target === player) {
-        // If player is blocking with shield, disable shield for 5s!
-        if (player.isBlocking) {
-          player.shieldDisabledTimer = VINDICATOR_SHIELD_DISABLE_SECONDS;
-          player.isBlocking = false;
-          if (manager.sounds?.playItemBreak) manager.sounds.playItemBreak();
-        }
-        player.takeDamage?.(dmg, mob.mesh.position, 'vindicator');
+        // Its axe: a raised shield stops the blow and is out for 5 seconds (Player.takeDamage).
+        player.takeDamage?.(dmg, mob.mesh.position, 'vindicator', null, { weapon: mobWeapon(mob) });
       } else {
         manager.damageMob?.(mob.target, dmg, mob.mesh.position, false, mob);
       }

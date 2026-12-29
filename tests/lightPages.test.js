@@ -47,7 +47,7 @@ test('the pages are where the address bar finds them, in the dev server and in t
   assert.deepEqual(Object.keys(LIGHT_PAGES), ['/inspector', '/mod']);
 });
 
-test('/inspector: seven links, the in-game picker\'s seven choices to the pages the game opens, and no script', () => {
+test('/inspector: eight links, the in-game picker\'s eight choices to the pages the game opens, and no script', () => {
   const html = read('inspector.html');
   assert.doesNotMatch(html, /<script/i, 'nothing to run: the page is its links');
   assert.doesNotMatch(html, /<link[^>]+stylesheet/i, 'its look is inline: one request');
@@ -55,7 +55,7 @@ test('/inspector: seven links, the in-game picker\'s seven choices to the pages 
     .map(([, id, href, name, note]) => ({ id, href, name, note }));
   const index = read('index.html');
   const picker = [...index.matchAll(/id="btn-pick-inspector-(\w+)">(\w+)<span class="inspector-picker-note">([^<]+)<\/span>/g)].map(([, id, name, note]) => ({ id, name, note }));
-  assert.equal(picker.length, 7);
+  assert.equal(picker.length, 8);
   assert.deepEqual(links.map(({ id, name, note }) => ({ id, name, note })), picker, 'the same choices, names and notes as the picker');
   // Each goes where the game's own opener goes (main.js openInspector), with nothing to carry over.
   const main = read('src/main.js');
@@ -67,6 +67,7 @@ test('/inspector: seven links, the in-game picker\'s seven choices to the pages 
     biome: /: '\/biome-inspector\.html';/,
     weather: /: '\/weather-inspector\.html';/,
     player: /const url = '\/player-inspector\.html';/,
+    dash: /const url = '\/voxel-dash-inspector\.html';/,
   };
   for (const { id, href } of links) {
     assert.match(main, opened[id], `${id}: main.js opens ${href}`);

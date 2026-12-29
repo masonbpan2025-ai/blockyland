@@ -1,3 +1,4 @@
+import { soundsAt } from './soundRange.js';
 import { advancementEvent } from './advancements.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -350,7 +351,7 @@ export class BedManager {
     const world = this.game.world;
     const pos = new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5);
     const difficulty = this.game.difficulty ?? 'normal';
-    this.game.sounds?.playExplosion?.();
+    soundsAt(this.game.sounds, pos)?.playExplosion?.();
     this.game.entities?.spawnExplosion?.(pos, power);
 
     // The bed goes first (both halves), and drops nothing.

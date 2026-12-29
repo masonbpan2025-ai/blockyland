@@ -31,6 +31,9 @@ export function teardownWorld(game) {
     }
   };
 
+  // A saved map being played keeps its last changes, while its world is still whole (savedMapKeeper.js).
+  if (game.savedMaps) step('saved map', () => game.savedMaps.leave());
+
   // Stop the simulation first: nothing ticks, streams or spawns while the world is being taken apart.
   step('lifecycle', () => resetLifecycle(game.lifecycle));
   // A shared world ends with the player's visit to it: stop hosting, or leave the host's world, and forget the others.
@@ -105,6 +108,9 @@ export function teardownWorld(game) {
       game.world.generationMode = 'procedural';
     }
   });
+
+  // Which chunks have had their animals is the old world's record: kept, the next world had none in those places.
+  if (game.spawnManager?.chunkGenerationSpawner) step('populated chunks', () => game.spawnManager.chunkGenerationSpawner.reset?.());
 
   // The player and the targeting state the old world left behind.
   step('targeting', () => {

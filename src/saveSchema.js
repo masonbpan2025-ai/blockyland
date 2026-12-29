@@ -110,6 +110,10 @@ export function capturePlayerState(player) {
       : null,
     bedDimension: player.bedDimension ?? null,
     anchorSpawn: player.anchorSpawn ? { ...player.anchorSpawn } : null,
+    // The respawn point /spawnpoint gives, which comes before the world's.
+    commandSpawnPosition: player.commandSpawnPosition
+      ? { x: player.commandSpawnPosition.x, y: player.commandSpawnPosition.y, z: player.commandSpawnPosition.z }
+      : null,
     spawnPosition: player.spawnPosition
       ? { x: player.spawnPosition.x, y: player.spawnPosition.y, z: player.spawnPosition.z }
       : null,
@@ -166,6 +170,9 @@ export function applyPlayerState(player, saved, helpers = {}) {
     : null;
   player.bedDimension = typeof s.bedDimension === 'string' ? s.bedDimension : null;
   player.anchorSpawn = s.anchorSpawn ? {x:num(s.anchorSpawn.x,0),y:num(s.anchorSpawn.y,0),z:num(s.anchorSpawn.z,0),dimension:String(s.anchorSpawn.dimension??'nether')} : null;
+  player.commandSpawnPosition = s.commandSpawnPosition
+    ? makeVector(num(s.commandSpawnPosition.x, 0), num(s.commandSpawnPosition.y, 0), num(s.commandSpawnPosition.z, 0))
+    : null;
   if (s.spawnPosition) {
     player.spawnPosition = makeVector(
       num(s.spawnPosition.x, 0), num(s.spawnPosition.y, 0), num(s.spawnPosition.z, 0));

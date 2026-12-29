@@ -1,3 +1,4 @@
+import { centerArenaScenarios } from './arenaScenarios.js';
 import * as THREE from 'three';
 import { applyTournamentRules, isCalmTrainingMob, keepToTrainingGrounds, trainingGroundAt } from './trainingGrounds.js';
 import { createBoxWithUV } from '../../mobs.js';
@@ -821,7 +822,7 @@ function update(mob, dt, player, distToPlayer) {
 
           // Punch when close: Yellow shock waves visual effect identical to Goku's punch!
           if (dist < 2.0 && mob.attackCooldown <= 0) {
-            player.takeDamage(mob.punchDamage);
+            player.takeDamage(mob.punchDamage, null, 'generic', null, { from: mob.mesh.position });
             if (this.sounds?.playPunch) this.sounds.playPunch();
             if (this.sounds?.playHit) this.sounds.playHit();
             else this.sounds?.playZombie?.();
@@ -934,6 +935,7 @@ export function registerMobs(api, game) {
     api.registerMobProvider(id, {
       spawn: manager[spawn], dimensions, update,
       hurt: id === 'jackie_chun' ? hurt : null,
+      scenarios: id === 'jackie_chun' ? centerArenaScenarios : null,
       interact: id === 'tournament_host' ? () => game.tournament?.talkToHost()
         : id === 'site_manager' ? mob => {
           const site = game.trainingSites?.sites.find(s => s.id === mob.siteId);

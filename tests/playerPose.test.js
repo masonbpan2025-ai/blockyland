@@ -187,14 +187,14 @@ test('the game\'s own body in third person: a punch swings the fist forward over
   }
   assert.ok(reach > 0.5, `the fist goes out in front (${reach.toFixed(2)}), never behind the back`);
   assert.ok(until > 0.05 && until <= SWING_SECONDS + 0.02, `and is back by 6 ticks (${until.toFixed(2)} s)`);
-  // Blocking raises the off hand's shield; a main-hand shield is used first, as Java does.
+  // Blocking raises the off hand's shield, also when the main hand has one too.
   player.isBlocking = true;
   player.updateCameraAndModel(0.05);
   assert.ok(player.model.leftArm.rotation.x > 0.8, 'the off hand\'s shield raised');
   const both = gamePlayer({ main: 'shield', off: 'shield' });
   both.isBlocking = true;
   both.updateCameraAndModel(0.05);
-  assert.ok(both.model.rightArm.rotation.x > 0.8 && both.model.leftArm.rotation.x < 0.5, 'the main hand\'s shield first');
+  assert.ok(both.model.leftArm.rotation.x > 0.8 && both.model.rightArm.rotation.x < 0.5, 'the left hand\'s shield');
   // In first person the body is not drawn.
   player.perspective = 0;
   player.updateCameraAndModel(0.016);

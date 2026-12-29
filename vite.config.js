@@ -99,7 +99,7 @@ export default defineConfig({
   cacheDir: process.env.VITE_CACHE_DIR || 'node_modules/.vite',
   // Keep Vite's dependency scanner on this game's entries.
   optimizeDeps: {
-    entries: ['index.html', 'mob-debug.html', 'item-debug.html', 'block-debug.html', 'structure-inspector.html', 'biome-inspector.html', 'weather-inspector.html', 'player-inspector.html']
+    entries: ['index.html', 'mob-debug.html', 'item-debug.html', 'block-debug.html', 'structure-inspector.html', 'biome-inspector.html', 'weather-inspector.html', 'player-inspector.html', 'voxel-dash-inspector.html']
   },
   server: {
     host: '0.0.0.0',
@@ -286,7 +286,10 @@ export default defineConfig({
                 const rawName = (payload.name || payload.filename || 'world');
                 const baseName = rawName.replace(/\.(json|mcworld)$/i, '');
                 const safeName = baseName.replace(/[^a-zA-Z0-9_\-\s]/g, '').trim() || 'world';
-                const filename = `${safeName}.json`;
+                // A map already on disk keeps its own file name, whatever characters it has.
+                const asked = String(payload.filename ?? '');
+                const known = asked.endsWith('.json') && path.basename(asked) === asked && fs.existsSync(path.join(savesDir, asked));
+                const filename = known ? asked : `${safeName}.json`;
                 const fullPath = path.join(savesDir, filename);
 
                 if (!fs.existsSync(savesDir)) {
@@ -297,7 +300,9 @@ export default defineConfig({
                 if (!mapData.name) mapData.name = safeName;
                 if (!mapData.savedAt) mapData.savedAt = new Date().toISOString();
 
-                fs.writeFileSync(fullPath, JSON.stringify(mapData, null, 2), 'utf-8');
+                // Written beside it and then put in its place: a server stopped halfway leaves the last good save.
+                fs.writeFileSync(`${fullPath}.tmp`, JSON.stringify(mapData), 'utf-8');
+                fs.renameSync(`${fullPath}.tmp`, fullPath);
                 const stat = fs.statSync(fullPath);
 
                 res.setHeader('Content-Type', 'application/json');
@@ -433,6 +438,7 @@ export default defineConfig({
         biomeInspector: path.resolve('biome-inspector.html'),
         weatherInspector: path.resolve('weather-inspector.html'),
         playerInspector: path.resolve('player-inspector.html'),
+        voxelDashInspector: path.resolve('voxel-dash-inspector.html'),
         // The light pages, at /inspector and /mod: the Inspector picker and the Mods window without the game.
         inspector: path.resolve('inspector.html'),
         mod: path.resolve('mod.html')

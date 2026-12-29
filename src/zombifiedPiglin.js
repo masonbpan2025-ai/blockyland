@@ -1,3 +1,4 @@
+import { mobWeapon } from './shieldRules.js';
 import * as THREE from 'three';
 import { BLOCKS, BLOCK_DEFS, ITEMS } from './blocks.js';
 import { canSee } from './piglin.js';
@@ -107,7 +108,7 @@ function attack(manager,m,target,damage){
   // all, and used to throw on `target.health` through damageMob.
   if(!target)return false;
   m.attackAnimation=.3;
-  if(target===manager.game?.player)target.takeDamage?.(damage,m.mesh.position,'zombified_piglin');
+  if(target===manager.game?.player)target.takeDamage?.(damage,m.mesh.position,'zombified_piglin',null,{weapon:mobWeapon(m)});
   else manager.damageMob(target,damage,m.mesh.position,false,m);
   if(target.health<=0&&target.type==='villager'&&manager.game?.difficulty!=='easy'&&(manager.game?.difficulty==='hard'||random(manager)()<.5)){
     const p=position(target);manager.spawnMob('zombie_villager',p.x,p.y,p.z);target.noLoot=true;

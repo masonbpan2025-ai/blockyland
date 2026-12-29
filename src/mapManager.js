@@ -14,6 +14,9 @@ import { applyRabbitCoat, applyRabbitName } from './rabbitBehavior.js';
 import * as THREE from 'three';
 import { Chunk, OrientationMap } from './world.js';
 import { yieldToBrowser } from './progressOverlay.js';
+import { captureWorldContents, clearWorldContents, restoreWorldContents } from './worldContents.js';
+import { SavedMapKeeper, mergeExitRecord, readExitRecord, dropExitRecord, savedChunkTexts } from './savedMapKeeper.js';
+import { putBrowserMap, getBrowserMap, listBrowserMaps, deleteBrowserMap, mapMeta, mapNameOf, safeMapName } from './mapStore.js';
 
 /**
  * Re-apply variant appearance after a load, so a restored mob looks like what was saved rather
@@ -70,6 +73,7 @@ function restoreDimensionMobs(game, mapData) {
     if (dimension === game.world?.dimension || !Array.isArray(records)) continue;
     const kept = [];
     for (const m of records) {
+      if (m.health <= 0) continue; // killed, and saved while it fell
       try {
         const mob = game.mobs?.spawnMob?.(m.type, m.position.x, m.position.y, m.position.z);
         if (!mob) continue;
@@ -93,16 +97,18 @@ import {
   applyPlayerState, applyInventoryState, applySessionState, migrateSave,
 } from './saveSchema.js';
 
-export function serializeWorld(game, mapName = 'World 1') {
-  const chunksData = [];
-  for (const chunk of game.world.chunks.values()) {
-    chunksData.push({
-      cx: chunk.cx,
-      cz: chunk.cz,
-      voxels: encodeVoxelsRLE(chunk.voxels),
-      waterLevels: encodeVoxelsRLE(chunk.waterLevels)
-    });
-  }
+const encodeChunk = (chunk) => ({
+  cx: chunk.cx,
+  cz: chunk.cz,
+  voxels: encodeVoxelsRLE(chunk.voxels),
+  waterLevels: encodeVoxelsRLE(chunk.waterLevels)
+});
+
+/**
+ * `chunks: false` leaves the chunk lists empty, for savedMapKeeper.js, which encodes them itself as they change;
+ * `contents: false` leaves out what stands in the world, which in a shared world stays the host's. */
+export function serializeWorld(game, mapName = 'World 1', { chunks: withChunks = true, contents = true } = {}) {
+  const chunksData = withChunks ? [...game.world.chunks.values()].map(encodeChunk) : [];
 
   const mobRecord = (mob, list) => ({
     type: mob.type,
@@ -128,7 +134,7 @@ export function serializeWorld(game, mapName = 'World 1') {
 
   const mapData = {
     dimensions: Object.fromEntries(Object.entries(game.world.dimensionChunks??{}).filter(([dimension,chunks])=>dimension!==game.world.dimension&&chunks.size).map(([dimension,chunks])=>[dimension,{
-      chunks:[...chunks.values()].map(c=>({cx:c.cx,cz:c.cz,voxels:encodeVoxelsRLE(c.voxels),waterLevels:encodeVoxelsRLE(c.waterLevels)})),
+      chunks:withChunks?[...chunks.values()].map(encodeChunk):[],
       structureOrientations:game.world.serializeOrientations?.(game.world.dimensionOrientations?.[dimension]??new Map())??[]
     }])),
     redstone: game.world.redstone?.serialize() || [],
@@ -173,6 +179,8 @@ export function serializeWorld(game, mapName = 'World 1') {
     chunks: chunksData,
     mobs: mobsData,
     dimensionMobs,
+    // Chests, furnaces, crops, carts, boats, dropped items, and what has already been populated (worldContents.js).
+    contents: contents ? captureWorldContents(game) : undefined,
     // Wall paintings: canvas, facing and the air cell they hang from. Older saves have none.
     paintings: game.paintings?.serialize?.() ?? [],
     itemFrames: game.itemFrames?.serialize?.() ?? [],
@@ -207,6 +215,7 @@ export function serializeWorld(game, mapName = 'World 1') {
 // Pause the old simulation before loading the mod or yielding. Only publish ready after
 // terrain, entities, meshes and controls have all been restored.
 function startMapLoad(game) {
+  game.savedMaps?.leave();
   game.worldReady = false;
   if (game.lifecycle) Object.assign(game.lifecycle, {
     phase: 'loading', startedAt: Date.now(), finishedAt: 0, error: null,
@@ -331,7 +340,8 @@ async function restoreWorldAsync(game, mapData, options = {}) {
     game.blockLighting.dirty = true;
   }
 
-  // 3. Clear mobs
+  // 3. Clear mobs, and what else stood in the old world
+  clearWorldContents(game);
   if (game.mobs?.clearMobs) {
     game.mobs.clearMobs();
   }
@@ -367,6 +377,7 @@ async function restoreWorldAsync(game, mapData, options = {}) {
   lightLoadedChunks(game.world, mapData.player?.position);
   game.world.redstone?.restore(mapData.redstone);
   game.world.restoreOrientations?.(mapData.structureOrientations);
+  restoreWorldContents(game, mapData.contents, mapData.chunks);
   await report(58, 'Initialising fluids & redstone');
   await yieldFn();
 
@@ -426,6 +437,7 @@ async function restoreWorldAsync(game, mapData, options = {}) {
   if (mapData.mobs && mapData.mobs.length > 0 && game.mobs?.spawnMob) {
     await report(72, `Restoring entities & mobs (${mapData.mobs.length})`);
     for (const [recordIndex, m] of mapData.mobs.entries()) {
+      if (m.health <= 0) continue; // killed, and saved while it fell
       try {
         const spawned = isZombifiedPiglin(m.type) ? game.mobs.spawnZombifiedPiglin(m.position.x, m.position.y, m.position.z, { natural: false }) :
                         m.type === 'strider' ? game.mobs.spawnStrider(m.position.x, m.position.y, m.position.z, { natural: false }) :
@@ -585,7 +597,8 @@ export function deserializeWorld(game, mapData, options = {}) {
     game.blockLighting.dirty = true;
   }
 
-  // 3. Clear mobs
+  // 3. Clear mobs, and what else stood in the old world
+  clearWorldContents(game);
   if (game.mobs?.clearMobs) {
     game.mobs.clearMobs();
   }
@@ -614,6 +627,7 @@ export function deserializeWorld(game, mapData, options = {}) {
   lightLoadedChunks(game.world, mapData.player?.position);
 
   game.world.redstone?.restore(mapData.redstone);
+  restoreWorldContents(game, mapData.contents, mapData.chunks);
   report(60, 'Initialising fluids');
 
   game.world.invalidateChunkCache?.();
@@ -684,6 +698,7 @@ export function deserializeWorld(game, mapData, options = {}) {
   if (mapData.mobs && mapData.mobs.length > 0 && game.mobs?.spawnMob) {
     report(72, `Spawning ${mapData.mobs.length} mobs`);
     for (const [recordIndex,m] of mapData.mobs.entries()) {
+      if (m.health <= 0) continue; // killed, and saved while it fell
       try {
         const spawned = isZombifiedPiglin(m.type)?game.mobs.spawnZombifiedPiglin(m.position.x,m.position.y,m.position.z,{natural:false}):m.type==='strider'?game.mobs.spawnStrider(m.position.x,m.position.y,m.position.z,{natural:false}):game.mobs.spawnMob(m.type, m.position.x, m.position.y, m.position.z);
         restoredMobs[recordIndex]=spawned;
@@ -865,26 +880,8 @@ export async function fetchSavedMaps() {
     console.warn('Backend /api/saves unreachable, checking local storage fallback');
   }
 
-  // Fallback to localStorage
-  const localList = [];
-  try {
-    const savedKeys = Object.keys(localStorage).filter(k => k.startsWith('mc_map_save_'));
-    for (const k of savedKeys) {
-      const raw = localStorage.getItem(k);
-      const parsed = JSON.parse(raw);
-      localList.push({
-        name: parsed.name,
-        filename: `${k.replace('mc_map_save_', '')}.json`,
-        isLocalStorage: true,
-        savedAt: parsed.savedAt || new Date().toISOString(),
-        seed: parsed.seed,
-        gamemode: parsed.player?.gamemode || 'creative',
-        chunkCount: parsed.chunks?.length || 0,
-        size: raw.length
-      });
-    }
-  } catch (err) {}
-  return { saves: localList, defaultPath: 'Browser Local Storage' };
+  // No server (the website): the maps kept in this browser.
+  return { saves: await listBrowserMaps(), defaultPath: 'This browser' };
 }
 
 /**
@@ -892,86 +889,110 @@ export async function fetchSavedMaps() {
  */
 export async function saveMapToDefault(game, name) {
   const mapData = serializeWorld(game, name);
-  const safeName = (name || 'world').replace(/[^a-zA-Z0-9_\-\s]/g, '').trim() || 'world';
+  const safeName = safeMapName(name);
   const filename = `${safeName}.json`;
+  const text = JSON.stringify(mapData);
 
-  let serverSuccess = false;
-  let saveResult = null;
-
-  try {
-    const res = await fetch('/api/saves', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ filename, name: safeName, data: mapData })
-    });
-    if (res.ok) {
-      saveResult = await res.json();
-      serverSuccess = true;
-    }
-  } catch (err) {
-    console.warn('Server save failed, using local storage backup:', err);
+  const saved = await postMap(filename, safeName, text);
+  const where = saved ? 'server' : 'browser';
+  if (!saved && !(await putBrowserMap(safeName, text, mapMeta(mapData)))) {
+    throw new Error('there is no room for it in this browser. Use "Save to Custom File" instead.');
   }
-
-  // Backup to localStorage
-  try {
-    localStorage.setItem(`mc_map_save_${safeName}`, JSON.stringify(mapData));
-  } catch (e) {}
-
+  // From here on this is the map being played, and what is done next is kept in it. A guest's copy of someone else's
+  // world is a copy: it stays as it was saved.
+  if (!game.worldSync?.isJoined) {
+    game.savedMaps?.begin({ name: mapData.name, key: safeName, where, base: mapData.savedAt, stored: savedChunkTexts(mapData) });
+  }
   return {
     success: true,
-    serverSuccess,
+    serverSuccess: where === 'server',
     name: safeName,
     filename,
-    path: saveResult?.path || `saves/${filename}`,
-    size: saveResult?.size || JSON.stringify(mapData).length,
+    path: saved?.path || (where === 'browser' ? `this browser (${safeName})` : `saves/${filename}`),
+    size: saved?.size || text.length,
     savedAt: mapData.savedAt
   };
 }
 
+/** Send a map to the game's own server, which keeps it as a file. Null when there is none. */
+async function postMap(filename, name, text) {
+  try {
+    const res = await fetch('/api/saves', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: `{"filename":${JSON.stringify(filename)},"name":${JSON.stringify(name)},"data":${text}}`
+    });
+    return res.ok ? await res.json() : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+/** What keeps the map being played up to date (savedMapKeeper.js), writing where that map was found. */
+export function createSavedMapKeeper(game, options = {}) {
+  return new SavedMapKeeper(game, {
+    head: (g, name) => serializeWorld(g, name, { chunks: false }),
+    encodeChunk,
+    async write(map, text, head) {
+      const ok = map.where === 'server' ? await postMap(`${map.key}.json`, map.key, text) : await putBrowserMap(map.key, text, mapMeta(head));
+      if (!ok) throw new Error(map.where === 'server' ? 'the game server does not answer' : 'there is no room for it in this browser');
+    },
+    ...options
+  });
+}
+
+/** A saved map as it was left: its last whole save, with what changed after it. */
+export async function readSavedMap(filename) {
+  let map = null, where = 'server';
+  try {
+    const res = await fetch(`/api/saves/${encodeURIComponent(filename)}`);
+    if (res.ok) map = await res.json();
+  } catch (err) {
+    // No server here: the website answers with a page, not a map.
+  }
+  if (!map?.chunks) {
+    const text = await getBrowserMap(filename);
+    if (!text) return null;
+    map = JSON.parse(text);
+    where = 'browser';
+  }
+  return { map: mergeExitRecord(map, readExitRecord(mapNameOf(filename))), saved: map, where };
+}
+
 /**
- * Load map from default path.
+ * Load map from default path. It is then the map being played: what is done in it is kept (savedMapKeeper.js).
  */
 export async function loadMapFromDefault(game, filename, options = {}) {
   const report = typeof options.progress === 'function' ? options.progress : null;
   const yieldFn = typeof options.yieldFn === 'function' ? options.yieldFn : yieldToBrowser;
 
   if (report) { report(5, `Fetching map: ${filename}`); await yieldFn(); }
-
-  try {
-    const res = await fetch(`/api/saves/${encodeURIComponent(filename)}`);
-    if (res.ok) {
-      if (report) { report(12, 'Reading map data'); await yieldFn(); }
-      const mapData = await res.json();
-      await deserializeWorldAsync(game, mapData, { progress: options.progress, yieldFn, batchSize: options.batchSize });
-      return { success: true, name: mapData.name || filename };
-    }
-  } catch (err) {
-    console.warn('Server load failed, trying local storage fallback:', err);
-  }
-
-  // Try localStorage fallback
-  const safeName = filename.replace(/\.json$/, '');
-  const localRaw = localStorage.getItem(`mc_map_save_${safeName}`);
-  if (localRaw) {
-    if (report) { report(12, 'Reading local map data'); await yieldFn(); }
-    const mapData = JSON.parse(localRaw);
-    await deserializeWorldAsync(game, mapData, { progress: options.progress, yieldFn, batchSize: options.batchSize });
-    return { success: true, name: mapData.name || safeName };
-  }
-
-  throw new Error(`Failed to load map "${filename}"`);
+  // Loading the map that is being played gives it as it is now.
+  game.savedMaps?.writeExit();
+  const found = await readSavedMap(filename);
+  if (!found) throw new Error(`Failed to load map "${filename}"`);
+  const { map, saved, where } = found;
+  if (report) { report(12, 'Reading map data'); await yieldFn(); }
+  const base = saved.savedAt, stored = savedChunkTexts(saved);
+  await deserializeWorldAsync(game, map, { progress: options.progress, yieldFn, batchSize: options.batchSize });
+  const key = mapNameOf(filename);
+  game.savedMaps?.begin({ name: map.name || key, key, where, base, stored, soon: map !== saved });
+  if (game.savedMaps) game.ui?.addChatMessage?.('What you do here is saved as you play.', 'system');
+  return { success: true, name: map.name || filename };
 }
 
 /**
  * Delete a saved map file from the default location.
  */
-export async function deleteSavedMap(filename) {
+export async function deleteSavedMap(filename, game = null) {
+  // Deleted while it is played, it is not written back.
+  if (game?.savedMaps?.map?.key === mapNameOf(filename)) game.savedMaps.map = null;
   try {
     await fetch(`/api/saves/${encodeURIComponent(filename)}`, { method: 'DELETE' });
   } catch (e) {}
 
-  const safeName = filename.replace(/\.json$/, '');
-  localStorage.removeItem(`mc_map_save_${safeName}`);
+  await deleteBrowserMap(filename);
+  dropExitRecord(mapNameOf(filename));
   return true;
 }
 

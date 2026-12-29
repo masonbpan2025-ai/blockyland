@@ -16,7 +16,8 @@
   display: flex;
   flex-direction: row;
   flex-wrap: nowrap;
-  gap: 2px;
+  gap: 0;
+  width: auto;
   background: rgba(18, 6, 8, 0.85);
   padding: 4px 8px;
   border-radius: 6px;
@@ -28,13 +29,12 @@
 #status-bars.tournament-mode #health-bar .stat-icon {
   width: 18px;
   height: 18px;
-  transition: opacity 0.15s ease, background 0.15s ease;
+  margin-bottom: 0 !important; /* one long row */
 }
 
 
 #status-bars.tournament-mode #hunger-bar {
   display: flex;
-  gap: 2px;
   opacity: 0.85;
 }
 

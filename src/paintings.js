@@ -15,6 +15,7 @@
 //
 // Placement and the bookkeeping are plain data, so the Node tests and the agent can use them without a renderer.
 // The mesh is only built when the game has a scene and a document to draw the canvas on.
+import { soundsAt } from './soundRange.js';
 import * as THREE from 'three';
 import { BLOCKS, BLOCK_DEFS } from './blocks.js';
 
@@ -419,7 +420,7 @@ export class PaintingManager {
       const at = typeof THREE.Vector3 === 'function' ? new THREE.Vector3(centre.x, centre.y, centre.z) : centre;
       this.game?.entities?.spawnDroppedItem?.(at, 'painting', false, 1);
     }
-    this.game?.sounds?.playBreak?.();
+    soundsAt(this.game?.sounds, paintingCentre(painting))?.playBreak?.();
     return true;
   }
 

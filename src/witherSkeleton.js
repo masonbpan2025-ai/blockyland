@@ -1,3 +1,4 @@
+import { mobWeapon } from './shieldRules.js';
 import * as THREE from 'three';
 import { BLOCKS, BLOCK_DEFS, ITEMS } from './blocks.js';
 import { canSee } from './piglin.js';
@@ -115,7 +116,7 @@ export function updateWitherSkeleton(manager, mob, dt, player) {
       } else {
         const health = target.health;
         if (target.mesh) manager.damageMob(target, witherSkeletonDamage(manager, mob), pos, false, mob);
-        else target.takeDamage?.(witherSkeletonDamage(manager, mob), pos, 'wither_skeleton');
+        else target.takeDamage?.(witherSkeletonDamage(manager, mob), pos, 'wither_skeleton', null, { weapon: mobWeapon(mob) });
         if (target.health < health) { if (target.mesh) applyMobWither(target); else target.applyStatusEffect?.('wither',10,1); }
       }
     }

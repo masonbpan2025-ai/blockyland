@@ -1,3 +1,4 @@
+import { explosionPuffs, explosionFlash, explosionPictures } from './explosion.js';
 import { LEVELS, createCourse } from '../levels.js';
 import { levelPalette, isLightLevel } from './theme.js';
 const fract=n=>n-Math.floor(n),rand=n=>fract(Math.sin(n*127.1+311.7)*43758.5453);
@@ -16,6 +17,7 @@ export function createPainter(canvas) {
   const ctx=canvas.getContext('2d',{alpha:false,desynchronized:true}),trails=[];let width=960,height=540,lastX=-1,lastLevel=-1,course=[],cameraY=0,lastTime=0;
   let firstIndex=0,maxObjectWidth=0,usedSource=null,usedSet=new Set(),sky=null,skyLevel=-1,palette=null,paletteLevel=-1;
   // The canvas's size, from a ResizeObserver: reading getBoundingClientRect every frame forced a layout every frame.
+  let pictures=null;
   let cssWidth=canvas.clientWidth||960,cssHeight=canvas.clientHeight||540;
   const resize=typeof ResizeObserver!=='undefined'?new ResizeObserver(([entry])=>{cssWidth=entry.contentRect.width;cssHeight=entry.contentRect.height;}):null;
   resize?.observe(canvas);
@@ -187,7 +189,13 @@ ctx.fillStyle=pal.light?'#262b30':'#d5dbe1';ctx.beginPath();for(let k=0;k<16;k++
     if(state?.x!==lastX){trails.unshift({x:px,y:py,a:state?.angle??0,mode:state?.mode,gravity:state?.gravity,scale:state?.scale});if(trails.length>12)trails.pop();lastX=state?.x;}
     outline=null;
     if(!menu&&state.phase==='play'){ctx.fillStyle=l.color;for(let i=trails.length-1;i>0;i--){ctx.globalAlpha=(1-i/trails.length)*.16;const p=trails[i],sz=26*(p.scale??1);ctx.save();ctx.translate(p.x-i*9+15,p.y+30-sz/2);ctx.rotate(p.a);ctx.fillRect(-sz/2,-sz/2,sz,sz);ctx.restore();}ctx.globalAlpha=1;}
-    if(state?.phase==='dead'){for(let i=0;i<28;i++){const age=Math.min(2,t%2),a=rand(i)*Math.PI*2,dist=35+rand(i+70)*130;glow(px+16+Math.cos(a)*dist,py+16+Math.sin(a)*dist,8,l.color,.65);}}
+    if(state?.phase==='dead'){
+      // Blown up (explosion.js): the flash, the puffs, and bits of the player thrown out of them.
+      const age=state.lostFor??0,ex=px+15,ey=py+15,flash=explosionFlash(age);pictures??=explosionPictures();
+      for(let i=0;i<22;i++){const a=rand(i)*Math.PI*2,v=90+rand(i+70)*230,size=8*(1-age)*(.6+rand(i+30)*.8);if(size>0)rect(ex+Math.cos(a)*v*age-size/2,ey+Math.sin(a)*v*age+260*age*age-60*age-size/2,size,size,i%3?l.color:'#ffffff');}
+      ctx.imageSmoothingEnabled=false;for(const p of explosionPuffs(age))ctx.drawImage(pictures[p.shade][p.frame],Math.round(ex+p.x-p.size/2),Math.round(ey-p.y-p.size/2),p.size,p.size);ctx.imageSmoothingEnabled=true;
+      if(flash>0)glow(ex,ey,150,'#ffffff',flash);
+    }
     else{outline=pal.outline;if(!menu)player(px,py,state,l.color);else cube(px,py,Math.sin(t)*.12,l.color);outline=null;}
     if(state?.checkpoint!==null&&state?.checkpoint!==undefined){const cx=state.checkpoint-scroll;rect(cx,floor-65,3,65,'#76ffd7');rect(cx,floor-65,28,16,'#76ffd7');}
     const finish=l.length-scroll;if(finish<1000){glow(finish,270,150,l.color,.35);rect(finish,ceiling,7,300,l.color);}

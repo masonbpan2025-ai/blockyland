@@ -2,6 +2,7 @@
 //
 // All of the networking is in `ShareSession`. This connects it to the game: it serialises the world for a joining guest,
 // applies other players' block edits and movement, shows who is here, and turns failures into sentences a person can act on.
+import { soundsAt } from '../soundRange.js';
 import { ShareSession } from './shareSession.js';
 import { parseIceServers, ICE_STORAGE_KEY } from './peerLink.js';
 import { RemotePlayerManager } from './remotePlayerManager.js';
@@ -141,7 +142,7 @@ export class WorldSyncManager {
       setTimeout(async () => {
         try {
           const t0 = performance.now();
-          const mapData = this.serialize(this.game, 'Shared World');
+          const mapData = this.serialize(this.game, 'Shared World', { contents: false });
           const serializeMs = Math.round(performance.now() - t0);
           const p = this.game.player;
           /** How long the host was busy for a joining friend: the part that blocks the game is `serializeMs`. */
@@ -237,7 +238,7 @@ export class WorldSyncManager {
       this.remotePlayers.triggerHurt(peerId);
       const peer = this.remotePlayers.remotePlayers?.get(peerId);
       if (!peer) return;
-      this.game.sounds?.playHurt?.();
+      soundsAt(this.game.sounds, peer.currentPos)?.playHurt?.();
       const at = peer.currentPos;
       this.game.entities?.combatParticles?.spawnHit({ x: at.x, y: at.y, z: at.z }, hitParticles({ critical: isCritical, damage }));
     });
@@ -318,7 +319,8 @@ export class WorldSyncManager {
    */
   takeWindCharge({ attackerName, damage = 0, push = null, floorY = null }) {
     const player = this.game.player;
-    if (damage > 0) player.takeDamage(damage, null, 'wind_charge', null, { fromPlayer: true });
+    if (damage > 0) player.takeDamage(damage, null, 'wind_charge', null, { fromPlayer: true, projectile: true,
+      from: push ? { x: player.position.x - push.x, z: player.position.z - push.z } : null });
     if (push && !(player.isFlying && player.gamemode === 'creative')) {
       const keep = 1 - blastProtectionResistance(this.game.inventory?.armor);
       const impulse = { x: push.x * keep, y: push.y * keep, z: push.z * keep };

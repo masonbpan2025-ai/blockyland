@@ -11,6 +11,7 @@ import { endermanPredicate } from './spawning/mobSpawnPredicates.js';
 import { skyDarkenFor } from './spawning/spawnClock.js';
 import { JavaRandom } from './spawning/spawnRandom.js';
 import { CREEPER_FUSE_SECONDS, explosionDamage } from './creeperBehavior.js';
+import { BOW_DROP_CHANCE, skeletonBowDrop } from './skeletonBow.js';
 import { animalScenarios } from './mobAnimalScenarios.js';
 
 const DIFFICULTIES = ['easy', 'normal', 'hard'];
@@ -124,6 +125,55 @@ function skeletonScenarios(type) {
     id: 'archer_holds_range', label: 'Closes to about 10 blocks, then stands and shoots', duration: 8,
     setup(s) { survival(s, 16); },
     check(s) { const d = distance(s.mob.mesh.position, s.player.position); s.checkDetail = `ended ${d.toFixed(1)} blocks away`; return d > 6 && d < 12; }
+  });
+  const holdsBow = (mob) => mob.bowVisual?.visible && [mob.leftArm, mob.rightArm].includes(mob.bowVisual.parent);
+  cases.push({
+    id: 'archer_aims', label: 'Holds its bow, and raises both arms to aim at a player', duration: 2,
+    setup(s) { survival(s, 8); s.restHeld = holdsBow(s.mob); },
+    check(s) {
+      const raised = [s.mob.leftArm, s.mob.rightArm].every((arm) => arm.rotation.x < -1.4);
+      s.checkDetail = `bow in hand ${holdsBow(s.mob) ? 'yes' : 'no'}, arms ${raised ? 'raised' : 'down'}`;
+      return s.restHeld && holdsBow(s.mob) && raised;
+    }
+  });
+  cases.push({
+    id: 'archer_hands', label: 'Always spawns with a bow; half are left-handed, half right-handed', duration: 0.1,
+    setup() {},
+    check(s) {
+      const many = Array.from({ length: 200 }, () => s.manager.spawnMob(type, 0, 0, -20));
+      const bows = many.filter(holdsBow).length, left = many.filter((m) => m.leftHanded).length;
+      for (const mob of many) s.manager.removeMob(mob);
+      s.checkDetail = `of 200: ${bows} hold a bow, ${left} left-handed, ${200 - left} right-handed`;
+      return bows === 200 && left > 65 && left < 135;
+    }
+  });
+  cases.push({
+    id: 'archer_drops_bow', label: 'A bow it drops is worn, never broken', duration: 2,
+    setup(s) {
+      survival(s, 3); s.entities.drops = [];
+      s.random = s.manager.random; s.manager.random = () => 0.05; // a lucky kill
+      const drop = s.entities.spawnDroppedItem;
+      s.entities.spawnDroppedItem = function (pos, id, isBlock, count, options) { if (id === 'bow') s.bow = options; return drop.call(this, pos, id, isBlock, count, options); };
+      s.restoreDrops = () => { s.manager.random = s.random; s.entities.spawnDroppedItem = drop; };
+      s.manager.damageMob(s.mob, 1000, s.player.position, true, s.player);
+    },
+    check(s) {
+      s.restoreDrops();
+      s.checkDetail = s.bow ? `dropped a bow, durability ${s.bow.durability} of ${s.bow.itemData.maxDurability}` : 'no bow dropped';
+      return s.bow?.durability > 0 && s.bow.durability <= s.bow.itemData.maxDurability;
+    }
+  });
+  cases.push({
+    id: 'archer_bow_chance', label: 'Drops its bow only now and then (8.5%, more with Looting), never at zero durability', duration: 0.1,
+    setup() {},
+    check(s) {
+      const kills = (mob) => Array.from({ length: 10000 }, () => skeletonBowDrop({ bowVisual: {}, ...mob })).filter(Boolean);
+      const bows = kills({ playerDamaged: true }), looting = kills({ playerDamaged: true, lootingLevel: 3 }), other = kills({});
+      const wear = bows.map((b) => b.durability), pct = (list) => (list.length / 100).toFixed(1) + '%';
+      s.checkDetail = `10,000 kills each: ${pct(bows)}, Looting III ${pct(looting)}, not by a player ${pct(other)}; durability ${Math.min(...wear)} to ${Math.max(...wear)}`;
+      return Math.abs(bows.length / 10000 - BOW_DROP_CHANCE) < 0.015 && looting.length > bows.length && !other.length
+        && Math.min(...wear) > 0 && new Set(wear).size > 100;
+    }
   });
   return cases;
 }

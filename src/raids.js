@@ -1,3 +1,4 @@
+import { soundsAt } from './soundRange.js';
 import * as THREE from 'three';
 
 export class RaidManager {
@@ -27,7 +28,7 @@ export class RaidManager {
     // Clear Bad Omen
     player.clearStatusEffect?.('bad_omen');
 
-    if (this.sounds?.playRaidHorn) this.sounds.playRaidHorn();
+    soundsAt(this.sounds, this.villageCenter)?.playRaidHorn?.();
     this.ui?.setBossBar?.('raid', `Raid - Wave 1/${this.maxWaves}`, 1.0, '#dc2626');
     this.spawnWave(this.currentWave);
   }
@@ -83,7 +84,7 @@ export class RaidManager {
     if (this.raidMobs.length === 0) {
       if (this.currentWave < this.maxWaves) {
         this.currentWave++;
-        if (this.sounds?.playRaidHorn) this.sounds.playRaidHorn();
+        soundsAt(this.sounds, this.villageCenter)?.playRaidHorn?.();
         this.spawnWave(this.currentWave);
       } else {
         // Victory!
@@ -116,7 +117,7 @@ export class RaidManager {
       } else {
         this.summonVexes(evoker.mesh.position);
       }
-      if (this.sounds?.playMagic) this.sounds.playMagic();
+      soundsAt(this.sounds, evoker.mesh.position)?.playMagic?.();
     }
   }
 
@@ -172,14 +173,14 @@ export class RaidManager {
       ravager.attackCooldown = (ravager.attackCooldown || 0) - dt;
       if (ravager.attackCooldown <= 0) {
         ravager.attackCooldown = 1.8;
-        player.takeDamage?.(12, 'ravager');
+        player.takeDamage?.(12, null, 'ravager', null, { from: ravager.mesh.position });
         if (player.velocity) {
           const knock = player.position.clone().sub(ravager.mesh.position).normalize();
           player.velocity.x += knock.x * 12;
           player.velocity.y += 6;
           player.velocity.z += knock.z * 12;
         }
-        if (this.sounds?.playIronGolem) this.sounds.playIronGolem();
+        soundsAt(this.sounds, ravager.mesh.position)?.playIronGolem?.();
       }
     }
   }
@@ -222,7 +223,7 @@ export class RaidManager {
     // Firework celebrations
     for (let i = 0; i < 5; i++) {
       setTimeout(() => {
-        this.sounds?.playFireworkExplode?.();
+        soundsAt(this.sounds, this.villageCenter)?.playFireworkExplode?.();
         this.mobManager.spawnParticleBurst?.(
           player.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 10, 12, (Math.random() - 0.5) * 10)),
           0x22c55e,

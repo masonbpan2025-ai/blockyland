@@ -21,3 +21,6 @@
 .backdrop-pick{display:flex;flex:1;gap:4px}
 .backdrop-pick .pick{padding:10px 8px;text-align:center;white-space:nowrap}
 /* The look row took a row's height: the level list gives it back, so the play button stays where it was. */.levels{max-height:min(40vh,430px)}
+
+/* The attempt, over the course: large as it starts, then faint. */.attempt{position:absolute;left:0;right:0;top:17%;text-align:center;font-size:clamp(26px,5vw,52px);font-weight:900;letter-spacing:1px;color:#fff;text-shadow:0 3px 0 #0008,0 0 18px #0009;opacity:.45}
+.attempt.new{animation:attempt 2.4s ease-out both}@keyframes attempt{0%{transform:scale(1.35);opacity:0}8%,60%{transform:none;opacity:1}100%{transform:none;opacity:.45}}

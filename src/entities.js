@@ -1,3 +1,4 @@
+import { soundsAt } from './soundRange.js';
 import * as THREE from 'three';
 import { updatePlayerBurning } from './playerBurning.js';
 import { waterHeight, waterCurrent } from './waterGeometry.js';
@@ -133,9 +134,7 @@ export class EntityManager {
     mesh.position.copy(pos);
     this.scene.add(mesh);
 
-    if (this.sounds?.playFireworkLaunch) {
-      this.sounds.playFireworkLaunch();
-    }
+    soundsAt(this.sounds, pos)?.playFireworkLaunch?.();
 
     this.fireworkRockets.push({
       mesh,
@@ -249,7 +248,7 @@ export class EntityManager {
     this.scene.add(mesh);
 
     mesh.castShadow = mesh.receiveShadow = true;
-    this.sounds.playBowShoot(); // fuse hiss/ignite
+    soundsAt(this.sounds, pos).playBowShoot(); // fuse hiss/ignite
 
     this.tntEntities.push({
       mesh: mesh,
@@ -686,7 +685,7 @@ export class EntityManager {
 
       // Explode!
       if (tnt.timer <= 0) {
-        this.sounds.playExplosion();
+        soundsAt(this.sounds, tnt.mesh.position).playExplosion();
         const center = tnt.mesh.position.clone();
         this.scene.remove(tnt.mesh);
         tnt.mesh.geometry.dispose(); tnt.mesh.material.dispose();
@@ -728,7 +727,7 @@ export class EntityManager {
         const distToPlayer = center.distanceTo(player.position);
         if (distToPlayer < 7.0) {
           const dmg = Math.floor((1 - distToPlayer / 7.0) * 16);
-          player.takeDamage(dmg);
+          player.takeDamage(dmg, null, 'explosion', null, { from: center });
         }
 
         if (tnt.onExplode) tnt.onExplode(center);
@@ -763,9 +762,7 @@ export class EntityManager {
 
       // Detonate at target height
       if (rocket.mesh.position.y >= rocket.targetY) {
-        if (this.sounds?.playFireworkExplode) {
-          this.sounds.playFireworkExplode();
-        }
+        soundsAt(this.sounds, rocket.mesh.position)?.playFireworkExplode?.();
 
         const center = rocket.mesh.position.clone();
         const sparkCount = 50 + Math.floor(Math.random() * 20);

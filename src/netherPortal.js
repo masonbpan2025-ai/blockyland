@@ -1,3 +1,4 @@
+import { soundsAt } from './soundRange.js';
 import * as THREE from 'three';
 import { BLOCKS, BLOCK_DEFS } from './blocks.js';
 import { getBiomeDef } from './biomes.js';
@@ -208,9 +209,7 @@ export function lightPortal(world, x, y, z, sounds = null) {
     world.setVoxel(b.x, b.y, b.z, BLOCKS.NETHER_PORTAL);
   }
 
-  if (sounds?.playPortalIgnite) {
-    sounds.playPortalIgnite();
-  }
+  soundsAt(sounds, [x, y, z])?.playPortalIgnite?.();
 
   return {
     success: true,
@@ -296,9 +295,7 @@ export function destroyContiguousPortal(world, startX, startY, startZ, sounds = 
     world.setVoxel(b.x, b.y, b.z, BLOCKS.AIR);
   }
 
-  if (sounds?.playPortalBreak) {
-    sounds.playPortalBreak();
-  }
+  soundsAt(sounds, [startX, startY, startZ])?.playPortalBreak?.();
 
   const affectedChunks = Array.from(affectedChunksSet).map(s => {
     const [cx, cz] = s.split(',').map(Number);

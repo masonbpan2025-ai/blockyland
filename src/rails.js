@@ -3,6 +3,7 @@
 // Boats: 2-passenger rowing, high-speed gliding on ice/packed ice/blue ice, Boat with Chest.
 // Minecarts: Standard, Chest, Furnace, Hopper, TNT; slope momentum, collision bouncing.
 
+import { soundsAt } from './soundRange.js';
 import * as THREE from 'three';
 import { BLOCKS as B, BLOCK_DEFS, stackLimitFor } from './blocks.js';
 import { waterSurfaceAt, isWaterCell } from './waterContact.js';
@@ -327,7 +328,7 @@ export class RailSystem {
     if (cart.exploded) return;
     cart.exploded = true;
     const pos = cart.position.clone();
-    this.game?.sounds?.playExplosion?.();
+    soundsAt(this.game?.sounds, pos)?.playExplosion?.();
     const bx = Math.floor(pos.x), by = Math.floor(pos.y), bz = Math.floor(pos.z);
     for (let dx = -2; dx <= 2; dx++) {
       for (let dy = -2; dy <= 2; dy++) {

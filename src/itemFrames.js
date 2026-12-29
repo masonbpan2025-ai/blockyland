@@ -6,6 +6,7 @@
 // signal strength of 1 to 8 depending on the rotation", 0 for an empty frame, read from the block space the frame is in
 // (directly, or through a solid block). Tutorial:Combination locks: "Items in item frames can be rotated into 8
 // different positions. This rotation can be detected by a comparator". Before this an item frame was only an item.
+import { soundsAt } from './soundRange.js';
 import * as THREE from 'three';
 import { BLOCKS, BLOCK_DEFS } from './blocks.js';
 
@@ -39,7 +40,7 @@ export class ItemFrameManager {
     const frame = { anchor: at, normal: n, glow, item: item ? { ...item, count: 1 } : null, rotation: rotation % 8, dimension: this.dimension, mesh: null };
     this.frames.push(frame);
     this.rebuild(frame);
-    if (!silent) this.game?.sounds?.playPlace?.('wood');
+    if (!silent) soundsAt(this.game?.sounds, at)?.playPlace?.('wood');
     this.signal(frame);
     return frame;
   }

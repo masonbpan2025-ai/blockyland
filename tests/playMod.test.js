@@ -27,7 +27,7 @@ test('a mod is found by the words a person types', () => {
 test('every page the Inspector buttons and links open is built', () => {
   const pages = ['src/main.js', 'inspector.html'].flatMap((file) =>
     [...fs.readFileSync(file, 'utf8').matchAll(/['"`]\/([a-z-]+(?:-inspector|-debug)\.html)/g)].map((match) => match[1]));
-  assert.equal(new Set(pages).size, 7, 'the seven Inspectors');
+  assert.equal(new Set(pages).size, 8, 'the eight Inspectors');
   for (const page of new Set(pages)) assert.ok(PAGES.includes(page), `${page} would open the title screen instead`);
 });
 

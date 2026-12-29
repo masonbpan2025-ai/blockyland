@@ -1,3 +1,4 @@
+import { nextGameFrame } from '../../gamePause.js';
 import * as THREE from 'three';
 
 export class DragonballSkillsManager {
@@ -313,7 +314,7 @@ export class DragonballSkillsManager {
       if (proj > 0.4 && proj < beamLength) {
         const perp = toPlayer.clone().sub(cleanDir.clone().multiplyScalar(proj)).length();
         if (perp < beamRadius + 0.95) {
-          this.player.takeDamage(damage);
+          this.player.takeDamage(damage, null, 'generic', null, { from: origin });
           if (this.player.velocity) {
             this.player.velocity.add(cleanDir.clone().multiplyScalar(7.5));
             this.player.velocity.y += 3.2;
@@ -416,8 +417,8 @@ export class DragonballSkillsManager {
         this.scene.remove(shockMesh);
         shockGeo.dispose();
         shockMat.dispose();
-      } else if (typeof requestAnimationFrame !== 'undefined') {
-        requestAnimationFrame(() => updateShock(0.016));
+      } else {
+        nextGameFrame(this.game, () => updateShock(0.016));
       }
     };
     updateShock(0.016);
@@ -448,7 +449,7 @@ export class DragonballSkillsManager {
     // Damage player if caught in own blast
     const playerDist = this.player.position.distanceTo(pos);
     if (playerDist <= radius * 0.7) {
-      this.player.takeDamage(Math.round(8 * (1.0 - playerDist / (radius * 0.7))));
+      this.player.takeDamage(Math.round(8 * (1.0 - playerDist / (radius * 0.7))), null, 'generic', null, { from: pos });
     }
 
     this.game.ui?.addChatMessage?.(
@@ -529,7 +530,7 @@ export class DragonballSkillsManager {
       coreMat.opacity = (1.0 - progress) * 0.95;
 
       if (life > 0) {
-        if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(updateWave);
+        nextGameFrame(this.game, updateWave);
       } else {
         this.scene.remove(waveGroup);
         ringGeo.dispose();

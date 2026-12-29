@@ -1,6 +1,7 @@
 // The tournament's arena rules, prizes and shop:
 //
-//   * each training arena allows only the moves it teaches (ARENA_MOVES); the stage and the courtyard allow all of them;
+//   * each training arena allows only the moves it teaches (ARENA_MOVES); the courtyard allows all of them;
+//   * the center arena (the stage) allows every attack and the dodge roll, but no block is placed on it;
 //   * clearing an arena pays gold, takes back every block the player placed, and brings its mobs back;
 //   * dying in an arena costs gold, and the player comes back in front of that arena;
 //   * the announcer sells obsidian and golden apples for gold.
@@ -17,7 +18,12 @@ export const ARENA_MOVES = {
   parkour: ['place'],
 };
 
+/** The center arena: the raised stage (generateMap.js), its rim, and the air above. Its floor is at y 24. */
+const CENTER_ARENA = { min: -9, max: 9, minY: 23.8 };
+const overCenterArena = (x, z) => x >= CENTER_ARENA.min && x <= CENTER_ARENA.max && z >= CENTER_ARENA.min && z <= CENTER_ARENA.max;
+
 const ONLY = {
+  center: 'You can use any attack and dodge in the center arena, but you cannot place blocks!',
   punching: 'Only punches [U] and dodge rolls [N] are allowed in the Punching Yard!',
   kamehameha: 'Only the Kamehameha [J] is allowed on the Kamehameha Range!',
   genki_dama: 'Only the Genki Dama [K] is allowed in the Genki Dama Crater!',
@@ -106,9 +112,22 @@ export class ArenaRules {
     return player ? arenaIdAt(player.position.x, player.position.z) : null;
   }
 
+  /** Whether the player is in the center arena, in a match or not. */
+  inCenterArena() {
+    const { tournament, player } = this.game;
+    if (!tournament?.isTournamentMap) return false;
+    const p = player?.position;
+    return tournament.state === 'FIGHTING' || !!p && overCenterArena(p.x, p.z) && p.y >= CENTER_ARENA.minY;
+  }
+
   canUseMove(move) {
     const arena = this.currentArena();
-    if (!arena || ARENA_MOVES[arena].includes(move)) return true;
+    if (move === 'place' && this.inCenterArena()) return this.refuse('center');
+    return !arena || ARENA_MOVES[arena].includes(move) || this.refuse(arena);
+  }
+
+  /** Say why not, at most every second and a half. Always false. */
+  refuse(arena) {
     const now = Date.now();
     if (now - this.lastRefusal > 1500) {
       this.lastRefusal = now;
@@ -121,6 +140,7 @@ export class ArenaRules {
   canPlaceBlock(x, y, z) {
     if (!this.game.tournament?.isTournamentMap) return true;
     if (!this.canUseMove('place')) return false;
+    if (overCenterArena(x + 0.5, z + 0.5)) return this.refuse('center');
     const arena = arenaIdAt(x + 0.5, z + 0.5);
     if (arena && !ARENA_MOVES[arena].includes('place')) return false;
     const key = `${x},${y},${z}`;

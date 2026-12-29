@@ -372,13 +372,13 @@ export class HeldItemRenderer {
    * @param {number} dt
    * @param {number} playerSpeed
    * @param {number|null} useElapsed seconds into eating or drinking, or null
-   * @param {boolean} blocking the player is blocking: the shield in the main hand comes up, else the off hand's
+   * @param {boolean} blocking the player is blocking: the shield in the off hand comes up
    */
   update(dt, playerSpeed, useElapsed = null, blocking = false) {
     // 0. A shield comes up to block and goes down again over SHIELD_RAISE_TIME.
     const mainShield = this.currentItem?.id === 'shield';
     const offShield = Boolean(this.offhandMesh);
-    const blockingHand = !blocking ? null : (mainShield ? 'main' : (offShield ? 'off' : null));
+    const blockingHand = blocking && offShield ? 'off' : null;
     const step = dt / SHIELD_RAISE_TIME;
     for (const hand of ['main', 'off']) {
       const target = blockingHand === hand ? 1 : 0;

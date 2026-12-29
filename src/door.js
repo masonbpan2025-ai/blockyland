@@ -1,3 +1,4 @@
+import { soundsAt } from './soundRange.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BLOCKS, BLOCK_DEFS } from './blocks.js';
@@ -356,11 +357,9 @@ export class DoorManager {
     }
 
     // Play sound effect
-    if (this.game?.sounds?.playDoor) {
-      this.game.sounds.playDoor(door.open, door.isIron);
-    } else if (this.game?.sounds?.playPlace) {
-      this.game.sounds.playPlace(door.isIron ? 'metal' : 'wood');
-    }
+    const sounds = soundsAt(this.game?.sounds, door.bottomPos);
+    if (sounds?.playDoor) sounds.playDoor(door.open, door.isIron);
+    else sounds?.playPlace?.(door.isIron ? 'metal' : 'wood');
 
     return { success: true, open: door.open };
   }
@@ -401,11 +400,9 @@ export class DoorManager {
         this.rebuildBlockChunk(bx, bz);
       }
 
-      if (this.game?.sounds?.playDoor) {
-        this.game.sounds.playDoor(door.open, door.isIron);
-      } else if (this.game?.sounds?.playPlace) {
-        this.game.sounds.playPlace(door.isIron ? 'metal' : 'wood');
-      }
+      const sounds = soundsAt(this.game?.sounds, door.bottomPos);
+      if (sounds?.playDoor) sounds.playDoor(door.open, door.isIron);
+      else sounds?.playPlace?.(door.isIron ? 'metal' : 'wood');
     }
     return { success: true, open: door.open };
   }
@@ -446,11 +443,9 @@ export class DoorManager {
         if (s) s.manualOpen = isOpen;
       }
       this.rebuildBlockChunk(x, z);
-      if (this.game?.sounds?.playDoor) {
-        this.game.sounds.playDoor(isOpen, isIron);
-      } else if (this.game?.sounds?.playPlace) {
-        this.game.sounds.playPlace(isIron ? 'metal' : 'wood');
-      }
+      const sounds = soundsAt(this.game?.sounds, [x, y, z]);
+      if (sounds?.playDoor) sounds.playDoor(isOpen, isIron);
+      else sounds?.playPlace?.(isIron ? 'metal' : 'wood');
       return { success: true, open: isOpen };
     }
     return { success: false };

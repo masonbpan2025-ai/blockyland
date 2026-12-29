@@ -501,7 +501,7 @@ export class TournamentManager {
     const p1Pos = this.game.player.position;
     const dist = this.bossMob.mesh.position.distanceTo(p1Pos);
     if (dist <= 2.4) {
-      this.game.player.takeDamage(this.bossMob.punchDamage || 4);
+      this.game.player.takeDamage(this.bossMob.punchDamage || 4, null, 'generic', null, { from: this.bossMob.mesh.position });
       if (this.game.sounds?.playHit) this.game.sounds.playHit();
       skillsMgr?.spawnEnergySparks?.(p1Pos.clone().add(new THREE.Vector3(0, 1.0, 0)), 12, 0xfacc15);
     }

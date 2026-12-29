@@ -52,7 +52,7 @@ export class SkyWarsManager {
     this.active = true;
     // The match goes on in a background tab (the frame loop stops there): bots and friends keep playing it.
     this.lastUpdateAt = globalThis.performance?.now?.() ?? Date.now();
-    this.ticker = keepTicking((dt) => this.update(dt), () => this.lastUpdateAt);
+    this.ticker = keepTicking((dt) => { if (!this.game.pause?.paused) this.update(dt); }, () => this.lastUpdateAt);
     this.state = null;
     this.round = 0;
     this.cagedRound = 0;

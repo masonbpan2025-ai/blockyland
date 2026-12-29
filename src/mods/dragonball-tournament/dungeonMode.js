@@ -1,3 +1,4 @@
+import { nextGameFrame } from '../../gamePause.js';
 import * as THREE from 'three';
 import { ARENA_MOVES } from './arenas.js';
 
@@ -186,7 +187,7 @@ export class DungeonModeManager {
       coreMat.opacity = (1.0 - progress) * 0.95;
 
       if (life > 0) {
-        if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(updateWave);
+        nextGameFrame(this.game, updateWave);
       } else {
         this.scene.remove(waveGroup);
         ringGeo.dispose();

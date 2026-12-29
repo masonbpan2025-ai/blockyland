@@ -1,3 +1,4 @@
+import { soundsAt } from './soundRange.js';
 import * as THREE from 'three';
 import { markOverWater } from './waterPass.js';
 import { overworldFogRange } from './atmosphere.js';
@@ -108,7 +109,7 @@ export class WeatherManager {
     if(weatherDimension(this.game?.world)!=='overworld')return false;
     strike??=this.game?.player?.position?.clone?.()??new THREE.Vector3();
     this.visuals.strike(strike);applyLightningStrike(this.game,strike,this.random,options);
-    this.isFlashing=true;this.flashDuration=.48;this.flashIntensity=1;this.sounds?.playThunder?.();return true;
+    this.isFlashing=true;this.flashDuration=.48;this.flashIntensity=1;soundsAt(this.sounds,strike)?.playThunder?.();return true;
   }
   triggerEndFlash(){if(!this.enhanced||weatherDimension(this.game?.world)!=='the_end')return false;this.visuals.flashEnd();this.sounds?.playEndFlash?.();return true;}
   update(dt,eye,ambientLight,sunLight,fog,background){

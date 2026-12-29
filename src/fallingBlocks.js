@@ -9,6 +9,7 @@
 //
 // Until this existed nothing fell: a tutorial's "if you use sand, it will fall down" was simply false, and sand
 // placed in mid-air hung there.
+import { soundsAt } from './soundRange.js';
 import * as THREE from 'three';
 import { BLOCKS, BLOCK_DEFS } from './blocks.js';
 import { createBlockGeometry } from './blockGeometry.js';
@@ -183,14 +184,14 @@ export class FallingBlocks {
     const lowTop = LOW_TOP.test(belowName) && !(belowName.endsWith('_SLAB') && this.world.structureOrientations?.get?.(`${bx},${cy - 1},${bz}`)?.slabType === 'top');
     if (ANVILS.includes(e.id)) this.hurtBelow(bx, cy, bz, fallen);
     // Suspicious blocks "break and play a sound" on landing; their contents are lost and nothing drops.
-    if (SUSPICIOUS.has(e.id)) { this.sounds?.playBreak?.('sand'); return true; }
+    if (SUSPICIOUS.has(e.id)) { soundsAt(this.sounds, [bx, cy, bz])?.playBreak?.('sand'); return true; }
     if (!isReplaceable(here) || lowTop) { this.dropItem(e, cy); return true; }
     let id = as;
     // "If it falls from a height greater than one block, the chance of degrading by one stage is 5% x the number of
     // blocks fallen" -- and a damaged anvil that degrades breaks.
     if (ANVILS.includes(e.id) && fallen > 1 && this.random() < 0.05 * fallen) {
       const stage = ANVILS.indexOf(e.id);
-      if (stage === ANVILS.length - 1) { this.sounds?.playBreak?.('anvil'); return true; }
+      if (stage === ANVILS.length - 1) { soundsAt(this.sounds, [bx, cy, bz])?.playBreak?.('anvil'); return true; }
       id = ANVILS[stage + 1];
     }
     if (CONCRETE_OF.has(id) && this.touchesWater(bx, cy, bz)) id = CONCRETE_OF.get(id);

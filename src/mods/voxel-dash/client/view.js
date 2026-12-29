@@ -3,6 +3,7 @@ import { createGame } from '../server/game.js';
 import css from './style.css?raw';
 import { createPainter } from './painter.js';
 import { createScore } from './audio.js';
+import { attemptLabel, keyAction } from './keys.js';
 import { CHARACTERS, DEFAULT_CHARACTER, characterById, loadFace } from './characters.js';
 
 export function createDashView(api) {
@@ -15,9 +16,9 @@ export function createDashView(api) {
   <div class="viewpick" role="group" aria-label="View"><span class="small">VIEW</span><button class="pick" data-view="2d" aria-pressed="true"><b>2D</b> Side view</button><button class="pick" data-view="3d" aria-pressed="false"><b>3D</b> Run through the world</button><div class="anglepick" hidden><canvas class="angle-preview" tabindex="0" aria-label="Camera angle preview. Drag, or use the arrow keys, to turn; scroll, or + and -, to zoom"></canvas><div class="angle-row"><span>Drag to turn · scroll to zoom</span><button class="angle-reset" type="button">RESET</button></div></div></div>
   <div class="viewpick lookpick"><span class="small">LOOK</span><button class="pick character-open" type="button" aria-haspopup="dialog" title="Choose your character"><canvas class="face-icon" width="32" height="32" aria-hidden="true"></canvas><span class="character-name">Voxel Cube</span><span class="change">CHANGE ▸</span></button><span class="backdrop-pick" role="group" aria-label="Backdrop"><button class="pick" data-backdrop="biome" aria-pressed="true" title="The level's biome scenery behind the course">▲ Biome</button><button class="pick" data-backdrop="plain" aria-pressed="false" title="A plain colour behind the course, no scenery">▦ Plain</button></span></div>
   <div class="launch"><button class="primary" data-action="start">PLAY LEVEL ▷</button><button class="ghost" data-action="practice">PRACTICE OFF</button></div>
-  <footer class="footer"><span>SPACE / CLICK / TAP<br>Jump · hold to fly</span><span>P / ESC<br>Pause the run</span><span>R / C<br>Retry / checkpoint</span><span>V<br>2D / 3D view</span></footer>
+  <footer class="footer"><span>SPACE / CLICK / TAP<br>Jump · hold to fly</span><span>P<br>Pause the run</span><span>ESC<br>Main screen</span><span>R / C<br>Retry / checkpoint</span><span>V<br>2D / 3D view</span></footer>
   <aside class="preview-label"><div class="eyebrow">02 / SUNLIT MEADOW</div><h2>Back On Track</h2><p>Find your rhythm</p><div class="small">Original level layout · Minecraft biome</div></aside></main>
-  <section class="hud" hidden><div class="hud-top"><div><div class="hud-title"></div><div class="hud-sub"></div></div><div class="progress"><i></i></div><span class="percent">0%</span><button class="ghost" data-action="pause">Ⅱ PAUSE</button><button class="ghost sound">SOUND ON</button></div><div class="hint"></div></section>
+  <section class="hud" hidden><div class="attempt" aria-live="polite"></div><div class="hud-top"><div><div class="hud-title"></div><div class="hud-sub"></div></div><div class="progress"><i></i></div><span class="percent">0%</span><button class="ghost" data-action="pause">Ⅱ PAUSE</button><button class="ghost sound">SOUND ON</button></div><div class="hint"></div></section>
   <section class="dialog" hidden role="dialog" aria-modal="true" aria-label="Run status"><article><div class="badge"></div><h2></h2><p></p><div class="launch"><button class="primary" data-action="retry">TRY AGAIN ▷</button><button class="ghost" data-action="menu">LEVELS</button></div></article></section><div class="status" role="status"></div>
   <section class="charpick" hidden role="dialog" aria-modal="true" aria-label="Choose your character"><article><header><div><div class="eyebrow">PLAY AS</div><h2>Choose your character</h2></div><button class="ghost charpick-close" type="button">CLOSE ✕</button></header>
   <div class="char-grid">${CHARACTERS.map((c)=>`<button class="char" type="button" data-character="${c.id}" aria-pressed="false"><canvas width="48" height="48" aria-hidden="true"></canvas><span>${c.name}</span></button>`).join('')}</div></article></section>`;
@@ -125,17 +126,20 @@ export function createDashView(api) {
       return;
     }
     shownKey=key;shownPercent=percentNow;
-    const l=LEVELS[state.levelIndex],menu=state.phase==='menu',modal=['dead','paused','complete'].includes(state.phase),percent=Math.floor(state.x/l.length*100);
+    const l=LEVELS[state.levelIndex],menu=state.phase==='menu',modal=['paused','complete'].includes(state.phase),percent=Math.floor(state.x/l.length*100);
     container.style.setProperty('--accent',l.color);
     root.querySelector('.shell').hidden=!menu;root.querySelector('.shade').hidden=!menu;root.querySelector('.hud').hidden=menu;root.querySelector('.dialog').hidden=!modal;
     if(!menu)picker.hidden=true;showCharacter();
     for(const button of root.querySelectorAll('[data-level]')){const chosen=Number(button.dataset.level)===state.levelIndex;button.classList.toggle('selected',chosen);button.setAttribute('aria-pressed',String(chosen));}
     const label=root.querySelector('.preview-label');label.querySelector('.eyebrow').textContent=`${String(state.levelIndex+2).padStart(2,'0')} / ${l.biome.toUpperCase()}`;label.querySelector('h2').textContent=l.name;label.querySelector('p').textContent=l.tag;
     root.querySelector('[data-action="practice"]').textContent=`PRACTICE ${state.practice?'ON':'OFF'}`;
-    root.querySelector('.hud-title').textContent=l.name;root.querySelector('.hud-sub').textContent=`${l.biome.toUpperCase()} · ATTEMPT ${state.attempt} · ${state.coins}/3 COINS${state.practice?' · PRACTICE':''}`;
+    root.querySelector('.hud-title').textContent=l.name;root.querySelector('.hud-sub').textContent=`${l.biome.toUpperCase()} · ${state.coins}/3 COINS${state.practice?' · PRACTICE':''}`;
+    // Each attempt announces itself: large at first, then faint for the rest of the run.
+    const banner=root.querySelector('.attempt'),name=attemptLabel(state.attempt);if(banner.textContent!==name||lastPhase==='menu'){banner.textContent=name;banner.classList.remove('new');void banner.offsetWidth;banner.classList.add('new');}
     root.querySelector('.progress i').style.width=`${percent}%`;root.querySelector('.percent').textContent=`${percent}%`;
     root.querySelector('.hint').textContent=state.mode==='ship'?'SHIP FLIGHT · HOLD TO RISE · RELEASE TO FALL':state.mode==='ball'?'BALL · TAP TO ROLL TO THE OTHER SIDE':state.mode==='ufo'?'UFO · TAP TO FLAP':state.scale<1?'MINI · SMALLER JUMPS, TIGHTER GAPS':state.gravity===-1?'GRAVITY REVERSED · JUMP FROM THE CEILING':state.practice?'SPACE TO JUMP · C TO SET A PRACTICE CHECKPOINT':l.mechanic.toUpperCase();
-    if(modal){const d=root.querySelector('.dialog');d.querySelector('.badge').textContent=state.phase==='complete'?'BIOME CONQUERED':state.phase==='paused'?'TAKE A BREATH':`ATTEMPT ${state.attempt}`;d.querySelector('h2').textContent=state.phase==='complete'?'Level complete!':state.phase==='paused'?'In the pause.':'One more jump.';d.querySelector('p').textContent=state.phase==='complete'?`${state.practice?'Practice finish':`${l.stars} stars earned`} · ${state.coins}/3 secret coins collected`:state.phase==='paused'?`${l.name} · ${percent}% through the biome`:`${percent}% complete · Your next run starts ${state.checkpoint!==null&&state.practice?'at your checkpoint':'at the beginning'}.`;const primary=d.querySelector('.primary');primary.dataset.action=state.phase==='paused'?'pause':'retry';primary.textContent=state.phase==='paused'?'RESUME ▷':state.phase==='complete'?'PLAY AGAIN ▷':'TRY AGAIN ▷';}
+    if(modal){const d=root.querySelector('.dialog');d.querySelector('.badge').textContent=state.phase==='complete'?'BIOME CONQUERED':'TAKE A BREATH';d.querySelector('h2').textContent=state.phase==='complete'?'Level complete!':'In the pause.';d.querySelector('p').textContent=state.phase==='complete'?`${state.practice?'Practice finish':`${l.stars} stars earned`} · ${state.coins}/3 secret coins collected`:`${l.name} · ${percent}% through the biome`;const primary=d.querySelector('.primary');primary.dataset.action=state.phase==='paused'?'pause':'retry';primary.textContent=state.phase==='paused'?'RESUME ▷':'PLAY AGAIN ▷';}
+    if(state.phase==='dead'&&lastPhase!=='dead')score.explode();
     if(state.phase!==lastPhase&&['dead','complete'].includes(state.phase)){
       for(let i=0;i<LEVELS.length;i++){savedBest[i]=Math.max(savedBest[i],state.best[i]);savedDone[i] ||= state.completed[i];}
       try{localStorage.setItem('voxel_dash:original-records',JSON.stringify({best:savedBest,done:savedDone}));}catch{status('Browser storage unavailable; records last for this session.');}
@@ -143,6 +147,9 @@ export function createDashView(api) {
     for(const el of root.querySelectorAll('[data-best]')){const i=Number(el.dataset.best);el.textContent=savedDone[i]?'COMPLETE ✓':`BEST ${Math.max(savedBest[i],state.best[i])}%`;}
     lastPhase=state.phase;
   }
+  /** Leave the mod for the game's title screen. */
+  function exit(){const title=document.getElementById('btn-title-screen');if(title)title.click();else{api.loader.closeWorld();location.assign('/');}}
+  function act(action){if(action==='exit')exit();else send(action);}
   // A click on the dim around the picker closes it.
   picker.addEventListener('click',event=>{if(event.target===picker)closePicker();},{signal:abort.signal});
   root.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;
@@ -154,7 +161,7 @@ export function createDashView(api) {
     if(button.classList.contains('angle-reset')){if(painter3d){painter3d.setCameraAngle(null);cameraAngle=painter3d.cameraAngle;try{localStorage.removeItem('voxel_dash:camera');}catch{}}return;}
     if(button.classList.contains('sound')){score.unlock();const on=score.toggle();for(const b of root.querySelectorAll('.sound'))b.textContent=`SOUND ${on?'ON':'OFF'}`;return;}
     if(button.dataset.level!==undefined){input({type:'select',level:Number(button.dataset.level)});return;}
-    const action=button.dataset.action;if(action==='exit'){const title=document.getElementById('btn-title-screen');if(title)title.click();else{api.loader.closeWorld();location.assign('/');}return;}if(action)send(action);
+    const action=button.dataset.action;if(action)act(action);
   },{signal:abort.signal});
   for(const canvas of [canvas2d,canvas3d]){
     canvas.addEventListener('pointerdown',event=>{if(state?.phase!=='play')return;score.unlock();event.preventDefault();heldPointer=event.pointerId;event.target.setPointerCapture(event.pointerId);input({type:'jump',down:true});},{signal:abort.signal});
@@ -166,9 +173,9 @@ export function createDashView(api) {
     if(!picker.hidden){if(event.code==='Escape'){event.preventDefault();event.stopImmediatePropagation();if(type==='keydown')closePicker();}return;}
     event.preventDefault();event.stopImmediatePropagation();if(event.repeat)return;
     const down=type==='keydown';if(['Space','ArrowUp','KeyW'].includes(event.code)){score.unlock();if(down&&state?.phase==='menu')send('start');else input({type:'jump',down});}
-    else if(down){if(['KeyP','Escape'].includes(event.code))send('pause');if(event.code==='KeyR')send('retry');if(event.code==='KeyC')send('checkpoint');if(event.code==='KeyV'&&state?.phase==='menu')setView(!view3d);if(event.code==='Enter')send(state?.phase==='menu'?'start':state?.phase==='paused'?'pause':'retry');}
+    else if(down){if(event.code==='KeyV'&&state?.phase==='menu')setView(!view3d);const action=keyAction(event.code,state?.phase);if(action)act(action);}
   },{signal:abort.signal,capture:true});
-  const blur=()=>{advance();game.release(0);if(state?.phase==='play')input({type:'button',id:'pause'});};
+  const blur=()=>{advance();game.release(0);if(['play','dead'].includes(state?.phase))input({type:'button',id:'pause'});};
   window.addEventListener('blur',blur,{signal:abort.signal});document.addEventListener('visibilitychange',()=>{if(document.hidden)blur();},{signal:abort.signal});
   function dispose(){if(disposed)return;disposed=true;abort.abort();painter.dispose?.();painter3d?.dispose();score.dispose();container.remove();}
   api.onDispose(dispose);

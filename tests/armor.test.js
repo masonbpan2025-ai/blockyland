@@ -308,7 +308,7 @@ test('Player - Shield Blocking & 180-Degree Frontal Deflection', () => {
   player.takeDamage(6, new THREE.Vector3(0, 0, 5));
   assert.ok(player.health < 20, 'Attack from behind must NOT be blocked by shield');
 
-  // Case D: Shield blocking with shield in main hand hotbar active slot
+  // Case D: A shield in the main hand is only carried: the left hand's is the one that blocks
   inv.offhand = null;
   inv.hotbar[0] = { id: 'shield', count: 1 };
   inv.activeSlot = 0;
@@ -318,8 +318,8 @@ test('Player - Shield Blocking & 180-Degree Frontal Deflection', () => {
   sounds.reset();
 
   player.takeDamage(8, new THREE.Vector3(0, 0, -5));
-  assert.equal(player.health, 20, 'Shield in main hand should also block frontal attack');
-  assert.equal(sounds.flags.shieldBlocked, true);
+  assert.ok(player.health < 20, 'Shield in main hand must not block');
+  assert.equal(sounds.flags.shieldBlocked, false);
 });
 
 test('Player - Shield Blocking Slows Movement Speed', () => {
@@ -342,10 +342,11 @@ test('Player - Shield Blocking Slows Movement Speed', () => {
   // Reset velocity
   player.velocity.set(0, 0, 0);
 
-  // When blocking: sneakSpeed (~0.3x walk speed)
-  player.isBlocking = true;
+  // When blocking, by crouching with the shield in the left hand: sneakSpeed (~0.3x walk speed)
+  player.keys['ShiftLeft'] = true;
   for (let i = 0; i < 60; i++) player.update(0.016);
   const blockVel = new THREE.Vector2(player.velocity.x, player.velocity.z).length();
+  assert.equal(player.isBlocking, true);
 
   assert.ok(blockVel < walkVel, 'Movement speed while blocking must be slower than normal walk speed');
   assert.ok(Math.abs(blockVel - player.sneakSpeed) < 0.2, 'Movement speed while blocking must match sneakSpeed');

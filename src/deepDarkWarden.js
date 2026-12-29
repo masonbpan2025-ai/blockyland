@@ -1,3 +1,4 @@
+import { soundsAt } from './soundRange.js';
 import * as THREE from 'three';
 import { BLOCKS } from './blocks.js';
 
@@ -53,7 +54,7 @@ export class DeepDarkWardenManager {
     if (foundShrieker) {
       this.shriekCooldown = 10.0;
       this.warningLevel++;
-      if (this.sounds?.playWardenShriek) this.sounds.playWardenShriek();
+      soundsAt(this.sounds, shriekerPos)?.playWardenShriek?.();
 
       // Darkness effect
       this.triggerDarknessEffect(actualPlayer);
@@ -77,7 +78,7 @@ export class DeepDarkWardenManager {
 
     // Start partially underground
     if (warden.mesh) warden.mesh.position.y -= 2.0;
-    if (this.sounds?.playWardenHeartbeat) this.sounds.playWardenHeartbeat();
+    soundsAt(this.sounds, pos)?.playWardenHeartbeat?.();
     this.mobManager.spawnParticleBurst?.(pos, 0x06b6d4, 30);
   }
 
@@ -127,7 +128,7 @@ export class DeepDarkWardenManager {
       warden.heartbeatTimer = (warden.heartbeatTimer || 0) + dt;
       if (warden.heartbeatTimer >= heartbeatInterval) {
         warden.heartbeatTimer = 0;
-        if (this.sounds?.playWardenHeartbeat) this.sounds.playWardenHeartbeat();
+        soundsAt(this.sounds, warden.mesh.position)?.playWardenHeartbeat?.();
         this.mobManager.spawnParticleBurst?.(warden.mesh.position.clone().add(new THREE.Vector3(0, 2, 0)), 0x06b6d4, 6);
       }
 
@@ -153,7 +154,7 @@ export class DeepDarkWardenManager {
           warden.attackCooldown = (warden.attackCooldown || 0) - dt;
           if (warden.attackCooldown <= 0) {
             warden.attackCooldown = 1.2;
-            player.takeDamage?.(25, 'warden');
+            player.takeDamage?.(25, null, 'warden', null, { from: warden.mesh.position, disablesShield: true });
             if (this.sounds?.playHurt) this.sounds.playHurt();
           }
         }
@@ -176,7 +177,7 @@ export class DeepDarkWardenManager {
   }
 
   fireSonicBoom(warden, player) {
-    if (this.sounds?.playWardenSonicBoom) this.sounds.playWardenSonicBoom();
+    soundsAt(this.sounds, warden.mesh.position)?.playWardenSonicBoom?.();
 
     const startPos = warden.mesh.position.clone().add(new THREE.Vector3(0, 2.0, 0));
     const targetPos = player.position.clone().add(new THREE.Vector3(0, 1.2, 0));

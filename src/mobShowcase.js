@@ -200,9 +200,15 @@ export function mobScenarios(type,definition=null) {
   return [...own.filter(c=>!last.includes(c.id)),...wiki,...own.filter(c=>last.includes(c.id))];
 }
 
+/** The scenarios for what the Inspector has selected: those its mod brings for the mob (its provider's), then the game's own. */
+export function selectionScenarios(session,selection) {
+  const own=session?.manager?.mobProviders?.get(selection)?.scenarios?.() ?? [];
+  return [...own,...mobScenarios(typeof selection==='string'?selection:'custom',typeof selection==='object'?selection:null)];
+}
+
 export class MobShowcase {
   constructor(session,report=()=>{}) {this.session=session;this.report=report;this.running=false;this.results=[];}
-  start(selection,scenarioId=null) {this.selection=selection;this.cases=mobScenarios(typeof selection==='string'?selection:'custom',typeof selection==='object'?selection:null);if(scenarioId)this.cases=this.cases.filter(c=>c.id===scenarioId);this.results=[];this.index=-1;this.running=true;this.next();}
+  start(selection,scenarioId=null) {this.selection=selection;this.cases=selectionScenarios(this.session,selection);if(scenarioId)this.cases=this.cases.filter(c=>c.id===scenarioId);this.results=[];this.index=-1;this.running=true;this.next();}
   next(){this.index++;if(this.index>=this.cases.length){this.stop(false);this.report({done:true,results:this.results});return;}const s=this.session;s.reset(this.selection);s.inventory.armor={};s.player.keys={};s.startPosition=s.mob.mesh.position.clone();s.actionAccepted=false;s.feedbackObserved=false;
     // The mob must be live for a scenario to observe anything. The Inspector can hold a mob
     // frozen while you look at it, and `reset` can carry that flag onto the fresh instance,

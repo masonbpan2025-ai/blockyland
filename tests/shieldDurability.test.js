@@ -15,7 +15,7 @@ import { maxDurabilityFor } from '../src/durability.js';
  * `takeDamage` needs a fair amount of state before it reaches the shield branch, so it is all set here
  * rather than per test.
  */
-function blocker({ damage = 5, sourcePos = null, offhand = true, blocking = true, gamemode = 'survival',
+function blocker({ damage = 5, sourcePos = new THREE.Vector3(0, 1, -5), offhand = true, blocking = true, gamemode = 'survival',
   random = () => 0.999 } = {}) {
   const p = Object.create(Player.prototype);
   const shield = { id: 'shield' };
@@ -146,7 +146,7 @@ test('a shield that reaches zero breaks and says so', () => {
   assert.ok(messages.some(m => /shield broke/i.test(m)), 'and the player told, got ' + JSON.stringify(messages));
 });
 
-test('a shield held in the main hand blocks too', () => {
+test('a shield in the main hand blocks nothing: it is used from the left hand', () => {
   const p = Object.create(Player.prototype);
   const shield = { id: 'shield' };
   Object.assign(p, {
@@ -159,7 +159,8 @@ test('a shield held in the main hand blocks too', () => {
         getTotalArmorPoints: () => 0, getTotalArmorToughness: () => 0, getArmorPoints: () => 0 },
   });
   p.takeDamage(5, new THREE.Vector3(0, 1, -3));
-  assert.equal(shield.durability, 330, 'a main-hand shield should wear the same way');
+  assert.equal(shield.durability, undefined, 'a main-hand shield is not in the way');
+  assert.ok(p.health < 20, 'so the hit lands');
 });
 
 test('creative blocking does not consume the shield', () => {

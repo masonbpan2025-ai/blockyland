@@ -6,6 +6,7 @@
 // Arrows and snowballs are the game's own (arrows.js spawnArrow with `visual`, netherCombat.js throwVisualSnowball),
 // so they stick and look the same. The rest fly here, with the thrower's own physics: an egg as animalBehaviors.js
 // throws one, a pearl as endItems.js, an Eye of Ender as main.js. A firework is the game's own rocket.
+import { soundsAt } from '../soundRange.js';
 import * as THREE from 'three';
 import { BLOCK_DEFS } from '../blocks.js';
 import { POTION_DATA } from '../brewing.js';
@@ -58,17 +59,17 @@ export class RemoteShots {
         return true;
       case 'splash_potion':
         mobs?.spawnParticleBurst?.(at, potionColor(shot.item), 16);
-        g?.sounds?.playPotionSplash?.();
+        soundsAt(g?.sounds, at)?.playPotionSplash?.();
         if (g?.player && splashOnPlayer(g.player, at, shot.item, { harm: shot.harm === true })) g.ui?.updateStats?.();
         return true;
       case 'lingering_potion':
         mobs?.spawnParticleBurst?.(at, potionColor(shot.item), 16);
-        g?.sounds?.playPotionSplash?.();
+        soundsAt(g?.sounds, at)?.playPotionSplash?.();
         g?.lingeringClouds?.throw?.(at, shot.item, { remote: true, harm: shot.harm === true });
         return true;
       case 'experience_bottle':
         mobs?.spawnParticleBurst?.(at, 0xa3e635, 14);
-        g?.sounds?.playGlassBreak?.();
+        soundsAt(g?.sounds, at)?.playGlassBreak?.();
         return true;
       default:
         return this.throw(shot.kind, at, velocity, shooterId);

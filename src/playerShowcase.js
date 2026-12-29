@@ -11,6 +11,11 @@ import { Player } from './player.js';
 import { Inventory } from './inventory.js';
 import { BLOCKS } from './blocks.js';
 import { TICKS_PER_SECOND, SWING_SECONDS } from './playerPose.js';
+import { savedMapScenarios } from './savedMapScenarios.js';
+import { shieldScenarios } from './shieldScenarios.js';
+import { pauseScenarios } from './pauseScenarios.js';
+import { statusBarScenarios } from './statusBarScenarios.js';
+import { usesShield } from './shieldRules.js';
 
 /** The radius of the circle a moving player walks round on the stage, in blocks. */
 export const PATH_RADIUS = 2.2;
@@ -55,7 +60,7 @@ export const PLAYER_ACTIONS = [
   { id: 'ride', label: 'Ride', view: { ride: true } },
   { id: 'sleep', label: 'Sleep', view: { sleep: true } },
   { id: 'attack', label: 'Attack', view: { attack: true } },
-  { id: 'block', label: 'Block', view: { block: true } },
+  { id: 'block', label: 'Block', view: { block: true, sneak: true } },
   { id: 'bow', label: 'Draw bow', view: { bow: true } },
   { id: 'eat', label: 'Eat', view: { eat: true } },
   { id: 'fire', label: 'On fire', view: { move: true, fire: true } },
@@ -91,7 +96,7 @@ export function inspectorView({ action = 'walk', main = '', off = '', armour = '
   const given = [];
   view.main = handItem(main);
   view.off = handItem(off);
-  if (view.block && view.main !== 'shield' && view.off !== 'shield') { view.off = 'shield'; given.push('a shield in the off hand'); }
+  if (view.block && view.off !== 'shield') { view.off = 'shield'; given.push('a shield in the left hand'); }
   if (view.bow && view.main !== 'bow') { view.main = 'bow'; given.push('a bow in the main hand'); }
   if (view.eat && !FOODS.has(view.main)) { view.main = 'cooked_beef'; given.push('a steak in the main hand'); }
   if (armour) { view.armour = armour; if (trim) view.trim = { pattern: 'coast', material: 'gold' }; }
@@ -118,8 +123,8 @@ export function stageView(player, view, t = 0) {
   player.headInWater = Boolean(view.swim);
   player.ridingMob = view.ride ? { type: 'horse' } : null;
   player.isSleeping = Boolean(view.sleep);
-  player.isBlocking = Boolean(view.block);
-  player.shieldDisabledTimer = 0;
+  player.shieldDisabledTimer = view.shieldOut ? 5 : 0;
+  player.isBlocking = usesShield(player);
   player.bowDraw = view.bow ? 1 : 0;
   player.usingItem = Boolean(view.eat);
   player.isOnFire = Boolean(view.fire);
@@ -364,34 +369,27 @@ export function playerScenarios() {
           [face.x < -0.9, `its face turned out to the left (${v3(face)})`],
         ]);
       } },
-    { id: 'shield-block', group: 'Hands', title: 'Blocking with a shield: raised before the chest, facing forward',
+    { id: 'shield-block', group: 'Hands', title: 'Crouching raises the shield before the chest, facing forward',
       rule: 'Java ArmPose BLOCK: xRot x 0.5 - 0.9425 (54° up) and yRot π/6 (30° in); item/shield_blocking thirdperson_lefthand: rotation 45, 135, 0, translation 13.51, 3, 5.',
-      view: { off: 'shield', main: 'iron_sword', block: true },
+      view: { off: 'shield', main: 'iron_sword', sneak: true },
       run() {
-        const player = play({ off: 'shield', main: 'iron_sword', block: true }, 0.5);
+        const player = play({ off: 'shield', main: 'iron_sword', sneak: true }, 0.5);
         const m = player.model, plate = shieldPlate(player, 'left');
         if (!plate) return verdict([[false, 'no shield in the left hand']]);
         const at = local(player, plate), face = axis(player, plate, 0, 0, -1);
         return verdict([
           [near(m.leftArm.rotation.x, 0.9424779, 0.04), `the arm raised ${deg(m.leftArm.rotation.x)} (Java 54°)`],
           [near(m.leftArm.rotation.y, -Math.PI / 6, 1e-6), `turned in ${deg(-m.leftArm.rotation.y)} (Java 30°)`],
-          [at.z < -0.4 && at.y > 0.7 && at.y < 1.3, `the shield before the chest (${v3(at)})`],
+          [at.z < -0.4 && at.y > 0.6 && at.y < 1.2, `the shield before the crouched chest (${v3(at)})`],
           [face.z < -0.9, `its face forward (${v3(face)})`],
         ]);
       } },
-    { id: 'shield-main', group: 'Hands', title: 'A shield in the main hand blocks from the right',
-      rule: 'Java uses the main hand\'s item first: a shield there is raised by the right arm, turned in the other way (yRot -π/6).',
-      view: { main: 'shield', block: true },
+    { id: 'shield-main', group: 'Hands', title: 'A shield in the right hand is not raised by crouching',
+      rule: 'The shield is used from the left-hand slot, by crouching. In the right hand it is only carried.',
+      view: { main: 'shield', sneak: true },
       run() {
-        const player = play({ main: 'shield', block: true }, 0.5);
-        const m = player.model, plate = shieldPlate(player, 'right');
-        if (!plate) return verdict([[false, 'no shield in the right hand']]);
-        const at = local(player, plate), face = axis(player, plate, 0, 0, -1);
-        return verdict([
-          [near(m.rightArm.rotation.x, 0.9424779, 0.04) && near(m.rightArm.rotation.y, Math.PI / 6, 1e-6), `the right arm raised ${deg(m.rightArm.rotation.x)} and in ${deg(m.rightArm.rotation.y)}`],
-          [at.z < -0.4 && face.z < -0.9, `the shield before the chest, facing forward (${v3(at)})`],
-          [Math.abs(m.leftArm.rotation.x) < 0.1, 'the left arm hangs free'],
-        ]);
+        const player = play({ main: 'shield', sneak: true }, 0.5);
+        return verdict([[!player.isBlocking, 'the shield is not in use'], [player.bodyState.usingArm === null, 'and neither arm raises it']]);
       } },
     { id: 'bow', group: 'Hands', title: 'Drawing a bow: both arms out along the look',
       rule: 'Java ArmPose BOW_AND_ARROW: both arms xRot -π/2 + the head\'s pitch, the bow arm yRot -0.1, the other 0.5 in to the string.',
@@ -490,6 +488,18 @@ export function playerScenarios() {
         const half = tiltAfter(0.5), full = tiltAfter(1.2);
         return verdict([[near(half, java(0.5), 0.03), `after 0.5 s: ${deg(half)} (Java ${deg(java(0.5))})`], [near(full, Math.PI / 2, 1e-3), `after 1.2 s: ${deg(full)}, on its side (Java 90°)`]]);
       } },
+
+    // --- The shield in use (shieldScenarios.js) ---
+    ...shieldScenarios(),
+
+    // --- Pausing (pauseScenarios.js) ---
+    ...pauseScenarios(),
+
+    // --- Health and hunger bars (statusBarScenarios.js) ---
+    ...statusBarScenarios(),
+
+    // --- Saved maps (savedMapScenarios.js) ---
+    ...savedMapScenarios(),
   ];
 }
 

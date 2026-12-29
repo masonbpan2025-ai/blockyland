@@ -47,7 +47,7 @@ function fixture({ water = true, difficulty = 'normal', random = Math.random } =
     position: new THREE.Vector3(200, 1, 200), velocity: new THREE.Vector3(),
     gamemode: 'survival', health: 20, keys: {}, onGround: true, effects: {},
     hits: [],
-    takeDamage(amount, source) { this.hits.push({ amount, source }); },
+    takeDamage(amount, sourcePos, source) { this.hits.push({ amount, source }); },
     applyStatusEffect() {}, hasStatusEffect: () => false,
   };
   manager.game = { player, difficulty, worldTime: 18000, controls: {}, weather: { weatherType: 'clear' } };

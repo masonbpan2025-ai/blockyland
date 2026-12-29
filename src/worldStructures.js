@@ -154,6 +154,7 @@ function createChunkKeySet() {
   const chunkOf = (key) => key.slice(0, key.indexOf('|', key.indexOf('|') + 1));
   return {
     has: (key) => keys.has(key),
+    all: () => [...keys],
     add(list) {
       for (const key of list) {
         if (keys.has(key)) continue;
@@ -571,6 +572,8 @@ export function createWorldStructures({
     realizedKeysFor,
     markApplied,
     markRealized,
+    /** Every key ever realized, for a save: a loaded world does not ask for a village's villagers again. */
+    realizedKeys: () => realized.all(),
     forgetChunk,
     replayRequest,
     adoptGenerated,

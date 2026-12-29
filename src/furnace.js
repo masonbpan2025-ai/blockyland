@@ -1,3 +1,4 @@
+import { soundsAt } from './soundRange.js';
 import * as THREE from 'three';
 import { BLOCKS, BLOCK_DEFS, ITEMS, stackLimitFor } from './blocks.js';
 import { EXTRA_SMELTING, EXTRA_FUEL, SMELTING_XP, DEFAULT_SMELTING_XP } from './extraSmelting.js';
@@ -476,7 +477,7 @@ export class FurnaceManager {
               furnace.output.count += recipe.count;
             }
 
-            this.game.sounds?.playPop?.();
+            soundsAt(this.game.sounds, [x, y, z])?.playPop?.();
           }
         } else {
           // No fuel active: cook progress resets or slowly decays

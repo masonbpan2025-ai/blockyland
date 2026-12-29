@@ -1,0 +1,17 @@
+/* The health and hunger bars (statusBars.js): Minecraft Java's icons, 9 x 9 pixels, one every 8, drawn at twice their size. */
+.stat-icon.hud-sprite {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-right: -2px;
+  background-image: url('/assets/gui/icons.png'), url('/assets/gui/icons.png'), url('/assets/gui/icons.png');
+  background-size: 512px 512px;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+#health-bar, #hunger-bar { display: flex; gap: 0; width: 162px; }
+#health-bar { flex-wrap: wrap-reverse; }
+/* The hunger bar is filled from the right, so it empties toward it. */
+#hunger-bar { flex-direction: row-reverse; }
+#hunger-bar .hud-sprite { margin-right: 0; margin-left: -2px; }
+#hunger-bar .hud-sprite:last-child { margin-left: 0; }

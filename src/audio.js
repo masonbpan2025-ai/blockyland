@@ -1,4 +1,6 @@
 // Web Audio API Procedural Sound Engine
+import { inEarshot } from './soundRange.js';
+
 export class SoundEngine {
   /** Declarative game presentation sound through the shared engine audio context. */
   playTone(frequency, duration=.09) {
@@ -28,10 +30,21 @@ export class SoundEngine {
   constructor() {
     this.ctx = null;
     this.masterGain = null;
+    // Who hears (the player, with a `position`) and where what plays now is made; null is everywhere (soundRange.js).
+    this.listener = null;
+    this.source = null;
+    this.paused = false;
     this.soundEnabled = true;
     this.musicEnabled = true;
     this.nextMusicTime = 0;
   }
+
+  /** What every sound plays into: the speakers, or nothing while its source is out of range or the game is paused. */
+  get masterGain() {
+    if (!this.outputGain || (!this.paused && (!this.source || inEarshot(this, this.source)))) return this.outputGain;
+    return this.silentGain ??= this.ctx.createGain(); // connected to nothing
+  }
+  set masterGain(gain) { this.outputGain = gain; }
 
   init() {
     if (this.ctx) return;
@@ -42,9 +55,15 @@ export class SoundEngine {
     this.masterGain.connect(this.ctx.destination);
   }
 
+  /** The game paused, or going on: every sound stops where it is, music too, and continues from there (gamePause.js). */
+  setPaused(on) {
+    this.paused = on;
+    if (on) this.ctx?.suspend?.(); else this.ctx?.resume?.();
+  }
+
   ensureContext() {
     if (!this.ctx) this.init();
-    if (this.ctx && this.ctx.state === 'suspended') {
+    if (this.ctx && this.ctx.state === 'suspended' && !this.paused) {
       this.ctx.resume();
     }
   }

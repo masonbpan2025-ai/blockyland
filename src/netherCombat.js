@@ -1,3 +1,4 @@
+import { behindShot } from './shieldRules.js';
 import * as THREE from 'three';
 import { BLOCKS } from './blocks.js';
 import { igniteActor } from './heat.js';
@@ -116,7 +117,7 @@ export function updateBlazeFireball(manager, p, player, dt) {
     } else if (player.gamemode !== 'creative' && player.gamemode !== 'spectator' && Math.abs(p.position.x - player.position.x) < .45 && Math.abs(p.position.z - player.position.z) < .45 && p.position.y > player.position.y && p.position.y < player.position.y + 1.8) {
       const health = player.health;
       if (!player.hasStatusEffect?.('fire_resistance')) {
-        player.takeDamage?.(attackDamage(manager, 5), previous, 'blaze_fireball');
+        player.takeDamage?.(attackDamage(manager, 5), previous, 'blaze_fireball', null, { from: behindShot(p.position, p.velocity), hitY: p.position.y, projectile: true });
         if (player.health < health) igniteActor(player, 5);
       }
       hit = true;

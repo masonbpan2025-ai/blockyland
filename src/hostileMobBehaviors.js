@@ -1,3 +1,5 @@
+import { behindShot } from './shieldRules.js';
+import { soundsAt } from './soundRange.js';
 import {alertZombified,updateZombified,isZombifiedPiglin} from './zombifiedPiglin.js';
 import { setMagmaSize, updateBlaze, updateMagmaCube, updateBlazeFireball } from './netherCombat.js';
 import { updateHoglin } from './netherMobAI.js';
@@ -525,15 +527,16 @@ export class HostileMobBehaviors {
       if (!p.deflected && p.position.distanceTo(player.position.clone().add(new THREE.Vector3(0, 1, 0))) < 1.2) {
         hit = true;
         if (p.isGhastFireball) {
-          player.takeDamage?.(12, 'ghast_fireball');
-          if (this.sounds?.playExplosion) this.sounds.playExplosion();
+          player.takeDamage?.(12, null, 'ghast_fireball', null, { from: behindShot(p.position, p.velocity), projectile: true });
+          soundsAt(this.sounds, p.position)?.playExplosion?.();
           this.mobManager.spawnParticleBurst?.(p.position, 0xff5500, 16);
           this.mobManager.spawnParticleBurst?.(p.position, 0x374151, 12);
         } else if (p.isBlazeFireball) {
-          player.takeDamage?.(5, 'blaze_fireball');
-          player.setOnFire?.(5.0);
+          const before = player.health;
+          player.takeDamage?.(5, null, 'blaze_fireball', null, { from: behindShot(p.position, p.velocity), projectile: true });
+          if (player.health < before) player.setOnFire?.(5.0);
         } else if (p.isTrident) {
-          player.takeDamage?.(p.damage ?? 8, 'trident');
+          player.takeDamage?.(p.damage ?? 8, null, 'trident', null, { from: behindShot(p.position, p.velocity), projectile: true });
         } else if (p.isPotion) {
           if (p.potionType === 'harm') player.takeDamage?.(6, 'magic');
           else if (p.potionType === 'poison') player.applyStatusEffect?.('poison', 6.0, 1);
@@ -546,12 +549,12 @@ export class HostileMobBehaviors {
         const bx = Math.floor(p.position.x), by = Math.floor(p.position.y), bz = Math.floor(p.position.z);
         if (this.mobManager.isBlockSolid?.(bx, by, bz)) {
           hit = true;
-          if (this.sounds?.playExplosion) this.sounds.playExplosion();
+          soundsAt(this.sounds, p.position)?.playExplosion?.();
           this.mobManager.spawnParticleBurst?.(p.position, 0xff5500, 18);
           this.mobManager.spawnParticleBurst?.(p.position, 0x374151, 14);
           // Splash damage to player if nearby
           if (player?.position && p.position.distanceTo(player.position) < 3.5) {
-            player.takeDamage?.(12, 'ghast_fireball');
+            player.takeDamage?.(12, null, 'ghast_fireball', null, { from: p.position });
           }
           // Ignite fire on terrain surfaces adjacent to impact
           if (this.world) {
@@ -583,7 +586,7 @@ export class HostileMobBehaviors {
               // Remembered for the "Tears" disc (chickenJockey.js): a ghast killed by its own fireball, sent back.
               if (mob.type === 'ghast') mob.killedByDeflectedFireball = true;
               this.mobManager.damageMob(mob, 35, p.position,false,this.mobManager.game?.player);
-              if (this.sounds?.playExplosion) this.sounds.playExplosion();
+              soundsAt(this.sounds, p.position)?.playExplosion?.();
               this.mobManager.spawnParticleBurst?.(p.position, 0xff5500, 18);
               break;
             }

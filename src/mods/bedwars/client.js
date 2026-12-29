@@ -8,6 +8,7 @@
 //     traps, kill credit, and every hit between players (shareSession attackPolicy: no friendly fire);
 //   - each player: their own inventory -- what they buy, what they carry -- reported to the host when it matters (what
 //     they carried when they died goes to their killer).
+import { soundsAt } from '../../soundRange.js';
 import * as THREE from 'three';
 import { keepTicking } from '../backgroundTicker.js';
 import { requestHouseBot } from '../houseBots.js';
@@ -63,7 +64,7 @@ export class BedWarsManager {
     this.active = true;
     // The match goes on in a background tab (the frame loop stops there): bots and friends keep playing it.
     this.lastUpdateAt = globalThis.performance?.now?.() ?? Date.now();
-    this.ticker = keepTicking((dt) => this.update(dt), () => this.lastUpdateAt);
+    this.ticker = keepTicking((dt) => { if (!this.game.pause?.paused) this.update(dt); }, () => this.lastUpdateAt);
     this.state = null;
     this.round = 0;
     this.arenaKey = null;
@@ -935,7 +936,7 @@ export class BedWarsManager {
   /** An explosion near this player: hurt as an enemy, less as its thrower, not at all as a teammate; pushed either way. */
   feelBoom({ by, kind, x, y, z }) {
     const p = this.game.player;
-    this.game.sounds?.playExplosion?.();
+    soundsAt(this.game.sounds, [x, y, z])?.playExplosion?.();
     this.game.mobs?.spawnParticleBurst?.(new THREE.Vector3(x, y, z), 0xffa500, 24);
     this.game.entities?.spawnSmoke?.(new THREE.Vector3(x, y, z), 0.3, 0.8);
     const me = this.me();

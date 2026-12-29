@@ -115,6 +115,15 @@ export function createScore() {
 
   return {
     unlock,
+    /** The blast of a lost run: a deep thump and a long rumble, as an explosion sounds in Minecraft. */
+    explode() {
+      if (!context || !master || !enabled) return;
+      const at = context.currentTime, o = context.createOscillator(), g = envelope(at, 0.9, 0.004, 0.55);
+      o.type = 'sine'; o.frequency.setValueAtTime(95, at); o.frequency.exponentialRampToValueAtTime(28, at + 0.45);
+      o.connect(g); o.start(at); o.stop(at + 0.6);
+      burst(at, 1, 'lowpass', 900, 0.8, 0.8, 0.4);
+      burst(at, 1, 'lowpass', 260, 0.9, 0.9, 0.6);
+    },
     toggle() { enabled = !enabled; if (master) master.gain.value = enabled ? 0.85 : 0; return enabled; },
     update(state) {
       if (!context || !master || !enabled || state.phase !== 'play') { next = 0; return; }

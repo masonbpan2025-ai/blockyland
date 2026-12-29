@@ -8,7 +8,12 @@ import { loadTextures } from './structureInspectorWorldView.js';
 import { createBlockGeometry } from './blockGeometry.js';
 import { ItemVisuals } from './itemVisuals.js';
 import { BLOCKS } from './blocks.js';
+import { StatusBars, buildBar, drawBar } from './statusBars.js';
+import { stageBars, BAR_EFFECTS } from './statusBarScenarios.js';
 import { playerScenarios, runPlayerShowcase, showcasePlayer, stepView, inspectorView, PLAYER_ACTIONS, HAND_ITEMS, ARMOUR_SETS } from './playerShowcase.js';
+
+// The game's health and hunger bars (statusBars.js), under the player.
+const bars = new StatusBars();
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -87,6 +92,21 @@ $('off-hand').onchange = () => { choice.off = $('off-hand').value; state.pinned 
 $('armour').onchange = () => { choice.armour = $('armour').value; state.pinned = null; };
 $('trim').onchange = () => { choice.trim = $('trim').checked; state.pinned = null; };
 $('pitch').oninput = () => { choice.pitch = Number($('pitch').value); state.pinned = null; };
+
+for (const [label, value] of BAR_EFFECTS) $('effect').append(new Option(label, value));
+$('effect').onchange = $('health').oninput = $('hunger').oninput = () => { state.pinned = null; };
+
+/** Show the bars of the player as they are now: the showcase's case, or the page's own choices. */
+function showBars(view, t, dt) {
+  const own = { effects: $('effect').value ? $('effect').value.split(',') : [], health: Number($('health').value), hunger: Number($('hunger').value) };
+  stageBars(player, state.run?.current || state.pinned ? view.bars ?? {} : own, t);
+  bars.advance(dt);
+  const look = bars.look(player);
+  for (const [el, icons] of [[$('health-bar'), look.hearts], [$('hunger-bar'), look.food]]) {
+    if (el.children.length !== icons.length) buildBar(el, icons.length);
+    drawBar(el, icons);
+  }
+}
 
 function restart() { state.t = 0; player.showcase.angle = 0; }
 
@@ -206,6 +226,7 @@ renderer.setAnimationLoop(() => {
   const current = currentView();
   const { view } = current;
   stepView(player, view, state.t, dt);
+  showBars(view, state.t, dt);
   water.visible = Boolean(view.swim);
   bed.visible = Boolean(view.sleep);
   // The camera keeps its angle and goes along with the player.

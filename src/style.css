@@ -1,3 +1,4 @@
+@import './statusBars.css';
 /* Words in the game use the system's own sans-serif font (--ui-font), the easiest to read on every platform.
    Pixelify Sans, a pixel font (SIL Open Font License 1.1, public/assets/fonts/PixelifySans-OFL.txt), is kept for
    the BLOCKYLAND logo only. A variable font: one file covers weights 400-700. */
