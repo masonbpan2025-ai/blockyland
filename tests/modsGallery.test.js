@@ -12,7 +12,7 @@ import { galleryTiles, fallbackLogo, initialsOf, tileMatches, modForWorld } from
 const { mods } = discoverMods();
 
 // The mods that were given a picture. A new mod may come without one (it gets a drawn tile), so this is a list.
-const WITH_LOGOS = ['bedwars', 'blocky_snake', 'dragonball_tournament', 'mining_simulator', 'rescue_adventure', 'skywars', 'voxel_dash'];
+const WITH_LOGOS = ['bedwars', 'blocky_breaker', 'blocky_snake', 'dragonball_tournament', 'mining_simulator', 'rescue_adventure', 'skywars', 'voxel_dash'];
 
 test('the built-in mods have a logo picture each, of their own, small enough to load with the window', () => {
   for (const id of WITH_LOGOS) assert.ok(mods.some(m => m.id === id), `${id} is not in the catalog`);

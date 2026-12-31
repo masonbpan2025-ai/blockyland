@@ -1,0 +1,7 @@
+{
+  "format": "minecraft-web-map", "version": 2,
+  "name": "Blocky Breaker", "filename": "Blocky_Breaker.json",
+  "description": "A 3D brick breaker built from blocks. Mouse, touch or A/D to move the paddle; click or Space to launch. Eight stages, then the Voxel Goliath.",
+  "worldType": "designed", "mechanism": "blocky_breaker", "seed": 20261230, "generationMode": "authored", "worldTime": 18000,
+  "chunks": [], "player": {"position": {"x": 6, "y": 40, "z": 6}, "yaw": 0, "pitch": 0, "gamemode": "survival"}, "modState": {}
+}
