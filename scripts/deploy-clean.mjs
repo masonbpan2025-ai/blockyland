@@ -13,7 +13,7 @@
 //   node scripts/deploy-clean.mjs             deploy
 //   node scripts/deploy-clean.mjs --dry-run   everything but the two deploys (build and check only)
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, rmdirSync, unlinkSync, symlinkSync } from 'node:fs';
+import { existsSync, lstatSync, realpathSync, rmdirSync, unlinkSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -48,7 +48,8 @@ const message = git('log', '-1', '--format=%s');
 if (!git('branch', '-r', '--contains', sha)) fail(`HEAD (${short}) is not pushed. Push it first: what goes live must be in git.`);
 
 // A short path: a checkout under a long folder fails on Windows ("Could not reset index file").
-const wt = join(tmpdir(), `bldeploy-${short}`);
+// Its full name: Windows shortens a user folder with a space in it (such as NAMEOF~1), and Vite refuses to serve pages from that.
+const wt = join(realpathSync.native(tmpdir()), `bldeploy-${short}`);
 if (existsSync(wt)) fail(`${wt} already exists (an earlier deploy did not finish?). Remove it: delete ${join(wt, 'node_modules')} (the link only), then git worktree remove --force ${wt}`);
 const sharedModules = join(root, 'node_modules');
 if (!existsSync(join(sharedModules, 'vite'))) fail('node_modules is missing: run npm install first.');
