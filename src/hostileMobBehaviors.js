@@ -502,6 +502,9 @@ export class HostileMobBehaviors {
     const remaining = [];
     for (let i = 0; i < this.mobManager.customProjectiles.length; i++) {
       const p = this.mobManager.customProjectiles[i];
+      // MobManager.update flies these and deals their damage and Levitation. Taken here too, they vanished against the
+      // player a step before that, and a shulker's bullet did nothing at all.
+      if (p.isShulkerBullet) { remaining.push(p); continue; }
       if (p.isBlazeFireball) {
         if (updateBlazeFireball(this.mobManager, p, player, dt)) remaining.push(p);
         continue;

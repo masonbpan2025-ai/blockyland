@@ -1,4 +1,5 @@
 import { BLOCKS, BLOCK_DEFS, ITEMS, stackLimitFor } from './blocks.js';
+import { crossbowPicture } from './crossbowRules.js';
 import { addToBundle, isBundle } from './bundles.js';
 import { RECIPES_2X2, RECIPES_3X3, findMatchingRecipe, gridRepairResult } from './crafting.js';
 import { mapZoomResult } from './maps.js';
@@ -127,6 +128,11 @@ export class Inventory {
 
   getItemMeta(item) {
     if (!item) return null;
+    // A loaded crossbow shows what is in it (crossbow.js).
+    if (item.id === 'crossbow' && item.charged) {
+      const meta = this.getItemMeta({ ...item, charged: null });
+      return meta && { ...meta, icon: `/assets/items/${crossbowPicture(0, item.charged.id)}.png` };
+    }
     if (item.isBuilding || (typeof item.id === 'string' && item.id.startsWith('building_'))) {
       const structId = item.buildingId || item.id.replace('building_', '');
       const st = BuildingLibrary?.getBuilding(structId);

@@ -258,8 +258,7 @@ test('Beacon & Conduit Mechanics: Pyramid validation, Sky visibility, Buffs, and
   };
   applyConduitPower(conduitCheck, underwaterPlayer, new THREE.Vector3(cx, cy, cz));
   assert.equal(underwaterPlayer.hasStatusEffect('conduit_power'), true, 'Conduit Power is applied');
-  assert.equal(underwaterPlayer.hasStatusEffect('water_breathing'), true, 'and the breathing it carries');
-  assert.equal(underwaterPlayer.hasStatusEffect('haste'), true, 'and the haste, which now speeds mining');
+  assert.equal(underwaterPlayer.statusEffects.size, 1, 'one effect, as in Java: it carries the breathing and the haste itself');
 });
 
 test('Interactive Workstation UI Modals: Opening, Interacting, Slotted items, and Clean Close', () => {

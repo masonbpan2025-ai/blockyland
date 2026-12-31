@@ -48,6 +48,7 @@ import { updateGolemTarget, pursueGolemTarget, golemCanHit, provokeGolem, golemP
 import { wanderMob, moveGroundMob, moveFlyingMob, updateHazardEscape, findSafeMobSpawnPosition, knockbackVector } from './mobMotion.js';
 import { locomotionFor, updateAmbientLocomotion } from './ambientLocomotion.js';
 import { shulkerBulletData, steerShulkerBullet } from './shulkerBullet.js';
+import { LID_SHUT, updateShulkerShell, holdShulker, canShulkerShoot, shulkerDamage } from './shulkerShell.js';
 import { createWildEndermanState, isProvoked, provoke, tickAnger, gazeProvokes,
   ENDERMAN_ATTACK_DAMAGE, ENDERMAN_ATTACK_REACH, ENDERMAN_ATTACK_COOLDOWN,
   ENDERMAN_CHASE_SPEED, ANGRY_TELEPORT_RANGE, DAYLIGHT_TELEPORT_RATE, pickTeleportDestination, isValidTeleportDestination } from './endermanBehavior.js';
@@ -83,7 +84,7 @@ import { COPPER_GOLEM_HEALTH, COPPER_GOLEM_DIMENSIONS, COPPER_GOLEM_SPEED, COPPE
 import { CAMEL_HUSK_HEALTH, CAMEL_HUSK_DIMENSIONS, CAMEL_HUSK_SITTING_DIMENSIONS, CAMEL_HUSK_STAND_CLEARANCE, CAMEL_HUSK_SPEED, CAMEL_HUSK_CAMEL_SPEED, CAMEL_HUSK_UNDEAD_TRAITS, CAMEL_HUSK_JOCKEY, CAMEL_HUSK_SPAWN, CAMEL_HUSK_EQUIPMENT, CAMEL_HUSK_DROPS, CAMEL_HUSK_COLORS, isCamelHusk, camelHuskDimensions, camelHuskBurnsInDaylight, camelHuskCanStand, camelHuskSit, camelHuskStand, updateCamelHuskSitting, camelHuskIsHostile, separateCamelHuskRiders, mountCamelHuskJockey, camelHuskDrops, camelHuskXp, equipCamelHuskSaddle, shearCamelHuskSaddle, createCamelHuskModel, poseCamelHusk } from './camelHuskBehavior.js';
 import { GIANT_HEALTH, GIANT_DIMENSIONS, ZOMBIE_DIMENSIONS, GIANT_SCALE, GIANT_DAMAGE, GIANT_UNDEAD_PROPERTIES, GIANT_DROWNING, GIANT_FACING_YAW, GIANT_HAS_AI, GIANT_COLORS, isGiant, giantDimensions, giantDamageFor, giantBurnsInDaylight, giantFacing, giantMoves, giantReactionToDamage, giantAcceptsEffect, giantPotionOutcome, giantScaresArmadillos, giantUnderwaterOutcome, giantDrops, giantXp, giantAttack, createGiantModel, poseGiant } from './giantBehavior.js';
 import { PUFFERFISH_HEALTH, TROPICAL_FISH_HEALTH, PUFFERFISH_DIMENSIONS, TROPICAL_FISH_DIMENSIONS, FISH_SPEED, PUFFERFISH_CONTACT, PUFFERFISH_POISON, PUFFERFISH_TRIGGER, AQUATIC_TYPES, TROPICAL_FISH_VARIANTS, TROPICAL_FISH_SHAPES, TROPICAL_FISH_COLORS, TROPICAL_FISH_PATTERNS, FISH_COLORS, isPufferfish, isTropicalFish, isSmallFish, pufferfishDimensions, pufferfishStage, pufferfishDamageFor, pufferfishPoisonFor, pufferfishReactsTo, findPufferfishThreat, updatePufferfishPuff, pufferfishContact, rollTropicalFishVariant, tropicalFishVariantName, fishDrops, fishXp, createPufferfishModel, posePufferfish, createTropicalFishModel, poseTropicalFish, TROPICAL_FISH_SHEET_FOR, TROPICAL_FISH_BASE_SHEET_FOR } from './fishBehavior.js';
-import { UNDEAD_HORSE_HEALTH, UNDEAD_HORSE_DIMENSIONS, UNDEAD_HORSE_BABY_DIMENSIONS, UNDEAD_HORSE_BABY_SCALE, UNDEAD_HORSE_SPEED, SKELETON_TRAP, UNDEAD_HORSE_SUN, UNDEAD_HORSE_TRAITS, UNDEAD_HORSE_TRANSPORT, UNDEAD_HORSE_EQUIPMENT, UNDEAD_HORSE_COLORS, isUndeadHorse, isSkeletonHorse, isZombieHorse, undeadHorseHealth, undeadHorseDimensions, undeadHorseBurnsInDaylight, undeadHorseIsHostile, undeadHorseSeparateFromRider, equipUndeadHorse, shearUndeadHorse, skeletonTrapReady, springSkeletonTrap, zombieHorseWantsRider, undeadHorseCanBreed, undeadHorseXp, createUndeadHorseModel, poseUndeadHorse } from './undeadHorseBehavior.js';
+import { zombieHorseStats, UNDEAD_HORSE_HEALTH, UNDEAD_HORSE_DIMENSIONS, UNDEAD_HORSE_BABY_DIMENSIONS, UNDEAD_HORSE_BABY_SCALE, UNDEAD_HORSE_SPEED, SKELETON_TRAP, UNDEAD_HORSE_SUN, UNDEAD_HORSE_TRAITS, UNDEAD_HORSE_TRANSPORT, UNDEAD_HORSE_EQUIPMENT, UNDEAD_HORSE_COLORS, isUndeadHorse, isSkeletonHorse, isZombieHorse, undeadHorseHealth, undeadHorseDimensions, undeadHorseBurnsInDaylight, undeadHorseIsHostile, undeadHorseSeparateFromRider, equipUndeadHorse, shearUndeadHorse, skeletonTrapReady, springSkeletonTrap, zombieHorseWantsRider, undeadHorseCanBreed, undeadHorseXp, createUndeadHorseModel, poseUndeadHorse } from './undeadHorseBehavior.js';
 import { ILLUSIONER_HEALTH, ILLUSIONER_DIMENSIONS, ILLUSIONER_SPEED, ILLUSIONER_DAMAGE, ILLUSIONER_SHOOT_SECONDS, SKELETON_SHOOT_SECONDS, ILLUSIONER_TARGET_BOX, ILLUSIONER_SEES_THROUGH_WALLS, ILLUSIONER_BLINDNESS, ILLUSIONER_INVISIBILITY, ILLUSIONER_DUPLICATES, ILLUSIONER_SPELL_SETTLE_SECONDS, ILLUSIONER_STRAFE, ILLUSIONER_COLORS, isIllusioner, illusionerDimensions, illusionerDamageRange, rollIllusionerDamage, isIllusionerTarget, findIllusionerTarget, illusionerIsInvisible, castIllusionerInvisibility, spawnIllusionerDuplicates, updateIllusionerDuplicates, onIllusionerHurt, castIllusionerBlindness, switchIllusionerTarget, updateIllusionerCooldowns, illusionerMovement, illusionerCanShoot, illusionerShoot, illusionerDrops, illusionerXp, createIllusionerModel, poseIllusioner } from './illusionerBehavior.js';
 import { SNOW_GOLEM_HEALTH, SNOW_GOLEM_DIMENSIONS, SNOW_GOLEM_SPEED, SNOW_GOLEM_RANGE, SNOW_GOLEM_THROW_SECONDS, SNOWBALL_DAMAGE, SNOW_GOLEM_HEAT, SNOW_GOLEM_HOT_BIOMES, SNOW_GOLEM_TRAITS, SNOW_GOLEM_TRAIL, SNOW_GOLEM_SHEAR_DROP, SNOW_GOLEM_PUMPKIN, SNOW_GOLEM_COLORS, isSnowGolem, snowGolemDimensions, isHotBiome, snowGolemTakesHeatDamage, updateSnowGolemHeat, snowballDamageFor, snowGolemTargets, SNOW_GOLEM_HOSTILES, SNOW_GOLEM_NEVER_TARGETS, findSnowGolemTarget, snowGolemThrow, updateSnowGolemThrow, snowGolemTrailAt, shearSnowGolem, snowGolemXp, createSnowGolemModel, poseSnowGolem } from './snowGolemBehavior.js';
 import { CREAKING_HEALTH, CREAKING_DIMENSIONS, CREAKING_SPEED, CREAKING_DAMAGE, CREAKING_VIEW, CREAKING_ALERT_RANGE, CREAKING_DETECT_RANGE, CREAKING_HEART_RADIUS, CREAKING_SOFTLOCK_SECONDS, CREAKING_DESPAWN_AT_DAY, CREAKING_FLEEING_MOBS, CREAKING_TERROR_RANGE, CREAKING_IGNORED_BLOCKS, CREAKING_FIRE_RESISTANT, CREAKING_DROPS, CREAKING_COLORS, isCreaking, creakingDimensions, creakingDamageFor, creakingInView, creakingFrozenBy, creakingIsInvulnerable, creakingIsLinked, updateCreakingAlert, creakingCanMove, creakingAttack, updateCreakingHeartLink, creakingClampToHeart, updateCreakingDespawn, creakingIsNight, mobFleesFromCreaking, createCreakingModel, poseCreaking } from './creakingBehavior.js';
@@ -5843,6 +5844,7 @@ export class MobManager {
       hitCooldown: 0
     };
     if (saddle) saddle.visible = mob.hasSaddle;
+    if (type === 'zombie_horse') Object.assign(mob, zombieHorseStats(), { isTamed: false, temper: 0 });
     this.mobs.push(mob);
     return mob;
   }
@@ -5861,9 +5863,8 @@ export class MobManager {
     const trimMat = new THREE.MeshLambertMaterial({ color: ILLUSIONER_COLORS.trim });
     const skinMat = new THREE.MeshLambertMaterial({ color: ILLUSIONER_COLORS.skin });
     const eyeMat = new THREE.MeshBasicMaterial({ color: ILLUSIONER_COLORS.eye });
-    const bowMat = new THREE.MeshLambertMaterial({ color: ILLUSIONER_COLORS.bow });
-    const { group: model, body, sash, head, nose, eyes, legs, arms, bow } =
-      createIllusionerModel(robeMat, trimMat, skinMat, eyeMat, bowMat, { loadTexture: (p) => this.loadTexture(p) });
+    const { group: model, body, sash, head, nose, eyes, legs, arms, bow, archer } =
+      createIllusionerModel(robeMat, trimMat, skinMat, eyeMat, { loadTexture: (p) => this.loadTexture(p) });
     group.add(model);
     group.position.set(x, y, z);
     group.traverse(obj => { if (obj.isMesh) obj.castShadow = obj.receiveShadow = true; });
@@ -5875,7 +5876,7 @@ export class MobManager {
       // A definite groundedness, so no branch reads undefined.
       onGround: true,
       mesh: group,
-      body, sash, head, nose, eyes, legs, arms, bow,
+      body, sash, head, nose, eyes, legs, arms, bow, archer,
       // Wiki: 32 HP.
       health: ILLUSIONER_HEALTH,
       maxHealth: ILLUSIONER_HEALTH,
@@ -7186,7 +7187,7 @@ export class MobManager {
     lidPivot.position.set(0, 0.5, -0.5);
     group.add(lidPivot);
     const lid = new THREE.Mesh(createBoxWithUV(1, 0.75, 1, 0, 0, 64, 64, 16, 12, 16), shellMat);
-    lid.position.set(0, 0.375, 0.5);
+    lid.position.set(0, LID_SHUT, 0.5);
     lidPivot.add(lid);
 
     group.position.set(x, y, z);
@@ -7198,8 +7199,8 @@ export class MobManager {
       name: 'Shulker',
       persistenceRequired: true,
       mesh: group,
-      head: lidPivot,
       shellMesh: body,
+      shellOpen: true, // shulkerShell.js
       lidMesh: lid,
       innerHead,
       health: 30,
@@ -9768,6 +9769,8 @@ export class MobManager {
     if (isArmadillo(mob) && isRolledUp(mob)) {
       amount = armadilloDamageReduction(amount, { rolled: true });
     }
+    // A closed shell takes 4 off every hit (shulkerShell.js).
+    amount = shulkerDamage(mob, amount);
     mob.health -= amount;
     // Vibration: entity_damage (7).
     if (amount > 0 && mob.health > 0 && mob.mesh?.position) this.game?.vibration?.(mob.mesh.position.x, mob.mesh.position.y, mob.mesh.position.z, 'entity_damage');
@@ -10844,6 +10847,7 @@ export class MobManager {
         // Species AI may return early for a pose, a ride or aquatic motion. Articulate
         // every surviving quadruped after that path, while preserving its special action.
         if (animate && mob.bowPictures && !mob.dying) poseSkeletonBow(mob);
+        if (mob.type === 'shulker' && !mob.dying && !mob.frozen && mob.health > 0) updateShulkerShell(mob, dt);
         if (animate && !this.brokenMobs.has(mob) && quadrupedMode(mob)) try {
           const p = mob.mesh.position;
           updateQuadrupedMotion(mob, dt, {
@@ -10858,6 +10862,7 @@ export class MobManager {
     // Apply mob-to-mob soft collision separation so mobs never squeeze/collapse into one position
     this.applyMobCollisions(dt);
     separatePlayerFromMobs(this, player, dt);
+    for (const mob of this.mobs) if (mob.type === 'shulker' && mob.health > 0) holdShulker(mob);
     // Wiki: endermen attack endermites in line of sight within 64 blocks, and endermites
     // fight back. This pairs them once per frame rather than per mob.
     updateEndermanEndermiteAggression(this);
@@ -13772,7 +13777,7 @@ export class MobManager {
         // without knowing how a projectile is built. A stationary spec with `ranged` and no hook fired
         // nothing at all, which is what the shulker did.
         updateAmbientLocomotion(this, mob, dt, player,
-          { wander: wanderMob, fire: (shooter, target, spec) => this.fireShulkerBullet(shooter, target, spec) });
+          { wander: wanderMob, fire: !canShulkerShoot(mob) ? null : (shooter, target, spec) => this.fireShulkerBullet(shooter, target, spec) });
         // A declared stationary mob still gets the leg pose, so it does not look frozen mid-stride.
         if (ambientSpec.speed <= 0) {
           mob.walkCycle = (mob.walkCycle || 0);

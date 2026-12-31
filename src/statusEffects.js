@@ -80,7 +80,7 @@ export const EFFECTS = {
   water_breathing: { name: 'Water Breathing', category: 'beneficial', scalesWithPotency: false },
   // A conduit grants Conduit Power, which is its own status in vanilla and carries water breathing, night
   // vision and haste. Named here so the effect a conduit applies is a real one.
-  conduit_power: { name: 'Conduit Power', category: 'beneficial', scalesWithPotency: true },
+  conduit_power: { name: 'Conduit Power', category: 'beneficial', miningAddPerLevel: 0.2, scalesWithPotency: true },
   dolphins_grace: { name: 'Dolphin\'s Grace', category: 'beneficial', scalesWithPotency: true },
   // Slow Falling was named by a potion and absent from this table, so it had no name, no category and no
   // rule. Its rule is in `fallDamage` below, next to the distance it modifies.
@@ -142,6 +142,11 @@ export const EFFECTS = {
     compoundByLevel: { 2: [['slowness', 6], ['resistance', 4]] },
   },
 };
+
+/** Levitation carries the player up this many blocks a second a level (wiki, Levitation). */
+export const LEVITATION_SPEED = 0.9;
+/** A player holds this many effects at once (this game's own rule): a new one takes the place of the oldest. */
+export const MAX_PLAYER_EFFECTS = 3;
 
 /** Effects vanilla defines that this game does not implement, with the reason. */
 export const UNIMPLEMENTED_EFFECTS = Object.freeze({
@@ -302,17 +307,17 @@ export function speedMultiplier(effects) {
  * Both can be active at once and they multiply, as in Java.
  */
 export function miningSpeedMultiplier(effects) {
-  let m = 1;
+  let m = 1, faster = 0; // Haste and Conduit Power do not add up: Java takes the stronger
   for (const [name, data] of entriesOf(effects)) {
     const def = EFFECTS[name];
     if (!def) continue;
     const level = levelOf(data);
-    if (def.miningAddPerLevel) m *= 1 + def.miningAddPerLevel * level;
+    if (def.miningAddPerLevel) faster = Math.max(faster, def.miningAddPerLevel * level);
     if (def.miningBasePerLevel) {
       m *= Math.pow(def.miningBasePerLevel, Math.min(def.miningMaxLevel ?? level, level));
     }
   }
-  return m;
+  return m * (1 + faster);
 }
 
 /**

@@ -2,6 +2,7 @@ import { advancementEvent } from './advancements.js';
 import { makeFrogPregnant } from './frogspawn.js';
 import { IRON_INGOT_REPAIR } from './mobEnvironment.js';
 import { isSquid, canInteractSquid, interactSquid, updateSquidAge } from './squidBehavior.js';
+import { boostPig, steerPig } from './pigRiding.js';
 import { canInteractStrider, interactStrider, boostStrider, steerStrider, safeStriderDismount } from './striderBehavior.js';
 import { isPackEquine, syncPackEquineAppearance } from './packEquineModel.js';
 import { isEquine, canInteractHorse, interactHorse, inheritHorse, horseJumpHeight, updateHorse } from './horseBehavior.js';
@@ -19,7 +20,7 @@ import { BABY_GROWTH_SECONDS, babyGrowthSecondsFor, accelerateBabyGrowth, startB
 import { BEE_BREEDING_FLOWERS, isBeeBreedingFood, BEE_WITHER_ROSE, BEE_EYEBLOSSOM } from './beeBehavior.js';
 import { isLlama, isTraderLlama, LLAMA_FOOD, LLAMA_TEMPER, LLAMA_BABY_FEED_ACCELERATION, llamaSlotsFor, llamaHealthFor, inheritLlamaVariant, inheritLlamaStrength, applyLlamaCoat, applyLlamaEquipment, equipLlamaChest, equipLlamaCarpet } from './llamaBehavior.js';
 import { isCamel, camelCanBeRidden, camelCanBeControlled, camelCanSeat, equipCamelSaddle, removeCamelSaddle, feedCamelCactus, accelerateCamelGrowth, isCamelBreedingFood, camelDash, camelStand, CAMEL_SPEED } from './camelBehavior.js';
-import { isUndeadHorse, isSkeletonHorse, isZombieHorse, equipUndeadHorse, shearUndeadHorse } from './undeadHorseBehavior.js';
+import { isUndeadHorse, isSkeletonHorse, isZombieHorse, equipUndeadHorse, shearUndeadHorse, zombieHorseIsTame, feedZombieHorse, canFeedZombieHorse } from './undeadHorseBehavior.js';
 import { isJebSheep } from './sheepBehavior.js';
 import * as THREE from 'three';
 import { BLOCKS } from './blocks.js';
@@ -79,7 +80,7 @@ export class AnimalBehaviors {
     this.world = world;
     this.sounds = sounds;
     this.entities = entities;
-    this.mount = null; // currently ridden mob: { mob, type, boostTimer }
+    this.mount = null; // currently ridden mob: { mob, type }
     this.jumpCharge = 0; // 0 to 1 for horse jump
     this.isChargingJump = false;
   }
@@ -107,7 +108,9 @@ export class AnimalBehaviors {
     if (!itemId) {
       if ((mob.type === 'wolf' || mob.type === 'cat' || mob.type === 'ocelot') && mob.isTamed && mob.owner === player) return true;
       if ((mob.type === 'horse' || mob.type === 'donkey') && (mob.isTamed || !mob.isBaby)) return true;
-      if ((mob.type === 'pig' || mob.type === 'strider') && (mob.isSaddled || mob.hasSaddle)) return true;
+      if (mob.type === 'pig' && (mob.isSaddled || mob.hasSaddle)) return !mob.rider && !mob.isBaby;
+      if (isUndeadHorse(mob)) return !mob.rider && !mob.isBaby;
+      if (isCamel(mob)) return camelCanSeat(mob);
       return false;
     }
 
@@ -159,6 +162,7 @@ export class AnimalBehaviors {
     // Undead horse (skeleton horse & zombie horse): saddling, armor (zombie), shears, riding
     if (isUndeadHorse(mob)) {
       if (!itemId) return !mob.rider && !mob.isBaby;
+      if (isZombieHorse(mob) && canFeedZombieHorse(mob, itemId)) return true;
       if (itemId === 'saddle') return !mob.isBaby && !mob.hasSaddle;
       if (isZombieHorse(mob) && itemName.endsWith('_horse_armor')) return !mob.isBaby && !mob.horseArmor;
       if (itemId === 'shears') return !!(mob.hasSaddle || mob.horseArmor);
@@ -179,6 +183,7 @@ export class AnimalBehaviors {
 
     // Pig / strider
     if (mob.type === 'pig' || mob.type === 'strider') {
+      if (mob.type === 'pig' && (mob.isBaby || mob.rider)) return false;
       if (itemId === 'saddle' && !mob.isSaddled) return true;
       if (mob.isSaddled || mob.hasSaddle) return true;
     }
@@ -480,7 +485,13 @@ export class AnimalBehaviors {
     }
 
     // 7. Pig & Strider: Saddling & Mounting
-    if (mob.type === 'pig' || mob.type === 'strider') {
+    if ((mob.type === 'pig' && !mob.isBaby && !mob.rider) || mob.type === 'strider') {
+      if (itemId === 'shears' && mob.type === 'pig' && (mob.isSaddled || mob.hasSaddle)) {
+        mob.isSaddled = mob.hasSaddle = false;
+        this.entities?.spawnDroppedItem?.(mob.mesh.position.clone(), 'saddle', false, 1);
+        this.sounds?.playShears?.();
+        return true;
+      }
       if (itemId === 'saddle' && !mob.isSaddled) {
         mob.isSaddled = true;
         mob.hasSaddle = true;
@@ -690,6 +701,16 @@ export class AnimalBehaviors {
     // Undead horse (skeleton horse & zombie horse): saddling, armor (zombie), shears, riding
     if (isUndeadHorse(mob)) {
       if (mob.health <= 0) return false;
+      if (isZombieHorse(mob) && feedZombieHorse(mob, itemId)) {
+        if (player.gamemode !== 'creative') inventory.consumeActiveItem(1);
+        this.sounds?.playEat?.();
+        return true;
+      }
+      // A wild zombie horse takes neither saddle nor armour: it only neighs.
+      if (isZombieHorse(mob) && !zombieHorseIsTame(mob) && (itemId === 'saddle' || itemName.endsWith('_horse_armor'))) {
+        this.sounds?.playHorse?.();
+        return true;
+      }
       if (itemId === 'saddle') {
         if (!equipUndeadHorse(mob, 'saddle')) return false;
         if (mob.saddle) mob.saddle.visible = true;
@@ -738,6 +759,7 @@ export class AnimalBehaviors {
       }
       if (!itemId && !mob.isBaby && !mob.rider) {
         this.mountMob(mob, player);
+        mob.tameTimer = 3;
         return true;
       }
       return false;
@@ -803,7 +825,6 @@ export class AnimalBehaviors {
       this.mount = {
         mob,
         type: mob.type,
-        boostTimer: 0,
         tameAttempts: mob.tameAttempts || 0
       };
     }
@@ -840,6 +861,29 @@ export class AnimalBehaviors {
     if (player) player.ridingMob = null;
   }
 
+  /** The player's egg, along `look`: from the hand, or faster from a crossbow. */
+  throwEgg(player, look, speed = 22) {
+    const spawnPos = player.position.clone().add(new THREE.Vector3(0, 1.4, 0));
+    const eggProj = {
+      position: spawnPos.clone(),
+      velocity: look.clone().multiplyScalar(speed),
+      isEgg: true,
+      age: 0
+    };
+
+    if (!this.mobManager.customProjectiles) this.mobManager.customProjectiles = [];
+    const eggMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.12, 6, 6),
+      new THREE.MeshLambertMaterial({ color: 0xf5f5dc })
+    );
+    eggMesh.position.copy(spawnPos);
+    this.mobManager.scene.add(eggMesh);
+    eggProj.mesh = eggMesh;
+    this.mobManager.customProjectiles.push(eggProj);
+    // Everyone else in a shared world sees it fly (multiplayer/remoteShots.js), and break; it hatches nothing there.
+    this.mobManager.game?.worldSync?.shareShot?.('egg', spawnPos, eggProj.velocity);
+  }
+
   /**
    * Called on player right click into air / active action.
    * Handles:
@@ -859,38 +903,12 @@ export class AnimalBehaviors {
       player.camera?.getWorldDirection(look);
       if (!look.lengthSq()) look.set(0, 0, -1);
 
-      const spawnPos = player.position.clone().add(new THREE.Vector3(0, 1.4, 0));
-      const eggProj = {
-        position: spawnPos.clone(),
-        velocity: look.clone().multiplyScalar(22),
-        isEgg: true,
-        age: 0
-      };
-
-      if (!this.mobManager.customProjectiles) this.mobManager.customProjectiles = [];
-      const eggMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.12, 6, 6),
-        new THREE.MeshLambertMaterial({ color: 0xf5f5dc })
-      );
-      eggMesh.position.copy(spawnPos);
-      this.mobManager.scene.add(eggMesh);
-      eggProj.mesh = eggMesh;
-      this.mobManager.customProjectiles.push(eggProj);
-      // Everyone else in a shared world sees it fly (multiplayer/remoteShots.js), and break; it hatches nothing there.
-      this.mobManager.game?.worldSync?.shareShot?.('egg', spawnPos, eggProj.velocity);
+      this.throwEgg(player, look);
       return true;
     }
 
     if(this.mount?.type==='strider')return boostStrider(this,player,activeItem);
-    // 2. Carrot on a Stick / Warped Fungus on a Stick speed boost
-    if (this.mount) {
-      if ((this.mount.type === 'pig' && activeItem.id === 'carrot_on_a_stick') ||
-          (this.mount.type === 'strider' && activeItem.id === 'warped_fungus_on_a_stick')) {
-        this.mount.boostTimer = 4.0; // 4 second speed boost
-        if (this.sounds?.playPop) this.sounds.playPop();
-        return true;
-      }
-    }
+    if(this.mount?.type==='pig')return boostPig(this,player,activeItem);
 
     return false;
   }
@@ -1126,6 +1144,7 @@ export class AnimalBehaviors {
     const type = this.mount.type;
     if(type==='strider'){steerStrider(this,mob,player,dt,controls);return;}
     if(!mob.velocity)mob.velocity=new THREE.Vector3();
+    if(type==='pig'){steerPig(this,mob,player,dt,controls);return;}
 
     // MobManager historically passed an empty controls object because the
     // player owns keyboard state. Read that state as the fallback so mounts
@@ -1143,7 +1162,7 @@ export class AnimalBehaviors {
     };
 
     // If horse is untamed, chance to buck player off
-    if (isEquine(type) && !mob.isTamed) {
+    if ((isEquine(type) && !mob.isTamed) || (isZombieHorse(type) && !zombieHorseIsTame(mob))) {
       mob.tameTimer = (mob.tameTimer ?? 3.0) - dt;
       if (mob.tameTimer <= 0) {
         mob.tameAttempts = (mob.tameAttempts || 0) + 1;
@@ -1174,7 +1193,7 @@ export class AnimalBehaviors {
         this.dismount(player);
         return;
       }
-      if((isEquine(type) && !mob.isTamed) || (!mob.isSaddled && !mob.hasSaddle)){
+      if((isEquine(type) && !mob.isTamed) || (isZombieHorse(type) && !zombieHorseIsTame(mob)) || (!mob.isSaddled && !mob.hasSaddle)){
         mob.velocity.x=mob.velocity.z=0;
         this.jumpCharge=0;
         this.isChargingJump=false;
@@ -1224,12 +1243,6 @@ export class AnimalBehaviors {
       speed = (mob.movementSpeed ?? (isUndeadHorse(type) ? 0.2 : 0.175)) * 43.17;
       if (movement.backward) speed *= .25;
       else if (!movement.forward && (movement.left || movement.right)) speed *= .5;
-    }
-
-    // Boost timer for carrot / fungus on stick
-    if (this.mount.boostTimer > 0) {
-      this.mount.boostTimer -= dt;
-      speed *= 1.8;
     }
 
     if (inputLen > 0.01) {

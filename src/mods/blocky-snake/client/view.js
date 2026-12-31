@@ -13,7 +13,7 @@ const STORE = { best: 'blocky_snake:bestScore', settings: 'blocky_snake:settings
 const STEER = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
 /** The base game's own HUD, hidden while the mod plays and put back after. */
 // A stylesheet with !important, because the player code writes the crosshair's inline display on its own.
-const BASE_HUD = '#hud,#status-bars,#hotbar,#crosshair,#chat-messages,#debug-screen,#debug-screen-right,#offhand-hud-slot';
+const BASE_HUD = '#hud,#effect-hud,#status-bars,#hotbar,#crosshair,#chat-messages,#debug-screen,#debug-screen-right,#offhand-hud-slot';
 const MENU_DELAY = { over: 0.9, won: 1.6 };
 
 function read(key, fallback) {

@@ -201,7 +201,7 @@ export function advanceWait(remainingTicks, conditions, random = Math.random) {
 
 /** The effective weight of each category at a given luck level, clamped at zero the way vanilla does. */
 export function categoryWeights(luckLevel = 0) {
-  const luck = Math.max(0, luckLevel);
+  const luck = luckLevel; // Bad Luck is below zero: less treasure, more junk
   const out = {};
   for (const category of FISHING_CATEGORIES) {
     out[category.id] = Math.max(0, category.weight + category.quality * luck);
@@ -390,6 +390,6 @@ export function reelDurability({ caught = false, stuckInBlock = false, hookedIte
 }
 
 /** Convenience for the callers: the total luck that shifts the category split. */
-export function totalLuck({ luckOfTheSea = 0, luckEffect = 0 } = {}) {
-  return Math.max(0, luckOfTheSea) + Math.max(0, luckEffect);
+export function totalLuck({ luckOfTheSea = 0, luckEffect = 0, unluckEffect = 0 } = {}) {
+  return Math.max(0, luckOfTheSea) + Math.max(0, luckEffect) - Math.max(0, unluckEffect);
 }

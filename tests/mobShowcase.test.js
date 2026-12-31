@@ -254,8 +254,7 @@ test('an unimplemented scenario is distinguishable from one that simply did not 
 });
 
 test('the attack scenario is honest about which mobs have attack AI', () => {
-  // Mobs with attack AI must be scored; mobs without it must be reported as unimplemented
-  // rather than counted against them.
+  // Mobs with attack AI must be scored.
   //
   // Only mobs whose attack path is *deterministic* are asserted on. A handful of entries in
   // ATTACK_AI are marked `special` and rely on their own timers — the witch throws potions, the
@@ -263,8 +262,7 @@ test('the attack scenario is honest about which mobs have attack AI', () => {
   // were observed to be `observed` in one run and `unsupported` in another depending on test order.
   // Asserting on those would be pinning a coin flip, which is why they are excluded and instead
   // covered by the invariant below.
-  const deterministicAi = ['zombie', 'skeleton', 'creeper', 'ghast', 'vindicator', 'evoker', 'warden'];
-  const noAi = ['shulker'];
+  const deterministicAi = ['zombie', 'skeleton', 'creeper', 'ghast', 'vindicator', 'evoker', 'warden', 'shulker'];
 
   for (const type of deterministicAi) {
     const c = mobScenarios(type).find(x => x.id === 'attack');
@@ -272,11 +270,6 @@ test('the attack scenario is honest about which mobs have attack AI', () => {
     const attack = runToCompletion(session(), type).results.find(r => r.id === 'attack');
     assert.notEqual(attack.status, 'unsupported',
       `${type} has attack AI, so it must be scored (got ${attack.status})`);
-  }
-  for (const type of noAi) {
-    const attack = runToCompletion(session(), type).results.find(r => r.id === 'attack');
-    assert.equal(attack.status, 'unsupported',
-      `${type} has no attack AI, so it should be reported as unimplemented (got ${attack.status})`);
   }
 
   // The honest invariant that holds regardless of timing: a mob is only ever reported as

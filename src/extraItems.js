@@ -102,7 +102,7 @@ export const EXTRA_ITEMS = {
   spider_eye: { name: 'Spider Eye', icon: '/assets/items/spider_eye.png', food: 2, saturation: 3.2, type: 'food' },
   enchanted_golden_apple: {
     name: 'Enchanted Golden Apple', icon: '/assets/items/enchanted_golden_apple.png', food: 4, saturation: 9.6, type: 'food',
-    effects: [['regeneration', 20, 2], ['absorption', 120, 4], ['resistance', 300, 1], ['fire_resistance', 300, 1]],
+    effects: [['regeneration', 20, 2], ['resistance', 300, 1], ['fire_resistance', 300, 1], ['absorption', 120, 4]],
   },
   black_banner: { name: 'Black Banner', icon: '/assets/items/black_banner.png', stackSize: 16, isBlock: true, blockId: 222, type: 'block' },
   black_wall_banner: { name: 'Black Wall Banner', icon: '/assets/items/black_wall_banner.png', isBlock: true, blockId: 223, type: 'block' },

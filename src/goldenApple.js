@@ -22,10 +22,11 @@ export const GOLDEN_APPLE_EFFECTS = {
     { id: 'regeneration', seconds: 5, level: 2 },
   ],
   enchanted_golden_apple: [
-    { id: 'absorption', seconds: 120, level: 4 },
+    // Java's order. A player holds three effects at most, so the first of these gives way to the last.
     { id: 'regeneration', seconds: 20, level: 2 },
-    { id: 'fire_resistance', seconds: 300, level: 1 },
     { id: 'resistance', seconds: 300, level: 1 },
+    { id: 'fire_resistance', seconds: 300, level: 1 },
+    { id: 'absorption', seconds: 120, level: 4 },
   ],
 };
 

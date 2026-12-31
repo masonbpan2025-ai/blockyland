@@ -6,6 +6,9 @@ import { updateArrows } from './arrows.js';
 import { shootBlazeFireball, updateBlazeFireball } from './netherCombat.js';
 import { updateVindicatorAI } from './vindicatorBehavior.js';
 
+import { playLive } from './liveStage.js';
+import { seenFrom } from './firstPersonScenarios.js';
+
 const FLOOR = 40, STEP = 0.05;
 const verdict = (checks) => ({ ok: checks.every(([ok]) => ok), detail: checks.map(([ok, text]) => `${ok ? '✓' : '✗'} ${text}`).join('\n') });
 
@@ -46,8 +49,46 @@ function blow({ player }, weapon) {
 
 export function shieldScenarios() {
   const group = 'Shield';
+  const crouch = () => ({ ShiftLeft: true }), hands = { off: 'shield', main: 'iron_sword' };
+  /** Crouching, up and down again, in one of the player's views. */
+  const crouching = (id, perspective, title, seen) => ({ id: `shield-crouch-${id}`, group, title, view: { ...hands, perspective, live: { loop: 4, keys: (t) => ({ ShiftLeft: t % 2 > 0.7 }) } },
+    rule: 'Crouching raises the shield in the left hand, in every view (P goes through them).',
+    run() {
+      const s = playLive({ ...hands, live: { keys: crouch } }, 0.5), up = s.player.bodyState?.usingArm === 'left', view = seenFrom(s, perspective);
+      const down = playLive({ ...hands, live: {} }, 0.5).player;
+      return verdict([[s.player.isBlocking && up, 'crouching: the left arm holds the shield up'], [!down.isBlocking, 'standing: it is down'], seen(view)]);
+    } });
+  const at = { chest: [0.8, 2.3, 3.8, 5.3] };
   const used = { off: 'shield', main: 'iron_sword', sneak: true }, carried = { off: 'shield', main: 'iron_sword' };
   return [
+    crouching('first', 0, 'Crouching with the shield, in first person', (v) => [Math.abs(v.at.y - 1.38) < 1e-3 && !v.body, `seen from the lowered eyes, ${v.at.y.toFixed(2)} blocks up`]),
+    crouching('behind', 1, 'Crouching with the shield, from behind', (v) => [v.at.z > 2.5 && v.body, `seen from ${v.at.z.toFixed(1)} blocks behind`]),
+    crouching('front', 2, 'Crouching with the shield, from in front', (v) => [v.at.z < -2.5 && v.body, `seen from ${(-v.at.z).toFixed(1)} blocks in front`]),
+    { id: 'shield-other-player', group, title: 'Another player comes along and disables the shield with an axe', view: { ...hands, live: { keys: crouch, axe: 1.8, loop: 8 } },
+      rule: 'An axe in another player\'s hand does no damage to a raised shield, but the shield cannot be used for 5 seconds.',
+      run() {
+        const view = this.view, before = playLive(view, 1.7).player, hit = playLive(view, 2).player, late = playLive(view, 6.7).player, back = playLive(view, 7).player;
+        return verdict([[before.isBlocking, 'the shield is up as they come'], [hit.health === 20 && !hit.isBlocking, `the axe: ${20 - hit.health} damage, and the shield goes down`],
+          [late.isSneaking && !late.isBlocking, 'still crouching 4.9 s later: still out'], [back.isBlocking, 'after 5 s it is up again']]);
+      } },
+    { id: 'shield-arrows-blocked', group, title: 'Shield raised: another player\'s arrows are blocked', view: { ...hands, live: { keys: crouch, arrows: { at: at.chest }, loop: 6.5 } },
+      rule: 'A raised shield blocks every projectile that comes at the front of the upper body.',
+      run() {
+        const s = playLive(this.view, 6.2);
+        return verdict([[s.blocked === 4 && s.hits === 0, `${s.blocked} of 4 arrows blocked`], [s.player.health === 20, `health: ${s.player.health} of 20`]]);
+      } },
+    { id: 'shield-arrows-lowered', group, title: 'Shield not raised: the arrows hurt the player', view: { ...hands, live: { arrows: { at: at.chest }, loop: 6.5 } },
+      rule: 'A shield that is only carried blocks nothing.',
+      run() {
+        const s = playLive(this.view, 1.6);
+        return verdict([[!s.player.isBlocking, 'the shield is at the side'], [s.hits === 1 && s.blocked === 0 && s.player.health === 17, `an arrow of 3: ${20 - s.player.health} damage`]]);
+      } },
+    { id: 'shield-arrows-disabled', group, title: 'Shield disabled: the arrows hurt the player until it is back', view: { ...hands, live: { keys: crouch, axe: 1.8, arrows: { at: [0.6, 3, 4.5, 7.4] }, loop: 8.8 } },
+      rule: 'While an axe has the shield knocked out, crouching does not raise it, and projectiles do their damage.',
+      run() {
+        const view = this.view, first = playLive(view, 1.5), out = playLive(view, 5.5), end = playLive(view, 8.5);
+        return verdict([[first.blocked === 1 && first.hits === 0, 'before the axe: the arrow is blocked'], [out.hits === 2, `with the shield out: ${out.hits} of 2 arrows hit`], [end.hits === 2 && end.blocked === 2, 'after 5 s: blocked again']]);
+      } },
     { id: 'shield-crouch', group, title: 'Crouching (Shift) uses the shield in the left hand', view: used,
       rule: 'A shield in the left-hand slot is used by crouching, and only then. In the right hand it is not used.',
       run() {

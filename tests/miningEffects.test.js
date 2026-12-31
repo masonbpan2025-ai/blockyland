@@ -123,15 +123,13 @@ test('a beacon power lands where the game reads it', () => {
   assert.equal(off.hasStatusEffect('haste'), false, 'an inactive beacon grants nothing');
 });
 
-test('a conduit grants Conduit Power and the three effects it carries', () => {
+test('a conduit grants Conduit Power, which itself mines faster', () => {
   assert.equal(isKnownEffect('conduit_power'), true, 'Conduit Power has to be an effect the game knows');
   const p = player({ inWater: true });
   applyConduitPower({ active: true, range: 50, complete: false }, p, { x: 0, y: 0, z: 0 }, []);
-  for (const name of ['conduit_power', 'water_breathing', 'night_vision', 'haste']) {
-    assert.equal(p.hasStatusEffect(name), true, `${name} should be applied`);
-  }
-  // And the haste it grants is now worth something.
-  near(miningSpeedMultiplier(p.statusEffects), 1.2, 'Conduit Power grants Haste I');
+  assert.deepEqual([...p.statusEffects.keys()], ['conduit_power'], 'one effect, as in Java');
+  near(miningSpeedMultiplier(p.statusEffects), 1.2, 'Conduit Power mines as Haste I does');
+  near(miningSpeedMultiplier(new Map([['conduit_power', { level: 1 }], ['haste', { level: 2 }]])), 1.4, 'the stronger of the two counts');
 
   // A dry player gets nothing: the conduit only works underwater.
   const dry = player({ inWater: false });

@@ -14,7 +14,14 @@ import { TICKS_PER_SECOND, SWING_SECONDS } from './playerPose.js';
 import { savedMapScenarios } from './savedMapScenarios.js';
 import { shieldScenarios } from './shieldScenarios.js';
 import { pauseScenarios } from './pauseScenarios.js';
-import { statusBarScenarios } from './statusBarScenarios.js';
+import { StatusBars } from './statusBars.js';
+import { stageBars, statusBarScenarios } from './statusBarScenarios.js';
+import { BOW_PICTURES, FIRST_PERSON_BOW, bowCycle, firstPersonBow } from './bowLook.js';
+import { bowFov } from './bow.js';
+import { HeldItemRenderer } from './heldItem.js';
+import { playerEffectScenarios } from './playerEffectScenarios.js';
+import { firstPersonScenarios } from './firstPersonScenarios.js';
+import { playerWorksScenarios } from './playerWorksScenarios.js';
 import { usesShield } from './shieldRules.js';
 
 /** The radius of the circle a moving player walks round on the stage, in blocks. */
@@ -55,6 +62,7 @@ export const PLAYER_ACTIONS = [
   { id: 'stand', label: 'Stand', view: {} },
   { id: 'walk', label: 'Walk', view: { move: true } },
   { id: 'sprint', label: 'Sprint', view: { move: true, sprint: true } },
+  { id: 'jump', label: 'Jump', view: { jump: true } },
   { id: 'sneak', label: 'Sneak', view: { move: true, sneak: true } },
   { id: 'swim', label: 'Swim', view: { move: true, swim: true } },
   { id: 'ride', label: 'Ride', view: { ride: true } },
@@ -125,7 +133,7 @@ export function stageView(player, view, t = 0) {
   player.isSleeping = Boolean(view.sleep);
   player.shieldDisabledTimer = view.shieldOut ? 5 : 0;
   player.isBlocking = usesShield(player);
-  player.bowDraw = view.bow ? 1 : 0;
+  player.bowDraw = view.bow ? bowCycle(t) : 0;
   player.usingItem = Boolean(view.eat);
   player.isOnFire = Boolean(view.fire);
   player.fireTicks = view.fire ? 200 : 0;
@@ -303,7 +311,7 @@ export function playerScenarios() {
       } },
     { id: 'ride', group: 'Moving', title: 'Riding: seated, legs forward and apart, arms forward',
       rule: 'Java HumanoidModel riding: legs xRot -1.4137 (81°) forward, yRot ±π/10 apart, zRot ±0.0785; arms π/5 forward.',
-      view: { ride: true },
+      view: { live: { ride: 'horse', circle: true, radius: 5, keys: () => ({ KeyW: true }), loop: 12.5 }, measure: ['speed', 'distance'] },
       run() {
         const player = play({ ride: true }, 0.5);
         const m = player.model;
@@ -405,16 +413,37 @@ export function playerScenarios() {
           [near(up.model.rightArm.rotation.x - m.rightArm.rotation.x, 0.4, 0.06), `looking 0.4 rad up lifts the arms ${(up.model.rightArm.rotation.x - m.rightArm.rotation.x).toFixed(2)} rad with it`],
         ]);
       } },
-    { id: 'eat', group: 'Hands', title: 'Eating: the food held as any item',
-      rule: 'Java PlayerRenderer.getArmPose has no pose for eating or drinking: the hand holds the food as an item (ArmPose ITEM).',
-      view: { main: 'cooked_beef', eat: true },
+    { id: 'bow-pull', group: 'Hands', title: 'The bow bends as it is drawn, with the arrow on the string',
+      rule: 'Wiki, Bow: four pictures: at rest, then three pulls (Java: from the start of the draw, from 0.65 and from 0.9 of it). A full draw takes a second.',
+      view: { main: 'bow', bow: true },
+      run() {
+        const picture = (seconds) => play({ main: 'bow', bow: true }, seconds).model.userData.hands.right.userData.bowPicture;
+        const eyes = new HeldItemRenderer(new THREE.PerspectiveCamera(), null), seen = [];
+        eyes.setItem({ id: 'bow' });
+        for (const drawn of [0, 0.3, 0.7, 1]) { eyes.update(1 / 60, 0, null, false, drawn); seen.push(eyes.currentMesh.material.map.name.split('/').at(-1).replace('.png', '')); }
+        const steps = [0.3, 0.7, 1.2, 2].map(picture);
+        return verdict([[steps.join() === '1,2,3,0', `third person, after 0.3, 0.7 and 1.2 s: pull ${steps.slice(0, 3).join(', ')}; let go: at rest`], [seen.join() === BOW_PICTURES.join(), `first person: ${seen.join(', ')}`]]);
+      } },
+    { id: 'bow-eyes', group: 'Hands', title: 'Drawing a bow, through the player\'s eyes',
+      rule: 'Wiki, Bow: "When drawing a bow, the display zooms in slightly." The bow comes to the middle and bends; fully drawn it trembles.',
+      view: { main: 'bow', bow: true, perspective: 0 },
+      run() {
+        const at = (drawn, seconds) => new THREE.Vector3().setFromMatrixPosition(firstPersonBow(drawn, seconds)).add(FIRST_PERSON_BOW);
+        const rest = at(0), full = at(1, 1), later = at(1, 1.1);
+        return verdict([[Math.abs(full.x) < Math.abs(rest.x) && full.y > rest.y, `the bow comes in and up: (${rest.x.toFixed(2)}, ${rest.y.toFixed(2)}) to (${full.x.toFixed(2)}, ${full.y.toFixed(2)})`], [Math.abs(full.y - later.y) > 1e-4, 'fully drawn, it trembles'], [bowFov(70, 1) < 70, `the view zooms in: 70° to ${bowFov(70, 1).toFixed(1)}°`]]);
+      } },
+    { id: 'eat', group: 'Hands', title: 'Eating: the food comes up to the mouth, with crumbs',
+      rule: 'Wiki, Food (Eating): 1.6 s with the food at the mouth. The lifted arm is Bedrock\'s; Java moves the food so in first person only.',
+      view: { main: 'cooked_beef', live: { hunger: 10, saturation: 0, eat: 0.8, loop: 3.4 }, measure: ['hunger'] },
       run() {
         const player = play({ main: 'cooked_beef', eat: true }, 0.5);
         const m = player.model, slot = m.userData.hands.right;
+        m.updateMatrixWorld(true);
+        const food = m.worldToLocal(slot.children[0].getWorldPosition(new THREE.Vector3()));
         return verdict([
-          [near(m.rightArm.rotation.x, Math.PI / 10, 0.06), `the arm ${deg(m.rightArm.rotation.x)} forward, as holding any item (Java 18°)`],
+          [Math.abs(food.x) < 0.15 && near(food.y, 1.62, 0.15) && food.z < -0.3 && food.z > -0.75, `the food is before the mouth: ${food.y.toFixed(2)} up, ${(-food.z - 0.25).toFixed(2)} from the face`],
           [slot.children[0]?.userData.itemId === 'cooked_beef', 'the steak is in the hand'],
-          [hand(player, 'right').y < 1.0, 'the hand is not lifted to the mouth'],
+          [hand(player, 'right').y > 1.2, 'the hand is lifted'],
         ]);
       } },
 
@@ -489,8 +518,27 @@ export function playerScenarios() {
         return verdict([[near(half, java(0.5), 0.03), `after 0.5 s: ${deg(half)} (Java ${deg(java(0.5))})`], [near(full, Math.PI / 2, 1e-3), `after 1.2 s: ${deg(full)}, on its side (Java 90°)`]]);
       } },
 
+    { id: 'death-red', group: 'Fire and dying', title: 'Dying: no health left, and the body turns red',
+      rule: 'Wiki, Death: the player dies at 0 health. Java draws a dying body with the red hurt overlay (LivingEntityRenderer).',
+      view: { dead: true },
+      run() {
+        const dead = play({ dead: true }, 0.5), red = dead.model.baseMaterial;
+        stageBars(dead, {}, 0.5);
+        const hearts = new StatusBars().look(dead).hearts.filter((icon) => icon.layers.length > 1).length, health = dead.health, { r, g, b } = red.emissive, glow = r > 0.2 && g === 0 && b === 0;
+        play({ dead: true }, 2.5, undefined, dead);
+        stageBars(dead, {}, 2.5);
+        return verdict([[health === 0 && hearts === 0, `health ${health}, ${hearts} hearts left`], [glow, 'the whole body is red'], [red.emissive.r === 0 && dead.health === 20, 'standing up again: its own colours, and full health']]);
+      } },
+
     // --- The shield in use (shieldScenarios.js) ---
     ...shieldScenarios(),
+
+    // --- Through the player's eyes, and the other views (firstPersonScenarios.js) ---
+    ...firstPersonScenarios(),
+
+    // --- Status effects (playerEffectScenarios.js) ---
+    ...playerEffectScenarios(),
+    ...playerWorksScenarios(),
 
     // --- Pausing (pauseScenarios.js) ---
     ...pauseScenarios(),

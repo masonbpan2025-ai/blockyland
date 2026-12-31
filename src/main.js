@@ -62,6 +62,7 @@ import { WaterSplashes } from './waterSplashes.js';
 import * as THREE from 'three';
 import { LightweightShader } from './lightweightShader.js';
 import { BowController } from './bow.js';
+import { CrossbowController } from './crossbow.js';
 import { ZombieSiege } from './zombieSiege.js';
 import { createMapData, exploreMap, MAP_SIZE } from './maps.js';
 import { toolUseOn, applyToolUse } from './toolUse.js';
@@ -69,6 +70,7 @@ import { attuneCompass } from './compass.js';
 import { brushArmadillo } from './armadilloBehavior.js';
 import { skyDarkenForDimension } from './spawning/spawnClock.js';
 import { EatingController } from './eating.js';
+import { FoodCrumbs } from './foodCrumbs.js';
 import { FishingController } from './fishingRod.js';
 import { useBoat } from './boatPlacement.js';
 import { buildRedstoneDemo } from './redstoneDemos.js';
@@ -129,6 +131,8 @@ import { isWallAttached, attachStateForClick, rememberAttachment, onSupportRemov
 const makeVector3 = (x, y, z) => new THREE.Vector3(x, y, z);
 /** Bad Omen from an ominous bottle lasts 100 minutes (wiki, Bad Omen: "1:40:00" from an ominous bottle). */
 const OMINOUS_BOTTLE_OMEN_SECONDS = 6000;
+import { effectSight, applySight } from './effectView.js';
+import { bindPlayerEffects } from './mobEffects.js';
 import { BlockLighting, configureSunShadows, followSun, createEnvironmentLight, updateOutdoorLighting } from './lighting.js';
 import { overworldFogRange } from './atmosphere.js';
 import { snowDaylightStrength } from './snowShading.js';
@@ -472,6 +476,7 @@ export class Game {
     // usual case: mobs.js passes `mob.mesh.position` rather than the mob. Looking it up here keeps the
     // change out of a file another agent is working in, and it covers every damage source with a position
     // rather than only the four call sites that happen to have the mob to hand.
+    bindPlayerEffects(this.player, () => this.mobs);
     this.player.onThornsReflect = (attacker, damage, procs, sourcePos) => {
       if (!this.mobs) return;
       let target = attacker;
@@ -513,6 +518,7 @@ export class Game {
     // 5. Initialize Held Item 3D Renderer
     this.heldItemRenderer = new HeldItemRenderer(this.camera, this.textures);
     this.bow = new BowController(this);
+    this.crossbow = new CrossbowController(this);
     this.eating = new EatingController(this);
     // Thrown lingering potions' clouds (lingeringPotion.js).
     this.lingeringClouds = new LingeringClouds(this);
@@ -711,7 +717,7 @@ export class Game {
       await yieldToBrowser();
     }
     let spawn;
-    this.bossManager?.clearEndVisuals?.();this.endArenaBuilt=false;this.endItems?.clear();
+    this.bossManager?.clearEndVisuals?.();this.endArenaBuilt=false;this.endItems?.clear();this.crossbow?.clearShots();
     this.world.spawnPortals=null;
     if(this.world.dimension==='the_end') {
       const arrival=regenerateEndPlatform(this.world,BLOCKS);
@@ -2338,6 +2344,8 @@ export class Game {
         if (this.fishing.cast()) return;
         // Hold right click to draw the bow; release to fire.
         if (this.bow.start()) return;
+        // A crossbow: hold to load it, press again to shoot (crossbow.js).
+        if (this.crossbow.start()) return;
         // Right Click: Place / Interact
         this.heldItemRenderer.recoil();
         this.handleRightClick();
@@ -2349,6 +2357,7 @@ export class Game {
 
     window.addEventListener('blur', () => {
       this.bow?.cancel();
+      this.crossbow?.release();
       this.eating?.cancel();
       this.fishing?.cancel();
       this.player.isBlocking = false;
@@ -2367,6 +2376,7 @@ export class Game {
       this.pointerLocked = document.pointerLockElement === this.renderer.domElement;
       if (wasLocked && !this.pointerLocked) {
         this.bow?.cancel();
+        this.crossbow?.release();
         this.eating?.cancel();
         // Losing pointer lock reels the line in, which is the same as the player looking away: no durability
         // and no catch, matching the wiki's rule that abandoning the rod costs nothing.
@@ -2378,6 +2388,7 @@ export class Game {
     window.addEventListener('mouseup', (e) => {
       if (e.button === 2) {
         this.bow.release();
+        this.crossbow.release();
         this.eating?.release();
       }
       if (e.button === 0) {
@@ -2776,6 +2787,12 @@ export class Game {
     this.ui?.updateHotbar?.();
     this.ui?.updateStats?.();
     return true;
+  }
+
+  /** A bite (eating.js): crumbs of the food fall from the player's mouth. */
+  onBite(item, count) {
+    this.foodCrumbs ??= new FoodCrumbs(this.scene, () => this.entities?.itemVisuals ?? null, this.world);
+    this.foodCrumbs.bite(this.player, item.id, count);
   }
 
   /** The end of eating (eating.js): the held food is consumed. Re-checked, since hunger may have changed meanwhile. */
@@ -4086,7 +4103,7 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
     // Thrown where the player looks: Java gives a dropped stack 0.3 blocks/tick along the look and 0.1 up (6 and 2 a
     // second), so it lands a few blocks ahead rather than at the player's feet, where it was picked straight back up.
     const throwVelocity = dir.clone().multiplyScalar(6).add(new THREE.Vector3((Math.random() - 0.5) * 0.4, 2, (Math.random() - 0.5) * 0.4));
-    this.entities.spawnDroppedItem(spawnPos, active.id, active.isBlock, requested, { velocity: throwVelocity, thrownByPlayer: true, enchantments: active.enchantments, ...(active.durability !== undefined ? { durability: active.durability } : {}) });
+    this.entities.spawnDroppedItem(spawnPos, active.id, active.isBlock, requested, { velocity: throwVelocity, thrownByPlayer: true, enchantments: active.enchantments, ...(active.charged ? { itemData: { ...active, count: 1 } } : {}), ...(active.durability !== undefined ? { durability: active.durability } : {}) });
     this.sounds.playClick();
 
     for (let i = 0; i < requested; i++) this.inventory.consumeActiveItem();
@@ -4141,7 +4158,8 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
   breakTargetBlock() {
     if (!this.targetBlock) return;
     const { x, y, z, blockId } = this.targetBlock;
-    if (blockId === BLOCKS.AIR || blockId === BLOCKS.BEDROCK) return;
+    // Bedrock breaks in Creative only.
+    if (blockId === BLOCKS.AIR || (blockId === BLOCKS.BEDROCK && this.player.gamemode !== 'creative')) return;
     // Building Studio's invisible ground can be aimed at (to build on) but not broken.
     if (y < this.world.floorY) return;
     // The world's own game may forbid it: in Bed Wars only blocks players placed, and enemy beds, can be broken.
@@ -5275,6 +5293,7 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
     this.railSystem?.update(worldDt);
     if (this.riding) this.updateRiding();
     this.bow.update(dt);
+    this.crossbow.update(dt);
     this.eating.update(dt);
     this.lingeringClouds?.update(dt);
     this.advancements?.update(dt);
@@ -5285,6 +5304,7 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
     updateBubbleColumns(this, dt); // soul sand lifts, magma drags down (bubbleColumns.js)
     this.player.update(dt);
     this.waterSplashes.update(dt, this.player.position);
+    this.foodCrumbs?.update(dt);
     this.worldSync?.update(dt);
 
     // 2. Update Held Item in Player Hand
@@ -5293,7 +5313,7 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
     // A shield in the off hand is drawn at the lower left, and comes up while the player blocks (heldItem.js).
     this.heldItemRenderer.setOffhandItem(this.inventory.getOffhandItem());
     const speed = Math.sqrt(this.player.velocity.x ** 2 + this.player.velocity.z ** 2);
-    this.heldItemRenderer.update(dt, speed, this.eating.useElapsed, this.player.isBlocking);
+    this.heldItemRenderer.update(dt, speed, this.eating.useElapsed, this.player.isBlocking, this.player.bowDraw, this.player.crossbowDraw, activeItem?.charged?.id);
 
     // 3. Update Voxel Raycasting & Mining
     this.updateRaycast();
@@ -5467,6 +5487,7 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
     updateEndGatewayTravel(this,dt);
     this.updatePlayerVibrations();
     this.endItems?.update(worldDt);
+    this.crossbow?.updateShots(worldDt);
     this.windCharges?.update(worldDt);
     this.updateEnderEyes(dt);
 
@@ -5521,7 +5542,10 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
 
     // 8. Render Main World Scene (held items and DOM UI remain sharp).
     this.sweepCutoutMaterials?.(dt);
-    this.shader.render(dt);
+    // Blindness, Darkness, Night Vision and Nausea, on this frame only (effectView.js).
+    const seconds = performance.now() / 1000;
+    const clearSight = applySight({ scene: this.scene, camera: this.camera, sky: this.sky?.mesh, lights: [this.ambientLight, this.sunLight, this.moonLight].filter(Boolean) }, effectSight(this.player?.statusEffects, seconds), seconds);
+    try { this.shader.render(dt); } finally { clearSight(); }
 
     // 9. Render 1st person held item overlay (Hidden in Dungeon Mode)
     if (this.player.perspective === 0 && !this.player.isDungeonMode && !this.player?.isDungeonMode) {

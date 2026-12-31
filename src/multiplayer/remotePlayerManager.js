@@ -1,3 +1,4 @@
+import { BITE_CRUMBS, bitesBetween, consumeSeconds, eatMotion, isDrink } from '../eatMotion.js';
 import * as THREE from 'three';
 import { HURT_OVERLAY_SECONDS } from '../pvpCombat.js';
 import { BLOCK_DEFS, BLOCKS } from '../blocks.js';
@@ -5,7 +6,7 @@ import { createPlayerModel } from '../playerModel.js';
 import { ARMOR_ORDER } from './playerLook.js';
 import { updateFlames } from '../burningFlames.js';
 import { PlayerAnimator, applyPlayerPose, armPoseFor, deathTilt as javaDeathTilt, SWING_SECONDS } from '../playerPose.js';
-import { handSlots, setHandItem, raiseShield } from '../playerHands.js';
+import { drawBow, drawCrossbow, handSlots, setHandItem, raiseShield } from '../playerHands.js';
 
 /** Java's hurt overlay: the model's colours multiplied towards red. */
 const HURT_TINT = new THREE.Color(1.0, 0.3, 0.3);
@@ -444,8 +445,8 @@ export class RemotePlayerManager {
   /**
    * Pose the other player's body (playerPose.js) after a step of `dt` seconds in which it moved `moved` blocks. A
    * shield raised or a bow drawn is in the hand that holds it, the main hand first as Java uses it (the off hand for a
-   * shield, the main hand for a bow, when the item has not arrived yet). Eating has no pose of its own in Java's third
-   * person: the food is held as any item.
+   * shield, the main hand for a bow, when the item has not arrived yet). Food is lifted to the mouth, and drops
+   * crumbs (eatMotion.js).
    * @returns {object} the pose
    */
   poseAvatar(peer, dt = 0, moved = 0) {
@@ -453,9 +454,13 @@ export class RemotePlayerManager {
     peer.animator ??= new PlayerAnimator();
     peer.animator.update(dt, { distance: moved });
     const main = peer.heldItemBlockId ?? null, off = peer.offhandItemId ?? null;
-    const use = peer.blocking ? 'block' : peer.using === 'bow' ? 'bow' : null;
-    const item = use === 'block' ? 'shield' : 'bow';
-    const usingArm = !use ? null : main === item ? 'right' : off === item || use === 'block' ? 'left' : 'right';
+    const use = peer.blocking ? 'block' : peer.using === 'bow' ? 'bow' : peer.using === 'crossbow' ? 'crossbow_charge' : peer.using === 'crossbow_loaded' ? 'crossbow_hold' : peer.using === 'eat' && main !== null ? 'eat' : null;
+    const item = use === 'block' ? 'shield' : use?.startsWith('crossbow') ? 'crossbow' : 'bow';
+    peer.crossbowTime = use === 'crossbow_charge' ? (peer.crossbowTime ?? 0) + dt : 0;
+    const usingArm = !use ? null : use === 'eat' ? 'right' : main === item ? 'right' : off === item || use === 'block' ? 'left' : 'right';
+    const seconds = consumeSeconds(main), ate = peer.eatTime ?? 0;
+    peer.eatTime = use === 'eat' ? (ate + dt) % seconds : 0;
+    if (use === 'eat' && !isDrink(main) && bitesBetween(ate, ate + dt, seconds)) this.game?.foodCrumbs?.bite({ position: peer.currentPos, yaw: peer.currentYaw, pitch: peer.targetPitch || 0 }, main, BITE_CRUMBS);
     const swinging = Boolean(peer.isSwinging);
     const pose = peer.animator.pose({
       pitch: peer.targetPitch || 0,
@@ -464,9 +469,15 @@ export class RemotePlayerManager {
       rightArmPose: usingArm === 'right' ? use : armPoseFor(main, { swinging }),
       leftArmPose: usingArm === 'left' ? use : armPoseFor(off, { swinging }),
       usingArm,
+      eating: use === 'eat' ? eatMotion(peer.eatTime, seconds) : null,
+      crossbowDraw: Math.min(1, peer.crossbowTime),
     });
     applyPlayerPose(avatar.mesh, pose, { position: peer.currentPos, yaw: peer.currentYaw });
     raiseShield(avatar.mesh, use === 'block' ? usingArm : null);
+    // Their world says only that they draw it: how far is the time since they began (a full draw takes a second).
+    peer.bowTime = use === 'bow' ? (peer.bowTime ?? 0) + dt : 0;
+    drawBow(avatar.mesh, usingArm, Math.min(1, peer.bowTime));
+    drawCrossbow(avatar.mesh, usingArm, Math.min(1, peer.crossbowTime), use === 'crossbow_hold' ? { [usingArm]: 'arrow' } : {});
     return pose;
   }
 

@@ -21,37 +21,40 @@ export const SWING_SECONDS = 6 / TICKS_PER_SECOND;
 /** HumanoidModel's crouch: the body leans 0.5 rad, the arms follow 0.4, head, body and arms drop, the legs go back. */
 export const SNEAK = { bodyTilt: 0.5, armRaise: 0.4, headY: 4.2, bodyY: 3.2, armY: 5.2, legY: 12.2, legZ: 4.0, modelDrop: 0.125 };
 /** Arm poses: an item held (ITEM), a shield raised (BLOCK), a spear raised to throw (THROW_SPEAR). */
-export const ARM = { item: Math.PI / 10, block: 0.9424779, blockTurn: Math.PI / 6, spear: Math.PI };
+export const ARM = { item: Math.PI / 10, block: 0.9424779, blockTurn: Math.PI / 6, spear: Math.PI, eat: 1.48, eatTurn: 0.54, eatBob: 0.2 };
 /** Riding: the legs forward and apart, the arms a little forward. */
 export const RIDE = { leg: 1.4137167, legSpread: Math.PI / 10, legRoll: 0.07853982, arm: Math.PI / 5 };
 /** Player.updateSwimAmount: swimming fades in and out by 0.09 a tick. */
 export const SWIM_FADE = 0.09;
 
 /** The poses an arm can take (HumanoidModel.ArmPose), as names. Bow, crossbow drawn and crossbow held use both arms. */
-export const ARM_POSES = ['empty', 'item', 'block', 'bow', 'throw_spear', 'crossbow_hold', 'spyglass'];
-const TWO_HANDED = new Set(['bow', 'crossbow_hold']);
+export const ARM_POSES = ['empty', 'item', 'block', 'bow', 'throw_spear', 'crossbow_charge', 'crossbow_hold', 'spyglass', 'eat'];
+const TWO_HANDED = new Set(['bow', 'crossbow_charge', 'crossbow_hold']);
 
 /** Items Java holds by the handle and points forward (the handheld item model): swords, tools, rods. */
 const HANDHELD = /(_sword|_axe|_pickaxe|_shovel|_hoe)$|^(stick|bone|blaze_rod|breeze_rod|mace|fishing_rod|carrot_on_a_stick|warped_fungus_on_a_stick|trident)$/;
 /** What an item is used with (UseAnim): a shield blocks, a bow and a trident are drawn, a spyglass is looked through. */
-const USE_ANIMATION = { shield: 'block', bow: 'bow', trident: 'spear', spyglass: 'spyglass' };
+const USE_ANIMATION = { shield: 'block', bow: 'bow', crossbow: 'crossbow', trident: 'spear', spyglass: 'spyglass' };
 
 /**
  * How Java holds an item in one hand (PlayerRenderer.getArmPose): nothing, an item, or -- while that hand is using it --
- * the use's own pose. Eating and drinking have none in Java's third person: the food is held as any item.
+ * the use's own pose. Java's third person has none for eating and drinking; here the arm lifts the food to the mouth, as
+ * Bedrock's does (wiki, Food, Eating).
  * @param {{id?: string|number}|string|number|null} item
  * @param {{using?: boolean, charged?: boolean, swinging?: boolean}} [opts] `using`: this hand is using its item now
  * @returns {string} one of ARM_POSES
  */
-export function armPoseFor(item, { using = false, charged = false, swinging = false } = {}) {
+export function armPoseFor(item, { using = false, charged = Boolean(item?.charged), swinging = false } = {}) {
   const id = item?.id ?? item;
   if (id === null || id === undefined || id === '' || id === 'air') return 'empty';
   if (using) {
     const use = USE_ANIMATION[id];
     if (use === 'block') return 'block';
     if (use === 'bow') return 'bow';
+    if (use === 'crossbow') return 'crossbow_charge';
     if (use === 'spear') return 'throw_spear';
     if (use === 'spyglass') return 'spyglass';
+    if (!use) return 'eat';
   } else if (!swinging && id === 'crossbow' && charged) return 'crossbow_hold';
   return 'item';
 }
@@ -155,6 +158,7 @@ const quadratic = (f) => -65 * f + f * f;
  * @param {string} [input.rightArmPose] one of ARM_POSES
  * @param {string} [input.leftArmPose]
  * @param {'right'|'left'|null} [input.usingArm] the arm using its item now, if any
+ * @param {{raise: number, bob: number}|null} [input.eating] how far the 'eat' arm is (eatMotion.js)
  * @param {boolean} [input.sleeping] lying in a bed
  * @param {number} [input.deathSeconds] seconds since dying, 0 when alive
  * @returns {{head, body, rightArm, leftArm, rightLeg, leftLeg, root}} each part `{x, y, z}` in radians and its pivot
@@ -164,7 +168,7 @@ const quadratic = (f) => -65 * f + f * f;
 export function humanoidPose({
   limbSwing = 0, limbSwingAmount = 0, ageInTicks = 0, pitch = 0, headYaw = 0,
   crouching = false, riding = false, swimAmount = 0, swimming = false,
-  attackTime = 0, attackArm = 'right', rightArmPose = 'empty', leftArmPose = 'empty', usingArm = null,
+  attackTime = 0, attackArm = 'right', rightArmPose = 'empty', leftArmPose = 'empty', usingArm = null, crossbowDraw = 0, eating = null,
   sleeping = false, deathSeconds = 0,
 } = {}) {
   const headPitch = -pitch;
@@ -193,7 +197,7 @@ export function humanoidPose({
   // What each hand does. The arm using its item, or holding a two-handed pose, is posed last, so its pose stands.
   rightArm.y = 0;
   leftArm.y = 0;
-  const arms = { rightArm, leftArm, head, crouching };
+  const arms = { rightArm, leftArm, head, crouching, crossbowDraw, eating };
   const rightLast = usingArm ? usingArm === 'right' : TWO_HANDED.has(rightArmPose) || !TWO_HANDED.has(leftArmPose);
   if (rightLast) { poseArm('left', leftArmPose, arms); poseArm('right', rightArmPose, arms); }
   else { poseArm('right', rightArmPose, arms); poseArm('left', leftArmPose, arms); }
@@ -223,8 +227,8 @@ export function humanoidPose({
   if (crouching) {
     body.x = SNEAK.bodyTilt;
     // A shield is raised by crouching (shieldRules.js), so its arm stays up before the chest where Java's drops with it.
-    if (rightArmPose !== 'block') rightArm.x += SNEAK.armRaise;
-    if (leftArmPose !== 'block') leftArm.x += SNEAK.armRaise;
+    if (rightArmPose !== 'block' && rightArmPose !== 'eat') rightArm.x += SNEAK.armRaise;
+    if (leftArmPose !== 'block' && leftArmPose !== 'eat') leftArm.x += SNEAK.armRaise;
     rightLeg.pz = leftLeg.pz = SNEAK.legZ;
     rightLeg.py = leftLeg.py = SNEAK.legY;
     head.py = SNEAK.headY;
@@ -297,7 +301,7 @@ export function humanoidPose({
 export const deathTilt = (seconds) => Math.min(1, Math.sqrt(Math.max(0, seconds * 20 - 1) / 20 * 1.6)) * (Math.PI / 2);
 
 /** One arm's pose (HumanoidModel.poseRightArm and poseLeftArm). Bow and crossbow pose both arms. */
-function poseArm(side, pose, { rightArm, leftArm, head, crouching }) {
+function poseArm(side, pose, { rightArm, leftArm, head, crouching, crossbowDraw, eating }) {
   const arm = side === 'right' ? rightArm : leftArm;
   const s = side === 'right' ? 1 : -1; // Java turns a right arm by -y where a left arm turns by +y
   switch (pose) {
@@ -312,6 +316,12 @@ function poseArm(side, pose, { rightArm, leftArm, head, crouching }) {
       arm.x = arm.x * 0.5 - ARM.item;
       arm.y = 0;
       break;
+    case 'eat': {
+      const { raise, bob } = eating ?? { raise: 1, bob: 0 }, held = arm.x * 0.5 - ARM.item;
+      arm.x = held + (head.x - ARM.eat - (bob - 0.5) * ARM.eatBob - held) * raise;
+      arm.y = (head.y - s * ARM.eatTurn) * raise;
+      break;
+    }
     case 'throw_spear':
       arm.x = arm.x * 0.5 - ARM.spear;
       arm.y = 0;
@@ -322,6 +332,15 @@ function poseArm(side, pose, { rightArm, leftArm, head, crouching }) {
       rightArm.x = -Math.PI / 2 + head.x;
       leftArm.x = -Math.PI / 2 + head.x;
       break;
+    case 'crossbow_charge': {
+      // AnimationUtils.animateCrossbowCharge: one arm holds it low, the other draws the string back.
+      const holding = side === 'right' ? rightArm : leftArm, other = side === 'right' ? leftArm : rightArm;
+      holding.y = -s * 0.8;
+      holding.x = other.x = -0.97079635;
+      other.y = s * (0.4 + 0.45 * crossbowDraw);
+      other.x += (-Math.PI / 2 - other.x) * crossbowDraw;
+      break;
+    }
     case 'crossbow_hold': {
       // AnimationUtils.animateCrossbowHold: the holding arm along the look, the other across to the stock.
       const holding = side === 'right' ? rightArm : leftArm, other = side === 'right' ? leftArm : rightArm;

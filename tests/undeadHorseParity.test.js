@@ -461,7 +461,8 @@ test('undead horse interaction pipeline supports saddle, zombie armor, shears, a
   assert.equal(skeleton.saddle?.visible, false);
   assert.ok(entities.droppedItems.some(d => d.itemType === 'saddle'));
 
-  // 2. Zombie horse equips saddle and armor
+  // 2. Zombie horse equips saddle and armor, once it is tame
+  zombie.isTamed = true;
   inventory.active = { id: 'saddle', count: 1 };
   assert.equal(manager.animalBehaviors.interact(zombie, player, inventory), true);
   assert.equal(zombie.hasSaddle, true);

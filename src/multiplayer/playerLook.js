@@ -18,7 +18,7 @@ function seenPiece(item) {
 
 /**
  * This player's look, for the others.
- * @returns {{armor:(object|null)[], offhand:(string|number|null), blocking:boolean, using:('bow'|'eat'|null),
+ * @returns {{armor:(object|null)[], offhand:(string|number|null), blocking:boolean, using:('bow'|'crossbow'|'crossbow_loaded'|'eat'|null),
  *   burning:boolean, invisible:boolean, bobber:(number[]|null)}}
  */
 export function lookOf(game) {
@@ -29,7 +29,7 @@ export function lookOf(game) {
     offhand: inventory?.offhand?.id ?? null,
     blocking: Boolean(player?.isBlocking),
     // A drawn bow is held out in both hands; food and potions are held to the mouth.
-    using: game?.bow?.drawing ? 'bow' : game?.eating?.eating ? 'eat' : null,
+    using: game?.bow?.drawing ? 'bow' : game?.crossbow?.loading ? 'crossbow' : game?.crossbow?.active()?.charged ? 'crossbow_loaded' : game?.eating?.eating ? 'eat' : null,
     burning: Boolean(player?.isOnFire || player?.fireTicks > 0),
     invisible: Boolean(player?.hasStatusEffect?.('invisibility')),
     bobber: bobber ? [bobber.x, bobber.y, bobber.z].map((n) => Number(n.toFixed(2))) : null,

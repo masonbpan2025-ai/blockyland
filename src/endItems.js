@@ -26,12 +26,7 @@ export class EndItemController {
     if(item.id==='ender_pearl') {
       if(this.pearlCooldown>0)return true;
       this.pearlCooldown=1;
-      const direction=new THREE.Vector3();g.camera.getWorldDirection(direction);
-      const origin=p.position.clone().add(new THREE.Vector3(0,p.eyeHeight??1.62,0));
-      const mesh=new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),new THREE.MeshLambertMaterial({color:0x269e91,emissive:0x124c45}));
-      mesh.position.copy(origin);g.scene?.add(mesh);
-      this.pearls.push({mesh,velocity:direction.multiplyScalar(30),age:0,dimension:g.world.dimension,thrower:p.position.clone()});
-      g.worldSync?.shareShot?.('ender_pearl',origin,direction); // seen flying by everyone else (multiplayer/remoteShots.js)
+      this.throwPearl(g.camera.getWorldDirection(new THREE.Vector3()));
       this.consume();g.sounds?.playBowShoot?.();return true;
     }
     if(item.id==='chorus_fruit') {
@@ -58,6 +53,15 @@ export class EndItemController {
       return true;
     }
     return false;
+  }
+  /** A pearl along `direction`: from the hand, or faster from a crossbow. */
+  throwPearl(direction,speed=30) {
+    const g=this.game,p=g.player;
+    const origin=p.position.clone().add(new THREE.Vector3(0,p.eyeHeight??1.62,0));
+    const mesh=new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),new THREE.MeshLambertMaterial({color:0x269e91,emissive:0x124c45}));
+    mesh.position.copy(origin);g.scene?.add(mesh);
+    this.pearls.push({mesh,velocity:direction.clone().multiplyScalar(speed),age:0,dimension:g.world.dimension,thrower:p.position.clone()});
+    g.worldSync?.shareShot?.('ender_pearl',origin,direction.clone().multiplyScalar(speed)); // seen flying by everyone else (multiplayer/remoteShots.js)
   }
   remove(pearl) {pearl.mesh.removeFromParent();pearl.mesh.geometry.dispose();pearl.mesh.material.dispose();this.pearls.splice(this.pearls.indexOf(pearl),1);}
   clear(){for(const pearl of [...this.pearls])this.remove(pearl);}

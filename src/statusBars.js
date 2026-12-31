@@ -10,6 +10,9 @@ export const HEARTS = {
   absorption: { full: [160, 0], half: [169, 0] },
 };
 export const HEART_EMPTY = [16, 0], HEART_EMPTY_FLASH = [25, 0];
+/** Hardcore's hearts, the ones with dark eyes: every heart above again, this much lower in the sheet. */
+export const HARDCORE_ROW = 45;
+export const isHardcore = (player) => Boolean(player?.game?.settings?.hardcore);
 export const FOOD = {
   normal: { empty: [16, 27], full: [52, 27], half: [61, 27] },
   hunger: { empty: [133, 27], full: [88, 27], half: [97, 27] },
@@ -63,14 +66,14 @@ export class StatusBars {
     const wave = player.hasStatusEffect?.('regeneration') ? tick % Math.ceil(maxHealth + 5) : -1;
 
     const kind = heartKind(player), sprites = HEARTS[kind], gold = kind === 'normal' ? HEARTS.absorption : sprites;
-    const hearts = [];
+    const hearts = [], row = isHardcore(player) ? HARDCORE_ROW : 0;
     for (let i = 0; i < own + extra; i++) {
       const at = i * 2, layers = [];
       if (i >= own) layers.push(at - own * 2 + 1 === absorption ? gold.half : gold.full);
       if (at < health) layers.push(at + 1 === health ? sprites.half : sprites.full);
       if (flash && i < own && at < this.shown) layers.push(at + 1 === this.shown ? sprites.flashHalf : sprites.flash);
       layers.push(flash ? HEART_EMPTY_FLASH : HEART_EMPTY);
-      hearts.push(icon(layers, (this.shakes[i] ?? 0) - (i === wave ? 2 : 0)));
+      hearts.push(icon(row ? layers.map(([u, v]) => [u, v + row]) : layers, (this.shakes[i] ?? 0) - (i === wave ? 2 : 0)));
     }
 
     const points = Math.max(0, Math.ceil(player.hunger ?? 20)), foodSprites = player.hasStatusEffect?.('hunger') ? FOOD.hunger : FOOD.normal;

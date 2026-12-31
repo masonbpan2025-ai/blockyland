@@ -18,6 +18,7 @@
 import { capturePacks, restorePacks, createPackStore } from './dataPackStore.js';
 import { captureEndState, restoreEndState } from './endProgression.js';
 import { captureSpawnPortals, restoreSpawnPortals } from './dimensionSpawns.js';
+import { MAX_PLAYER_EFFECTS } from './statusEffects.js';
 
 /**
  * Bumped when the shape changes.
@@ -147,7 +148,8 @@ export function applyPlayerState(player, saved, helpers = {}) {
   if (player.statusEffects?.clear) player.statusEffects.clear();
   else if (player.statusEffects) player.statusEffects = new Map();
   if (Array.isArray(s.statusEffects) && player.statusEffects?.set) {
-    for (const entry of s.statusEffects) {
+    // The latest three: a save from before the limit may hold more.
+    for (const entry of s.statusEffects.slice(-MAX_PLAYER_EFFECTS)) {
       if (!Array.isArray(entry) || entry.length < 2) continue;
       const [name, effect] = entry;
       if (typeof name !== 'string' || !effect || typeof effect !== 'object') continue;
@@ -248,6 +250,8 @@ export function captureSessionState(game) {
     settings: game.settings
       ? { gameMode: game.settings.gameMode, difficulty: game.settings.difficulty,
         cheats: game.settings.cheats, preset: game.settings.preset,
+        // A Hardcore world stays one: its hearts, and no respawn. It was forgotten, and a loaded one let you respawn.
+        hardcore: game.settings.hardcore === true,
         // Which generation pack the world was built with, so the setup screen can show it again rather than
         // silently reverting to Vanilla on the next world.
         dataPackPreset: game.settings.dataPackPreset ?? null }
@@ -286,7 +290,7 @@ export function applySessionState(game, saved) {
     omitted: restored.omitted,
   };
   if (s.settings && typeof s.settings === 'object') {
-    game.settings = { ...(game.settings ?? {}), ...s.settings };
+    game.settings = { ...(game.settings ?? {}), ...s.settings, hardcore: s.settings.hardcore === true };
     if (game.player?.setGameMode && typeof s.settings.gameMode === 'string') {
       game.player.setGameMode(s.settings.gameMode);
     }

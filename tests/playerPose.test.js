@@ -77,7 +77,7 @@ test('Java holds what each hand holds: a shield raised, a bow drawn, food held a
   assert.equal(armPoseFor({ id: 'shield' }, { using: true }), 'block');
   assert.equal(armPoseFor('bow', { using: true }), 'bow');
   assert.equal(armPoseFor('trident', { using: true }), 'throw_spear');
-  assert.equal(armPoseFor('cooked_beef', { using: true }), 'item', 'eating has no pose of its own');
+  assert.equal(armPoseFor('cooked_beef', { using: true }), 'eat', 'food is lifted to the mouth');
   assert.equal(armPoseFor('crossbow', { charged: true }), 'crossbow_hold');
   assert.equal(armPoseFor('crossbow', { charged: true, swinging: true }), 'item');
   assert.equal(armPoseFor(BLOCKS.STONE), 'item');

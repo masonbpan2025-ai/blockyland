@@ -342,7 +342,7 @@ export function sanitizePlayerState(raw) {
   if (Array.isArray(raw.armor) && raw.armor.length === 4) state.armor = raw.armor.map(sanitizeArmorPiece);
   if (raw.offhand !== undefined) state.offhand = sanitizeHeldId(raw.offhand);
   state.blocking = raw.blocking === true;
-  state.using = raw.using === 'bow' || raw.using === 'eat' ? raw.using : null;
+  state.using = ['bow', 'crossbow', 'crossbow_loaded', 'eat'].includes(raw.using) ? raw.using : null;
   state.burning = raw.burning === true;
   state.invisible = raw.invisible === true;
   state.bobber = Array.isArray(raw.bobber) && raw.bobber.length === 3 && raw.bobber.every(finite)

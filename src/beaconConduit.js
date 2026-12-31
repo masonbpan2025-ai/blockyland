@@ -221,15 +221,10 @@ export function applyConduitPower(conduitState, player, conduitPos, mobs = []) {
   const distSq = dx * dx + dy * dy + dz * dz;
 
   if (distSq <= conduitState.range * conduitState.range && player.inWater) {
-    // Conduit Power is its own status in vanilla and carries water breathing, night vision and haste, so
-    // applying all four is what leaves the player with what a conduit grants. These were written as plain
-    // properties on the `statusEffects` Map, which nothing reads -- and `conduit_power` was not even an
-    // effect this game knew about.
+    // One effect, as in Java: Conduit Power itself keeps the air (player.js), clears the view under water (main.js)
+    // and mines faster (statusEffects.js). Four separate ones would push each other out of the three a player may hold.
     const duration = 16.0;
     player.applyStatusEffect?.('conduit_power', duration, 1);
-    player.applyStatusEffect?.('water_breathing', duration, 1);
-    player.applyStatusEffect?.('night_vision', duration, 1);
-    player.applyStatusEffect?.('haste', duration, 1);
   }
 
   // Complete conduit (42 blocks) attacks hostile underwater mobs within 8 blocks

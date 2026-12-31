@@ -16,7 +16,7 @@ import { levelUpBanner } from './levelUp.js';
 
 const STORE = 'blocky_tanks:settings';
 /** The base game's own HUD, hidden while the mod plays and put back after. */
-const BASE_HUD = '#hud,#status-bars,#hotbar,#crosshair,#chat-messages,#debug-screen,#debug-screen-right,#offhand-hud-slot';
+const BASE_HUD = '#hud,#effect-hud,#status-bars,#hotbar,#crosshair,#chat-messages,#debug-screen,#debug-screen-right,#offhand-hud-slot';
 const MOVE = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 const STAT_KEYS = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5, Digit7: 6, Digit8: 7, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3, Numpad5: 4, Numpad6: 5, Numpad7: 6, Numpad8: 7 };
 const lerp = (a, b, t) => a + (b - a) * t;

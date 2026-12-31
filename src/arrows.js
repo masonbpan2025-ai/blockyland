@@ -29,7 +29,7 @@ export function spawnArrow(manager,origin,direction,shooter,options={}){
   // game and the host decide its hits). This player's own arrows are shown to everyone else (worldSyncManager.js).
   const velocity=direction.clone().normalize().multiplyScalar(options.speed??22);
   if(shooter==='player'&&!options.visual)manager.game?.worldSync?.shareShot?.('arrow',origin,velocity,{flaming:!!options.flaming,spectral:!!options.spectral});
-  const arrow={punch:options.punch??0,visual:!!options.visual,shooterId:options.shooterId??null,flaming:!!options.flaming,effect:options.effect,spectral:!!options.spectral,target:options.target,arrowItem:options.arrowItem,mesh,trail,points:[],velocity,shooter,damage:options.damage??4,pickup:!options.visual&&(options.pickup??false),life:10,stuck:false};manager.arrows.push(arrow);return arrow;
+  const arrow={pierce:options.pierce??0,punch:options.punch??0,visual:!!options.visual,shooterId:options.shooterId??null,flaming:!!options.flaming,effect:options.effect,spectral:!!options.spectral,target:options.target,arrowItem:options.arrowItem,mesh,trail,points:[],velocity,shooter,damage:options.damage??4,pickup:!options.visual&&(options.pickup??false),life:10,stuck:false};manager.arrows.push(arrow);return arrow;
 }
 
 function projectileHitBounds(manager, target) {
@@ -91,6 +91,7 @@ export function updateArrows(manager,dt,player){
       }
       const targets=arrow.target ? (arrow.target.health > 0 ? [arrow.target] : []) : arrow.shooter==='player'?manager.mobs.filter(m=>m.health>0&&!m.dying):[player];
       for(const target of targets){
+        if(arrow.passed?.has(target))continue;
         const pos=target.mesh?.position??target.position;
         const bounds = target.mesh ? projectileHitBounds(manager, target) : { minY: pos.y, maxY: pos.y + 1.8, halfWidth: target.width ?? .6 };
         if(Math.abs(next.x-pos.x)<bounds.halfWidth+.12&&Math.abs(next.z-pos.z)<bounds.halfWidth+.12&&next.y>=bounds.minY&&next.y<=bounds.maxY){
@@ -106,6 +107,8 @@ export function updateArrows(manager,dt,player){
             if(arrow.spectral&&target===player)target.applyStatusEffect?.('glowing',10,1);
             if(arrow.effect){const {id,duration=10,level=1}=arrow.effect;if(target.applyStatusEffect)target.applyStatusEffect(id,duration,level);else if(id==='wither')applyMobWither(target,duration);}
           }
+          // Piercing (crossbow): through as many more as its level, each hit once.
+          if(arrow.pierce>0&&target!==player){arrow.pierce--;(arrow.passed??=new Set()).add(target);continue;}
           removeArrow(manager,arrow);removed=true;break;
         }
       }

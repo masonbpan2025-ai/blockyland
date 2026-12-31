@@ -5,6 +5,7 @@
 // on their bows", but the one they leave behind is worn: 8.5% of the time, plus 1% a Looting level, and only when a
 // player or a tame wolf made the kill, it drops with a random durability that is never zero.
 import * as THREE from 'three';
+import { BOW_PICTURES, bowPicture } from './bowLook.js';
 import { handItemMatrix } from './playerHands.js';
 import { maxDurabilityFor } from './durability.js';
 
@@ -12,8 +13,6 @@ export const BOW_DROP_CHANCE = 0.085;
 export const BOW_DROP_PER_LOOTING = 0.01;
 export const LEFT_HANDED_CHANCE = 0.5;
 
-/** The bow at rest, then drawn further and further: Java's pulls at 0, 0.65 and 0.9 of a one-second draw. */
-const PICTURES = ['bow', 'bow_pulling_0', 'bow_pulling_1', 'bow_pulling_2'];
 const AIM = -Math.PI / 2;
 
 /** playerHands.js places items for a model that faces -z; a skeleton faces +z. */
@@ -29,7 +28,7 @@ function arms(mob) {
 /** Put a bow in its main hand and settle which hand that is. */
 export function giveSkeletonBow(mob, { loadTexture, random = Math.random, leftHanded = null } = {}) {
   mob.leftHanded = leftHanded ?? random() < LEFT_HANDED_CHANCE;
-  mob.bowPictures = PICTURES.map((name) => loadTexture(`/assets/items/${name}.png`));
+  mob.bowPictures = BOW_PICTURES.map((name) => loadTexture(`/assets/items/${name}.png`));
   for (const map of mob.bowPictures) { map.magFilter = map.minFilter = THREE.NearestFilter; map.colorSpace = THREE.SRGBColorSpace; }
   const bow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
     new THREE.MeshLambertMaterial({ map: mob.bowPictures[0], transparent: true, alphaTest: 0.5, side: THREE.DoubleSide }));
@@ -53,8 +52,7 @@ export function poseSkeletonBow(mob) {
   const main = mob.leftHanded ? 0.1 : -0.1, across = 0.5;
   left.rotation.set(mob.aiming ? AIM : 0, mob.aiming ? (mob.leftHanded ? -main : -across) : 0, 0);
   right.rotation.set(mob.aiming ? AIM : 0, mob.aiming ? (mob.leftHanded ? across : -main) : 0, 0);
-  const drawn = mob.aiming ? 1 - mob.shootCooldown : -1;
-  bow.material.map = mob.bowPictures[drawn < 0 ? 0 : drawn < 0.65 ? 1 : drawn < 0.9 ? 2 : 3];
+  bow.material.map = mob.bowPictures[bowPicture(mob.aiming ? 1 - mob.shootCooldown : null)];
 }
 
 /** The bow a killed skeleton leaves, as an inventory stack, or null: most leave none. */

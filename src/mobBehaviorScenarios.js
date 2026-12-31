@@ -206,7 +206,8 @@ export function universalScenarios(type, SCENARIO_SKIP) {
   // The hoglin turns into a zoglin in the Overworld before it can drown, a giant is taller than the test pool, and the
   // spiders climb the pool wall and press against its lid, out of the water.
   if (!aquatic && !flies && !breathesUnderwater(type) && !WATER_DAMAGE.has(type) && !FIRE_IMMUNE.has(type) && type !== 'hoglin' && type !== 'spider' && type !== 'cave_spider' && (wiki.size?.height ?? 1) <= 3) {
-    add('drowning', `Drowns after ${AIR_SUPPLY_SECONDS} s underwater, then takes 2 damage a second`, AIR_SUPPLY_SECONDS + 5, s => flood(s), s => ({ ok: hurt(s), detail: `health ${s.mob.health}/${s.mob.maxHealth}, air ${(s.mob.airSupply ?? 'untracked')}` }));
+    // (A closed shulker loses nothing to 2 damage: it has to open first.)
+    add('drowning', `Drowns after ${AIR_SUPPLY_SECONDS} s underwater, then takes 2 damage a second`, AIR_SUPPLY_SECONDS + (type === 'shulker' ? 8 : 5), s => flood(s), s => ({ ok: hurt(s), detail: `health ${s.mob.health}/${s.mob.maxHealth}, air ${(s.mob.airSupply ?? 'untracked')}` }));
   }
 
   // --- difficulty ---------------------------------------------------------------------------------

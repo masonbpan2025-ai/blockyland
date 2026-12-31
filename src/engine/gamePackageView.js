@@ -19,7 +19,7 @@ export function createGamePackageView(api,{modId,html,css,seed=2026,saved=null,p
   let state,terrain=[],disposed=false,terrainSeed=null,zoom=profile?.zoom??16;
   if(document.pointerLockElement)document.exitPointerLock();
   const abort=new AbortController(),savedVisibility=[];
-  for(const element of document.querySelectorAll('#hud,#status-bars,#hotbar,#crosshair,#chat-messages')){savedVisibility.push([element,element.style.display]);element.style.display='none';}
+  for(const element of document.querySelectorAll('#hud,#effect-hud,#status-bars,#hotbar,#crosshair,#chat-messages')){savedVisibility.push([element,element.style.display]);element.style.display='none';}
   api.extend(game.player,{controlsDisabled:true});
   const error=message=>{const status=shadow.querySelector('[data-room]');status.textContent=message;status.style.color='#ffdb94';const toast=shadow.querySelector('#toast');toast.textContent=message;toast.style.opacity='1';};
   const session=new ModClientSession(modId,{seed,saved},frame=>{

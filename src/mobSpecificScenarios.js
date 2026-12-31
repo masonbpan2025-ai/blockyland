@@ -12,6 +12,7 @@ import { skyDarkenFor } from './spawning/spawnClock.js';
 import { JavaRandom } from './spawning/spawnRandom.js';
 import { CREEPER_FUSE_SECONDS, explosionDamage } from './creeperBehavior.js';
 import { BOW_DROP_CHANCE, skeletonBowDrop } from './skeletonBow.js';
+import { SHELL_SECONDS, SHELL_PROTECTION } from './shulkerShell.js';
 import { animalScenarios } from './mobAnimalScenarios.js';
 
 const DIFFICULTIES = ['easy', 'normal', 'hard'];
@@ -112,9 +113,30 @@ function creeperScenarios() {
   return cases;
 }
 
+/** Every picture of the bow, in the order seen, as the mob draws and shoots. */
+function drawsBow(archerOf) {
+  return {
+    id: 'archer_draws', label: 'Its bow bends further and further before each arrow (three pulls), then is at rest', duration: 6,
+    setup(s) {
+      survival(s, 8);
+      // An illusioner in a fight is invisible for a minute at a time: not here, so that its bow is seen.
+      s.mob.invisibilityCooldown = 999;
+      s.pulls = [];
+    },
+    update(s) {
+      const { bowVisual, bowPictures } = archerOf(s.mob), pull = bowPictures.indexOf(bowVisual.material.map);
+      if (pull !== s.pulls.at(-1)) s.pulls.push(pull);
+    },
+    check(s) {
+      s.checkDetail = `pulls seen: ${s.pulls.join(', ')} (0: at rest)`;
+      return s.pulls.join().includes('1,2,3');
+    }
+  };
+}
+
 function skeletonScenarios(type) {
   const slow = type === 'bogged' || type === 'parched';
-  const cases = [];
+  const cases = [drawsBow((mob) => mob)];
   cases.push({
     id: 'archer_volleys', label: slow ? 'Fires arrows more slowly than a skeleton' : 'Fires an arrow about every 2.5 s', duration: 12,
     setup(s) { survival(s, 8); s.seen = new Set(); s.manager.game.difficulty = 'normal'; },
@@ -297,6 +319,66 @@ function endermanScenarios() {
   ];
 }
 
+/** The shell opening and closing, what it stops, and staying put (shulkerShell.js). */
+function shulkerScenarios() {
+  const hit = (s, amount, punch = true, bypassArmor = false) => {
+    const before = s.mob.health;
+    s.mob.hitCooldown = 0;
+    s.manager.damageMob(s.mob, amount, s.player.position.clone(), punch, s.player, bypassArmor);
+    const lost = before - s.mob.health;
+    s.mob.health = s.mob.maxHealth;
+    return lost;
+  };
+  /** The same hits with the shell as it is: a sword's 10, a fist's 1, an arrow's 6, magic's 5. */
+  const hits = (s) => [hit(s, 10), hit(s, 1), hit(s, 6, false), hit(s, 5, false, true)];
+  return [
+    {
+      id: 'shulker_cycle', label: `Opens and closes its shell by turns, every ${SHELL_SECONDS} s`, duration: 21,
+      setup(s) { survival(s, 6); s.player.gamemode = 'creative'; s.clock = 0; s.turns = []; s.wasOpen = s.mob.shellOpen; },
+      update(s, elapsed, dt) { s.clock += dt; if (s.mob.shellOpen !== s.wasOpen) { s.wasOpen = s.mob.shellOpen; s.turns.push([s.clock, s.wasOpen]); } },
+      check(s) {
+        s.checkDetail = s.turns.map(([at, open]) => `${open ? 'opened' : 'closed'} at ${at.toFixed(1)} s`).join(', ') || 'never turned';
+        return s.turns.length === 4 && s.turns.every(([at, open], i) => Math.abs(at - SHELL_SECONDS * (i + 1)) < 0.2 && open === (i % 2 === 1));
+      }
+    },
+    {
+      id: 'shulker_closed_hits', label: `Closed: every hit does ${SHELL_PROTECTION} less damage`, duration: 6,
+      setup(s) { survival(s, 3); s.player.gamemode = 'creative'; },
+      check(s) {
+        const closed = s.mob.shellOpen === false, [sword, fist, arrow, magic] = hits(s);
+        s.checkDetail = `shell ${closed ? 'closed' : 'open'}: a sword's 10 does ${sword}, a fist's 1 does ${fist}, an arrow's 6 does ${arrow}, magic's 5 does ${magic}`;
+        return closed && sword === 6 && fist === 0 && arrow === 2 && magic === 1;
+      }
+    },
+    {
+      id: 'shulker_open_hits', label: 'Open: hits do their full damage', duration: 1,
+      setup(s) { survival(s, 3); s.player.gamemode = 'creative'; },
+      check(s) {
+        const [sword, fist, arrow, magic] = hits(s);
+        s.checkDetail = `shell ${s.mob.shellOpen ? 'open' : 'closed'}: a sword's 10 does ${sword}, a fist's 1 does ${fist}, an arrow's 6 does ${arrow}, magic's 5 does ${magic}`;
+        return s.mob.shellOpen && sword === 10 && fist === 1 && arrow === 6 && magic === 5;
+      }
+    },
+    {
+      id: 'shulker_stays', label: 'Never moves, whatever hits or pushes it', duration: 7,
+      setup(s) { survival(s, 1.1); s.player.gamemode = 'creative'; s.from = null; s.farthest = 0; s.nextHit = 0.5; },
+      update(s, elapsed, dt) {
+        if (elapsed < 0.2) return; // it settles on the floor
+        s.from ??= s.mob.mesh.position.clone();
+        s.nextHit -= dt;
+        if (s.nextHit <= 0) { s.nextHit = 0.5; hit(s, 5); }
+        s.farthest = Math.max(s.farthest, s.mob.mesh.position.distanceTo(s.from));
+      },
+      check(s) { s.checkDetail = `hit every half second for 7 s: moved ${s.farthest.toFixed(2)} blocks`; return s.farthest < 0.01; }
+    },
+    {
+      id: 'shulker_shoots_open', label: 'Shoots only while its shell is open', duration: 12,
+      setup(s) { survival(s, 8); s.shots = { open: 0, closed: 0 }; s.shoot = s.manager.fireShulkerBullet; s.manager.fireShulkerBullet = function (mob, ...rest) { s.shots[mob.shellOpen ? 'open' : 'closed']++; return s.shoot.call(this, mob, ...rest); }; },
+      check(s) { delete s.manager.fireShulkerBullet; if (s.manager.fireShulkerBullet !== s.shoot) s.manager.fireShulkerBullet = s.shoot; s.checkDetail = `${s.shots.open} shots open, ${s.shots.closed} closed`; return s.shots.open >= 3 && s.shots.closed === 0; }
+    },
+  ];
+}
+
 function cubeScenarios(type) {
   return [
     {
@@ -320,7 +402,9 @@ export function specificScenarios(type) {
   const cases = [];
   if (type === 'creeper') cases.push(...creeperScenarios());
   if (['skeleton', 'stray', 'bogged', 'parched'].includes(type)) cases.push(...skeletonScenarios(type));
+  if (type === 'illusioner') cases.push(drawsBow((mob) => mob.archer));
   if (type === 'spider' || type === 'cave_spider') cases.push(...spiderScenarios(type));
+  if (type === 'shulker') cases.push(...shulkerScenarios());
   if (type === 'enderman') cases.push(...endermanScenarios());
   if (type === 'slime' || type === 'magma_cube') cases.push(...cubeScenarios(type));
   cases.push(...animalScenarios(type));

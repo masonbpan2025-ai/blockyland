@@ -114,7 +114,7 @@ test('a dead mob is skipped but the player is never excluded for having no healt
   const applied = [];
   const mob = { mesh: { position: new THREE.Vector3() }, health: 0, applyStatusEffect: () => applied.push('mob') };
   const player = { position: new THREE.Vector3(), applyStatusEffect: () => applied.push('player') };
-  throwSplashPotion({ mobs: { mobs: [mob] }, player }, new THREE.Vector3(), 'splash_potion_of_healing');
+  throwSplashPotion({ mobs: { mobs: [mob] }, player }, new THREE.Vector3(), 'splash_potion_of_swiftness');
   assert.deepEqual(applied, ['player']);
 });
 
@@ -187,9 +187,10 @@ test('a mob vanilla makes immune to an effect is skipped for that effect only', 
   // The ender dragon is immune to everything.
   applied.length = 0;
   const dragon = mk('ender_dragon');
-  throwSplashPotion({ mobs: { mobs: [dragon] }, player: { position: new THREE.Vector3(), applyStatusEffect: (id) => applied.push(`player:${id}`) } },
-    new THREE.Vector3(), 'splash_potion_of_healing');
-  assert.deepEqual(applied, ['player:instant_health'], 'the dragon takes nothing, the player takes the heal');
+  // The player is healed at once: Healing is no timed effect.
+  const hurt = { position: new THREE.Vector3(), health: 10, maxHealth: 20, applyStatusEffect: (id) => applied.push(`player:${id}`) };
+  throwSplashPotion({ mobs: { mobs: [dragon] }, player: hurt }, new THREE.Vector3(), 'splash_potion_of_healing');
+  assert.deepEqual([applied, hurt.health], [[], 14], 'the dragon takes nothing, the player takes the heal');
 });
 
 test('a target without the method does not throw', () => {

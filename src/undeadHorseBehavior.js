@@ -122,6 +122,23 @@ export function undeadHorseSeparateFromRider(mob) {
   return rider;
 }
 
+/** Wiki: a zombie horse is tamed as a horse is, by riding it until it stops bucking. One with a saddle on is tame. */
+export const zombieHorseIsTame = (mob) => Boolean(mob?.isTamed || mob?.hasSaddle);
+
+/** Wiki: a red mushroom heals it 3 health, and makes a wild one easier to tame. */
+const isZombieHorseFood = (id) => id === 'red_mushroom';
+export const canFeedZombieHorse = (mob, id) => isZombieHorseFood(id) && (mob.health < mob.maxHealth || (!zombieHorseIsTame(mob) && (mob.temper || 0) < 100));
+export function feedZombieHorse(mob, id) {
+  if (!canFeedZombieHorse(mob, id)) return false;
+  mob.health = Math.min(mob.maxHealth, mob.health + 3);
+  if (!zombieHorseIsTame(mob)) mob.temper = Math.min(100, (mob.temper || 0) + 3);
+  return true;
+}
+/** Wiki (Java): 9.216 to 12.288 blocks a second, 10.752 on average, and a jump strength of 0.5 to 0.7. */
+export function zombieHorseStats(r = Math.random) {
+  return { movementSpeed: (9.216 + (r() + r() + r()) * 1.024) / 43.17, jumpStrength: 0.5 + (r() + r() + r()) / 15 };
+}
+
 /** Wiki: a saddle can be equipped; the zombie horse also takes horse armour. */
 export function equipUndeadHorse(mob, itemId) {
   if (!isUndeadHorse(mob)) return false;

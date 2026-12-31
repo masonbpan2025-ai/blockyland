@@ -255,7 +255,7 @@ test('Pigs & Striders: Saddling and steering with Carrot on a Stick / Warped Fun
   player.inventory.hotbar[0] = { id: 'carrot_on_a_stick', count: 1, isBlock: false };
   const boosted = animalBehaviors.handleActiveItemUse(player, player.inventory);
   assert.equal(boosted, true);
-  assert.ok(animalBehaviors.mount.boostTimer > 0);
+  assert.ok(pig.boostRemaining >= 7 && pig.boostRemaining <= 35);
 });
 
 test('Chickens: Egg laying timer and throwing eggs to hatch chicks', () => {

@@ -177,7 +177,7 @@ for (const [weapon, damage, type] of [['sword', 4, 'player'], ['arrow', 4, 'arro
     assert.ok(near(p.position.x, 0.9), '8 blocks/s persists through the first movement frame');
     assert.ok(near(p.position.y, 31.4), 'the initial lift is integrated, not discarded');
     assert.ok(near(p.velocity.x, 8 * 0.6 * 0.91), 'ground friction from the start of the tick');
-    for (let i = 0; i < 45; i++) p.update(0.05);
+    for (let i = 0; i < 45 && p.position.y >= 0; i++) p.update(0.05); // further down is the bottom of the void
     assert.ok(p.position.x > 1.3, 'the whole player box leaves the one-block bridge');
     assert.ok(p.position.y < 0, 'gravity continues below the bridge');
     assert.equal(p.health, 20 - damage);

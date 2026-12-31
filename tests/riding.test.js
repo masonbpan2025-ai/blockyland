@@ -48,9 +48,9 @@ test('all rideable mobs accept WASD input and move without jitter', () => {
     const [spawnX, spawnY, spawnZ] = groundFor(index);
     const mob = manager.spawnMob(type, spawnX, spawnY, spawnZ);
     prepare(mob);
-    // Wiki: a strider is the one mount that needs a warped fungus on a stick in the rider's hand before it
-    // will go anywhere, so the fixture hands it one for that mount only.
-    player.inventory.getActiveItem = () => (type === 'strider' ? { id: 'warped_fungus_on_a_stick' } : null);
+    // Wiki: a strider needs a warped fungus on a stick in the rider's hand before it will go anywhere, and a pig a
+    // carrot on a stick, so the fixture hands them one.
+    player.inventory.getActiveItem = () => (type === 'strider' ? { id: 'warped_fungus_on_a_stick' } : type === 'pig' ? { id: 'carrot_on_a_stick' } : null);
     manager.animalBehaviors.mountMob(mob, player);
     const start = mob.mesh.position.clone();
     for (let i = 0; i < 20; i++) manager.update(1 / 60, player);

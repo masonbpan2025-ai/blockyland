@@ -14,9 +14,9 @@ test('Hardcore is Survival locked to Hard, without a bonus chest', () => {
   assert.match(html, /id="world-mode-hardcore"/);
 });
 
-test('the void: 4 damage every half second below y -64, ignoring the hurt window, and no teleport back', () => {
+test('the void: its bottom, 16 blocks down, kills at once (voidDeath.test.js); damage from it ignores the hurt window', () => {
   const player = readFileSync(new URL('../src/player.js', import.meta.url), 'utf8');
-  assert.match(player, /if \(this\.position\.y < -64\) \{\s*this\.voidDamageTimer[\s\S]{0,140}this\.takeDamage\(4, null, 'void'\)/);
+  assert.doesNotMatch(player, /voidDamageTimer/);
   assert.doesNotMatch(player, /this\.position\.set\(8\.5, 35, 8\.5\)/);
   assert.match(player, /damageType === 'magic' \|\| damageType === 'void'/);
 });

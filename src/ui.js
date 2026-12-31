@@ -1,4 +1,6 @@
-import { StatusBars, buildBar, drawBar } from './statusBars.js';
+import { StatusBars, buildBar, drawBar, isHardcore } from './statusBars.js';
+import { dressDeathScreen, deleteWorldPlayed } from './deathScreen.js';
+import { drawEffects } from './effectHud.js';
 import { RecipeBookPanel } from './recipeBookUi.js';
 import { compassTarget, needleAngle } from './compass.js';
 import { renderHorseInventory } from './horseInventory.js';
@@ -61,6 +63,7 @@ import { trimTooltipLine } from './trimVisuals.js';
 import { applyBlockIcon } from './blockIcons.js';
 import { calculateBeaconPyramid, applyBeaconBuffs, calculateConduitFrame, applyConduitPower } from './beaconConduit.js';
 import { showDifficultyDialog } from './dialogUtils.js';
+import { worldDifficultyHint } from './difficultyHints.js';
 
 /**
  * Resolve an item icon path, falling back to a generated tile when the asset is missing.
@@ -636,6 +639,9 @@ export class UIManager {
     return saved;
   }
 
+  /** The death screen's buttons for this world: Respawn and Title Screen, or Hardcore's own two. */
+  nameDeathButtons() { dressDeathScreen(isHardcore(this.player)); }
+
   isModalOpen() {
     if (this.game?.modRuntime?.exclusiveSimulation || this.game?.modRuntime?.isModalOpen?.()) return true;
     const defeatOverlay = typeof document !== 'undefined' ? document.getElementById('defeat-overlay') : null;
@@ -937,6 +943,7 @@ export class UIManager {
   /** Draw the bars; `dt` is the time since the last frame, 0 while nothing moves. */
   updateStats(dt = 0) {
     const isCreative = this.player.gamemode === 'creative';
+    drawEffects(this.effectHudEl ??= document.getElementById('effect-hud'), this.player);
     const respiration = this.player?.armourEnchantmentLevel ? this.player.armourEnchantmentLevel('respiration') : 0;
     const capacity = 15 + respiration * 15;
     const submerged = Boolean(this.player?.headInWater || (typeof this.player?.isEyeInWater === 'function' && this.player.isEyeInWater()) || this.player?.inWater || this.game?.isUnderwater);
@@ -3992,9 +3999,14 @@ export class UIManager {
     }
     const btnDeathTitle = document.getElementById('btn-death-title');
     if (btnDeathTitle) {
-      btnDeathTitle.onclick = () => {
+      const leave = () => {
         document.getElementById('death-overlay')?.classList.add('hidden');
         document.getElementById('btn-title-screen')?.click();
+      };
+      // In a Hardcore world this button is Delete World (deathScreen.js).
+      btnDeathTitle.onclick = () => {
+        if (!isHardcore(this.player)) return leave();
+        return deleteWorldPlayed(this.game, { leave }).catch((error) => this.addChatMessage(`Could not delete the world: ${error.message}`, 'error'));
       };
     }
 
@@ -4050,8 +4062,7 @@ export class UIManager {
   /**
    * The setup screen's mode and difficulty pickers.
    *
-   * Survival is the default, and its difficulty is only offered when Survival is chosen: a Creative world has
-   * no use for one. The choice is recorded here and applied by the Create World handler, before generation.
+   * Survival is the default. Survival and Creative choose one of the four difficulties; Hardcore is always Hard. The choice is recorded here and applied by the Create World handler, before generation.
    */
   /**
    * The World Generation Pack dropdown.
@@ -4118,7 +4129,7 @@ export class UIManager {
     const modeButtons = modes.map(m => document.getElementById(`world-mode-${m}`));
     const diffButtons = difficulties.map(d => document.getElementById(`world-difficulty-${d}`));
     const diffSection = document.getElementById('world-difficulty-section');
-    const hint = document.getElementById('world-mode-hint');
+    const hint = document.getElementById('world-mode-hint'), diffHint = document.getElementById('world-difficulty-hint');
 
     this.selectedWorldMode = this.selectedWorldMode ?? 'survival';
     this.selectedWorldDifficulty = this.selectedWorldDifficulty ?? 'normal';
@@ -4132,9 +4143,9 @@ export class UIManager {
       const setActive = (el, on) => { if (el?.classList?.toggle) el.classList.toggle('active', on); };
       modeButtons.forEach((b, i) => setActive(b, modes[i] === this.selectedWorldMode));
       diffButtons.forEach((b, i) => setActive(b, difficulties[i] === this.selectedWorldDifficulty));
-      // Creative has no difficulty to choose.
-      // Creative has no difficulty, and Hardcore's is locked to Hard.
-      if (diffSection?.style) diffSection.style.display = this.selectedWorldMode === 'survival' ? '' : 'none';
+      // Hardcore's difficulty is locked to Hard; Survival and Creative choose.
+      if (diffSection?.style) diffSection.style.display = this.selectedWorldMode === 'hardcore' ? 'none' : '';
+      if (diffHint) diffHint.textContent = worldDifficultyHint(this.selectedWorldMode, this.selectedWorldDifficulty);
       if (hint) {
         hint.textContent = this.selectedWorldMode === 'creative'
           ? 'Fly, break anything instantly, and build from the full catalogue.'

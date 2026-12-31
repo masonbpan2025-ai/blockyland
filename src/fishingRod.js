@@ -516,6 +516,7 @@ export class FishingController {
       luckOfTheSea: this.enchantLevel(rod, 'luck_of_the_sea'),
       // Wiki: "The Luck status effect grants the same benefit."
       luckEffect: g.player?.statusEffects?.get?.('luck')?.level ?? 0,
+      unluckEffect: g.player?.statusEffects?.get?.('unluck')?.level ?? 0,
     });
     const bx = this.waterBlock?.x ?? Math.floor(this.bobber?.position.x ?? 0);
     const bz = this.waterBlock?.z ?? Math.floor(this.bobber?.position.z ?? 0);

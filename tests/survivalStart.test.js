@@ -243,17 +243,17 @@ test('middle-click creates nothing in Survival and a stack in Creative', () => {
 
 // --- the setup screen exists and is wired -------------------------------------------------------------
 
-test('the setup screen asks for mode, and for difficulty only in Survival', () => {
+test('the setup screen asks for mode, and for the difficulty in Survival and Creative', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.match(html, /id="world-mode-survival"/);
   assert.match(html, /id="world-mode-creative"/);
   assert.match(html, /id="world-difficulty-section"/);
   for (const d of DIFFICULTIES) assert.match(html, new RegExp(`id="world-difficulty-${d}"`));
   assert.match(html, /id="world-mode-hardcore"/);
-  // And the handlers hide the difficulty row for Creative, and for Hardcore, which is locked to Hard.
+  // And the handlers hide the difficulty row for Hardcore, which is locked to Hard.
   const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   assert.match(ui, /bindWorldModeControls\(\)/);
-  assert.match(ui, /diffSection\.style\.display = this\.selectedWorldMode === 'survival' \? '' : 'none'/);
+  assert.match(ui, /diffSection\.style\.display = this\.selectedWorldMode === 'hardcore' \? 'none' : ''/);
   // Bound in the constructor, so it is live before the modal is ever opened.
   assert.match(ui, /this\.bindWorldModeControls\(\);/);
 });

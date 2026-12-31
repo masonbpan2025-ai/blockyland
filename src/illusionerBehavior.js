@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { giveSkeletonBow, poseSkeletonBow } from './skeletonBow.js';
 
 /** The real 64x64 illusioner sheet. */
 const ILLUSIONER_SKIN_PATH = '/assets/entity/illager/illusioner.png';
@@ -110,7 +111,7 @@ export const ILLUSIONER_STRAFE = { preferredDistance: 8, tooClose: 4, tooFar: 12
 
 /** Body colours: the illager grey-green with a dark blue robe, matching the other illagers' palette. */
 export const ILLUSIONER_COLORS = {
-  robe: 0x2f4f6f, trim: 0x9aa8b4, skin: 0x9c9c8f, eye: 0x0f172a, bow: 0x6b4f35
+  robe: 0x2f4f6f, trim: 0x9aa8b4, skin: 0x9c9c8f, eye: 0x0f172a
 };
 
 /** True when the mob is an illusioner. */
@@ -435,7 +436,7 @@ export function illusionerXp(mob) {
 /**
  * Build an illusioner model: the illager silhouette in the illusioner's blue robe, with a bow.
  */
-export function createIllusionerModel(robeMat, trimMat, skinMat, eyeMat, bowMat, options = {}) {
+export function createIllusionerModel(robeMat, trimMat, skinMat, eyeMat, options = {}) {
   const group = new THREE.Group();
 
   // The REAL 64x64 illusioner sheet. Every part takes it when a loader provides one; the flat colours stand otherwise, so
@@ -493,21 +494,21 @@ export function createIllusionerModel(robeMat, trimMat, skinMat, eyeMat, bowMat,
     legs.push(leg);
   }
 
-  const armGeo = new THREE.BoxGeometry(0.14, 0.66, 0.14);
+  // Each arm turns at its shoulder.
+  const armGeo = new THREE.BoxGeometry(0.14, 0.66, 0.14).translate(0, -0.33, 0);
   const arms = [];
   for (const side of [-1, 1]) {
     const arm = new THREE.Mesh(armGeo, robeMat);
-    arm.position.set(side * 0.32, 1.1, 0);
+    arm.position.set(side * 0.32, 1.43, 0);
     group.add(arm);
     arms.push(arm);
   }
 
-  // The bow, held in the right hand.
-  const bow = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 0.06), bowMat);
-  bow.position.set(0, -0.2, 0.12);
-  arms[1].add(bow);
+  // The bow, in the right hand (it faces +z: the arm at -x), held and drawn as a skeleton's is.
+  const archer = { rightArm: arms[0], leftArm: arms[1] };
+  giveSkeletonBow(archer, { loadTexture: options.loadTexture ?? (() => new THREE.Texture()), leftHanded: false });
 
-  return { group, body, sash, head, nose, eyes, legs, arms, bow };
+  return { group, body, sash, head, nose, eyes, legs, arms, bow: archer.bowVisual, archer };
 }
 
 /**
@@ -519,9 +520,16 @@ export function createIllusionerModel(robeMat, trimMat, skinMat, eyeMat, bowMat,
 export function poseIllusioner(mob, phase = 0) {
   if (!isIllusioner(mob) || !mob.mesh) return;
   const casting = !!mob.casting;
+  const { archer } = mob;
+  if (archer) {
+    // With a target it draws for its next arrow, both arms along the shot.
+    archer.aiming = !casting && Boolean(mob.target);
+    archer.shootCooldown = mob.shootCooldown ?? 0;
+    poseSkeletonBow(archer);
+  }
   (mob.arms ?? []).forEach((arm, index) => {
-    if (!arm?.rotation) return;
-    // Both arms up for a spell, otherwise a light bow-drawing sway.
+    if (!arm?.rotation || archer?.aiming) return;
+    // Both arms up for a spell, otherwise a light sway.
     arm.rotation.x = casting ? -2.4 : Math.sin(phase * 2 + index) * 0.12;
   });
   // The duplicates carry the model's facing, so they stay in step with the original.

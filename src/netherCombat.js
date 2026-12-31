@@ -169,16 +169,20 @@ export function updateMagmaCube(manager, mob, player, dt) {
 // Snowballs are independently owned so the generic fireball loop cannot move them twice.
 export function useSnowball(game) {
   if (game.inventory.getActiveItem()?.id !== 'snowball') return false;
+  throwSnowball(game, game.player.camera.getWorldDirection(new THREE.Vector3()));
+  if(game.player.gamemode !== 'creative') game.inventory.consumeActiveItem(1);
+  return true;
+}
+
+/** The player's snowball, along `direction`: from the hand, or faster from a crossbow. */
+export function throwSnowball(game, direction, speed = 22) {
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(.09, 6, 4), new THREE.MeshLambertMaterial({color:0xf4fbff}));
   mesh.position.copy(game.player.position).y += game.player.eyeHeight || 1.62;
-  const direction = new THREE.Vector3(); game.player.camera.getWorldDirection(direction);
   game.mobs.scene.add(mesh);
-  const velocity = direction.multiplyScalar(22);
+  const velocity = direction.clone().multiplyScalar(speed);
   (game.mobs.snowballs ||= []).push({mesh, velocity, life:5, owner:game.player});
   // Everyone else in a shared world sees it fly (worldSyncManager.js showShot).
   game.worldSync?.shareShot?.('snowball', mesh.position, velocity);
-  if(game.player.gamemode !== 'creative') game.inventory.consumeActiveItem(1);
-  return true;
 }
 
 /** Another player's snowball in a shared world: drawn flying, hitting nothing (its owner's game decides that). */

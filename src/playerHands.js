@@ -8,6 +8,7 @@
 // Used by this player's own body in third person (player.js), the other players of a shared world
 // (multiplayer/remotePlayerManager.js) and the Player Inspector. The arm poses themselves are playerPose.js's.
 import * as THREE from 'three';
+import { bowMaterial, bowPicture, crossbowMaterial } from './bowLook.js';
 import { isHandheld } from './playerPose.js';
 import { SHIELD_W, SHIELD_H, SHIELD_PLANKS, SHIELD_COLORS, shieldFacePixels } from './heldItem.js';
 
@@ -206,6 +207,32 @@ export function holdItems(model, { right = null, left = null, blocking = null, v
   placeSlot(slots.right, 'right', blocking === 'right' && slots.right.userData.kind === 'shield');
   placeSlot(slots.left, 'left', blocking === 'left' && slots.left.userData.kind === 'shield');
   return slots;
+}
+
+/** Show the bow in the `hand` that draws it as far drawn as it is (`amount`, 0 to 1); any other bow is at rest. */
+export function drawBow(model, hand, amount = 0) {
+  for (const [side, slot] of Object.entries(handSlots(model))) {
+    if (slot.userData.itemId !== 'bow') continue;
+    const picture = bowPicture(side === hand && amount > 0 ? amount : null);
+    slot.traverse((part) => {
+      if (!part.isMesh) return;
+      part.userData.restMaterial ??= part.material;
+      part.material = bowMaterial(part.userData.restMaterial, picture);
+    });
+    slot.userData.bowPicture = picture;
+  }
+}
+
+/** Show each hand's crossbow: `amount` loaded in the `hand` loading it, or with what is `loaded` in it ({right, left}: item ids). */
+export function drawCrossbow(model, hand, amount = 0, loaded = {}) {
+  for (const [side, slot] of Object.entries(handSlots(model))) {
+    if (slot.userData.itemId !== 'crossbow') continue;
+    slot.traverse((part) => {
+      if (!part.isMesh) return;
+      part.userData.restMaterial ??= part.material;
+      part.material = crossbowMaterial(part.userData.restMaterial, side === hand ? amount : 0, loaded[side] ?? null);
+    });
+  }
 }
 
 /** Turn a hand's shield to block, or back (used where the items are set elsewhere). */

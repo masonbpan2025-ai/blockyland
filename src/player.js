@@ -1,13 +1,15 @@
 import { advancementEvent } from './advancements.js';
 import { soulSpeedMultiplier } from './barterItems.js';
 import { USING_ITEM_SPEED } from './eating.js';
+import { consumeSeconds, eatMotion } from './eatMotion.js';
+import { seatedAt } from './ridingSeat.js';
 import { modeRules, isSurvivalLike, takesDamage } from './gameModeRules.js';
 import { tickWither } from './witherEffect.js';
-import { damageTakenMultiplier, attackDamageBonus, tickEffect, speedMultiplier, fallDamage, hasSlowFalling, FALL_DAMAGE, absorptionShield, jumpVelocityMultiplier, immuneToEffect } from './statusEffects.js';
+import { EFFECTS, LEVITATION_SPEED, MAX_PLAYER_EFFECTS, damageTakenMultiplier, attackDamageBonus, tickEffect, speedMultiplier, fallDamage, hasSlowFalling, FALL_DAMAGE, absorptionShield, jumpVelocityMultiplier, immuneToEffect } from './statusEffects.js';
 import { thornsReflect, depthStriderMultiplier, protectionPoints } from './enchantmentEffects.js';
 import { spendDurability } from './durability.js';
 import { shieldWear } from './toolWear.js';
-import { hurtWindow, hitKnockback, disablesShield, SHIELD_DISABLE_SECONDS } from './pvpCombat.js';
+import { HURT_OVERLAY_SECONDS, hurtWindow, hitKnockback, disablesShield, SHIELD_DISABLE_SECONDS } from './pvpCombat.js';
 import { usesShield, shieldStops, leftHandShield } from './shieldRules.js';
 import { dragKnockback, KNOCKBACK_TICK } from '../packages/blockyland-mcp/knockback.js';
 import { pushImpulse, PUSH_TICK } from '../packages/blockyland-mcp/playerPush.js';
@@ -19,16 +21,17 @@ import { SWIM_SPEED, CURRENT_PUSH, sprintSwimSpeed, canSprintSwim, SWIMMING_HEIG
 import { BLOCKS, BLOCK_DEFS } from './blocks.js';
 import { HUNGER_EFFECT_EXHAUSTION_PER_SECOND, addExhaustion, tickHunger, eat, starvationFloor, createHungerState, EXHAUSTION, MAX_HUNGER } from './hunger.js';
 import { normaliseSettings, normaliseGameMode, gameruleFor } from './sessionSettings.js';
-import { collectDeathDrops, xpLossFor, resolveRespawn, resetSurvivalState } from './deathAndRespawn.js';
+import { atVoidBottom, collectDeathDrops, standingPlaceNear, xpLossFor, resolveRespawn, resetSurvivalState } from './deathAndRespawn.js';
 import { getTotalXpForLevel } from './experience.js';
 import { consumeAnchorRespawn } from './respawnAnchor.js';
 import { createPlayerModel } from './playerModel.js';
 import { PlayerAnimator, applyPlayerPose, armPoseFor, SWING_SECONDS } from './playerPose.js';
-import { holdItems } from './playerHands.js';
+import { drawBow, drawCrossbow, holdItems } from './playerHands.js';
 import { updateFlames } from './burningFlames.js';
 import { FireOverlay, fireView } from './fireOverlay.js';
 import { lyingInBed } from './bed.js';
 import { calculateThirdPersonCamera, getPlayerSightline } from './thirdPersonCamera.js';
+import { showBodyEffects } from './effectView.js';
 
 /**
  * How much of a fall the block landed on absorbs.
@@ -507,6 +510,7 @@ export class Player {
 
   update(dt) {
     if (dt > 0.1) dt = 0.1; // clamp delta to prevent tunneling
+    this.hurtTime = Math.max(0, (this.hurtTime || 0) - dt);
 
     if (this.health <= 0 && !this.isDead && this.gamemode !== 'creative') {
       this.die();
@@ -519,6 +523,14 @@ export class Player {
       this.pushVelocity = null;
       if (this.velocity) this.velocity.set(0, 0, 0);
       this.updateCameraAndModel(dt);
+      return;
+    }
+
+    // The bottom of the void kills at once in every game mode, and leads back to the Overworld (respawn). A match of
+    // Bed Wars and the like, which keeps its players' items when they die, has a void of its own.
+    if (atVoidBottom(this.position.y, this.world?.dimension) && !this.game?.modRuntime?.keepInventoryOnDeath?.()) {
+      this.diedInVoid = true;
+      this.die();
       return;
     }
 
@@ -556,6 +568,7 @@ export class Player {
         data.tickTimer = 0;
         if (this.health > 1) {
           this.health = Math.max(1, this.health - 1);
+          this.hurtTime = HURT_OVERLAY_SECONDS;
           this.sounds?.playHurt?.();
         }
       }
@@ -572,10 +585,15 @@ export class Player {
           this.health = Math.min(this.maxHealth, this.health + (data.level || 1));
         }
       }
+      // Saturation feeds every tick: a point of hunger and two of saturation a level.
+      if (effect === 'saturation') {
+        for (; data.tickTimer >= 0.05; data.tickTimer -= 0.05) this.eatFood(data.level || 1, 2 * (data.level || 1));
+      }
       if (data.duration <= 0) {
         this.statusEffects.delete(effect);
       }
     }
+    this.updateHealthBoost();
 
     // Cooldown countdowns
     if (this.rollCooldown > 0) this.rollCooldown = Math.max(0, this.rollCooldown - dt);
@@ -672,7 +690,7 @@ export class Player {
     // Turtle Master and Slowness IV potions both carry level 4.
     targetSpeed *= speedMultiplier(this.statusEffects);
     // Using an item -- eating, drinking, drawing a bow -- slows the player to a fifth of their speed (eating.js).
-    if ((this.usingItem || this.bowDraw > 0) && !this.isFlying) targetSpeed *= USING_ITEM_SPEED;
+    if ((this.usingItem || this.bowDraw > 0 || this.crossbowDraw > 0) && !this.isFlying) targetSpeed *= USING_ITEM_SPEED;
 
     // Movement direction input
     let moveForward = 0;
@@ -776,7 +794,12 @@ export class Player {
         }
       } else {
         // Normal Gravity
-        this.velocity.y -= this.gravity * (this.gravityAttributeScale ?? 1) * dt;
+        // Levitation instead of it: up at 0.9 blocks a second a level (Java: a fifth of the way there each tick).
+        const levitation = this.statusEffects.get('levitation');
+        if (levitation) {
+          this.velocity.y += (LEVITATION_SPEED * (levitation.level || 1) - this.velocity.y) * (1 - 0.8 ** (dt * 20));
+          this.fallDistance = 0;
+        } else this.velocity.y -= this.gravity * (this.gravityAttributeScale ?? 1) * dt;
         // Slow Falling holds the descent as well as negating the damage, which is the half a player
         // notices: the landing is gentle rather than merely harmless.
         if (hasSlowFalling(this.statusEffects) && this.velocity.y < -FALL_DAMAGE.slowFallingSpeed) {
@@ -825,13 +848,6 @@ export class Player {
     // This used to be a flat `health += dt * 0.3` at any hunger above 18, which is about six times
     // vanilla's fast rate and applied at hunger levels where vanilla regenerates slowly or not at all.
     if (isSurvivalLike(this.gamemode) && !this.isDead) {
-      // The void (wiki, Void): "Falling at least 64 blocks into the void ... causes the health of any mob ... to be
-      // depleted by about 4 every 10 ticks", whatever armour or effects say. This world's bottom is y 0. It took 10 and
-      // teleported the player back up to (8.5, 35, 8.5), which vanilla never does (Tutorial:Accessing the void).
-      if (this.position.y < -64) {
-        this.voidDamageTimer = (this.voidDamageTimer ?? 0) - dt;
-        if (this.voidDamageTimer <= 0) { this.voidDamageTimer = 0.5; this.takeDamage(4, null, 'void'); }
-      } else this.voidDamageTimer = 0;
       // Sprinting and swimming add exhaustion continuously, which is what makes sprinting cost
       // something. Vanilla charges per block travelled, so the rate is scaled by distance moved.
       const speed = Math.hypot(this.velocity.x, this.velocity.z);
@@ -1523,6 +1539,8 @@ export class Player {
     // Absorption is a shield, not a heal: it takes the damage first and does not come back. Vanilla
     // spends it before the health bar, which is why a golden apple can save a player from a hit that
     // would otherwise be fatal without putting any health back.
+    // The body turns red for half a second at every loss (poseBody), one that golden hearts take included.
+    if (amount > 0) this.hurtTime = HURT_OVERLAY_SECONDS;
     if (this.absorption > 0 && amount > 0) {
       const absorbed = Math.min(this.absorption, amount);
       this.absorption -= absorbed;
@@ -1530,6 +1548,7 @@ export class Player {
     }
 
     this.health = Math.max(0, this.health - amount);
+    if (amount > 0) this.onEffectHurt?.(); // Infested (mobEffects.js bindPlayerEffects)
     // Effect damage does not open a window of its own: two wither ticks are two hits, and Wither III ticks
     // every 0.5 s precisely because it is meant to hurt.
     if (!effectDamage && freshHit) this.invulnerableTimer = 0.5;
@@ -1640,6 +1659,7 @@ export class Player {
     if (this.isDead) return;
     this.isDead = true;
     this.health = 0;
+    this.onEffectDeath?.(); // Oozing, Weaving, Wind Charged (mobEffects.js bindPlayerEffects)
     if (this.velocity) this.velocity.set(0, 0, 0);
 
     // Cancel ongoing actions
@@ -1664,6 +1684,7 @@ export class Player {
     if (typeof document !== 'undefined') {
       const scoreEl = document.getElementById('death-score');
       if (scoreEl) scoreEl.textContent = String(score);
+      this.game?.ui?.nameDeathButtons?.();
       document.getElementById('death-overlay')?.classList.remove('hidden');
       if (document.exitPointerLock) document.exitPointerLock();
     }
@@ -1725,6 +1746,9 @@ export class Player {
     this.game?.mobs?.hostileBehaviors?.resetSleep?.();
     this.game?.spawnManager?.specialSpawners?.phantom?.reset?.(this);
     this.deathDropsDone = false;
+    this.hurtTime = 0;
+    const fromVoid = this.diedInVoid === true;
+    this.diedInVoid = false;
     this.isDungeonMode = false;
     if (this.velocity) this.velocity.set(0, 0, 0);
 
@@ -1745,8 +1769,33 @@ export class Player {
       this.setGameMode?.('spectator');
       if (this.game.settings) this.game.settings = { ...this.game.settings, gameMode: 'spectator' };
       this.game?.ui?.addChatMessage?.('Game over! You are now spectating this world.', 'system');
+      // From the bottom of the void it watches from the Overworld: down there it would only die again.
+      if (fromVoid) this.respawnInOverworld();
       return;
     }
+
+    if (fromVoid) this.respawnInOverworld();
+    else this.placeAtSpawn();
+  }
+
+  /** Back to the Overworld, from whichever dimension's void: to the bed there, or the world's spawn. */
+  respawnInOverworld() {
+    const arrive = () => {
+      this.placeAtSpawn();
+      const { x, z } = this.position, chunk = (n) => Math.floor(n / 16);
+      for (const dx of [-10, 0, 10]) for (const dz of [-10, 0, 10]) this.world?.getOrCreateChunk?.(chunk(x + dx), chunk(z + dz));
+      const spot = standingPlaceNear(this.position, { isSafe: (at) => this.isRespawnSpaceSafe(at), isSolid: (bx, by, bz) => this.isBlockSolid(bx, by, bz) });
+      this.position.set(spot.x, spot.y, spot.z);
+    };
+    if ((this.world?.dimension ?? 'overworld') === 'overworld' || !this.game?.travelToDimension) { arrive(); return; }
+    const to = (this.bedDimension === 'overworld' ? this.bedSpawnPosition : null) || this.commandSpawnPosition || this.spawnPosition;
+    // Out of the void at once: the way there takes a moment.
+    this.position.set(to.x, to.y, to.z);
+    this.game.travelToDimension('overworld', this.position.clone(), { title: 'Returning to the Overworld', arrive });
+  }
+
+  /** To the respawn anchor, the bed or the world's spawn, in the dimension the player is in. */
+  placeAtSpawn() {
 
     // Which anchor, revalidated now rather than trusted from when it was set: a spot that was safe before
     // death can be blocked afterwards.
@@ -1819,7 +1868,10 @@ export class Player {
       if (runningLevel > incomingLevel) return;
       if (runningLevel === incomingLevel && runningDuration >= duration) return;
     }
+    // Three at most: a new effect puts out the oldest. One already running keeps its place in the order.
+    if (!current) while (this.statusEffects.size >= MAX_PLAYER_EFFECTS) this.clearStatusEffect(this.statusEffects.keys().next().value);
     this.statusEffects.set(effect, { duration, level, tickTimer: 0 });
+    if (effect === 'health_boost') this.updateHealthBoost?.();
     // Absorption is a pool rather than a per-tick rule, so the shield is raised here, where the effect
     // starts, and spent in `takeDamage`. A second application takes the larger shield instead of adding,
     // so two golden apples back to back do not stack into sixteen points.
@@ -1836,7 +1888,18 @@ export class Player {
   }
 
   clearStatusEffect(effect) {
+    if (effect === 'absorption') this.absorption = 0; // its golden hearts go with it
     this.statusEffects.delete(effect);
+    if (effect === 'health_boost') this.updateHealthBoost?.();
+  }
+
+  /** Health Boost: two more hearts a level, empty until healed, and gone with the effect however it ended. */
+  updateHealthBoost() {
+    const boost = EFFECTS.health_boost.healthPerLevel * (this.statusEffects.get('health_boost')?.level ?? 0);
+    if (boost === (this.healthBoost ?? 0)) return;
+    this.maxHealth += boost - (this.healthBoost ?? 0);
+    this.healthBoost = boost;
+    this.health = Math.min(this.health, this.maxHealth);
   }
 
   /**
@@ -1900,9 +1963,6 @@ export class Player {
   }
 
   updateCameraAndModel(dt) {
-    const lying = this.lying;
-    const eyeY = this.position.y + (this.isSneaking ? 1.38 : this.eyeHeight);
-
     // Animate 3D Model limbs
     if (this.model) {
       this.model.position.copy(this.position);
@@ -1927,7 +1987,14 @@ export class Player {
       }
     }
 
-    // Position Camera based on Dungeon Mode or perspective
+    this.placeCamera(dt);
+    this.updateFireView(dt);
+  }
+
+  /** Put the camera where the player is seen from: Dungeon Mode's, the eyes, behind or in front (F5). */
+  placeCamera(dt) {
+    const lying = this.lying;
+    const eyeY = this.position.y + (this.isSneaking ? 1.38 : this.eyeHeight);
     if (this.isDungeonMode) {
       if (this.model) this.model.visible = true;
       const targetCamPos = this.position.clone().add(this.dungeonCameraOffset);
@@ -1961,8 +2028,6 @@ export class Player {
         if (crosshair) crosshair.style.display = camData.showCrosshair ? 'block' : 'none';
       }
     }
-
-    this.updateFireView(dt);
   }
 
   /**
@@ -1980,7 +2045,11 @@ export class Player {
     const main = this.inventory?.getActiveItem?.() ?? null;
     const off = this.inventory?.getOffhandItem?.() ?? null;
     const usesFrom = (id) => (main?.id === id ? 'right' : off?.id === id ? 'left' : null);
-    const usingArm = this.isBlocking && off?.id === 'shield' ? 'left' : (this.bowDraw || 0) > 0 ? usesFrom('bow') : null;
+    const usingArm = this.isBlocking && off?.id === 'shield' ? 'left' : (this.bowDraw || 0) > 0 ? usesFrom('bow') : (this.crossbowDraw || 0) > 0 ? usesFrom('crossbow') : this.usingItem && main ? 'right' : null;
+    // Eating or drinking: how long, for the arm (eatMotion.js).
+    const food = this.usingItem && main && usingArm === 'right' ? main.id : null;
+    this.eatTime = food !== null && food === this.eatenId ? (this.eatTime ?? 0) + step : 0;
+    this.eatenId = food;
     // The swing is seen over Java's 6 ticks from each punch, whatever the punch's own timer (which paces the clicks).
     if (this.isPunching && !this.bodySwingFrom) this.bodySwingAge = 0;
     this.bodySwingFrom = Boolean(this.isPunching);
@@ -2002,10 +2071,16 @@ export class Player {
       rightArmPose: armPoseFor(main, { using: usingArm === 'right', swinging }),
       leftArmPose: armPoseFor(off, { using: usingArm === 'left', swinging }),
       usingArm,
+      eating: food === null ? null : eatMotion(this.eatTime % consumeSeconds(food), consumeSeconds(food)),
+      crossbowDraw: this.crossbowDraw || 0,
     });
     const lying = this.lying;
-    applyPlayerPose(this.model, pose, { position: lying?.feet ?? this.position, yaw: lying?.bodyYaw ?? this.yaw });
+    applyPlayerPose(this.model, pose, { position: lying?.feet ?? seatedAt(this.ridingMob, this.position), yaw: lying?.bodyYaw ?? this.yaw });
     holdItems(this.model, { right: main, left: off, blocking: this.isBlocking ? usingArm : null, visuals: this.game?.entities?.itemVisuals ?? null });
+    drawBow(this.model, usingArm, this.isBlocking ? 0 : this.bowDraw);
+    drawCrossbow(this.model, usingArm, this.crossbowDraw || 0, { right: main?.charged?.id, left: off?.charged?.id });
+    this.model.setDying?.(this.isDead || this.hurtTime > 0);
+    showBodyEffects(this.model, { invisible: this.statusEffects?.has?.('invisibility'), glowing: this.statusEffects?.has?.('glowing') });
     // What the body is doing, in words the Player Inspector shows.
     this.bodyState = { swing: this.bodyAnimator.walk.amount(this.bodyAnimator.partial), usingArm, rightArmPose: armPoseFor(main, { using: usingArm === 'right', swinging }), leftArmPose: armPoseFor(off, { using: usingArm === 'left', swinging }), swinging };
     return pose;

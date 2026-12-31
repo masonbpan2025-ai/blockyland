@@ -134,7 +134,7 @@ html, body {
   justify-content: space-between;
   align-items: flex-end;
   width: 364px;
-  margin-bottom: 6px;
+  margin-bottom: 2px; /* right on the experience bar, as in Java */
   pointer-events: none;
 }
 
@@ -246,18 +246,11 @@ html, body {
 
 /* Experience Bar */
 #exp-container {
-  position: relative;
-  width: 364px;
-  height: 10px;
-  background: #111;
-  border: 1px solid #000;
   margin-bottom: 4px;
 }
 
 #exp-bar {
   width: 45%;
-  height: 100%;
-  background: linear-gradient(to bottom, #80ff00, #55aa00);
 }
 
 #exp-level {
@@ -3792,6 +3785,7 @@ html, body {
    display on the debug screens, and F1 has to be able to hide them anyway. Chat stays visible. */
 body.hud-hidden #crosshair,
 body.hud-hidden #hud,
+body.hud-hidden #effect-hud,
 body.hud-hidden #debug-screen,
 body.hud-hidden #debug-screen-right,
 body.hud-hidden #offhand-hud-slot {

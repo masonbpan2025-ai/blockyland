@@ -3,6 +3,8 @@ import { isTippedArrow, tippedArrowEffect } from './tippedArrows.js';
 import { enchantLevel } from './maceSmash.js';
 export const bowPower=seconds=>Math.min(1,(seconds*seconds+seconds*2)/3);
 export const bowFov=(fov,draw)=>fov*(1-.15*Math.min(1,draw)**2);
+/** May the player shoot now: alive, in the world, with no screen open. */
+export function canShoot(g){const at=document.pointerLockElement;const isLocked=at&&(at===g.renderer?.domElement||at===g.renderer?.domElement?.parentElement);return !g.player.isDead&&!g.player.isDungeonMode&&!g.ui.isModalOpen()&&!g.ui.isChatOpen&&isLocked;}
 export class BowController {
   constructor(game){this.game=game;this.cancel();}
   // Tipped arrows count as ammo. They did not, so the three tipped-arrow items in the game -- which mobs
@@ -15,7 +17,7 @@ export class BowController {
   // safe only because `includes(i?.id)` short-circuited first.
   // Dual wielding: "Arrows that are held on the off-hand take priority over arrows in any other slot".
   ammo(){return [this.game.inventory.offhand,...this.game.inventory.hotbar,...this.game.inventory.storage].find(i=>i&&!i.isBlock&&i.count>0&&(i.id==='arrow'||i.id==='spectral_arrow'||isTippedArrow(i.id)));}
-  canUse(){const g=this.game;const isLocked=document.pointerLockElement&&(document.pointerLockElement===g.renderer?.domElement||document.pointerLockElement===g.renderer?.domElement?.parentElement);return !g.player.isDead&&!g.player.isDungeonMode&&!g.ui.isModalOpen()&&!g.ui.isChatOpen&&isLocked;}
+  canUse(){return canShoot(this.game);}
   start(){const g=this.game,item=g.inventory.getActiveItem();if(item?.isBlock||item?.id!=='bow')return false;if(!this.canUse()||g.player.gamemode!=='creative'&&!this.ammo())return true;this.item=item;this.slot=g.inventory.activeSlot;this.time=0;this.drawing=true;return true;}
   cancel(){this.drawing=false;this.time=0;if(this.game.player)this.game.player.bowDraw=0;}
   update(dt){if(!this.drawing)return;const g=this.game;if(!this.canUse()||g.inventory.getActiveItem()!==this.item||g.inventory.activeSlot!==this.slot){this.cancel();return;}this.time=Math.min(1,this.time+Math.max(0,dt));g.player.bowDraw=this.time;}

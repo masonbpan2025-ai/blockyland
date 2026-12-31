@@ -10,9 +10,9 @@
 
 import { foodForUse } from './foodUse.js';
 import { modeRules } from './gameModeRules.js';
+import { BITE_CRUMBS, CONSUME_TICKS, LAST_CRUMBS, bitesBetween, consumeSeconds, isDrink } from './eatMotion.js';
 
-export const CONSUME_TICKS = { default: 32, dried_kelp: 16, honey_bottle: 40 };
-export const consumeSeconds = (id) => (CONSUME_TICKS[id] ?? CONSUME_TICKS.default) / 20;
+export { CONSUME_TICKS, consumeSeconds };
 /** Movement while using an item (eating, drinking, drawing a bow): a fifth of normal speed. */
 export const USING_ITEM_SPEED = 0.2;
 
@@ -53,11 +53,14 @@ export class EatingController {
     if (!this.eating) return;
     const g = this.game, held = g.inventory.getActiveItem();
     if (g.player?.isDead || !modeRules(g.player?.gamemode).interact || held !== this.item || g.inventory.activeSlot !== this.slot || !held || held.count <= 0 || g.ui?.isModalOpen?.() || g.ui?.isChatOpen) { this.cancel(); return; }
+    const before = this.time, seconds = consumeSeconds(held.id);
     this.time += Math.max(0, dt);
     this.soundTimer -= dt;
-    if (this.soundTimer <= 0) { this.soundTimer = this.sound ? 0.4 : 0.2; if (this.sound) this.sound(); else g.sounds?.playEat?.(); }
-    if (this.time < consumeSeconds(held.id)) return;
+    if (this.sound) { if (this.soundTimer <= 0) { this.soundTimer = 0.4; this.sound(); } }
+    else if (bitesBetween(before, this.time, seconds)) { g.sounds?.playEat?.(); if (!isDrink(held.id)) g.onBite?.(held, BITE_CRUMBS); }
+    if (this.time < seconds) return;
     const item = held;
+    if (!this.sound && !isDrink(held.id)) g.onBite?.(held, LAST_CRUMBS);
     this.cancel();
     g.finishEating?.(item);
   }

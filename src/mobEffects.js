@@ -154,6 +154,16 @@ export function onMobHurt(manager, mob, random = Math.random) {
 }
 
 /**
+ * The same four effects on a player: Infested when hurt, Oozing, Weaving and Wind Charged at death. Only mobs had them.
+ * `managerOf` gives the mob manager of the moment, or nothing.
+ */
+export function bindPlayerEffects(player, managerOf, random = Math.random) {
+  const body = () => ({ type: 'player', effects: player.statusEffects, mesh: { position: player.position.clone() }, height: player.height ?? 1.8 });
+  player.onEffectHurt = () => { const manager = managerOf(); return manager ? onMobHurt(manager, body(), random) : []; };
+  player.onEffectDeath = () => { const manager = managerOf(); return manager ? onMobDeath(manager, body(), random) : null; };
+}
+
+/**
  * What a mob's effects leave when it dies: Oozing's slimes, Weaving's cobwebs, Wind Charged's burst. Once per death.
  * @returns {{slimes:number, cobwebs:Array<[number,number,number]>, burst:boolean}}
  */

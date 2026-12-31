@@ -4,10 +4,6 @@ import * as THREE from 'three';
 import { Player } from './player.js';
 import { StatusBars, HEARTS, FOOD, HEART_EMPTY } from './statusBars.js';
 
-/** What the page offers to look at. */
-export const BAR_EFFECTS = [['None', ''], ['Hunger', 'hunger'], ['Poison', 'poison'], ['Wither', 'wither'], ['Poison and Wither', 'poison,wither'],
-  ['Regeneration', 'regeneration'], ['Absorption', 'absorption']];
-
 /**
  * Set the player up for the bars: `{ effects, health, hunger, saturation, maxHealth, hit }`. `hit` is a loop of losing
  * that much health and getting it back, 2 s each.
@@ -20,6 +16,7 @@ export function stageBars(player, { effects = [], health = 20, hunger = 20, satu
   for (const effect of [...player.statusEffects.keys()]) if (!effects.includes(effect)) player.clearStatusEffect(effect);
   if (!effects.includes('absorption')) player.absorption = 0;
   for (const effect of effects) if (!player.hasStatusEffect(effect)) player.applyStatusEffect(effect, 600, 1);
+  if (player.isDead) player.health = player.absorption = 0;
   return player;
 }
 

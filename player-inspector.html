@@ -13,26 +13,41 @@ button.on{background:#2f5f8f;border-color:#6aa7e0}
 #summary{font:12px/1.55 monospace;white-space:pre-wrap;color:#b9cbe0;background:#152030;border-radius:7px;padding:10px}
 #showcase-status{margin-top:6px;padding:8px 10px;border-radius:7px;background:#1b2739;border:1px solid #33455e;font-size:12px;line-height:1.45}
 #showcase-status.running{background:#1d2b1f;border-color:#3f6b45;color:#bfe7c6}#showcase-status.pass{background:#16301f;border-color:#2f6b45;color:#a7e9bd}#showcase-status.partial{background:#341818;border-color:#7a3434;color:#f1b9b9}#showcase-status.skipped{background:#232a33;border-color:#4a5866;color:#c3ced9}
-#showcase-results{list-style:none;padding:0;margin:8px 0}#showcase-results li{margin:0 0 8px;padding:8px 10px;border-radius:7px;background:#1b2739;border:1px solid #33455e;line-height:1.4;cursor:pointer}
+#showcase-results{list-style:none;padding:0;margin:8px 0}#showcase-results li{margin:0 0 8px;padding:8px 10px;border-radius:7px;background:#223249;color:#fff;border:1px solid #33455e;line-height:1.4;cursor:pointer}
 #showcase-results li.ok{border-color:#2f6b45;background:#16301f}#showcase-results li.fail{border-color:#7a3434;background:#341818}#showcase-results li.current{outline:2px solid #6aa7e0}
-#showcase-results li q{display:block;color:#a9b8ca;font-size:12px;margin-top:3px;font-style:italic}#showcase-results li pre{margin:4px 0 0;font:11px/1.45 monospace;white-space:pre-wrap;color:#c9d6e6}
+#showcase-results li q{display:block;color:#fff;font-size:12px;margin-top:3px;font-style:italic}#showcase-results li pre{margin:4px 0 0;font:11px/1.45 monospace;white-space:pre-wrap;color:#fff}
 #showcase-results li.group{background:none;border:0;padding:6px 0 0;color:#8fb3d9;font-size:12px;text-transform:uppercase;letter-spacing:.06em;cursor:default}
 #view{position:relative;min-width:0}canvas{display:block;width:100%;height:100%}
-#badge{position:absolute;top:16px;left:18px;max-width:calc(100% - 36px);background:#152030d9;padding:9px 13px;border-radius:9px;pointer-events:none;line-height:1.45}
+#badge{position:absolute;top:16px;left:18px;max-width:calc(100% - 96px);background:#152030d9;padding:9px 13px;border-radius:9px;box-sizing:border-box;pointer-events:none;line-height:1.45}
 #badge q{display:block;color:#b9cbe0;font-size:12px;font-style:italic}
+#rides[hidden]{display:none}#ride-list{list-style:none;padding:0;margin:8px 0}#ride-list li{margin:0 0 6px;padding:8px 10px;border-radius:7px;background:#1b2739;border:1px solid #33455e;font-size:12px;line-height:1.45}#ride-list b{font-size:13px}#ride-list div{color:#b9cbe0}
 #status{margin-top:10px;color:#9fc6ea;font-size:12px;min-height:16px}
-#bars{position:absolute;left:50%;bottom:26px;transform:translateX(-50%) scale(1.5);transform-origin:bottom;width:364px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
+#badge .step{color:#9ff0b8;font-weight:600}
+#facts{position:absolute;left:18px;bottom:96px;max-width:min(560px,calc(100% - 36px));background:#152030e6;padding:8px 12px;border-radius:9px;pointer-events:none;font-size:13px}#facts[hidden],#replay[hidden]{display:none}
+#facts table{border-collapse:collapse}#facts table+table{margin-top:10px}#facts caption{text-align:left;color:#ffe08a;font-weight:600;padding-bottom:3px}#facts th,#facts td{text-align:left;padding:2px 14px 2px 0;vertical-align:top}#facts th{color:#8fb3d9;font-weight:600}
+#replay{position:absolute;right:18px;bottom:96px;font-size:16px;padding:10px 18px;background:#2f5f8f;border-color:#6aa7e0}
+canvas{touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#badge .seen{color:#8fb3d9;font-size:12px}#badge .said{color:#ffe08a;font-weight:600}
+#effect-buttons{grid-template-columns:repeat(2,1fr)}#effect-buttons .idle{opacity:.55}#effect-note{white-space:pre-wrap;color:#9fc6ea;font-size:12px;margin-top:8px}
+#view-buttons{grid-template-columns:repeat(2,1fr)}#showcase-results li.group button{float:right;padding:2px 8px;font-size:11px;text-transform:none;letter-spacing:0}
+#crosshair{display:none;position:absolute;left:50%;top:50%;width:16px;height:16px;transform:translate(-50%,-50%);pointer-events:none;mix-blend-mode:difference;background:linear-gradient(#fff,#fff) center/2px 16px no-repeat,linear-gradient(#fff,#fff) center/16px 2px no-repeat}
+.fire-overlay{left:340px!important}
+#bars{position:absolute;left:50%;bottom:26px;transform:translateX(-50%) scale(1.5);transform-origin:bottom;width:364px;display:flex;flex-wrap:wrap;gap:2px 0;justify-content:space-between;align-items:flex-end;pointer-events:none}#air-bar{width:100%;display:flex;flex-direction:row-reverse;gap:1px}#air-bar span{width:15px;height:15px;border-radius:50%;border:1.5px solid #082f49;box-sizing:border-box;background:radial-gradient(circle at 35% 35%,#fff 0%,#7dd3fc 35%,#0284c7 70%,#0369a1 90%)}#exp-bar{width:43%}#effect-hud{transform:scale(1.25);transform-origin:top right}
 @media(max-width:760px){main{grid-template-columns:1fr;grid-template-rows:auto 60vh;height:auto}aside{border-right:0;border-bottom:1px solid #344256}}
 </style></head><body><main><aside>
 <a class="back" href="/">&larr; Back to Main</a>
 <h1>Player Inspector</h1><small>The game's own player, posed as Minecraft Java poses it · no game started</small>
 <label>Doing</label>
 <div class="grid" id="action-buttons"></div>
+<div id="rides" hidden><label>What a player can ride</label><small>Right-click it to get on; Shift gets off.</small><ul id="ride-list"></ul><small id="ride-vehicles"></small></div>
 <div class="row"><div><label for="main-hand">Main hand</label><select id="main-hand"></select></div><div><label for="off-hand">Off hand</label><select id="off-hand"></select></div></div>
-<div class="row"><div><label for="armour">Armour</label><select id="armour"><option value="">None</option></select></div></div>
+<div class="row"><div><label for="armour">Armour</label><select id="armour"><option value="">None</option></select></div><div><label for="mode">Game mode</label><select id="mode"><option value="survival">Survival</option><option value="hardcore">Hardcore</option><option value="creative">Creative</option></select></div></div>
 <div class="row"><label class="inline"><input id="trim" type="checkbox"> Coast trim in gold</label><label class="inline"><input id="follow" type="checkbox" checked> Camera follows</label></div>
 <label for="pitch">Looking up or down</label><input id="pitch" type="range" min="-1.2" max="1.2" step="0.05" value="0" style="width:100%">
-<label for="effect">Effect, on the health and hunger bars</label><select id="effect"></select>
+<label>View <small>· click one, or press P for the next</small></label><div class="grid" id="view-buttons"></div>
+<label>Effects <small>· up to three can be in use: a new one puts out the top one</small></label><div class="grid" id="effect-buttons"></div>
+<div class="row"><select id="effect-level" aria-label="Effect level"><option value="1">Level I</option><option value="2">Level II</option><option value="3">Level III</option><option value="4">Level IV</option></select><button id="effect-clear">Clear effects</button></div>
+<div id="effect-note" aria-live="polite"></div>
 <div class="row"><div><label for="health">Health</label><input id="health" type="range" min="0" max="20" step="1" value="20" style="width:100%"></div><div><label for="hunger">Hunger</label><input id="hunger" type="range" min="0" max="20" step="1" value="20" style="width:100%"></div></div>
 <div id="status" aria-live="polite"></div>
 <label>Now</label><div id="summary"></div>
@@ -40,6 +55,6 @@ button.on{background:#2f5f8f;border-color:#6aa7e0}
 <div class="row"><button id="showcase" title="Show every behaviour of the player, one at a time, each checked against Minecraft Java">▶ Run showcase</button><button id="showcase-stop" disabled>■ Stop</button></div>
 <div id="showcase-status">Idle — press Run showcase to see every behaviour of the player, each checked against Minecraft Java.</div>
 <ul id="showcase-results"></ul>
-<p><small>Drag to orbit · scroll to zoom · right-drag to pan. Click a result to see it again.</small></p>
-</aside><section id="view" aria-label="3D view of the player"><div id="badge">Loading…</div><div id="bars" title="The game's health and hunger bars"><div id="health-bar"></div><div id="hunger-bar"></div></div></section></main>
+<p><small>Drag to look around in any view · scroll to zoom · right-drag to pan. Click a case to see and check it: it plays once, and Replay plays it again. Nobody plays the player here: it does what the case says.</small></p>
+</aside><section id="view" aria-label="3D view of the player"><div id="crosshair"></div><div id="badge">Loading…</div><div id="bars" title="The game's health, hunger and air bars"><div id="air-bar" aria-label="Air left"></div><div id="health-bar"></div><div id="hunger-bar"></div><div id="exp-container"><div id="exp-bar"></div></div></div><div id="effect-hud" aria-label="Effects"></div><div id="facts" aria-live="off" hidden></div><button id="replay" hidden>↻ Replay</button></section></main>
 <script type="module" src="/src/playerInspector.js"></script></body></html>

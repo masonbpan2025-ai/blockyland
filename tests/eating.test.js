@@ -149,7 +149,8 @@ test('an enchanted apple gives its stronger effects without instantly healing', 
   assert.equal(g.inventory.getActiveItem(), null);
   assert.equal(g.player.absorption, 16);
   assert.equal(g.player.health, 6);
-  assert.equal(g.player.statusEffects.get('regeneration')?.duration, 20);
+  // Four effects, and a player holds three at most: the first of them, Regeneration, gives way.
+  assert.deepEqual([...g.player.statusEffects.keys()], ['resistance', 'fire_resistance', 'absorption']);
   assert.equal(g.player.statusEffects.get('resistance')?.duration, 300);
   assert.equal(g.player.statusEffects.get('fire_resistance')?.duration, 300);
 });

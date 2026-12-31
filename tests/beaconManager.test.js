@@ -187,7 +187,7 @@ test('a conduit grants Conduit Power to an underwater player inside a finished f
   manager.onBlockPlaced(cx, cy, cz, BLOCKS.CONDUIT);
   manager.update(BEACON_TICK_SECONDS, swimmer);
   assert.equal(swimmer.hasStatusEffect('conduit_power'), true);
-  assert.equal(swimmer.hasStatusEffect('haste'), true, 'and the haste it carries');
+  assert.deepEqual([...swimmer.statusEffects.keys()], ['conduit_power'], 'one effect, as in Java');
 
   // A player on dry land gets nothing from the same conduit.
   const dry = playerAt(cx + 4, cy, cz + 4, { inWater: false });

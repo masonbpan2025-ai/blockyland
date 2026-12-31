@@ -353,7 +353,7 @@ test('the model has the illager nose and a bow', () => {
   assert.ok(ILLUSIONER_COLORS.robe > 0);
   const model = createIllusionerModel(
     new THREE.MeshLambertMaterial(), new THREE.MeshLambertMaterial(), new THREE.MeshLambertMaterial(),
-    new THREE.MeshBasicMaterial(), new THREE.MeshLambertMaterial()
+    new THREE.MeshBasicMaterial()
   );
   assert.ok(model.group && model.nose && model.bow);
 });

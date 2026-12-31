@@ -138,7 +138,8 @@ function createTestPlayer() {
   setupMockDom();
   const camera = new THREE.PerspectiveCamera();
   const domElement = { addEventListener() {}, removeEventListener() {}, requestPointerLock() {} };
-  const world = { getVoxel: () => 0, setVoxel: () => {} };
+  // Ground at y -1: with none, the player would fall to the bottom of the void and die there.
+  const world = { getVoxel: (x, y) => (y === -1 ? 3 : 0), setVoxel: () => {} };
   const sounds = { playPunch() {}, playHurt() {}, playShieldBlock() {}, playBreak() {} };
   const player = new Player(camera, domElement, world, sounds);
   return player;

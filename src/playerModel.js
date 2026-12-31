@@ -60,6 +60,17 @@ function createSkinBox(w, h, d, texX, texY, texW, texH, texD, material, expand =
   return new THREE.Mesh(geom, material);
 }
 
+const reds = new WeakMap(); // a material -> the same, reddened
+function reddened(material) {
+  if (!reds.has(material)) {
+    const red = material.clone();
+    red.color?.multiply(new THREE.Color(1, 0.35, 0.35));
+    red.emissive?.setRGB(0.3, 0, 0);
+    reds.set(material, red);
+  }
+  return reds.get(material);
+}
+
 /**
  * Constructs a fully textured 3D Minecraft player model.
  *
@@ -222,6 +233,28 @@ export function createPlayerModel({ skinDataUrl = null, modelType = 'default', f
   group.baseMaterial = baseMaterial;
   group.headMaterial = headMaterial;
   group.overlayMaterial = overlayMaterial;
+
+  // A hurt or dying body is red all over (Java's hurt overlay, LivingEntityRenderer.getOverlayCoords), and so is the
+  // armour on it here, as on the other players of a shared world: a player in full armour could not be seen to be hurt.
+  let dying = false;
+  const redArmour = new Map(); // a piece's mesh -> its own material (others may wear the same one, so it is swapped)
+  const own = [baseMaterial, headMaterial, overlayMaterial].map((material) => ({ material, color: material.color.clone(), emissive: material.emissive.clone() }));
+  group.setDying = (on) => {
+    if (Boolean(on) === dying) return;
+    dying = Boolean(on);
+    for (const { material, color, emissive } of own) {
+      material.color.copy(color);
+      material.emissive.copy(emissive);
+      if (dying) { material.color.multiplyScalar(0.45); material.emissive.setRGB(0.3, 0, 0); }
+    }
+    for (const [mesh, material] of redArmour) { mesh.material = material; }
+    redArmour.clear();
+    if (dying) for (const piece of Object.values(group.armorPieces)) for (const part of piece?.isObject3D ? [piece] : Object.values(piece ?? {})) part?.traverse?.((mesh) => {
+      if (!mesh.isMesh || mesh.userData.isOutline) return;
+      redArmour.set(mesh, mesh.material);
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(reddened) : reddened(mesh.material);
+    });
+  };
 
   // Armor visual pieces tracking
   group.armorPieces = {

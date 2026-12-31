@@ -145,6 +145,40 @@ export class EntityManager {
     });
   }
 
+  /** A firework's burst: its bang and a ball of coloured sparks. */
+  burstFirework(at, colorPalette = [0xff2244, 0xffd700, 0x00f0ff, 0x33ff66, 0xd946ef, 0xffffff, 0xff8800]) {
+    soundsAt(this.sounds, at)?.playFireworkExplode?.();
+
+    const center = at.clone();
+    const sparkCount = 50 + Math.floor(Math.random() * 20);
+
+    for (let s = 0; s < sparkCount; s++) {
+      const col = colorPalette[Math.floor(Math.random() * colorPalette.length)];
+      const sparkGeo = new THREE.BoxGeometry(0.1, 0.1, 0.1);
+      const sparkMat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 1.0 });
+      const spark = new THREE.Mesh(sparkGeo, sparkMat);
+      spark.position.copy(center);
+      this.scene.add(spark);
+
+      // Spherical burst velocity
+      const phi = Math.acos(2 * Math.random() - 1);
+      const theta = Math.random() * Math.PI * 2;
+      const speed = 4.0 + Math.random() * 7.5;
+      const vx = Math.sin(phi) * Math.cos(theta) * speed;
+      const vy = Math.cos(phi) * speed + 1.5;
+      const vz = Math.sin(phi) * Math.sin(theta) * speed;
+
+      this.particles.push({
+        mesh: spark,
+        velocity: new THREE.Vector3(vx, vy, vz),
+        life: 1.2 + Math.random() * 0.8,
+        maxLife: 2.0,
+        spark: true,
+        fade: true
+      });
+    }
+  }
+
   // Launch a celebratory volley of tournament fireworks across the arena
 
 
@@ -762,37 +796,7 @@ export class EntityManager {
 
       // Detonate at target height
       if (rocket.mesh.position.y >= rocket.targetY) {
-        soundsAt(this.sounds, rocket.mesh.position)?.playFireworkExplode?.();
-
-        const center = rocket.mesh.position.clone();
-        const sparkCount = 50 + Math.floor(Math.random() * 20);
-        const colorPalette = rocket.colors;
-
-        for (let s = 0; s < sparkCount; s++) {
-          const col = colorPalette[Math.floor(Math.random() * colorPalette.length)];
-          const sparkGeo = new THREE.BoxGeometry(0.1, 0.1, 0.1);
-          const sparkMat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 1.0 });
-          const spark = new THREE.Mesh(sparkGeo, sparkMat);
-          spark.position.copy(center);
-          this.scene.add(spark);
-
-          // Spherical burst velocity
-          const phi = Math.acos(2 * Math.random() - 1);
-          const theta = Math.random() * Math.PI * 2;
-          const speed = 4.0 + Math.random() * 7.5;
-          const vx = Math.sin(phi) * Math.cos(theta) * speed;
-          const vy = Math.cos(phi) * speed + 1.5;
-          const vz = Math.sin(phi) * Math.sin(theta) * speed;
-
-          this.particles.push({
-            mesh: spark,
-            velocity: new THREE.Vector3(vx, vy, vz),
-            life: 1.2 + Math.random() * 0.8,
-            maxLife: 2.0,
-            spark: true,
-            fade: true
-          });
-        }
+        this.burstFirework(rocket.mesh.position, rocket.colors);
 
         this.scene.remove(rocket.mesh);
         rocket.mesh.geometry?.dispose();

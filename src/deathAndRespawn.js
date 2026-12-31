@@ -28,6 +28,34 @@ export const RESPAWN_EXHAUSTION = 0;
  */
 export const RESPAWN_INVULNERABLE_SECONDS = 3.0;
 
+/**
+ * The void: under the bottom of every dimension (y 0, the bedrock layer's underside) it goes down 16 blocks, under
+ * the End 64, and its bottom kills whoever reaches it, in any game mode. (Java's hurts little by little.)
+ */
+export const VOID_DEPTH = 16;
+export const END_VOID_DEPTH = 64;
+export const voidDepth = (dimension) => (dimension === 'the_end' ? END_VOID_DEPTH : VOID_DEPTH);
+export const atVoidBottom = (y, dimension = 'overworld') => y <= -voidDepth(dimension);
+
+/**
+ * Somewhere to stand at or near `pos`, for a respawn that must not end in a wall or over a hole through the bedrock:
+ * `pos` itself when `isSafe` says so, or when it is open with ground anywhere below; else the nearest column within
+ * `radius` with a place to stand, looked for from the top. `pos` when there is none.
+ */
+export function standingPlaceNear(pos, { isSafe, isSolid, radius = 10, top = 62 }) {
+  if (isSafe(pos)) return pos;
+  const [x, y, z] = [pos.x, pos.y, pos.z].map(Math.floor);
+  if (!isSolid(x, y, z) && !isSolid(x, y + 1, z)) for (let below = y - 1; below >= 0; below--) if (isSolid(x, below, z)) return pos;
+  const columns = [];
+  for (let dx = -radius; dx <= radius; dx++) for (let dz = -radius; dz <= radius; dz++) columns.push([dx, dz]);
+  columns.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+  for (const [dx, dz] of columns) for (let up = top; up > 0; up--) {
+    const spot = { x: x + dx + 0.5, y: up, z: z + dz + 0.5 };
+    if (isSafe(spot)) return spot;
+  }
+  return pos;
+}
+
 /** Vanilla's respawn-anchor search radius, and the bed-obstruction report. */
 export const RESPAWN_SEARCH_RADIUS = 10;
 

@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { consumeSeconds, eatMotion } from './eatMotion.js';
 import { createBlockGeometry } from './blockGeometry.js';
 import { BLOCKS, BLOCK_DEFS, ITEMS } from './blocks.js';
 import { resourcePackManager } from './resourcePackManager.js';
 import { skinManager } from './skinManager.js';
 import { applyBoxUVs } from './playerModel.js';
+import { FIRST_PERSON_BOW, bowMaterial, bowPicture, crossbowMaterial, firstPersonBow, firstPersonCrossbow } from './bowLook.js';
 
 // ---- The shield, as Java draws it in first person -------------------------------------------------------------------
 // Java's shield model is a plate 12 x 22 x 1 pixels with a 2 x 6 x 6 grip behind it. In first person it is held big,
@@ -68,6 +70,17 @@ export function shieldPose(hand, raise = 0) {
   };
 }
 
+const NOT_TURNED = { x: 0, y: 0, z: 0 };
+/**
+ * Food at the mouth: Java's applyEatTransform, item place and flat-item display multiplied out. Its z is for this
+ * overlay's 55 degree view, in place of Java's 70.
+ */
+const AT_MOUTH = {
+  place: new THREE.Vector3(-0.033, -0.35, -0.95),
+  turn: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 18)
+    .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 6))
+    .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 25 * Math.PI / 180)),
+};
 /** Seconds the shield takes to come up to block, or to go back down. */
 const SHIELD_RAISE_TIME = 0.1;
 
@@ -359,7 +372,41 @@ export class HeldItemRenderer {
       mesh.rotation.set(0.1, -0.2, 0.3);
       this.currentMesh = mesh;
       this.container.add(mesh);
+      if (item.id === 'bow') {
+        // Placed as Java places it (bowLook.js), at rest and drawn.
+        geo.scale(2, 2, 1);
+        mesh.matrixAutoUpdate = false;
+        mesh.userData.bow = { rest: mat, time: 0 };
+        this.drawBow(0, 0);
+      } else if (item.id === 'crossbow') {
+        geo.scale(2, 2, 1);
+        mesh.matrixAutoUpdate = false;
+        mesh.userData.crossbow = { rest: mat, time: 0 };
+        this.drawCrossbow(0, item.charged?.id ?? null, 0);
+      }
     }
+  }
+
+  /** The bow in the hand, `amount` drawn (0 to 1). */
+  drawBow(amount, dt) {
+    const mesh = this.currentMesh, bow = mesh?.userData.bow;
+    if (!bow) return false;
+    bow.time = amount > 0 ? bow.time + dt : 0;
+    mesh.material = bowMaterial(bow.rest, bowPicture(amount > 0 ? amount : null));
+    mesh.matrix.copy(firstPersonBow(amount, bow.time));
+    mesh.matrixWorldNeedsUpdate = true;
+    return true;
+  }
+
+  /** The crossbow in the hand, `amount` loaded (0 to 1), or `loaded` with an item. */
+  drawCrossbow(amount, loaded, dt) {
+    const mesh = this.currentMesh, crossbow = mesh?.userData.crossbow;
+    if (!crossbow) return false;
+    crossbow.time = amount > 0 ? crossbow.time + dt : 0;
+    mesh.material = crossbowMaterial(crossbow.rest, amount, loaded);
+    mesh.matrix.copy(firstPersonCrossbow(amount, crossbow.time, Boolean(loaded)));
+    mesh.matrixWorldNeedsUpdate = true;
+    return true;
   }
 
   isItemEqual(a, b) {
@@ -373,8 +420,11 @@ export class HeldItemRenderer {
    * @param {number} playerSpeed
    * @param {number|null} useElapsed seconds into eating or drinking, or null
    * @param {boolean} blocking the player is blocking: the shield in the off hand comes up
+   * @param {number} bowDraw how far the bow is drawn, 0 to 1
+   * @param {number} crossbowDraw how far the crossbow is loaded, 0 to 1
+   * @param {string|null} loaded what a loaded crossbow holds
    */
-  update(dt, playerSpeed, useElapsed = null, blocking = false) {
+  update(dt, playerSpeed, useElapsed = null, blocking = false, bowDraw = 0, crossbowDraw = 0, loaded = null) {
     // 0. A shield comes up to block and goes down again over SHIELD_RAISE_TIME.
     const mainShield = this.currentItem?.id === 'shield';
     const offShield = Boolean(this.offhandMesh);
@@ -410,24 +460,23 @@ export class HeldItemRenderer {
       swingRotZ = s * 0.35;
     }
 
-    // Raise the food or drink toward the mouth as soon as use starts, then bob it with each bite.
-    const using = useElapsed === null ? 0 : Math.min(1, (useElapsed + dt) * 7);
-    const bite = useElapsed === null ? 0 : Math.abs(Math.sin(useElapsed * Math.PI * 5));
     // Apply combined transforms. A shield in the main hand is held at its own place, not the tools' one.
     const main = mainShield ? shieldPose('main', this.shieldRaise.main) : null;
-    const basePos = main ? main.position : this.basePos;
-    const baseRot = main ? main.rotation : this.baseRot;
+    const bow = this.drawBow(bowDraw, dt) || this.drawCrossbow(crossbowDraw, loaded, dt);
+    const basePos = main ? main.position : bow ? FIRST_PERSON_BOW : this.basePos;
+    const baseRot = main ? main.rotation : bow ? NOT_TURNED : this.baseRot;
     this.container.position.set(
-      basePos.x + bobX - using * 0.30,
-      basePos.y + bobY + using * (0.28 + bite * 0.035),
-      basePos.z + using * 0.08
+      basePos.x + bobX,
+      basePos.y + bobY,
+      basePos.z
     );
 
     this.container.rotation.set(
       baseRot.x + swingRotX,
       baseRot.y + swingRotY,
-      baseRot.z + swingRotZ + using * 0.28
+      baseRot.z + swingRotZ
     );
+    if (useElapsed !== null) this.raiseToMouth(eatMotion(useElapsed, consumeSeconds(this.currentItem?.id)));
 
     // The off hand's shield bobs with the walk, mirrored; it does not swing with the main hand.
     if (offShield) {
@@ -435,6 +484,18 @@ export class HeldItemRenderer {
       this.offhandContainer.position.set(off.position.x - bobX, off.position.y + bobY, off.position.z);
       this.offhandContainer.rotation.set(off.rotation.x, off.rotation.y, off.rotation.z);
     }
+  }
+
+  /** Food or drink before the mouth, upright and leaning toward it (`eatMotion`): Java's applyEatTransform. */
+  raiseToMouth({ raise, bob }) {
+    const mesh = this.currentMesh;
+    if (!mesh) return;
+    // Where Java has the item's own middle and turn; the mesh's place in the container is taken off again.
+    const turned = AT_MOUTH.turn.clone().multiply(mesh.quaternion.clone().invert());
+    const place = AT_MOUTH.place.clone().sub(mesh.position.clone().applyQuaternion(turned));
+    this.container.position.lerp(place, raise);
+    this.container.quaternion.slerp(turned, raise);
+    this.container.position.y += bob * 0.1;
   }
 
   render(renderer) {

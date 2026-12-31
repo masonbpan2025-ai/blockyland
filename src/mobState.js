@@ -35,6 +35,8 @@ export const PERSISTED_MOB_FIELDS = [
   'armor',
   // Wolf, cat, horse.
   'isTamed', 'isSaddled', 'hasSaddle', 'isSitting',
+  // How near a wild horse is to being tamed, and how fast and high this one goes.
+  'temper', 'movementSpeed', 'jumpStrength',
   // Timers that would otherwise reset.
   'angerTimer', 'lifetime', 'moistness', 'breedingCooldown', 'inLove', 'retreatTimer',
   // Enderman and dolphin extras.
@@ -45,8 +47,8 @@ export const PERSISTED_MOB_FIELDS = [
   'hasTrident',
   // Zombie villager: the clothes and job of the villager it was.
   'savedProfession', 'savedLevel', 'villagerType',
-  // Which hand a skeleton holds its bow in.
-  'leftHanded',
+  // Which hand a skeleton holds its bow in, and a shulker's shell.
+  'leftHanded', 'shellOpen', 'shellTimer',
   // Roles.
   'isLeader', 'isRaidCaptain', 'canPickUpLoot', 'lootingLevel', 'slimeSize'
 ];
