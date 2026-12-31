@@ -36,8 +36,8 @@ const ingot = { id: NETHERITE_INGOT };
 
 // --- the upgrade table ---------------------------------------------------------
 
-test('the nine pieces vanilla upgrades are the nine offered', () => {
-  assert.equal(Object.keys(NETHERITE_UPGRADE).length, 9, 'sword, four tools and four armour pieces');
+test('the ten pieces vanilla upgrades are the ten offered', () => {
+  assert.equal(Object.keys(NETHERITE_UPGRADE).length, 10, 'sword, spear, four tools and four armour pieces');
   for (const [from, to] of Object.entries(NETHERITE_UPGRADE)) {
     assert.ok(ITEMS[from], `${from} must exist to be upgraded`);
     assert.ok(ITEMS[to], `${to} must exist to be produced`);
@@ -47,8 +47,8 @@ test('the nine pieces vanilla upgrades are the nine offered', () => {
     assert.equal(to.slice('netherite_'.length), from.slice('diamond_'.length), `${from} -> ${to} mismatch`);
   }
   // Nothing else is upgradeable, which is the point of a table over a name rewrite. The wiki also lists
-  // horse armour, nautilus armour and a spear; none of those diamond pieces exist here, so they are absent
-  // rather than mapped onto something close.
+  // horse armour and nautilus armour; neither diamond piece exists here, so they are absent rather than mapped
+  // onto something close. The diamond spear is upgraded (recipe/netherite_spear_smithing.json).
   for (const id of ['golden_sword', 'iron_sword', 'netherite_sword', 'diamond_horse_armor',
     'leather_helmet', 'turtle_helmet', 'elytra']) {
     assert.equal(NETHERITE_UPGRADE[id], undefined, `${id} must not be upgradeable`);

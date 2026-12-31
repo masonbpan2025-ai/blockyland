@@ -3,7 +3,7 @@ import * as T from 'three';
 import { createDirector } from '../../../claudeDirector.js';
 import { wavBase64 } from '../../../claudeSound.js';
 import { compactCast, compactPilot } from '../../../cineCompact.js';
-import { frameFor, framedShot, pushIn, shotKind, travelCam, twoSharp } from '../../../cineShots.js';
+import { frameFor, framedShot, pushIn, rackFocus, shotKind, travelCam, twoSharp } from '../../../cineShots.js';
 import { faceScript } from '../../../cineFaceAct.js';
 import { EXPRESSIONS } from '../../../claudeFace.js';
 import { createLookRig } from '../../../cineLook.js';
@@ -582,7 +582,7 @@ const TRK = (() => { let c = null; return () => { if (c) return c; const hd = he
   const pos = V(hd.x + hf.x * 2.0 + hr.x * .45 * away, g + .55, hd.z + hf.z * 2.0 + hr.z * .45 * away), mid = V(hd.x + hf.x * .7, (hd.y + g + .55) / 2 + .02, hd.z + hf.z * .7);
   console.info('clip16 r03 tracks', JSON.stringify({ head: hd.toArray().map(v => +v.toFixed(2)), g: +g.toFixed(2), away }));
   return (c = { pos, look: mid, fov: 46 }); }; })();
-const rackTo = t => { const k = sm(SH.tracks + .45, SH.tracks + .85, t); return toPrints().lerp(headOf(corin), k); };
+// (B-54: the pull is the shared rackFocus, so the director knows the soft face before it is a rack's start and holds his face sharp at its eyes after it, with no jump)
 const CAMS = {
   // (round 01 of the Opus Longspoon builder, 2026-12-13: HORSE_RIDING S6 `duck` by its numbers, horseRidingMoves.js:520 (its `beside`, :486): beside his way on his right at 3.0 m, at his chest less 0.4 m, looking at his chest and 0.05 m, 4.6 m ahead, aimed at him, not gaining; 30 degrees)
   cling: few(travel(t => { const s = pHa.at(cl(t, pHa.t0, pHa.t1)); return { x: s.x, z: s.z }; }, { side: 1, dist: 3.0, height: MHA.chest - .4, lookUp: MHA.chest + .05, ahead: 4.6, gain: 0, aim: 1, from: 0, fov: 30 }), heads(haldor), { behind: 14 }),
@@ -621,7 +621,8 @@ const CAMS = {
   // (an insert from over flat ground: frameFor sizes a subject that stands and is seen from its side, and has no measure for a knot of prints seen from above; the lens is laid from the knot, 3 m up on the north side, and pushed in as every hold is)
   prints: (t, k) => Camera.fewSharp(groundLens(t, k), [toPrints()], { behind: 1.5 }),
   // (round 01 of the Opus Longspoon builder: CAMERA_SHOTS S14 `last` by its kind, cameraShotsFilm.js:379 (a close-up by framedShot, pushed in 8 % a second); round 03's numbers kept: with the test's own size and x a horse stood between the lens and him)
-  tracks: (t, k) => { const c = TRK(); return Camera.fewSharp({ pos: c.pos.clone(), look: c.look.clone(), fov: c.fov }, [rackTo(t)], { behind: 1.2 }); },
+  tracks: rackFocus((t, k) => { const c = TRK(); return Camera.fewSharp({ pos: c.pos.clone(), look: c.look.clone(), fov: c.fov }, [corin], { behind: 1.2 }); },
+    { from: toPrints, to: corin, at: SH.tracks + .45, frames: .4 * FPS, fps: FPS }),
   // (round 01 of the Opus Longspoon builder: HORSE_RIDING S1 `on` (horseRidingMoves.js:499) does not fit here: its lens on the near side, 5.2 m out, stood behind the Duke's horse, which is 3.35 m off on that side;
   // round 03's lens is kept, not a copy)
   rise: few(framed('rise', corin, SH.rise + .1, () => { const h = pCo.at(E.RISE); return { ...shotKind('free'), size: .45, side: -65, height: 'chest', fov: 36, also: [V(STIRRUP.x, KNEEL.y + 1.95, STIRRUP.z), V(STIRRUP.x, KNEEL.y, STIRRUP.z), V(h.x, KNEEL.y + 1.75, h.z), riderTop(pLu, E.RISE)] }; }, { from: E.BACK - .1, rate: .06 }), heads(corin), { behind: 8 }),
@@ -712,7 +713,7 @@ await director.mount({ shots: litShots, light: (site, t) => { const n = shotAt(t
 const PASS = new Set(['TORCH', 'WALL_TORCH', 'LANTERN', 'IRON_BARS', 'GLASS', 'SHORT_GRASS', 'TALL_GRASS', 'DEAD_BUSH', 'WATER'].map(k => BLOCKS[k]).filter(Boolean));
 async function checkBlocks({ from = 0, to = END, step = 1 / 12, times } = {}) {
   const found = [], Bx = new T.Box3(), Mx = new T.Box3(), Sz = new T.Vector3(), shown = o => { for (; o; o = o.parent) if (o.visible === false) return false; return true; };
-  const solid = (x, y, z) => { const id = stage.world.getVoxel(Math.floor(x), Math.floor(y), Math.floor(z)); return id && !PASS.has(id); };
+  const solid = (x, y, z) => { const id = stage.world.getVoxel(Math.floor(x), Math.floor(y), Math.floor(z)); return id && !PASS.has(id) && !K.isPlant(id); };
   const body = a => { Bx.makeEmpty(); a.traverse(o => { if (o.isMesh && shown(o) && !o.material?.transparent && !o.isPoints) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); Bx.union(Mx.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); } }); if (Bx.isEmpty()) return null; return Bx.clone().expandByVector(Bx.getSize(Sz).multiplyScalar(.12).negate()); };
   const ts = Array.isArray(times) && times.length ? times : Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => +(from + i * step).toFixed(4));
   for (let i = 0; i < ts.length; i++) { const t = ts[i]; window.pilot.renderFrame(t); scene.updateMatrixWorld(true);

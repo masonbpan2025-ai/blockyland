@@ -29,7 +29,7 @@ export const RECIPE_BOOK_TABS = [
 /** Recipes the player knows from the start (wiki: the crafting table, "Start a new world"). */
 export const STARTING_RECIPES = [recipeIdOf({ id: BLOCKS.CRAFTING_TABLE })];
 
-const EQUIPMENT = /(sword|pickaxe|_axe$|^axe$|shovel|_hoe$|helmet|chestplate|leggings|boots|^bow$|crossbow|shield|trident|mace|fishing_rod|shears|flint_and_steel|brush|spyglass|compass|clock|^lead$|carrot_on_a_stick|warped_fungus_on_a_stick|arrow|firework_rocket|horse_armor|wolf_armor|elytra|turtle_helmet|map$)/;
+const EQUIPMENT = /(sword|spear|pickaxe|_axe$|^axe$|shovel|_hoe$|helmet|chestplate|leggings|boots|^bow$|crossbow|shield|trident|mace|fishing_rod|shears|flint_and_steel|brush|spyglass|compass|clock|^lead$|carrot_on_a_stick|warped_fungus_on_a_stick|arrow|firework_rocket|horse_armor|wolf_armor|elytra|turtle_helmet|map$)/;
 const NATURE_BLOCK = /(log|wood|leaves|sapling|flower|tulip|orchid|allium|bluet|daisy|poppy|dandelion|cornflower|lily|rose|peony|lilac|sunflower|fern|grass|vine|moss|mushroom|wool|carpet|hay|melon|pumpkin|cactus|bamboo|kelp|coral|dirt|mud|clay|honey|bee|slime|sponge|snow|ice)/;
 const NATURE_ITEM = /(dye|seeds|bone_meal|sugar|wheat|egg|leather|string|feather|paper|book$|slime_ball|honey|bowl|stew|soup|bread|cake|cookie|pie|apple|carrot|potato|beetroot|melon|pumpkin|kelp|berries|bottle)/;
 

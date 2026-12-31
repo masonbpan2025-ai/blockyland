@@ -425,3 +425,65 @@ export function wornInSolid(figs, { world = null, solid = null, scene = null, TH
   }
   return out;
 }
+
+// ------------------------------------------------------------------ a head in a wall: FACE
+// The user on Broken Blocks episode 3, clip 12, 2026-12-28, of two masons bent over the wall they lay: "their face are in
+// the stone". SOLID tests the middle of a head only, so a face in a wall passed; and the wall was no block of the world but
+// an instanced mesh of the film's own (a house that rises block by block), which no check read.
+//
+//   headsInSolid(figs, { world, solid, scene, names, tol, t, allow }) -> [{ who, depth, at, in }]
+//
+// The skull's box (fig.skull; hair and hats not counted), a grid over its faces, against the world's blocks by their rest
+// boxes (solid: restBoxes(); a full cube when none is given) and the film's own shown boxes: every BoxGeometry mesh of the
+// scene, instanced or not, whose box is .5 m or more on two sides and .1 m on the third, not a person's, a horse's or a
+// weapon's. depth: the shortest way out of all solids along an axis (a wall of many blocks is one wall); the deepest point
+// of a head is its record, and it is reported past `tol` (HEAD_DEPTH). Not reported: a lying body, by its gait or a trunk tipped
+// more than 60 degrees (the ground is SUNK's),
+// and a head the page declares (allow: pilot.headsAllow, [{ who, from, to, why }]). Self-contained: its source is sent into a page.
+export const HEAD_DEPTH = .03;
+export function headsInSolid(figs, { world = null, solid = null, scene = null, names = null, tol = .03, step = .07, t = null, allow = null } = {}) {
+  const list = (Array.isArray(figs) ? figs : Object.values(figs ?? {})).filter(a => a?.isObject3D);
+  if (!list.length) return [];
+  const V = list[0].position.constructor, M = list[0].matrixWorld.constructor, _p = new V();
+  const shown = o => { for (let x = o; x; x = x.parent) if (x.visible === false) return false; return true; };
+  const ok = w => (allow ?? []).some(a => a.who === w && (t === null || (t >= (a.from ?? -Infinity) && t <= (a.to ?? Infinity))));
+  const heads = list.filter(f => shown(f) && f.skull?.geometry && !f.userData?.gait?.lie && (!names || names.includes(f.name)) && !ok(f.name));
+  if (!heads.length) return [];
+  const lies = f => { const e = (f.chest ?? f.hips)?.matrixWorld?.elements; return !!e && e[5] / Math.hypot(e[4], e[5], e[6]) < .5; };   // (its trunk tipped more than 60 degrees: a body on the ground, SUNK's)
+  const posed = heads.filter(f => { f.updateWorldMatrix(true, true); return !lies(f); }).map(f => { const g = f.skull.geometry; if (!g.boundingBox) g.computeBoundingBox();
+    return { f, b: g.boundingBox, c: g.boundingBox.min.clone().add(g.boundingBox.max).multiplyScalar(.5).applyMatrix4(f.skull.matrixWorld) }; });
+  // the film's own boxes within 2.5 m of a head
+  const rigs = new Set(list), ITEM = /sword|axe|bow|arrow|shield|spear|trident|mace|shovel|hoe|staff|banner|torch/i, boxes = [];
+  const add = (m, mw, name) => { const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); const e = mw.elements, b = g.boundingBox;
+    const s = [Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10])], z = [(b.max.x - b.min.x) * s[0], (b.max.y - b.min.y) * s[1], (b.max.z - b.min.z) * s[2]].sort((x, y) => x - y);
+    if (!(z[0] >= .1 && z[1] >= .5)) return;
+    const c = b.min.clone().add(b.max).multiplyScalar(.5).applyMatrix4(mw), r = Math.hypot(...z) / 2; if (!posed.some(h => h.c.distanceTo(c) < r + .8)) return;
+    boxes.push({ inv: new M().copy(mw).invert(), b, name }); };
+  const walk = o => { for (const c of o.children) { if (c.visible === false || rigs.has(c) || c.hips || c.isHorse || c.isLight || c.isCamera || c.userData?.item || ITEM.test(c.name ?? '')) continue;
+    if (c.isMesh && c.geometry?.type === 'BoxGeometry') { const mat = [].concat(c.material)[0];
+      if (mat && !mat.transparent) { c.updateWorldMatrix(true, false);
+        if (c.isInstancedMesh) { const l = new M(); for (let i = 0; i < c.count; i++) { c.getMatrixAt(i, l); add(c, new M().multiplyMatrices(c.matrixWorld, l), c.name || 'a block of the film\'s own'); } }
+        else add(c, c.matrixWorld, c.name || 'a box of the film\'s own'); } }
+    walk(c); } };
+  if (scene?.isObject3D) walk(scene);
+  const inAny = (x, y, z) => {
+    let id = 0; try { id = world?.getVoxel?.(Math.floor(x), Math.floor(y), Math.floor(z)) ?? 0; } catch { id = 0; }
+    if (id) { const B = solid ? solid[id] : [[0, 0, 0, 1, 1, 1]], fx = x - Math.floor(x), fy = y - Math.floor(y), fz = z - Math.floor(z); if (B?.some(b => fx >= b[0] && fx <= b[3] && fy >= b[1] && fy <= b[4] && fz >= b[2] && fz <= b[5])) return `block ${id}`; }
+    for (const q of boxes) { _p.set(x, y, z).applyMatrix4(q.inv); if (_p.x > q.b.min.x && _p.x < q.b.max.x && _p.y > q.b.min.y && _p.y < q.b.max.y && _p.z > q.b.min.z && _p.z < q.b.max.z) return q.name; }
+    return null; };
+  const DIR = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], out = [];
+  for (const { f, b } of posed) {
+    const lo = b.min.toArray(), hi = b.max.toArray(), e = f.skull.matrixWorld.elements, s = Math.hypot(e[0], e[1], e[2]);
+    const n = [0, 1, 2].map(i => Math.max(2, Math.ceil((hi[i] - lo[i]) * s / step) + 1)), q = new V(); let worst = null;
+    for (let i = 0; i < n[0]; i++) for (let j = 0; j < n[1]; j++) for (let l = 0; l < n[2]; l++) {
+      if (i && j && l && i < n[0] - 1 && j < n[1] - 1 && l < n[2] - 1) continue;
+      q.set(lo[0] + (hi[0] - lo[0]) * i / (n[0] - 1), lo[1] + (hi[1] - lo[1]) * j / (n[1] - 1), lo[2] + (hi[2] - lo[2]) * l / (n[2] - 1)).applyMatrix4(f.skull.matrixWorld);
+      const name = inAny(q.x, q.y, q.z); if (!name) continue;
+      let d = 0; const free = r => DIR.some(k => !inAny(q.x + k[0] * r, q.y + k[1] * r, q.z + k[2] * r));
+      while (d < .5 && !free(d + .01)) d += .01;
+      if (d >= tol && (!worst || d > worst.depth)) worst = { who: f.name, depth: +d.toFixed(2), at: [q.x, q.y, q.z].map(v => +v.toFixed(2)), in: name };
+    }
+    if (worst) out.push(worst);
+  }
+  return out;
+}

@@ -29,7 +29,8 @@
 // ?look=off on the page, or the L key, turns every look off (the film's own light() then lights every shot).
 import * as T from 'three';
 import { focalLengthMm } from './cineLens.js';
-import { headCovering } from './cineFocus.js';
+import { focusDepth, headCovering } from './cineFocus.js';
+import { eyePoint } from './cineFaceAct.js';
 import { frameStats, acutance, rimStats, offShare, roughness, edgeTeeth, judgeLook, LOOK_LIMITS } from './cineLookMetrics.js';
 
 const DEG = Math.PI / 180;
@@ -354,7 +355,7 @@ export function naturalLight(setting = {}, camera, subject, stageLight = null) {
   let base = naturalBase(time);
   if (kept) { // the film's light: nothing of the figures' shading is changed unless the shot asks for the face's exposure
     const fill = '#' + new T.Color(K.ambient.sky).lerp(new T.Color(K.ambient.ground), .4).getHexString();
-    base = withLook(base, { own: true, time: null, ambient: K.ambient, fill: { color: fill, intensity: K.fill }, ...(setting.expose ? {} : { key: { face: 0, ramp: 0, shade: 0 }, specCap: 1e6 }) });
+    base = withLook(base, { own: true, time: null, ambient: K.ambient, fill: { color: fill, intensity: K.fill }, ...(setting.expose ? {} : { key: { face: 0, ramp: 0, shade: 0 }, specCap: setting.specCap ?? 1e6 }) }); // (specCap: a shot whose gold or steel burns in the sun asks for the named looks' cap, .55; nothing else changes)
   }
   const look = withLook(base, {
     // the key is the light of the sky, from where it is in the world
@@ -406,6 +407,16 @@ export function shotSize(fovDeg, distance) {
   return tall < 1.7 ? 'close' : tall < 5 ? 'medium' : 'wide';
 }
 
+/** A blur amount given for close, medium and wide shots, without a step between them. shotSize is asked every frame, so
+ *  a head that moves a few centimetres on a border made the background jump between soft and sharp (episode 15 clip 1,
+ *  2026-12-25). It goes over smoothly from 1.4 to 2.0 blocks of height at the subject and from 4.2 to 5.8; a shot that
+ *  names its size keeps that size's amount. */
+export function blurBySize({ close = 0, medium = 0, wide = 0 }, fovDeg, distance, size = null) {
+  if (size) return { close, medium, wide }[size] ?? 0;
+  const tall = 2 * distance * Math.tan(fovDeg * DEG / 2), ease = (a, b) => { const k = Math.min(1, Math.max(0, (tall - a) / (b - a))); return k * k * (3 - 2 * k); };
+  return tall < 3 ? close + (medium - close) * ease(1.4, 2) : medium + (wide - medium) * ease(4.2, 5.8);
+}
+
 /**
  * Half the width, in blocks, of the square the key's shadow map covers round the subject when the map is fitted to
  * the shot (settings.shadowFit): the first of `steps` that reaches `pad` blocks plus `k` times the height of the frame
@@ -429,8 +440,9 @@ export const FACE_DEPTH = .25;
  * infinity is focal / fstop / 2000 · p11 · 1080 / focus pixels. A film lens could not open this far on a medium shot;
  * the renderer can, and the reference's backgrounds are that soft.
  */
-export function lookLens(look, fovDeg, distance, size = shotSize(fovDeg, distance), depth = 0) {
-  let blur = look.blur?.[size] ?? 0;
+export function lookLens(look, fovDeg, distance, named = null, depth = 0) {
+  const size = named ?? shotSize(fovDeg, distance);
+  let blur = blurBySize(look.blur ?? {}, fovDeg, distance, named);
   // a face is not a plane: the near side of a head (a cheek, the nose, a crown) lies `depth` blocks nearer than the eyes the lens is focused on, and a
   // lens opened for a 40-52 px background blur at 1-3 m puts that side 4-8 px out of focus: the whole face reads soft (clip 9's close-ups, clip 5's Wylan, B-51).
   // So the blur of the background at infinity is capped where the head's near side would be blurred by more than FACE_BLUR_PX; the far background keeps
@@ -933,8 +945,7 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch(), d
       c.settings.lensFill = look.blur?.smooth ?? .95; // a busy background (leaves, blossom) blurs to one soft tone, not to copies of itself
       // one render must carry the whole blur in Theater Mode's Cinema preset: more taps there; and what is far behind
       // the focus gets extra blur, so the lens need not open until the subject's own nose is soft
-      const sz = size ?? shotSize(camera.fov ?? 40, dist);
-      c.settings.lensTaps = 28; c.settings.farBlur = (look.blur?.far ?? 0) * (sz === 'close' ? 1 : sz === 'medium' ? .4 : 0);
+      c.settings.lensTaps = 28; c.settings.farBlur = (look.blur?.far ?? 0) * blurBySize({ close: 1, medium: .4 }, camera.fov ?? 40, dist, size);
       // the lit air: from the subject outward (the air between the lens and the subject stays clear, as the haze does)
       const air = look.air;
       if (!look.own) { // (and the film's lit air)
@@ -1006,8 +1017,7 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch(), d
   function facePoint(subject, out) {
     const a = Array.isArray(subject) ? (subject.length === 1 ? subject[0] : null) : subject;
     if (!a?.isObject3D || !a.head) return null;
-    const k = a.scale?.x ?? 1; a.head.getWorldPosition(out); a.head.getWorldQuaternion(FQ);
-    return out.add(FF.set(0, .3 * k, -.26 * k).applyQuaternion(FQ));
+    return eyePoint(a, out);
   }
   /** side: 'face': the key goes to the side of the lens the subject's face is turned to (+1 right, -1 left), so the
    *  face is lit and the rim falls on the side of the head the lens sees. A face square to the lens gets -1. (frame()
@@ -1072,11 +1082,12 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch(), d
       const k = o.scale?.x ?? 1; o.head.getWorldPosition(OC); heads.push({ at: { x: OC.x, y: OC.y + .3 * k, z: OC.z }, r: .3 * k, ref: o });
     }
     const hit = heads.length ? headCovering(camPos, eyes, heads) : null;
-    return hit ? facePoint(hit.ref, new T.Vector3()) : null;
+    return hit?.ref ?? null;
   }
 
   /** Each shot that names a look gets the look's lens (focused on the subject, the background blurred by the look's
    *  amount for the shot's size), unless the shot or its camera sets a lens of its own. */
+  const SF = new T.Vector3();
   function shots(list) {
     return list.map(shot => {
       if ((shot.look === undefined ? !defaultLook : !shot.look) || shot.lens) return shot;
@@ -1086,10 +1097,15 @@ export function createLookRig(stage, { install = true, enabled = lookSwitch(), d
         cam: (t, k) => {
           const c = cam(t, k); if (c.lens) return c;
           const spec = rigApi.enabled ? specOf(shot, t) : null; if (!spec) return c;
-          let focus = (facePoint(spec.subject, F) ?? subjectPoint(spec.subject, F))?.clone() ?? c.look.clone();
-          focus = coveringFace(spec.subject, focus, c.pos) ?? focus;   // (one face shown is sharp: the head that hides the subject's, cineFocus.js)
-          const d = focus.distanceTo(c.pos), one = !Array.isArray(spec.subject) || spec.subject.length === 1 ? (Array.isArray(spec.subject) ? spec.subject[0] : spec.subject) : null;
-          return { ...c, lens: { fstop: lookLens(spec.look, c.fov, d, spec.size, one?.head ? FACE_DEPTH * (one.scale?.x ?? 1) : 0).fstop, focus } };
+          // (a figure behind the lens is not in the picture: focused on, it blurred the whole shot (episode 3 clip 11, the masons). The ones before the lens are, else its look)
+          const all = Array.isArray(spec.subject) ? spec.subject : [spec.subject], ahead = a => !a?.isObject3D || F.subVectors(subjectPoint(a, F), c.pos).dot(SF.subVectors(c.look, c.pos).normalize()) > .3;
+          const subjects = all.filter(ahead), subject = subjects.length === all.length ? spec.subject : subjects;
+          const eyes = facePoint(subject, F);
+          const covering = eyes && coveringFace(subject, eyes, c.pos);
+          const focus = covering ? eyePoint(covering) : (eyes ?? subjectPoint(subject, F))?.clone() ?? c.look.clone();
+          const d = F.subVectors(focus, c.pos).dot(new T.Vector3().subVectors(c.look, c.pos).normalize());
+          const focusTargets = covering ? [covering] : subjects.filter(a => a?.head);
+          return { ...c, lens: { fstop: lookLens(spec.look, c.fov, Math.max(.3, d), spec.size).fstop, focus, focusTargets } };
         },
       };
     });

@@ -234,3 +234,54 @@ export function lensJitter(track, o = {}) {
   }
   return { shots: out, found: out.filter(s => s.found), stopped: out.filter(s => s.stop) };
 }
+
+// HELD JITTER: a held thing that jumps in its holder's hand (the user on Broken Blocks episode 3, clip 23 at 0:39,
+// 2026-12-21: "this soldier's sword flickers and changed positions quickly. We saw this issue before"; B-30). The rig's
+// last guard turned a grazing blade 17 degrees out of its holder, about one axis on one frame and another on the next.
+//
+// heldJitter(track, o) judges every held thing, frame by frame, as heldTrack (cineHeld.js) or the scout's undrawn pass
+// (film/scripts/lensPass.mjs) reads it:
+//   track = { fps, things: [{ who, name, hand, n: [frame numbers], shot: [index], q: [[x, y, z, w]] (its rotation in its
+//             own hand), c: [[x, y, z, w]] (its rotation against the holder's chest), tip: [[x, y, z]] (its far end against
+//             the chest, m) }], shots: [{ name }], impacts: [{ t }], allow: [{ who, from, to, why }] }
+// A thing held is fixed in its fist, or turned in it as smoothly as the arm moves (a pole kept upright). A blow moves the
+// HAND: the thing's angle to it stays, and its tip speeds up and slows down over 3 frames or more. So these are jumps:
+//   step      it turns `turn` (6) degrees or more in the hand in one frame, over `lone` (3) times what it turns in the frame
+//             before and in the frame after
+//   reverse   it turns `turn` or more in the hand one way and, the next frame, `turn` or more back
+//   tip       with the hand itself: the tip goes `tip` (0.1 m) or more one way and, the next frame, as much back, or goes
+//             2 x `tip` in one frame over `lone` + 1 times the frames either side
+// A turn in the hand counts only as far as the thing is seen to turn: a wrist that takes over from a carry at the same
+// angle changes the hand and not the thing (the lesser of its turn in the hand and its turn against the chest). Not
+// judged: a cut (only frames of one shot that follow one another are compared), a thing let go, picked up or changing
+// hands (a new stretch), what the page allows (pilot.heldAllow), and the tip within `near` (3) frames of a declared blow.
+// Returns [{ who, name, hand, shot, from, to, jumps, kinds, turn (deg), tip (m), text }], jumps within `gap` (15) frames joined.
+export const HELD_JITTER = { turn: 6, tip: .1, lone: 3, near: 3, gap: 15 };
+export function heldJitter(track, o = {}) {
+  const L = { ...HELD_JITTER, ...o }, F = 1 / (track?.fps ?? 30), found = [];
+  for (const th of track?.things ?? []) {
+    const { n, shot, q, c, tip } = th, w = [], u = [], v = [];
+    for (let i = 0; i + 1 < n.length; i++) { const next = n[i + 1] === n[i] + 1 && shot[i] === shot[i + 1]; w.push(next ? turnOf(q[i], q[i + 1]).map(x => x * D) : null); u.push(next ? len(turnOf(c[i], c[i + 1])) * D : 0); v.push(next ? sub(tip[i + 1], tip[i]) : null); }
+    // (what is seen to turn: the turn in the hand, no more than the turn against the chest)
+    const seen = i => w[i] ? Math.min(len(w[i]), u[i]) : null, back = (a, b) => dot(a, b) < -.5 * len(a) * len(b);
+    let open = null;
+    for (let i = 0; i < w.length; i++) {
+      if (!w[i]) continue; const t = n[i + 1] * F, a = seen(i), kinds = [];
+      if ((track.allow ?? []).some(x => (!x.who || x.who === th.who) && t >= x.from - 1e-6 && t <= x.to + 1e-6)) continue;
+      const pair = i + 1 < w.length && w[i + 1], before = i > 0 && w[i - 1], both = pair && before; // (a step is judged with a frame either side: not at a cut)
+      if (a >= L.turn && both && a > L.lone * Math.max(len(w[i - 1]), len(w[i + 1]))) kinds.push('step');
+      if (a >= L.turn && pair && seen(i + 1) >= L.turn && back(w[i], w[i + 1])) kinds.push('reverse');
+      if (!(track.impacts ?? []).some(h => Math.abs(h.t - t) <= (L.near + .5) * F)) {
+        const m = len(v[i]);
+        if ((pair && m >= L.tip && len(v[i + 1]) >= L.tip && back(v[i], v[i + 1])) || (both && m >= 2 * L.tip && m > (L.lone + 1) * Math.max(len(v[i - 1]), len(v[i + 1])))) kinds.push('tip');
+      }
+      if (!kinds.length) continue;
+      if (open && n[i + 1] - open.last <= L.gap && open.s === shot[i]) { open.jumps++; open.last = n[i + 1]; } else { open = { s: shot[i], first: n[i + 1], last: n[i + 1], jumps: 1, kinds: new Set(), turn: 0, tip: 0 }; found.push({ th, open }); }
+      for (const k of kinds) open.kinds.add(k); open.turn = Math.max(open.turn, a); open.tip = Math.max(open.tip, len(v[i]));
+    }
+  }
+  return found.map(({ th, open: e }) => {
+    const r = { who: th.who, name: th.name, hand: th.hand, shot: track.shots?.[e.s]?.name ?? null, from: +(e.first * F).toFixed(3), to: +(e.last * F).toFixed(3), jumps: e.jumps, kinds: [...e.kinds], turn: +e.turn.toFixed(1), tip: +e.tip.toFixed(3) };
+    r.text = `it jumps in the ${r.hand === 'L' ? 'left' : 'right'} hand ${r.jumps} time${r.jumps > 1 ? 's' : ''}: up to ${r.turn} degrees and ${(r.tip * 100).toFixed(0)} cm at its tip from one frame to the next (${r.kinds.join(', ')})`; return r;
+  }).sort((a, b) => a.from - b.from);
+}

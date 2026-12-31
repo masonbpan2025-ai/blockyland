@@ -49,6 +49,9 @@
 //          (src/cinema/cineGrip.js gripGaps, film/scripts/heldPass.mjs gripInPage). A thing that floats by the story says
 //          so (userData.floats). A small thing of the world in a fist that declares no holder is printed as a note, not
 //          counted. The grips check's not-in-fist (check-film-grips.mjs --only=fist) is the same test on every 0.1 s.
+//   FACE   a head 3 cm or more inside a wall, a block or a box of the film's own, a house's drawn blocks too (the user on
+//          Broken Blocks episode 3, clip 12, 2026-12-28: "their face are in the stone"; SOLID tests the middle of a head and
+//          the world's blocks only). src/cinema/cineInto.js headsInSolid; film/scripts/check-film-heads.mjs runs it over a clip.
 //   INTO   a part of one person inside another's body by more than 5 cm (the user on Broken Blocks episode 2, clip 21,
 //          2026-12-15, of a hand-over: "Galen and Haldor's bodies are too close to each other and their arms got into the
 //          other person's body, violating the planning safe space room"; NEAR above tests hips to hips only). Every pair
@@ -96,6 +99,11 @@
 //          `struck`, 2026-12-16: 17.5 m/s to rest in two frames; B-40). Counted when the picture's motion changes by 1% of
 //          its height a frame or more; not judged as for JITTER, and from 3 frames before to 0.15 s after a blow or a shake.
 //          A whip, a swoop, an eased pass (clip 15's `thru`, 8 to 29 m/s and back) are not stops.
+//   TWITCH in the same pass: a thing in the hand of a figure in the picture that jumps in it: it turns 6 degrees or more
+//          in one frame and is still on the frames either side, or turns there and back, or its far end does (the user on
+//          Broken Blocks episode 3, clip 23, 2026-12-21: "this soldier's sword flickers and changed positions quickly";
+//          B-30; src/cinema/cineHeld.js heldTracker reads it, src/cinema/cineJitter.js heldJitter judges it). A blow, a
+//          thing let go or taken, a cut are not jumps; a jump the film means: pilot.heldAllow: [{ who, from, to, why }].
 //   FROZEN in the same pass: a person in the picture, 8% of its height or more, whose whole pose stands still (no joint
 //          turning 0.2 degrees, no place moving 5 mm) for 1 s or more of a shot, of film and of the scene's clock
 //          (pilot.sceneTime(t), on a page with slow motion): a cast figure by its joints, a crowd copy by its instanced
@@ -117,10 +125,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { measureFlicker } from './flickerPass.mjs';
 import { heldCandidates, judgeHeld, gripInPage, judgeGrip, intoInPage, sunkInPage, wornInPage } from './heldPass.mjs';
 import { gripGaps, FIST_GAP } from '../../src/cinema/cineGrip.js';
-import { bodiesInto, INTO_DEPTH, bodiesSunk, SUNK_LIMITS, restBoxes, IN_VIEW, wornInSolid, WORN_DEPTH } from '../../src/cinema/cineInto.js';
+import { bodiesInto, INTO_DEPTH, bodiesSunk, SUNK_LIMITS, restBoxes, IN_VIEW, wornInSolid, WORN_DEPTH, headsInSolid, HEAD_DEPTH } from '../../src/cinema/cineInto.js';
 import { GLARE_LIMIT, measureGlare } from './glarePass.mjs';
 import { lensTrackInPage } from './lensPass.mjs';
-import { lensJitter } from '../../src/cinema/cineJitter.js';
+import { lensJitter, heldJitter } from '../../src/cinema/cineJitter.js';
+import { heldTracker } from '../../src/cinema/cineHeld.js';
 import { stillFound } from '../../src/cinema/cineStill.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -274,7 +283,10 @@ try {
     const sunk = await page.evaluate(sunkInPage, { names: m.people.map(q => q.who), fn: bodiesSunk.toString(), solid: REST, t: p.t, tol: SUNK_LIMITS.sunk, floatTol: SUNK_LIMITS.float, rideTol: SUNK_LIMITS.ride }).catch(e => ({ skipped: String(e.message ?? e).slice(0, 160) }));
     if (sunk.skipped && !report.sunkSkipped) { report.sunkSkipped = sunk.skipped; console.log(`[scout] SUNK not checked: ${sunk.skipped}`); }
     m.sunk = (Array.isArray(sunk) ? sunk : []).filter(x => sizeOf(x.who) >= IN_VIEW.size);
+    m.face = await page.evaluate(({ fn, names, solid, tol, t }) => { const P = window.pilot, st = P.debug?.stage ?? P.stage ?? {}, cast = (Array.isArray(P.cast) ? P.cast : Object.values(P.cast ?? {})); return (0, eval)('(' + fn + ')')(cast, { world: st.world ?? P.world ?? null, scene: P.scene ?? st.scene ?? null, solid, names, tol, t, allow: P.headsAllow ?? [] }); }, { fn: headsInSolid.toString(), names: m.people.map(q => q.who), solid: REST, tol: HEAD_DEPTH, t: p.t }).catch(e => { if (!report.faceSkipped) { report.faceSkipped = String(e.message ?? e).slice(0, 160); console.log(`[scout] FACE not checked: ${report.faceSkipped}`); } return []; });
+    m.face = m.face.filter(x => sizeOf(x.who) >= IN_VIEW.size);
     const found = [];
+    for (const x of m.face) found.push({ kind: 'FACE', who: x.who, what: `the head ${(x.depth * 100).toFixed(0)} cm inside ${x.in} at ${x.at.join(', ')}` });
     for (const q of m.people) {
       if (!q.still) for (const pt of q.pts) { const s = solidAt(pt.id, pt.at); if (s) { found.push({ kind: 'SOLID', who: q.who, what: `${pt.where} inside ${s.name} (block ${pt.id}) at ${pt.at.map(Math.floor).join(', ')}` }); break; } }
       if (q.bodyIn && !q.headIn) {
@@ -306,7 +318,7 @@ try {
 
   // ---- JITTER: the lens of every frame from lo to hi, posed (the renderer's draw made a no-op), judged shot by shot
   if (JIT) {
-    const tj = Date.now(), track = await page.evaluate(lensTrackInPage, { from: Number.isFinite(lo) ? lo : 0, to: Number.isFinite(hi) ? hi : null, still: opt('frozen', 'on') !== 'off' }).catch(e => ({ skipped: String(e.message ?? e).slice(0, 160) }));
+    const tj = Date.now(), track = await page.evaluate(lensTrackInPage, { from: Number.isFinite(lo) ? lo : 0, to: Number.isFinite(hi) ? hi : null, still: opt('frozen', 'on') !== 'off', heldFn: heldTracker.toString() }).catch(e => ({ skipped: String(e.message ?? e).slice(0, 160) }));
     if (track.skipped) { report.jitterSkipped = track.skipped; console.log(`[scout] JITTER not checked: ${track.skipped}`); }
     else {
       const r = lensJitter(track), clk = x => x.toFixed(2);
@@ -316,13 +328,16 @@ try {
         ...x.jumps.map(j => ({ t: j.t, shot: x.name, kind: 'JUMP', what: `the lens jumps ${j.move} m and turns ${j.turn} deg in one frame inside the shot (a cut the shot list does not name)` }))]);
       for (const x of r.stopped) for (const e of x.stops) report.findings.push({ t: e.t, shot: x.name, kind: 'STOP', who: 'the lens', what: `the lens's travel ${e.kind === 'stop' ? 'stops dead' : 'starts hard'} within ${e.frames} frames: ${e.speeds.join(', ')} m/s (the picture's motion ${e.from}% -> ${e.to}% of its height a frame); brake or start it over 8-12 frames` });
       report.stop = r.stopped.map(x => ({ i: x.i, name: x.name, stops: x.stops }));
+      const tw = heldJitter({ fps: track.fps, things: track.held ?? [], shots: track.shots, impacts: track.impacts, allow: track.heldAllow });
+      for (const x of tw) report.findings.push({ t: x.from, shot: x.shot, kind: 'TWITCH', who: x.who, what: `${x.name}: ${x.text}, ${clk(x.from)}-${clk(x.to)} s` });
+      report.twitch = tw;
       const fz = track.still ? stillFound(track) : null;
       if (fz) {
         for (const x of fz.found) for (const f of x.frozen) report.findings.push({ t: f.from, shot: x.name, kind: 'FROZEN', who: f.who === 'copies' ? `${f.men} crowd cop${f.men > 1 ? 'ies' : 'y'}` : f.who, what: `stands frozen ${f.seconds} s (${f.from.toFixed(2)}-${f.to.toFixed(2)}), ${Math.round(f.size * 100)}% of the picture's height${f.who === 'copies' ? `, at ${(f.places ?? [f.at]).slice(0, 6).map(a => a.join(' ')).join('; ')}` : ''}: give him a living pose or keep him out of the picture (pilot.stillAllow for a corpse, a statue, a sleeper)` });
         report.frozen = fz.found.map(x => ({ i: x.i, name: x.name, frozen: x.frozen }));
         for (const x of fz.shots) if (x.horses.length) report.jitterNotes.push({ t: x.horses[0].from, shot: x.name, kind: 'STILL HORSE', what: `${x.horses.length} crowd horse${x.horses.length > 1 ? 's' : ''} standing still ${Math.max(...x.horses.map(h => h.seconds))} s (no person; a living horse shifts)` });
       }
-      console.log(`[scout] JITTER: ${track.t.length} frames posed in ${report.jitter.seconds} s; ${r.found.length} shot(s) jitter, ${r.stopped.length} STOP, ${fz ? fz.found.length + ' FROZEN' : 'FROZEN off'}`);
+      console.log(`[scout] JITTER: ${track.t.length} frames posed in ${report.jitter.seconds} s; ${r.found.length} shot(s) jitter, ${r.stopped.length} STOP, ${tw.length} TWITCH, ${fz ? fz.found.length + ' FROZEN' : 'FROZEN off'}`);
     }
   }
 

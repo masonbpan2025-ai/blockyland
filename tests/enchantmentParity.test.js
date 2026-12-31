@@ -106,6 +106,8 @@ const WIKI_ENCHANTMENTS = {
   breach: [4, 2],
   density: [5, 5],
   wind_burst: [3, 2],
+  // The spear's (Lunge page, Java 1.21.11).
+  lunge: [3, 5],
 };
 
 test('the registry is vanilla\'s list, with vanilla\'s max levels and weights', () => {
@@ -789,6 +791,7 @@ test('every non-treasure enchantment the table can offer is wired to something',
     infinity: 'registered only: arrows are still consumed',
     knockback: 'registered only: melee knockback is not scaled',
     looting: 'mobs.damageMob',
+    lunge: 'spearCombat.lunge (main.handleLeftClick)',
     loyalty: 'registered only: a thrown trident is not returned',
     luck_of_the_sea: 'registered only: fishing loot is not modelled',
     lure: 'registered only: fishing time is not modelled',
@@ -814,7 +817,7 @@ test('every non-treasure enchantment the table can offer is wired to something',
   assert.deepEqual(Object.keys(wired).filter((k) => !offered.includes(k)).sort(), [],
     'these are recorded as offered and are not');
   // The count is pinned so a new enchantment has to be classified rather than slip through.
-  assert.equal(offered.length, 35);
+  assert.equal(offered.length, 36);
   // And at least the protection family really does reduce damage, rather than merely being named above.
   const set = (id, level) => [[{ id, level }], [{ id, level }], [{ id, level }], [{ id, level }]];
   assert.equal(protectionPoints(set('protection', 4), 'zombie'), 16);

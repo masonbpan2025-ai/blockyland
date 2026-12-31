@@ -22,6 +22,7 @@ test('scene names: full and short test names, id lists and ranges, keys, bare G-
   assert.deepEqual(ids(sceneRefs('copy of HORSE_RIDING V `ahead4` (`horseRidingMoves.js` 530)', keys)), ['HORSE_RIDING V ahead4']);
   assert.deepEqual(ids(sceneRefs('copy (as round 05: Hammer and Anvil S01 `plan`)', keys)), ['HAMMER_ANVIL S1 plan']);
   assert.deepEqual(ids(sceneRefs("BODY VI's lift lens + SWORD IV overhead", keys)), ['BODY_ACTING VI', 'SWORD_FIGHT IV']);
+  assert.deepEqual(ids(sceneRefs('copy of SWORD_DUEL S12 (`swordDuelMoves.js` 167), then SWORD S10', keys)), ['SWORD_DUEL S12', 'SWORD_FIGHT S10']); // (the sword-fight skill's second test: the longer name wins)
   assert.deepEqual(ids(sceneRefs('CROWD S10 -> S11 -> S12 `marchCrane`', keys)), ['CROWD_SHOTS S10/S11/S12']);
   assert.deepEqual(ids(sceneRefs('CAMERA `watch` rack', keys)), ['CAMERA_SHOTS watch']);
   // a bare key counts only when no test is named, and only when one test has it

@@ -25,6 +25,7 @@ import { makeSeen } from './clip22/seen.js';
 import { yanCast, yanFlash } from './clip25/yan.js';
 import { chiefCast, chiefFlash } from './clip25/chief.js';
 import { snowField } from './clip24/sets.js';
+import { buildWatchtower } from '../sets.js';
 import { flashCast, flashCrowds, flashScenes } from './clip01/flash.js';
 import { S as S1 } from './clip01/timeline.js';
 export { END, E, FPS, FRAMES, LINES, MIX };
@@ -34,7 +35,7 @@ export const S_ = SH;
 // last ram boom the north door bangs open and a frostbitten Yan courier (a further copy of Yan's scouts, hooded, frost on his face, hood and shoulders) staggers three steps and goes down on the stone (body-acting's collapse, kind 'fold',
 // where he stands), his back heaving, Aaron's blood-stained scroll held out. Haldor steps to him, bends and takes it (arm-gestures pickUp), reads on his feet at the map and hesitates (facial-acting S6: brows knit, a glance north on the map,
 // a wince). Galen steps beside him and, on ga-yan, taps the crimson standard and then Qi's azure banner with the pointer (the tip on each, the fist where the tip says). The clip ends on Galen's last word, Haldor's eyes rising to the banners.
-const sets = await makeSets({ seen: { luvale: false }, more: ['yan'], edits: [snowField] });   // (B-34 follow-up: and clip 24's white field before the keep, for the Chief's flash fChief, clip25/chief.js)   // (B-34: and episode 1's Yan for the pocket flash fYan, clip25/yan.js)   // (B-33: East-Hollow built into the world for the two flashes: the hall, the hamlet)
+const sets = await makeSets({ seen: { luvale: false }, more: ['yan'], edits: [buildWatchtower, snowField] });   // (B-34 follow-up: and clip 24's white field before the keep, for the Chief's flash fChief, clip25/chief.js)   // (B-34: and episode 1's Yan for the pocket flash fYan, clip25/yan.js)   // (B-33: East-Hollow built into the world for the two flashes: the hall, the hamlet)
 const { stage, scene, at } = sets;
 const { PI, sin, cos, min, max, exp, abs } = Math;
 const V = (x, y, z) => new T.Vector3(x, y, z);
@@ -350,7 +351,7 @@ const PASS = new Set(['TORCH', 'WALL_TORCH', 'LANTERN', 'IRON_BARS', 'GLASS', 'S
 async function checkBlocks({ from = 0, to = END, step = 1 / 12, times } = {}) {
   const found = [], Bx = new T.Box3(), Mx = new T.Box3(), Sz = new T.Vector3(), shown = o => { for (; o; o = o.parent) if (o.visible === false) return false; return true; };
   let lyingNow = false;                                                                  // (the courier lying on the floor rests on its blocks: the floor's own layer is not a collision for him)
-  const solid = (x, y, z) => { if (lyingNow && Math.floor(y) < F) return false; const id = stage.world.getVoxel(Math.floor(x), Math.floor(y), Math.floor(z)); return id && !PASS.has(id); };
+  const solid = (x, y, z) => { if (lyingNow && Math.floor(y) < F) return false; const id = stage.world.getVoxel(Math.floor(x), Math.floor(y), Math.floor(z)); return id && !PASS.has(id) && !K.isPlant(id); };
   const body = a => { Bx.makeEmpty(); a.traverse(o => { if (o.isMesh && shown(o) && !o.material?.transparent && !o.isPoints) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); Bx.union(Mx.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); } }); if (Bx.isEmpty()) return null; return Bx.clone().expandByVector(Bx.getSize(Sz).multiplyScalar(.12).negate()); };
   const ts = Array.isArray(times) && times.length ? times : Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => +(from + i * step).toFixed(4));
   for (let i = 0; i < ts.length; i++) { const t = ts[i]; window.pilot.renderFrame(t); scene.updateMatrixWorld(true);

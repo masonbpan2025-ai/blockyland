@@ -211,4 +211,7 @@ export async function recordCheck() { console.log('[on-bundle] not recorded in c
   await import(checkUrl);
 }
 
-if (!ROLE) await main();
+// Each job starts its own browser: Edge on Vulkan with its prepared graphics code kept on disk (film/scripts/fast-browser.mjs;
+// FILM_FAST_BROWSER=0: the plain one). In the server's role: loaded at the job's turn, not while it waits.
+if (ROLE === 'vite') { const [{ chromium }, { install }] = await Promise.all([import('@playwright/test'), import('./fast-browser.mjs')]); install(chromium); }
+else await main();

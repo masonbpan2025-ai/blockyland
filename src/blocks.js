@@ -12,6 +12,7 @@ import { TIPPED_ARROWS } from './tippedArrowItems.js';
 import { FUTURE_BLOCK_IDS, FUTURE_BLOCK_DEFS, FUTURE_ITEMS } from './futureContent.js';
 import { applyWikiItemStats, applyWikiBlockStats, applyVanillaShapes, normaliseFutureFlags, addFutureDoorStates } from './futureContentWiki.js';
 import { addStateVariants } from './blockStateVariants.js';
+import { applySpearItems } from './spear.js';
 
 export const BLOCKS = {
   AIR: 0,
@@ -2309,8 +2310,8 @@ export const ITEMS = {
   // --- Swords / Weapons ---
   netherite_sword: { name: 'Netherite Sword', attack: 8, icon: '/assets/items/netherite_sword.png', type: 'weapon' },
   diamond_sword: { name: 'Diamond Sword', attack: 7, icon: '/assets/items/diamond_sword.png', type: 'weapon' },
-  // The spear's jab is 1 (its wiki infobox); its charge attack is a multiplier this game does not model.
-  golden_spear: { name: 'Golden Spear', attack: 1, icon: '/assets/items/trident.png', type: 'weapon' },
+  // The spear's jab is 1 (its wiki infobox); its charge attack and the other six tiers are spear.js's (applySpearItems).
+  golden_spear: { name: 'Golden Spear', attack: 1, icon: '/assets/items/golden_spear.png', type: 'weapon' },
   golden_sword: { name: 'Golden Sword', attack: 4, icon: '/assets/items/golden_sword.png', type: 'weapon' },
   iron_sword: { name: 'Iron Sword', attack: 6, icon: '/assets/items/iron_sword.png', type: 'weapon' },
   stone_sword: { name: 'Stone Sword', attack: 5, icon: '/assets/items/stone_sword.png', type: 'weapon' },
@@ -3202,6 +3203,8 @@ Object.assign(ITEMS, addedItems());
 Object.assign(ITEMS, FUTURE_ITEMS);
 // The future content's stats come from the wiki data, not the guesses it was generated with (futureContentWiki.js).
 applyWikiItemStats(ITEMS, FUTURE_ITEMS);
+// The seven spears: their vanilla icons and in-hand pictures, the jab's exact attack speed, enchantability (spear.js).
+applySpearItems(ITEMS);
 applyWikiBlockStats(BLOCK_DEFS, FUTURE_BLOCK_DEFS);
 ITEMS.powder_snow_bucket = {...ITEMS.powder_snow_bucket,isBlock:false,type:'tool',stackSize:1};
 ITEMS.firefly_bush={name:'Firefly Bush',isBlock:true,blockId:BLOCKS.FIREFLY_BUSH,type:'block',icon:'/assets/blocks/firefly_bush.svg'};

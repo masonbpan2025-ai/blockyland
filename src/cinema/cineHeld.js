@@ -29,9 +29,13 @@
 //                   is in (userData.heldBy = { fig, hand }) and is measured the same way; one that floats by the story says
 //                   so (userData.floats = '<why>'). With notes: [] a small thing of the world in a fist that declares no
 //                   holder is listed there (scene: the page's scene), not a finding.
+//   jumps           it jumps in the hand from one frame to the next, or there and back (src/cinema/cineJitter.js heldJitter
+//                   says what a smooth motion cannot do; heldTracker below reads the frames). The user, 2026-12-21, on
+//                   episode 3's clip 23: "this soldier's sword flickers and changed positions quickly" (B-30)
 import * as T from 'three';
 import { itemKind, EDGED_KINDS, TOPPED_KINDS } from './minecraftWeapons.js';
 import { gripGaps, FIST_GAP } from './cineGrip.js';
+import { heldJitter } from './cineJitter.js';
 
 export const HELD_LIMITS = {
   back: .5,       // the cosine of 60 degrees: the edge against the line from the fist to the elbow
@@ -145,15 +149,54 @@ export function declareHeld(prop, { kind = null, item = null, edge = null } = {}
 const clock = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`;
 const deg = c => Math.round(Math.acos(Math.max(-1, Math.min(1, c))) * 180 / Math.PI);
 /**
+ * Reads what heldJitter (cineJitter.js) judges: `add(n, shot, cast, inView)` after every frame a film has posed (n: the
+ * frame's number, shot: its shot's index, inView(point): is a point of the world in the picture; without it every shown
+ * figure is read), then `things()`: for each thing in a hand, stretch by stretch (a thing let go, hidden, out of the
+ * picture or in another hand starts a new one), its rotation in its own hand and against the holder's chest, and where
+ * its far end is against the chest (m).
+ * Self-contained, no import and no name from outside its body: the scout sends its source into a page
+ * (film/scripts/lensPass.mjs lensTrackInPage), where it runs on the page's own three.js objects.
+ */
+export function heldTracker() {
+  const open = new Map(), done = [], tips = new Map(), r5 = x => +x.toFixed(5);
+  const shown = o => { for (let x = o; x; x = x.parent) if (x.visible === false) return false; return true; };
+  const tipOf = p => { // the vertex furthest from the fist, in the thing's own space
+    if (tips.has(p)) return tips.get(p); const V = p.position.constructor, at = p.getWorldPosition(new V()), v = new V(); let best = null, far = -1;
+    p.traverse(m => { const pos = m.isMesh && shown(m) ? m.geometry?.attributes?.position : null; if (!pos) return; for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); const d = v.distanceToSquared(at); if (d > far) { far = d; best = v.clone(); } } });
+    if (best) tips.set(p, best = p.worldToLocal(best)); return best;
+  };
+  return {
+    add(n, shot, cast, inView = null) {
+      for (const a of cast) {
+        if (!a?.isObject3D || !a.handR || !shown(a)) continue;
+        const chest = a.chest ?? a, Q = a.quaternion.constructor, V = a.position.constructor; let cq = null, s = 1;
+        for (const [hand, grip] of [['R', a.handR], ['L', a.handL]]) for (const p of grip?.children ?? []) {
+          if (!shown(p)) continue;
+          if (!cq) { a.updateWorldMatrix(true, true); cq = chest.getWorldQuaternion(new Q()).normalize().invert(); s = new V().setFromMatrixColumn(chest.matrixWorld, 1).length(); }
+          const tip = tipOf(p); if (!tip) continue; const w = p.localToWorld(tip.clone());
+          if (inView && !inView(w) && !inView(p.getWorldPosition(new V()))) continue;
+          const id = a.uuid + p.uuid + hand, U = p.userData ?? {}; let o = open.get(id);
+          if (o && (o.n[o.n.length - 1] !== n - 1 || o.shot[o.shot.length - 1] !== shot)) { done.push(o); o = null; }
+          if (!o) { o = { who: a.name, name: Object.entries(a.props ?? {}).find(([, v]) => v === p)?.[0] ?? (U.item || p.name || 'a held thing'), hand, n: [], shot: [], q: [], c: [], tip: [] }; open.set(id, o); }
+          o.n.push(n); o.shot.push(shot); o.q.push(p.quaternion.clone().normalize().toArray().map(r5));
+          o.c.push(cq.clone().multiply(p.getWorldQuaternion(new Q()).normalize()).toArray().map(r5)); o.tip.push(chest.worldToLocal(w).multiplyScalar(s).toArray().map(r5));
+        }
+      }
+    },
+    things: () => [...done, ...open.values()].filter(o => o.n.length > 1),
+  };
+}
+
+/**
  * Every held thing of a film, on every frame: auditHeld({ render: t => (poses the film at t), cast: [figures],
  * duration, fps = 30, from = 0, to = duration, shots: [{ at, name }] (a cut ends a movement), impacts: [{ t, by }] (the
  * film's declared blows: a swing that ends on one is a blow whatever its direction), templates: [{ name, fig }] (a
  * crowd's template figures, read once as they stand), limits, seen: {} (filled with every held thing read and on how
- * many frames), scene (the page's scene: things of the world declared held, userData.heldBy), notes: [] (filled with the
+ * many frames), scene (the page's scene: things of the world declared held, userData.heldBy), allow: [{ who, from, to, why }] (jumps the film means: pilot.heldAllow), notes: [] (filled with the
  * small things of the world in a fist that declare no holder, looked for at each shot's middle), facing: false (the
  * not-in-fist test alone), fist: false (without it) }) -> [{ kind, who, prop, item, hand, from, to, n, text }].
  */
-export async function auditHeld({ render, cast = [], duration = 0, fps = 30, from = 0, to = duration, shots = [], impacts = [], templates = [], limits = {}, pause = null, seen = null, scene = null, notes = null, facing = true, fist = true } = {}) {
+export async function auditHeld({ render, cast = [], duration = 0, fps = 30, from = 0, to = duration, shots = [], impacts = [], templates = [], limits = {}, pause = null, seen = null, scene = null, notes = null, facing = true, fist = true, allow = [] } = {}) {
   const LIM = { ...HELD_LIMITS, ...limits }, F = 1 / fps, found = [], once = new Set(), open = new Map(), tracks = new Map(), runs = new Map();
   const endRun = (id, tr) => { if (!tr?.run) return; const list = runs.get(id) ?? []; list.push({ ...tr.run, thing: tr.thing, who: tr.who, shot: tr.shot }); runs.set(id, list); };
   const shotAt = t => shots.findLast?.(s => t >= s.at - 1e-6) ?? null;
@@ -174,6 +217,7 @@ export async function auditHeld({ render, cast = [], duration = 0, fps = 30, fro
     for (const [v, lim, w] of [[f.back, LIM.back, 'back up the forearm that holds it'], [f.toChest, LIM.body, 'at the holder\'s own chest'], [f.toFace, LIM.body, 'at the holder\'s own face']]) if (v !== null && v > lim && v - lim > worst) { worst = v - lim; what = `${w} (${deg(v)} degrees off it)`; }
     return worst > -Infinity ? { worst, what } : null;
   };
+  const steady = facing ? heldTracker() : null, shotNo = t => { let k = -1; shots.forEach((s, i) => { if (t >= s.at - 1e-6) k = i; }); return k; };
   const f0 = Math.ceil(from * fps - 1e-6), f1 = Math.floor(to * fps + 1e-6);
   // the frames nearest each shot's middle: there (and on the first frame) the small things of the world in a fist are looked for
   const mids = new Set(notes ? [f0, ...shots.map((s, i) => Math.round(((s.at + (shots[i + 1]?.at ?? to)) / 2) * fps))] : []);
@@ -189,6 +233,7 @@ export async function auditHeld({ render, cast = [], duration = 0, fps = 30, fro
   for (let n = f0; n <= f1; n++) {
     const t = n / fps; await render(t);
     const shot = shotAt(t)?.name ?? null;
+    steady?.add(n, shotNo(t), cast);
     if (fist) grips(cast.filter(a => a?.isObject3D && shown(a) && a.handR), t, shot, n);
     for (const a of cast) {
       if (!facing) break;
@@ -244,10 +289,12 @@ export async function auditHeld({ render, cast = [], duration = 0, fps = 30, fro
     }
   }
   for (const o of open.values()) if (!found.includes(o)) found.push(o);
+  // ---- what jumps in the hand
+  if (steady) for (const j of heldJitter({ fps, things: steady.things(), shots, impacts, allow })) found.push({ kind: 'jumps', who: j.who, prop: j.name, item: '', hand: j.hand, from: j.from, to: j.to, n: j.jumps, worst: j.turn, shots: j.shot ? [j.shot] : [], text: j.text });
   if (notes) for (const o of noted.values()) notes.push({ ...o, text: `a thing of the world (not on a grip) ${(o.gap * 100).toFixed(0)} cm from ${o.who}'s ${o.hand === 'L' ? 'left' : 'right'} fist that declares no holder: it is not checked as held (userData.heldBy = { fig, hand } while it is in the hand)` });
   const fistText = o => `no part of it is in the fist: ${(o.worst * 100).toFixed(0)} cm from the hand's own box (${(o.fistSize ?? []).map(x => Math.round(x * 100)).join(' x ')} cm) at its nearest, at its worst${o.what === 'declared' ? ' (a thing of the world, declared held: userData.heldBy)' : ''}: it floats beside the hand`;
   const out = found.filter(o => (o.kind !== 'edge-backward' || o.text || o.n >= LIM.frames) && (o.kind !== 'not-in-fist' || o.text || o.n >= LIM.fistFrames)).map(o => ({ ...o, text: o.text ?? (o.kind === 'edge-backward' ? `its working side faces ${o.what}` : o.kind === 'not-in-fist' ? fistText(o) : o.kind === 'wrong-end' ? `the fist is ${(o.worst * 100).toFixed(0)}% of the way from its butt to its working end: it is held by the wrong end` : `its top points ${Math.round(Math.asin(Math.min(1, o.worst)) * 180 / Math.PI)} degrees below the horizon`) }));
   return out.sort((a, b) => a.from - b.from || a.who.localeCompare(b.who));
 }
 /** One finding as a line of a report. */
-export const heldLine = f => `${clock(f.from).padStart(8)}-${clock(f.to).padEnd(8)} [${f.kind}] ${f.who}'s ${f.prop}${f.item && f.item !== f.prop ? ` (${f.item})` : ''}, ${f.hand === 'L' ? 'left' : 'right'} hand: ${f.text}${f.n > 1 ? `, ${f.n} frames` : ''}${f.shots?.length ? `  [${f.shots.join(' / ')}]` : ''}`;
+export const heldLine = f => `${clock(f.from).padStart(8)}-${clock(f.to).padEnd(8)} [${f.kind}] ${f.who}'s ${f.prop}${f.item && f.item !== f.prop ? ` (${f.item})` : ''}, ${f.hand === 'L' ? 'left' : 'right'} hand: ${f.text}${f.n > 1 && f.kind !== 'jumps' ? `, ${f.n} frames` : ''}${f.shots?.length ? `  [${f.shots.join(' / ')}]` : ''}`;

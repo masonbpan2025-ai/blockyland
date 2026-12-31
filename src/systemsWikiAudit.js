@@ -159,9 +159,9 @@ export function brewingCases() {
 
 // --- enchanting ---------------------------------------------------------------------------------------------------
 
-// Content newer than the Java release this game targets (1.21.4; see docs/missing-content.md): the spear and its
-// Lunge enchantment. Their rows are NA, not FAIL.
-const LATER_THAN_TARGET = { lunge: 'Lunge (spears, Java 1.21.11)', Spear: 'spears (Java 1.21.11)' };
+// Content newer than the Java release this game targets (1.21.4; see docs/missing-content.md) would be listed here
+// as NA, not FAIL. The spear and its Lunge enchantment (Java 1.21.11) used to be; the game has them now (spear.js).
+const LATER_THAN_TARGET = {};
 // The wiki's item groups, as the game item each is asked with. "Pickaxe/Shovel/Hoe" share one row.
 const ITEM_FOR_GROUP = {
   Helmet: 'iron_helmet', 'Turtle Shell': 'turtle_helmet', Chestplate: 'iron_chestplate', Leggings: 'iron_leggings', Boots: 'iron_boots',
@@ -189,7 +189,7 @@ export function enchantingCases() {
   // The anvil: every item the page lists for an enchantment, primary or secondary, takes it; no other item does.
   const ANVIL_ITEMS = { ...ITEM_FOR_GROUP, Shears: 'shears', 'Flint and Steel': 'flint_and_steel', Shield: 'shield', Elytra: 'elytra',
     'Carrot on a Stick': 'carrot_on_a_stick', 'Warped Fungus on a Stick': 'warped_fungus_on_a_stick', Brush: 'brush' };
-  delete ANVIL_ITEMS.Book; delete ANVIL_ITEMS.Spear;
+  delete ANVIL_ITEMS.Book;
   for (const e of WIKI_ENCHANTMENTS) {
     const def = ENCHANTMENT_REGISTRY[e.id];
     if (LATER_THAN_TARGET[e.id] || !def) continue;
@@ -249,9 +249,9 @@ export function effectCases() {
 
 // --- smithing -----------------------------------------------------------------------------------------------------
 
-// Items on the Smithing page newer than the target release: netherite horse armour, nautilus armour and spears
-// (Java 1.21.11), copper armour (Java 1.21.9).
-const SMITHING_LATER_THAN_TARGET = /Horse Armor|Nautilus Armor|Spear|^Copper (Helmet|Chestplate|Leggings|Boots)$/;
+// Items on the Smithing page newer than the target release: netherite horse armour and nautilus armour (Java
+// 1.21.11), copper armour (Java 1.21.9). The spear's upgrade is in the game (smithing.js).
+const SMITHING_LATER_THAN_TARGET = /Horse Armor|Nautilus Armor|^Copper (Helmet|Chestplate|Leggings|Boots)$/;
 const itemIdOf = (name) => cellForName(name)?.id ?? null;
 
 /** The Smithing page asked of calculateSmithingResult: every upgrade, every template and material, every trim example. */

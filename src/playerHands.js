@@ -11,11 +11,14 @@ import * as THREE from 'three';
 import { bowMaterial, bowPicture, crossbowMaterial } from './bowLook.js';
 import { isHandheld } from './playerPose.js';
 import { SHIELD_W, SHIELD_H, SHIELD_PLANKS, SHIELD_COLORS, shieldFacePixels } from './heldItem.js';
+import { isSpear, SPEAR_IN_HAND_DISPLAY } from './spear.js';
+import { ITEMS } from './blocks.js';
 
 /**
  * The item models' third-person display transforms (Java's item/generated, item/handheld, item/bow, block/block,
- * item/shield and item/shield_blocking): rotation in degrees (X of Y of Z), translation in pixels, a uniform scale.
- * A left hand mirrors the right one's unless the model gives its own (the shield and the bow do).
+ * item/shield and item/shield_blocking, item/spear_in_hand): rotation in degrees (X of Y of Z), translation in pixels,
+ * a scale (one number, or x, y, z: the spear's is 1.7, 1.7, 0.85). A left hand mirrors the right one's unless the model
+ * gives its own (the shield and the bow do; the spear's left is the mirror of its right).
  */
 export const DISPLAY = {
   generated: { right: { rotation: [0, 0, 0], translation: [0, 3, 1], scale: 0.55 } },
@@ -24,13 +27,17 @@ export const DISPLAY = {
   block: { right: { rotation: [75, 45, 0], translation: [0, 2.5, 0], scale: 0.375 } },
   shield: { right: { rotation: [0, 90, 0], translation: [10, 6, -4], scale: 1 }, left: { rotation: [0, 90, 0], translation: [10, 6, 12], scale: 1 } },
   shieldBlocking: { right: { rotation: [45, 135, 0], translation: [3.51, 11, -2], scale: 1 }, left: { rotation: [45, 135, 0], translation: [13.51, 3, 5], scale: 1 } },
+  // A spear is held long and level, under the arm, its point forward (its 32 x 32 in-hand picture; spear.js).
+  // Its left transform is its own (Java applies it with y and z turned back, so both hands hold it the same way).
+  spear: { right: SPEAR_IN_HAND_DISPLAY.thirdperson_righthand, left: SPEAR_IN_HAND_DISPLAY.thirdperson_lefthand },
 };
 
-/** How an item is drawn in a hand: 'shield', 'bow', 'handheld' (by the handle), 'block' or 'generated' (flat). */
+/** How an item is drawn in a hand: 'shield', 'bow', 'spear', 'handheld' (by the handle), 'block' or 'generated' (flat). */
 export function heldItemKind(id) {
   if (id === null || id === undefined) return null;
   if (typeof id === 'number') return 'block';
   if (id === 'shield') return 'shield';
+  if (isSpear(id)) return 'spear';
   if (id === 'bow' || id === 'crossbow') return 'bow';
   return isHandheld(id) ? 'handheld' : 'generated';
 }
@@ -50,7 +57,7 @@ function displayMatrix(t, left) {
   const sy = i;
   const rotation = m4().makeRotationFromEuler(new THREE.Euler(rx * D, sy * ry * D, sy * rz * D, 'XYZ'));
   return m4().makeTranslation(i * t.translation[0] / 16, t.translation[1] / 16, t.translation[2] / 16)
-    .multiply(rotation).multiply(m4().makeScale(t.scale, t.scale, t.scale));
+    .multiply(rotation).multiply(Array.isArray(t.scale) ? m4().makeScale(...t.scale) : m4().makeScale(t.scale, t.scale, t.scale));
 }
 
 /**
@@ -126,9 +133,32 @@ export function playerShieldModel() {
   return shield;
 }
 
+const spearMaterials = new Map();
+/**
+ * A spear in a hand: a 1 x 1 square with its 32 x 32 in-hand picture (vanilla draws the in-hand picture in every
+ * hand, a player's or a mob's, and the icon only in the inventory, on the ground and in a frame). Its point is the
+ * picture's top left corner.
+ */
+export function spearHandMesh(id) {
+  const url = ITEMS[id]?.inHandIcon ?? `/assets/items/${id}_in_hand.png`;
+  let material = spearMaterials.get(url);
+  if (!material) {
+    let map;
+    if (typeof document === 'undefined') { map = new THREE.Texture(); map.name = url; }
+    else { map = new THREE.TextureLoader().load(url); map.magFilter = map.minFilter = THREE.NearestFilter; map.colorSpace = THREE.SRGBColorSpace; }
+    material = new THREE.MeshLambertMaterial({ map, transparent: true, alphaTest: 0.1, side: THREE.DoubleSide });
+    spearMaterials.set(url, material);
+  }
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
+  mesh.userData.disposeGeometry = true;
+  mesh.userData.inHandIcon = url;
+  return mesh;
+}
+
 /** An item's mesh in its hand space: the game's own item pictures and blocks (ItemVisuals), or plain stand-ins. */
 function itemMesh(id, kind, visuals) {
   if (kind === 'shield') return playerShieldModel();
+  if (kind === 'spear') return spearHandMesh(id);
   if (kind === 'block') {
     if (visuals?.create) return visuals.create(id, true, 1);
     return new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0x8b6a3e }));

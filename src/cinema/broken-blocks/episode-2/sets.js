@@ -11,6 +11,11 @@ import { gameBlockFromState } from '../../../io/gameBlockStates.js';
 import { watchtowerBuilding } from '../../../buildings/watchtower.js';
 import { createStage, meshWorld, rand } from '../../claudeStage.js';
 import { buildSets, PLACES as PLACES1, G0 } from '../../brokenSetsGemini4.js';
+import { buildYanCastle } from './yanCastle.js';
+import { designKit, townHouse } from './design.js';
+import { plantFields } from './fields.js';
+import { designGoldport, designQuay } from './designGoldport.js';
+import { designEastHollow, designKestrel, designLuvale, designLongspoon, designJura, LUVALE_STATES, LUVALE_PLANKS } from './designLands.js';
 
 export { G0 };
 
@@ -173,7 +178,9 @@ function kitFor(stage, name) {
    * and 3 tall in the middle of its `door` side, and a gable roof of the game's stairs (`roof`: { stairs, slab,
    * block }) whose ridge runs along the street (`gableToStreet`: across it).
    */
+  const fine = stage.design ? designKit(stage, P.offset) : null; // (2026-12-27: the houses after Gemini's designs, design.js)
   function house(x0, z0, x1, z1, { wall = B.SANDSTONE, post = B.CUT_SANDSTONE, base = B.CUT_SANDSTONE, storeys = 1, door = 'south', doorW = 1, roof = ROOF.qi, gableToStreet = false, pane = B.GLASS_PANE, ohEnd = 1 } = {}) {
+    if (fine) return townHouse(fine, G0, x0, z0, x1, z1, { storeys, door, doorW, gableToStreet });
     const top = G0 + 4 + 3 * (storeys - 1); // the roof's first course
     fill(x0, G0, z0, x1, top - 1, z1, wall);
     fill(x0, G0, z0, x1, G0, z1, base);
@@ -361,6 +368,7 @@ function goldport(stage) {
   // the waterfront, facing the sea
   street({ from: -50, to: 14, front: 45, facing: 'east', depth: 10, seed: 190 }, true, .3);
   street({ from: 50, to: 114, front: 45, facing: 'east', depth: 10, seed: 191 }, true, .3);
+  if (stage.design) designGoldport(stage);
 }
 
 // ------------------------------------------------------------------ Jura's road (CONTINUITY.md 2.4)
@@ -396,6 +404,7 @@ function jura(stage) {
       fill(x, fy + 1, z, x, 30, z, B.AIR); // open to the sky: the wall's face cut back over the path, no rock over a head
     }
   }
+  if (stage.design) { designJura(stage, juraMid, juraTop, band); (stage.fields ??= {}).jura = PLACES2.jura.offset; }
 }
 
 // ------------------------------------------------------------------ Luvale (CONTINUITY.md 2.5)
@@ -440,8 +449,8 @@ function luvale(stage) {
     'plains_small_house_7', 'plains_medium_house_1', 'plains_medium_house_2', 'plains_big_house_1', 'plains_library_2', 'plains_armorer_house_1',
     'plains_tool_smith_1', 'plains_cartographer_1', 'plains_tannery_1', 'plains_masons_house_1', 'plains_butcher_shop_1'];
   const CYAN = { 'minecraft:oak_stairs': 'minecraft:cyan_concrete_stairs', 'minecraft:oak_slab': 'minecraft:cyan_concrete_slab' };
-  const roofs = (st, y) => (y >= 3 && CYAN[st.name] ? { name: CYAN[st.name], properties: st.properties } : null);
-  const pick = (k, r) => ({ game: ['plains', PLAINS[Math.floor(rand(k, r * 1e4, 40) * PLAINS.length)]], restyle: roofs });
+  const roofs = (st, y, name) => (stage.design && st.name === 'minecraft:oak_planks' && y >= (LUVALE_PLANKS[name] ?? 99) ? { name: 'minecraft:cyan_concrete', properties: {} } : stage.design && LUVALE_STATES[st.name] && (y >= 3 || !CYAN[st.name]) ? { name: LUVALE_STATES[st.name], properties: st.properties } : y >= 3 && CYAN[st.name] ? { name: CYAN[st.name], properties: st.properties } : null);
+  const pick = (k, r) => { const name = PLAINS[Math.floor(rand(k, r * 1e4, 40) * PLAINS.length)]; return { game: ['plains', name], restyle: (st, y) => roofs(st, y, name) }; };
   const lane = (k, r) => (r < .5 ? 1 : 2);
   row({ from: -86, to: -52, front: -4, facing: 'south', depth: 15, pick, gap: lane, seed: 41 });   // the main street, north side
   row({ from: -86, to: -52, front: 4, facing: 'north', depth: 15, pick, gap: lane, seed: 42 });    // its south side
@@ -449,6 +458,7 @@ function luvale(stage) {
   row({ from: -86, to: -52, front: 37, facing: 'south', depth: 13, pick, gap: lane, seed: 44 });   // by the south wall
   row({ from: -50, to: -21, front: 12, facing: 'north', depth: 10, pick, gap: lane, seed: 45 });   // the gate square's south side
   row({ from: -50, to: -21, front: 37, facing: 'south', depth: 12, pick, gap: lane, seed: 46 });
+  if (stage.design) { designLuvale(stage); (stage.fields ??= {}).luvale = PLACES2.luvale.offset; }
 }
 
 // ------------------------------------------------------------------ Longspoon (CONTINUITY.md 2.6)
@@ -484,6 +494,7 @@ function longspoon(stage) {
     if (wet(x, z) || (x > -30 && x < 170 && Math.abs(z) < 60 && h === 0)) continue;
     put(x, G0 + h, z, B.DEAD_BUSH);
   }
+  if (stage.design) { designLongspoon(stage, longspoonHeight, band); (stage.fields ??= {}).longspoon = PLACES2.longspoon.offset; }
 }
 
 // ------------------------------------------------------------------ Kestrel (CONTINUITY.md 2.7)
@@ -525,6 +536,7 @@ function kestrel(stage) {
   fill(-7, G0 + 6, -7, 7, G0 + 6, 7, B.AIR);
   fill(-2, G0 + 6, -1, 2, G0 + 6, 1, B.CHISELED_STONE_BRICKS);                         // the peace altar, 1 m over the platform
   for (const [x, z] of [[-36, -20], [30, 26], [-28, 34], [38, -30], [-40, 8]]) tree(x, z, G0 + kestrelHeight(x, z), { h: 5 });
+  if (stage.design) designKestrel(stage, kestrelHeight);
 }
 
 // ------------------------------------------------------------------ Yan: the watchtower of V.1 (CONTINUITY.md 2.8)
@@ -532,8 +544,12 @@ function kestrel(stage) {
  *  (episode 1's walls x 87..105, z -79..-61), in Yan's stone: cobbled deepslate, deepslate bricks and tiles for its
  *  cobblestone, stone bricks and mossy cobblestone, spruce for its oak deck. The game's tower ends in a deck with a
  *  floating beacon; the story's raiders set "a watchtower roof" ablaze (V.1), so the beacon gives way to a roof of the
- *  game's spruce stairs on four spruce posts. Doors from the two wall walks (stand 12) onto a spruce floor inside. */
-function watchtower(stage) {
+ *  game's spruce stairs on four spruce posts. Doors from the two wall walks (stand 12) onto a spruce floor inside.
+ *  Since 2026-12-22 the castle round the keep is built with it (yanCastle.js): this tower is its gate turret, and every clip
+ *  that raises Yan by this call has the castle ({ castle: false }: the keep alone, for a page that films another place on Yan's
+ *  land, episode 3's clip 8). */
+function watchtower(stage, { castle = true } = {}) {
+  if (castle) buildYanCastle(stage, PLACES1.yan.offset);
   const [ox, oz] = PLACES1.yan.offset, X0 = 102, Z0 = -64, H = 13, R = 3, S = 2 * R + 1, DECK = G0 - 1 + H;
   const put = (x, y, z, id) => stage.put(x + ox, y, z + oz, id);
   const fill = (x0, y0, z0, x1, y1, z1, id) => stage.fill(x0 + ox, y0, z0 + oz, x1 + ox, y1, z1 + oz, id);
@@ -559,18 +575,30 @@ function watchtower(stage) {
 
 const BUILD = { goldport, jura, luvale, longspoon, kestrel };
 
+/** Episode 1's two places as this episode shows them (2026-12-27, after Gemini's designs): East-Hollow and the quay, over episode 1's
+ *  own sets, which stay as they are for its clips. Call it on a stage whose world holds them (places: those that it holds). */
+export function designOldPlaces(stage, places) {
+  if (places.includes('eastPalace')) designEastHollow(stage);
+  if (places.includes('qi')) designQuay(stage);
+  if (places.includes('eastPalace') || places.includes('qi')) stage.world.light?.relightAll?.();
+}
+
 /** Build the episode's places into a stage's world: its own places (or those named), then episode 1's three by episode
  *  1's sets (which light every chunk), then the watchtower on Yan's keep. */
 export function buildPlaces(stage, places = [...EPISODE1_PLACES, ...OWN_PLACES]) {
   for (const name of OWN_PLACES) if (places.includes(name)) BUILD[name](stage);
   const old = EPISODE1_PLACES.filter(n => places.includes(n));
   buildSets(stage, { layout: 'apart', places: old });
+  if (stage.design) designOldPlaces(stage, old);
   if (old.includes('yan')) { watchtower(stage); stage.world.light?.relightAll?.(); }
+  if (stage.design && !stage.bareFields) plantFields(stage);   // (bareFields: storyWorlds.mjs, the land without its plants)
   return stage;
 }
 /** The episode's world as the film builds it (the seed of episode 1, its places far apart). -> { stage, meshed }. */
-export async function buildWorld({ places, mesh = true } = {}) {
+/** `design`: this episode's designs of 2026-12-27 over the sets (design.js); the pages of other episodes that call this keep the plain sets. */
+export async function buildWorld({ places, mesh = true, design = false } = {}) {
   const stage = await createStage({ seed: 1066, chunks: 0 });
+  stage.design = design;
   buildPlaces(stage, places);
   const meshed = mesh ? meshWorld(stage, { lights: true, water: true }) : null;
   return { stage, meshed };
@@ -583,5 +611,5 @@ export const buildGoldport = goldport;
 export const buildLuvale = luvale, buildJura = jura, buildLongspoon = longspoon;
 /** Kestrel alone (its hill, paths, platform and peace altar), built into a stage whose world already holds Qi (clip 19: IV.1, the knife at Kestrel). */
 export const buildKestrel = kestrel;
-/** The watchtower of V.1 alone, built into a stage whose world already holds Yan (clip 24: Yan's keep by episode 1's sets, unchanged). */
+/** Yan's castle with the watchtower of V.1 (yanCastle.js), built into a stage whose world already holds Yan (clip 24: Yan's keep by episode 1's sets). */
 export const buildWatchtower = watchtower;

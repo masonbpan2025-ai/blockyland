@@ -49,7 +49,7 @@ export function aimSky(sky, sunDir, t = 0) {
 /** The game's fog at a render distance of `renderDistance` chunks, in the colour the game gives it (the sky's horizon). */
 export function gameFog(scene, sky, renderDistance) {
   const r = overworldFogRange(renderDistance);
-  scene.fog.color.copy(sky.horizonColor); scene.fog.near = r.near; scene.fog.far = r.far;
+  scene.fog.color.copy(sky.filmHorizon?.() ?? sky.horizonColor); scene.fog.near = r.near; scene.fog.far = r.far;
   return r;
 }
 
@@ -134,9 +134,9 @@ export function gameShader(stage, sky, { sunLight, options = {} } = {}) {
   const copyMat = new T.ShaderMaterial({ vertexShader: vs, fragmentShader: 'varying vec2 vUv; uniform sampler2D tex; void main(){gl_FragColor=texture2D(tex,vUv);}', depthTest: false, depthWrite: false, uniforms: { tex: { value: null } } });
   const hdr = { type: T.HalfFloatType, format: T.RGBAFormat, colorSpace: T.LinearSRGBColorSpace, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false };
   let outRT = null, glowRT = null, size = '', clock = 0; const inv = new T.Matrix4(), sunPoint = new T.Vector3(), view = new T.Vector3();
-  const state = { calls: 0 };
+  const state = { calls: 0 }, passes = !stage.filmLook; // (under the films' look the blocks and the sky have their light, haze and shine already: filmLook.js)
   scene.onAfterRender = (r, _s, camera) => {
-    const rt = r.getRenderTarget(); if (!rt || !rt.depthTexture || rt.samples > 0 || rt.texture.type !== T.HalfFloatType || state.busy) return;
+    const rt = r.getRenderTarget(); if (!passes || !rt || !rt.depthTexture || rt.samples > 0 || rt.texture.type !== T.HalfFloatType || state.busy) return;
     state.busy = true; state.calls++;
     try {
       const w = rt.width, h = rt.height, key = w + 'x' + h;
@@ -271,7 +271,7 @@ export function gameLand(stage, { places, views = [], seed = 1066, blend = 40, f
     // the land is only looked at from above: the game's caves under it are filled (stone from 1 to three blocks under the surface), so a chunk draws its skin and not the
     // faces of every cave and overhang below it (they were three quarters of the land's triangles: 3-4 million a clip, 5-8 ms a Fast frame; a shot draws what it sees, and a cave is not seen)
     let filled = 0;
-    for (const [cx, cz] of wanted) { const ch = world.getChunk(cx, cz); if (!ch) continue; for (let lx = 0; lx < 16; lx++) for (let lz = 0; lz < 16; lz++) { const t = world.getHighestSolidY(cx * 16 + lx, cz * 16 + lz) - 3; for (let y = 1; y < t; y++) if (!ch.getVoxel(lx, y, lz)) { ch.setVoxel(lx, y, lz, BLOCKS.STONE); filled++; } } }
+    for (const [cx, cz] of wanted) { const ch = world.getChunk(cx, cz); if (!ch) continue; for (let lx = 0; lx < 16; lx++) for (let lz = 0; lz < 16; lz++) { const t = (P.fillUnder === 'land' ? top_ : (wx, wz) => world.getHighestSolidY(wx, wz))(cx * 16 + lx, cz * 16 + lz) - 3; for (let y = 1; y < t; y++) if (!ch.getVoxel(lx, y, lz)) { ch.setVoxel(lx, y, lz, BLOCKS.STONE); filled++; } } } // (a place's fillUnder: 'land', Broken Blocks episode 5, opt-in: the highest solid block is a tree's crown, and the fill under it stood every tree on a pillar of stone)
     let leveled = 0;
     for (const [cx, cz] of wanted) for (let lx = 0; lx < 16; lx++) for (let lz = 0; lz < 16; lz++) {
       const x = cx * 16 + lx, z = cz * 16 + lz, d = e(x, z);
@@ -333,9 +333,10 @@ export function gameLand(stage, { places, views = [], seed = 1066, blend = 40, f
 export function gameLook(stage, { renderDistance: rdOpt = 16, wind = 0, far = 700, sunDirection = null, land = stage.landPlan ?? null } = {}) {
   const { scene, camera } = stage, sky = gameSky(scene), rdOf = place => (typeof rdOpt === 'object' ? (rdOpt[place] ?? rdOpt.default ?? 16) : rdOpt); // (renderDistance: chunks, or { place: chunks, default: chunks }: the fog and the land's reach follow the place the scene is in)
   if (camera.far < far) { camera.far = far; camera.updateProjectionMatrix(); }
+  const ours = stage.filmLook?.takeSky(sky) ?? null; if (ours) sky.filmHorizon = ours.horizon;
   const shader = gameShader(stage, sky, { sunLight: stage.sun }), windy = wind > 0 ? gameWind(stage, wind) : null;
   let clock = 0; const before = stage.onFrame;
-  stage.onFrame = (t, shot, cam) => { before?.(t, shot, cam); clock = t; shader.frame(t); windy?.frame(t);
+  stage.onFrame = (t, shot, cam) => { before?.(t, shot, cam); clock = t; shader.frame(t); windy?.frame(t); ours?.setTime(t);
     if (landMeshes.length) { // the land a shot's lenses see is drawn, the rest is not: the shot's own lens (a free camera, 3D Orbit, shows all)
       const k = shot ? shotIdx.get(`${shot.name}@${shot.at}`) : undefined, p = cam?.pos, own = k !== undefined && p && shotPos[k].some(q => Math.abs(q[0] - p.x) + Math.abs(q[1] - p.y) + Math.abs(q[2] - p.z) < 14);
       for (const m of landMeshes) m.visible = !own || m.userData.shotSet.has(k); } }; // (a look rig made later chains this one)

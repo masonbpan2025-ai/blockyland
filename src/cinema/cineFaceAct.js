@@ -130,8 +130,9 @@ export function emotionPose(e, amount = 1) {
 // depth step in front of the one beneath (outfitLayers.js setDepthStep), and lids that reach past the eye's edge by
 // more than the stack's height can shift them at 70 degrees. Only the brow is a solid ridge, 12 mm deep: it catches the
 // key light and throws a line of shade as the reference's brows do.
-const LAYER = { cheek: .0002, white: .0002, iris: .0004, pupil: .0006, glint: .0008, lid: .001, lash: .0012, cavity: .0002, teeth: .0004, tongue: .0004, lip: .0006, tear: .0004, brow: .004 }; // a brow ridge of 4 mm: at 12 mm its side wall took the key as a pale line along a dark brow
-const STEP = { cheek: -1, white: -1, cavity: -1, iris: -2, teeth: -2, tongue: -2, tear: -2, pupil: -3, lip: -3, glint: -4, lid: -5, lash: -6, brow: -7 };
+const LAYER = { cheek: .0002, white: .0002, iris: .0004, pupil: .0006, glint: .0008, lid: .001, lash: .0012, cavity: .0005, teeth: .0007, tongue: .0007, lip: .0009, tear: .0004, brow: .004 }; // a brow ridge of 4 mm: at 12 mm its side wall took the key as a pale line along a dark brow
+// the mouth lies over the cheeks and the tears: a wide laugh reaches them, and at one height and step they showed as a hatched pattern (episode 3 clip 4)
+const STEP = { cheek: -1, white: -1, cavity: -3, iris: -2, teeth: -4, tongue: -4, tear: -2, pupil: -3, lip: -5, glint: -4, lid: -5, lash: -6, brow: -7 };
 
 /** The most linear light the white of an eye sends to the lens: under every look's bloom threshold but the night's (0.86-1.05), 243 of 255 on screen. */
 export const WHITE_CAP = .9;
@@ -326,7 +327,8 @@ export function createActingFace(look = {}, { size = [.5, .5], surface = 0 } = {
    *  -7 or lower; pieces left at -1..-7 of their own then lose to the plane from any camera that is not head-on (the
    *  whites of the eyes vanished in a three-quarter view). installActingFace keeps this current. */
   let baseStep = 0;
-  function setBaseStep(n) { if (n === baseStep) return; baseStep = n; for (const m of group.children) m.userData.depthStep = n + m.userData.faceStep; }
+  function setBaseStep(n) { baseStep = n; // (always written: another hand may have moved a piece while the skin's own step stayed)
+    for (const m of group.children) if (m.userData.faceStep !== undefined) m.userData.depthStep = n + m.userData.faceStep; } // (a scar or a stain a film lays on the face keeps its own)
   /** Where to look at this face as it is posed (px from its centre): skin on each cheek, the white beside each iris
    *  (none when the eye is nearly shut). For checks that sample a rendered frame. */
   function points() {
@@ -401,6 +403,7 @@ export function installActingFace(fig, look = {}, { size, at, surface = .0035 } 
     }
     return st;
   };
+  face.group.userData.keepSteps = () => face.setBaseStep(under()); // (outfitLayers.js calls it when it gives the head's layers new steps)
   const old = fig.face;
   old?.set?.({}); // the plane under the pieces is painted now, whether or not a director ever sets an expression on it
   fig.face = {
@@ -1110,7 +1113,7 @@ export function faceTrack(beats, opts = {}) {
     return { ...b, pose: emotionPose(b.emotion, amount), meta, tempo: b.tempo ?? meta.tempo ?? 1, flash };
   });
   if (!B.length) B.push({ t: 0, emotion: 'neutral', pose: emotionPose('neutral'), meta: {}, tempo: 1 });
-  const seed = opts.seed ?? 1, micro = opts.micro ?? 1, TM = FACE_TIMING;
+  const seed = opts.seed ?? 1, micro = opts.micro ?? 1, TM = FACE_TIMING, CB = opts.cutBlink ?? TM.cutBlink; // (cutBlink, opt-in (episode 8, 2026-12-23): [seconds before a cut, seconds after it] in which nobody blinks)
   // the look target carried forward, and whether a beat is covered by a blink
   let target = null;
   for (const [i, b] of B.entries()) {
@@ -1119,6 +1122,7 @@ export function faceTrack(beats, opts = {}) {
     const newLook = i > 0 && b.look !== undefined && b.look !== prev.lookTo;
     b.cover = i > 0 && (b.blink ?? (!!b.meta.blinkIn || newLook)) && (b.meta.blinks ?? 1) !== 0;
     if ((b.pose.lidU + b.pose.lidL) > .9 || b.snap) b.cover = false;
+    if (opts.cutBlink && CUTS.some(c => b.t > c - 1e-4 && b.t < c + CB[1])) b.cover = false; // (opt-in: no blink at all in the first moments of a shot, not even the one that covers a new look)
     b.flick = i > 0 && b.flick === true && !b.cover && !b.snap;
     if (i === 0 || b.snap) b.flash = null; // a face that is already there does not arrive
   }
@@ -1133,8 +1137,8 @@ export function faceTrack(beats, opts = {}) {
       const gap = lerp(TM.blinkEvery[0], TM.blinkEvery[1], hash1(++n, seed + 7)) / (rate || 1);
       const stare = t >= b.t && t < b.t + (b.cover ? TM.blink : 0) + (b.meta.stare ?? 0);
       const nearCover = B.some(c => c.cover && t > c.t - .6 && t < c.t + .6);
-      const cut = CUTS.find(c => t > c - TM.cutBlink[0] && t < c + TM.cutBlink[1]);
-      if (cut !== undefined) { t = cut + TM.cutBlink[1] + .02; continue; } // not on a cut: the eyes are open when a shot begins and when it ends
+      const cut = CUTS.find(c => t > c - CB[0] && t < c + CB[1]);
+      if (cut !== undefined) { t = cut + CB[1] + .02; continue; } // not on a cut: the eyes are open when a shot begins and when it ends
       if (rate > 0 && !stare && !nearCover) blinkTimes.push(t);
       t += stare || nearCover || rate === 0 ? .45 : gap;
     }
@@ -1328,7 +1332,7 @@ export function syllableEnvelope(duration, seed = 1) {
  *   the cut instead when the change should be seen.
  * Returns { tracks, track(name), apply(t, only?), declared(name, t), beatsOf(name), speaking(name, t), names, moved }.
  */
-export function faceScript({ cast, lines = [], beats = [], opening = {}, lead = .25, seeds = {}, duration, micro, cuts = [] } = {}) {
+export function faceScript({ cast, lines = [], beats = [], opening = {}, lead = .25, seeds = {}, duration, micro, cuts = [], cutBlink } = {}) {
   const names = Object.keys(cast), per = Object.fromEntries(names.map(n => [n, []]));
   const resolve = look => typeof look === 'string' ? (cast[look] ?? (() => { throw new Error(`faceScript: look "${look}" is not in the cast`); })()) : look;
   const add = (who, b) => { if (!per[who]) throw new Error(`faceScript: "${who}" is not in the cast`); per[who].push({ ...b, ...(b.look !== undefined ? { look: resolve(b.look) } : {}) }); };
@@ -1353,7 +1357,7 @@ export function faceScript({ cast, lines = [], beats = [], opening = {}, lead = 
   }
   const env = l => l.envelope ?? (l.draftEnvelope ??= syllableEnvelope(lengthOf(l), l.start));
   const speaking = (name, t) => { for (const l of lines) if (l.face === name && t >= l.start && t < l.start + lengthOf(l)) return env(l)[Math.floor((t - l.start) * 48)] ?? 0; return 0; };
-  const tracks = Object.fromEntries(names.map((n, i) => [n, faceTrack(per[n], { seed: seeds[n] ?? 1.7 + i * 2.3, duration, micro, cuts, speaking: t => speaking(n, t) })]));
+  const tracks = Object.fromEntries(names.map((n, i) => [n, faceTrack(per[n], { seed: seeds[n] ?? 1.7 + i * 2.3, duration, micro, cuts, cutBlink, speaking: t => speaking(n, t) })]));
   return {
     names, tracks, cast, lines, speaking, cuts,
     moved: names.flatMap(n => tracks[n].moved.map(m => ({ who: n, ...m }))),

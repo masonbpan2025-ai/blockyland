@@ -121,7 +121,7 @@ export const CAST = [
   P('xander', 'Duke Xander', QI, E.xander, 'the duke of Qi: an ermine mantle, his gold crown crooked (I.3; it flies off in I.4)'),
   P('wylan', 'Wylan', QI, E.wylan, 'Xander\'s cousin, who seizes the crown (I.4): the game\'s iron sword'),
   P('frontierCaptain0', 'A frontier captain', QI, () => E.frontierCaptain(0), 'two, back from a winter on the border (I.3); worn navy steel, a faded tabard, a fur mantle'),
-  P('qiNoble0', 'A Qi noble', QI, () => E.qiNoble(0), 'the court of Goldport; each its own'),
+  ...E.MINISTERS.map((m, k) => (m.hair ? p => p : p => bald(p, 'an old man, bald: one of the eight ministers told apart by their heads (2026-12-28)'))(P(`qiNoble${k}`, `A minister of Qi: ${m.who.split(':')[0]}`, QI, () => E.qiNoble(k), `the court of Goldport (I.3-I.4, II.1), ${m.who}`))),
   P('qiSwordsman0', 'A Qi swordsman', QI, () => E.qiSwordsman(0), 'the palace guard and the host: navy steel, the azure tabard, the Qi shield'),
   { ...P('qiArcher0', 'A Qi archer', QI, withBow(() => E.qiArcher(0)), 'an azure gambeson, a leather jerkin, an open steel cap'), archer: ARCHER },
   P('qiCavalry0', 'A Qi cavalryman', QI, () => E.qiCavalry(0), 'gilded steel, an azure cape; rides a horse in gold armour'),

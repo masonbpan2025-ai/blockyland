@@ -15,6 +15,13 @@
 // the page's requests for assets/... from public/assets and writes each one down while a headless browser opens the page
 // and builds every figure (or the whole world); the requests written down are what goes into the file. --check opens
 // the finished file from disk, as the user will, and saves a screenshot of it (<out>/inspect-check/<page>.png).
+// --pack=<folder> (the structure page): a resource pack made ready by film/scripts/prepare-texture-pack.py, tried on the
+// page with a switch back to our textures (src/cinema/texturePackSwitch.js). --tiles=<file.json> writes down the block
+// textures the world draws and how many faces of each, which is what prepare-texture-pack.py asks for.
+// The structure page opens in the films' look, the Daylight Shader with the Fable 128x textures (src/cinema/realismLook.js),
+// with a button back to the old one. --look=<folder>: another folder than film/look; --look=off: without it. The folder is what src/shaders/showcase/prepare_packs.py writes; the textures this
+// world draws go inside the page (they are ours, CC0 sources).
+//   python3.10 src/shaders/showcase/prepare_packs.py <tiles.json> <folder> --only=fable-128
 // The cast page checks every entry as it builds it (src/cinema/castChecks.js; every complaint the user has made about
 // the page is one of them) and this prints what it finds, one line an entry, then "cast checks: clean" or the count:
 //   hair         a person with neither hair nor a covered head (a helmet, a hood, a cap: 70% of the top of the head
@@ -30,42 +37,49 @@
 // The checks do not fail the build: the page is written either way, and the card of each entry shows its findings.
 import { build } from 'vite';
 import { chromium } from '@playwright/test';
+import { install as fastBrowser } from './fast-browser.mjs';
 import http from 'node:http';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+fastBrowser(chromium); // (on-bundle.mjs does this for its jobs; this script starts its own browser)
 
 const root = process.cwd();
 const film = process.argv[2];
 const arg = (n, d) => { const a = process.argv.find(x => x.startsWith(`--${n}=`)); return a ? a.slice(n.length + 3) : d; };
 if (!film || film.startsWith('--') || !arg('out')) throw new Error('usage: node film/scripts/build-inspectors.mjs <film key, e.g. broken-blocks-gemini4> --out=<theater_mode_clips dir> [--only=cast|structure] [--check]');
 const out = path.resolve(arg('out')); mkdirSync(out, { recursive: true });
+const packDir = arg('pack') && path.resolve(arg('pack')); if (packDir && !existsSync(path.join(packDir, 'pack.json'))) throw new Error(`--pack: no pack.json in ${packDir}`);
+const lookDir = arg('look') !== 'off' && path.resolve(arg('look', 'film/look')); if (lookDir && !existsSync(path.join(lookDir, 'packs.json'))) throw new Error(`--look: no packs.json in ${lookDir}`);
+const LOOK_TITLE = 'Opus shader + Fable 128x', LOOK_PACK = 'fable-128';
 const pages = (arg('only')?.split(',') ?? ['cast', 'structure']);
+await (await import('./job-slots.mjs')).takeSlot('page', `build-inspectors ${film} ${pages.join('+')}`); // it builds and starts a browser: one place in the machine's queue (none if the job that started it holds one)
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
 
 for (const page of pages) {
-  const t0 = Date.now(), tmp = path.join(root, 'node_modules', '.inspect-build', page);
+  const t0 = Date.now(), tmp = path.join(root, 'node_modules', '.inspect-build', `${page}-${process.pid}`); // its own folder: two films' pages may be built at once
   rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp, { recursive: true });
-  const entryDir = path.join(root, 'outputs', 'cinema-lab', 'inspect-build', page), entry = path.join(entryDir, `${page}.html`);
+  const entryDir = path.join(root, 'outputs', 'cinema-lab', 'inspect-build', `${page}-${process.pid}`), entry = path.join(entryDir, `${page}.html`);
   mkdirSync(entryDir, { recursive: true });
   writeFileSync(entry, `<!doctype html><html lang="en"><head><meta charset="UTF-8"><title>${page}</title></head><body><script type="module" src="/src/cinema/${page === 'cast' ? 'castPage' : 'structurePage'}.js"></script></body></html>`);
   const rel = path.relative(root, entry).split(path.sep).join('/');
   // 1. one script: every dynamic import inlined, imported files inlined, the built chunks apart from the game's assets/
   await build({
-    configFile: false, root, base: './', publicDir: false, logLevel: 'warn',
+    configFile: false, root, base: './', publicDir: false, logLevel: 'warn', worker: { format: 'iife' },
     build: { outDir: tmp, emptyOutDir: true, target: 'esnext', assetsDir: '_inspect', assetsInlineLimit: 1e9, cssCodeSplit: false, modulePreload: false,
       rollupOptions: { input: entry, output: { inlineDynamicImports: true } } },
   });
   const builtHtml = path.join(tmp, rel);
-  let html = readFileSync(builtHtml, 'utf8').replace('<head>', `<head><script>window.__INSPECT_FILM__ = ${JSON.stringify(film)};</script>`);
+  let html = readFileSync(builtHtml, 'utf8').replace('<head>', `<head><script>window.__INSPECT_FILM__ = ${JSON.stringify(film)};${packDir ? ' window.__INSPECT_PACK__ = true; window.__THEATER_CONFIG__ ??= {};' : ''}</script>`);
   writeFileSync(builtHtml, html);
 
   // 2. open it once through a server that answers assets/... from public/assets and writes down what was asked for
+  let lookPack = null;
   const asked = new Map(); // 'assets/…' -> file
   const server = http.createServer((req, res) => {
     const url = decodeURIComponent((req.url || '/').split('?')[0]);
     const i = url.indexOf('/assets/');
-    let file = i >= 0 ? path.join(root, 'public', url.slice(i + 1)) : path.join(tmp, url.replace(/^\/+/, ''));
+    let file = packDir && i >= 0 && url.slice(i).startsWith('/assets/texture-pack/') ? path.join(packDir, path.basename(url)) : i >= 0 ? path.join(root, 'public', url.slice(i + 1)) : path.join(tmp, url.replace(/^\/+/, ''));
     if (i >= 0 && existsSync(file) && statSync(file).isFile()) asked.set(url.slice(i + 1), file);
     if (!existsSync(file) || statSync(file).isDirectory()) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream' }); res.end(readFileSync(file));
@@ -82,12 +96,31 @@ for (const page of pages) {
     const n = await p.evaluate(() => window.inspector?.all());
     await p.waitForTimeout(1500);
     console.log(`${page}: ${n} ${page === 'cast' ? 'figures' : 'structures'} built in the page; ${asked.size} asset files asked for`);
+    if (page === 'structure') {
+      const two = await p.evaluate(() => window.inspector.coplanar());
+      for (const q of two) console.log(`FLICKERS  ${q.kinds}: ${q.n} pairs of faces in one plane, ${q.area.toFixed(1)} m2, e.g. at ${JSON.stringify(q.at[0])}`);
+      console.log(two.length ? `${two.length} kinds of blocks flicker: mend them in src/mesher.js (tests/coplanarFaces.test.js)` : 'no two block faces in one plane: nothing flickers');
+      const air = await p.evaluate(() => window.inspector.floating());
+      for (const g of air.slice(0, 20)) console.log(`FLOATS  ${g.n} blocks at ${g.at.join(' ')}${g.view ? ` on the page of ${g.view}` : ''}: ${JSON.stringify(g.kinds)}`);
+      console.log(air.length ? `${air.length} things hang in the air: join them to something` : 'nothing hangs in the air');
+      if (two.length || air.length) process.exitCode = 1;
+    }
+    if (page === 'structure' && lookDir) {
+      const drawn = Object.keys(await p.evaluate(() => window.inspector.tiles())).map(n => n.replace(/\.png$/, '')), info = JSON.parse(readFileSync(path.join(lookDir, 'packs.json'), 'utf8'))[LOOK_PACK];
+      const have = drawn.filter(n => info.textures.includes(n)), textures = {};
+      for (const n of have) { const s = readFileSync(path.join(lookDir, LOOK_PACK, `${n}.js`), 'utf8'); textures[n] = JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1)); }
+      lookPack = JSON.stringify({ info: { ...info, textures: have, oneFile: false }, textures }).replace(/</g, '\\u003c');
+      console.log(`the new look: ${have.length} of the ${drawn.length} textures drawn are the pack's, ${(lookPack.length / 1e6).toFixed(1)} MB; the game's own stay: ${drawn.filter(n => !have.includes(n)).join(' ') || 'none'}`);
+    }
+    if (page === 'structure' && arg('tiles')) writeFileSync(arg('tiles'), JSON.stringify(await p.evaluate(() => window.inspector.tiles()), null, 1));
     if (page === 'cast') { // (the cast page's own checks: castChecks.js)
       const ck = await p.evaluate(() => window.inspector?.checks?.());
       if (ck) {
         for (const h of ck.hair) console.log(`  hair   ${h.id.padEnd(14)} ${h.hair ? `hair (${h.hair})` : h.covered >= .7 ? `covered ${Math.round(h.covered * 100)}% (${h.by.join(', ')})` : h.bald ? `no hair: ${h.bald}` : 'NO HAIR, BARE HEAD'}`);
         for (const b of ck.beasts) console.log(`  beast  ${b.id.padEnd(14)} ${b.game ? `the game's ${b.game}` : "NOT THE GAME'S"}; legs turn ${b.legMove ?? '-'} deg on Walk; head ${b.headMove ?? '-'} deg on Turn; lowest ${b.ground ?? '-'} mm${b.groundPart ? ` (${b.groundPart.split(' < ')[0]}, ${b.groundAt})` : ''}`);
         for (const x of ck.findings) console.log(`  FINDING ${x.kind} ${x.id}: ${x.text}`);
+        for (const x of ck.alike ?? []) console.log(`  ALIKE  ${x.a} and ${x.b}: they differ only in ${x.apart.join(' and ') || 'nothing'} (three of head, hair, facial hair, robe, build, skin, worn: film/guides/CAST_DIVERSITY.md)`);
+        console.log(`looks: ${ck.alike?.length ? `${ck.alike.length} pair(s) alike` : 'nobody looks like anybody else'} (uniforms and the game's mobs left out)`);
         console.log(`cast checks: ${ck.findings.length ? `${ck.findings.length} finding(s)` : 'clean'} (${ck.hair.length} people, ${ck.beasts.length} beasts)`);
       }
     }
@@ -113,7 +146,7 @@ for (const page of pages) {
     const code = readFileSync(path.resolve(path.dirname(builtHtml), src), 'utf8').replace(/<\/script/gi, '<\\/script');
     return `<script type="module">${code}</script>`;
   });
-  html = html.replace('<head>', `<head>${shim}`);
+  html = html.replace('<head>', () => `<head>${shim}${lookPack ? `<script>window.__INSPECT_LOOK__ = ${JSON.stringify(LOOK_TITLE)};</script><script type="application/json" id="look-pack">${lookPack}</script>` : ''}`);
   if (/src="[^"]*_inspect\//.test(html)) throw new Error(`${page}: a built script is still referenced by path`);
   const dest = path.join(out, `${page}.html`);
   writeFileSync(dest, html);

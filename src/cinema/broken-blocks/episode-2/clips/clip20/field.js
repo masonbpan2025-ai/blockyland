@@ -42,6 +42,13 @@ export async function fieldWorld(ctx) {
     const pos = [], uv = [], nor = [], idx = []; let base = 0;
     for (const g of [m0, m1]) { pos.push(...g.attributes.position.array); uv.push(...g.attributes.uv.array); nor.push(...g.attributes.normal.array); idx.push(...Array.from(g.index.array, i => i + base)); base += g.attributes.position.count; }
     geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); geo.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); geo.setIndex(idx);
+    // (B-57: no bare plain round the wheat: the game's grass and flowers in clumps, off the road and the lenses' side near it)
+    const soft = (x, z) => .5 + .25 * Math.sin(x * .31 + z * .17) + .25 * Math.sin(z * .43 - x * .11 + 2), h = (x, z, k) => { const v = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
+    for (const [i, [file, tint, share]] of [['short_grass.png', [.95, 1.45, .6], .86], ['azure_bluet.png', [1, 1, 1], .94], ['dandelion.png', [1, 1, 1], 1]].entries()) { const map = await load(file), at = [];
+      for (let x = -70; x <= 70; x++) for (let z = -40; z <= 80; z++) { if (Math.abs(z) < 4 || (z > 1 && z < 10 && x > -9 && x < 13) || (z < 0 && z > -9 && Math.abs(x) < 16) || h(x, z, 1) > .04 + .36 * soft(x, z)) continue;
+        const q = h(x, z, 2); if (q < share && q >= [0, .86, .94][i]) at.push([x + .5, z + .5]); }
+      const up = geo.clone(), nn = up.attributes.normal; for (let k = 0; k < nn.count; k++) nn.setXYZ(k, 0, 1, 0);   // (lit from above, as the mesher's plants)
+      const m = new T.InstancedMesh(up, new T.MeshStandardMaterial({ map, color: new T.Color().setRGB(...tint), alphaTest: .5, side: T.DoubleSide, roughness: 1 }), at.length), M4 = new T.Matrix4(); at.forEach(([x, z], k) => m.setMatrixAt(k, M4.makeTranslation(x, Y0, z))); m.receiveShadow = true; m.name = 'plain plants'; m.frustumCulled = false; root.add(m); }
     const cells = []; for (let x = -7; x <= 10; x++) for (let z = 3; z <= 8; z++) if (!(x === 3 && z === 5)) cells.push([x + .5, z + .5]);
     const mesh = new T.InstancedMesh(geo, new T.MeshStandardMaterial({ map: wheat, alphaTest: .5, side: T.DoubleSide, roughness: 1 }), cells.length); mesh.name = 'wheat';
     const M = new T.Matrix4(); cells.forEach(([x, z], i) => mesh.setMatrixAt(i, M.makeTranslation(x, Y0 + .014, z)));

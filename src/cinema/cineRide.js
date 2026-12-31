@@ -838,8 +838,11 @@ export function getOn(horse, rider, path, { at, side = 'L', step = 0, groundAt =
  * stands by the horse's shoulder, the reins in his near hand at its withers.
  *   fn.land, fn.stand (s); fn.drop (m); fn.horse(st, t); fn.finish(q)
  *   { quick: true }: a soldier in a hurry instead (quickOff: off a moving horse and away running; its own options pass through).
+ *   { wide: true }: his hands go apart on the horse's back as he slides, wider than his head, and come down past his sides as
+ *   he lands. Without it the saddle's edge is so short that a hanging man's hands are inside his own head (a film figure's
+ *   head is half a metre wide): give it to every dismount that a lens sees from the slide on.
  */
-export function getOff(horse, rider, path, { at, side = 'L', groundAt = () => 0, quick = false, ...hurry } = {}) {
+export function getOff(horse, rider, path, { at, side = 'L', groundAt = () => 0, quick = false, wide = false, ...hurry } = {}) {
   if (quick) return quickOff(horse, rider, path, { at, side, groundAt, ...hurry });
   if (side !== 'L') throw new Error('cineRide.getOff: to the near (left) side only, so far');
   const s = rider.baseScale ?? 1, leg = rider.legLen * s, F = 1 / FPS, plan = mountPlan(horse, rider, { climb: false }), arm = ((rider.armLen ?? .75) + .06) * s, P = seatPlan(horse.size, rider, { pad: horse.pad }), gx = Math.abs(rider.legL.position.x) * s;
@@ -848,6 +851,9 @@ export function getOff(horse, rider, path, { at, side = 'L', groundAt = () => 0,
   const dxHang = K0.W + .17 * s - MODEL.seatHalf * K0.sig, hangY = (Gw + plan.saddle) + .03 - Math.sqrt(Math.max(0, arm * arm - dxHang * dxHang)) - .72 * s, standY = G + leg, endY = Math.max(hangY, standY), dropH = Math.max(0, hangY - standY), tDrop = Math.sqrt(2 * dropH / 9.8);
   const f = { lean: 8, swing: 22 }; f.slide = f.swing + Math.round(10 + 16 * ((Gw + plan.top) - endY));
   const tf = k => at + f[k] * F, tLand = tf('slide') + tDrop, tUp = tLand + 12 * F, yawEnd = yawTo(K0.fwd.x, K0.fwd.z) + .5;
+  // (wide: where a hand lies on the back's near edge, k 1 toward the horse's head and -1 toward its tail; and the way it comes down from there, out past his side: u 0 on the back, 1 at `to`)
+  const apart = .5 * s, tHands = tLand + 10 * F, shoulderX = Math.abs(rider.armL.position.x) * s, onBack = (K, k) => K.seat.clone().addScaledVector(K.fwd, k * apart).addScaledVector(K.near, K.W - .03).setY(G + horse.measure.barrelTop + .05);
+  const comesDown = (K, k, to, u) => via(onBack(K, k), K.seat.clone().addScaledVector(K.fwd, k * .72 * s).addScaledVector(K.near, K.W + .3 * s).setY(standY + .66 * s), to, u);
   const feetUnder = (H, yaw) => { const r = V(1, 0, 0).applyQuaternion(new T.Quaternion().setFromEuler(new T.Euler(0, yaw, 0, 'YXZ'))); return [-1, 1].map(k => H.clone().addScaledVector(r, k * gx).setY(Math.max(G + .055 * s, H.y - leg * .99 + .055 * s))); };
   const fn = t => {
     if (t < at) return null;
@@ -869,6 +875,7 @@ export function getOff(horse, rider, path, { at, side = 'L', groundAt = () => 0,
       // (out from the saddle's edge first, then down the horse's side)
       H = hipsEdge.clone().lerp(hipsSide, ease(span(uD, 0, .45))).setY(lerp((Gw + plan.top), endY, ease(span(uD, .3, 1)))); yaw = yawSq; lean = lerp(.65, .3, uD);
       const fu = feetUnder(hipsSide.clone().setY(H.y), yaw); aL = fu[0]; aR = fu[1]; hL = K.pommel.clone().lerp(edgeF, ease(span(uD, 0, .5))); hR = K.middle.clone().lerp(edgeB, ease(span(uD, 0, .5))); phase = 'slide';   // (his feet out from the horse's side from the first frame)
+      if (wide) { const w = ease(span(uD, 0, .45)); hL = K.pommel.clone().lerp(onBack(K, 1), w); hR = K.middle.clone().lerp(onBack(K, -1), w); }
     } else if (t < tLand) {
       // he lets go: a drop in gravity's time
       // (he pushes off the horse's side as he lets go)
@@ -881,11 +888,16 @@ export function getOff(horse, rider, path, { at, side = 'L', groundAt = () => 0,
       const fu = feetUnder(base, yawSq); aL = fu[0]; aR = fu[1]; squash = 1 - .1 * give / (.12 * s);
       const hold = base.clone().addScaledVector(K.fwd, .32 * s).addScaledVector(K.near, -.12 * s).setY(standY + .42 * s); hL = (dropH > 0 ? hold.clone() : edgeF.clone()).lerp(hold, ease(span(t, tLand, tUp + .3))); hR = null; phase = t < tUp ? 'land' : 'stand';
     }
+    if (wide && t >= tf('slide')) {   // (both hands come down past his sides, the near one to the reins, the other to hang; the same path through the drop and the landing)
+      const base = (dropH > 0 ? hipsOut : hipsSide).clone().setY(standY), u = ease(span(t, tf('slide'), tHands));
+      hL = comesDown(K, 1, base.clone().addScaledVector(K.fwd, .32 * s).addScaledVector(K.near, -.12 * s).setY(standY + .42 * s), u);
+      hR = t < tHands ? comesDown(K, -1, base.clone().addScaledVector(K.fwd, -shoulderX).addScaledVector(K.near, -.04 * s).setY(standY - .07 * s), u) : null;
+    }
     const yq = new T.Quaternion().setFromEuler(new T.Euler(0, yaw, 0, 'YXZ')), fw = V(0, 0, -1).applyQuaternion(yq), rt = V(1, 0, 0).applyQuaternion(yq);
     const seated = phase === 'lean' || phase === 'swing', poleL = seated ? H.clone().addScaledVector(K.near, 1).addScaledVector(K.fwd, .4) : H.clone().addScaledVector(fw, 1).addScaledVector(K.near, .8);
     poleR ??= seated ? H.clone().addScaledVector(K.near, -1).addScaledVector(K.fwd, .4) : H.clone().addScaledVector(fw, 1).addScaledVector(K.near, .8);
     const q = bodyKeys(rider, H, yaw, [aL, aR], [poleL, poleR], { lean, spine: .1 * lean, headPitch: .2 * lean, ikL: hL.toArray(), ...(hR ? { ikR: hR.toArray() } : {}), ...(squash !== 1 ? { squash } : {}) });
-    q._onoff = { phase, kind: 'off', holds: { L: phase === 'drop' ? null : hL, R: phase === 'drop' ? null : hR }, stirrup: t >= tf('swing') ? null : null, footOn: t < tf('swing'), weight: false, reinHand: 'L', seatedFar: phase === 'lean', grounded: t >= tLand };
+    q._onoff = { phase, kind: 'off', holds: { L: phase === 'drop' || (wide && phase === 'land') ? null : hL, R: phase === 'drop' || (wide && phase === 'land') ? null : hR }, stirrup: t >= tf('swing') ? null : null, footOn: t < tf('swing'), weight: false, reinHand: 'L', seatedFar: phase === 'lean', grounded: t >= tLand };
     return q;
   };
   fn.horse = (st, t) => { const k = Math.sin(PI * span(t, at, tLand + 4 * F)), e = span(t, at, tUp + .6); return { ...st, roll: st.roll - .03 * k, headDown: st.headDown - .1 * Math.sin(PI * e), ears: [st.ears[0] - .45 * Math.sin(PI * e), st.ears[1]] }; };

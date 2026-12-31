@@ -15,6 +15,11 @@
 // And every army's blade as built (window.__armyTemplates): pointing ahead with the arm down, not up the forearm (it then
 // points back over the shoulder when the arm comes forward: "Qi soldiers still hold sword in backward way"); and at
 // every blow the blade points ahead of the striker or across him, never back past him.
+// And a duel written as one table (src/cinema/cineSwordDuel.js), where the film gives window.pilot.checkDuel(): its
+// rules, read from the table with no picture (film/guides/SWORD_FIGHT.md section 10):
+//   no-swing / late-swing            a body leaves the ground with no cut at it, or before the cut has started
+//   blade-throw / thrown-forward / short-throw   what throws a body, which way and how far
+//   slow-lens                        the lens orbits, travels or whips inside a slow-motion stretch
 // Usage: node film/scripts/check-film-swords.mjs <page.html> [--from=s --to=s] [--scene=name]
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
@@ -87,6 +92,7 @@ try {
         if (n >= 4 && dy / n < .05 && dp / n < .04) res.armies.push({ t, shot: sh.name, weapon: e.weapon, n, dy: dy / n, dp: dp / n });
       });
     }
+    if (P.checkDuel) { try { res.duel = (P.checkDuel().findings ?? []).map(f => ({ kind: f.kind, why: f.why })); } catch (e) { res.duel = [{ kind: 'error', why: `window.pilot.checkDuel() threw: ${e.message ?? e}` }]; } }
     return res;
   }, { from, to, only: args.scene ?? null });
   if (errors.length) console.log('page errors:\n' + errors.slice(0, 5).join('\n'));
@@ -94,6 +100,9 @@ try {
 for (const b of out.blows) console.log(`  ${b.t.toFixed(2).padStart(7)} s  ${b.by} -> ${b.to} (${b.move})  ${b.probs.join('; ')}`);
 for (const a of out.armies.filter(a => a.held)) console.log('  ' + a.held);
 for (const a of out.armies.filter(a => !a.held)) console.log(`  ${a.t.toFixed(2).padStart(7)} s  ${a.weapon ?? 'army'} army in "${a.shot}": ${a.n} men in the melee stand still (turn ${a.dy.toFixed(3)} rad, move ${(a.dp * 100).toFixed(1)} cm in 0.25 s) — statues waving their arms`);
+for (const d of out.duel ?? []) console.log(`  duel  ${d.kind}: ${d.why}`);
 console.log(`${out.counted} sword and axe blows checked`);
-console.log(out.blows.length + out.armies.length ? `${out.blows.length} blow(s) and ${out.armies.length} army sample(s) with problems` : 'clean');
-process.exitCode = out.blows.length + out.armies.length ? 1 : 0;
+if (out.duel) console.log(`the duel table's rules (a jump answers a swing at the jumper; what throws a body and how far back; the lens in slow motion): ${out.duel.length ? `${out.duel.length} finding(s)` : 'none broken'}`);
+const duelBad = out.duel?.length ?? 0;
+console.log(out.blows.length + out.armies.length + duelBad ? `${out.blows.length} blow(s)${duelBad ? `, ${duelBad} duel rule(s)` : ''} and ${out.armies.length} army sample(s) with problems` : 'clean');
+process.exitCode = out.blows.length + out.armies.length + duelBad ? 1 : 0;

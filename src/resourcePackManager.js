@@ -4,13 +4,15 @@
 
 import { readZip } from './io/zipReader.js';
 import { FAITHFUL_64X_FILES } from './faithful64xManifest.js';
+import { REALISM_128X_FILES } from './realism128xManifest.js';
 
 /**
  * Procedural texture generators for featured packs (Stay True, Faithful 64x, Ashen 16x).
  * Generates PNG data URLs using HTML5 Canvas or offline 16x16 / 64x64 pixel buffers.
  */
 /** The built-in presets the packs screen offers as one exclusive choice. */
-export const FEATURED_PRESETS = ['stay_true', 'faithful_64x', 'ashen_16x'];
+export const FEATURED_PRESETS = ['realism_128x', 'stay_true', 'faithful_64x', 'ashen_16x'];
+const REALISM_DEFAULT_KEY = 'blockyland_default_realism128x_applied';
 
 let textureCounter = 0;
 function createPixelTextureUrl(width, height, painter, key = '') {
@@ -122,6 +124,13 @@ function buildFaithful64xTextures() {
   return textures;
 }
 
+/** Blockyland Realism, 128 px a block (scripts/build-realism-pack.py), over Faithful for the textures it does not have. */
+function buildRealism128xTextures() {
+  const textures = buildFaithful64xTextures();
+  for (const file of REALISM_128X_FILES) textures[file] = `/assets/packs/realism_128x/${file.replace(/\.png$/, '.webp')}`;
+  return textures;
+}
+
 /**
  * Builds the Ashen 16x (dark, weathered, rustic) curated texture set.
  */
@@ -156,7 +165,10 @@ function buildAshen16xTextures() {
 export class ResourcePackManager {
   constructor() {
     this.availablePacks = new Map();
-    this.activePackIds = ['faithful_64x']; // Default to Faithful 64x
+    // Faithful 64x here, for the films and the tool pages that share this manager; the game itself starts on Realism
+    // 128x (useGameDefault), so a film's picture does not change with the game's default.
+    this.defaultPackId = 'faithful_64x';
+    this.activePackIds = [this.defaultPackId];
     this.listeners = new Set();
 
     // Register default built-in presets
@@ -197,6 +209,18 @@ export class ResourcePackManager {
       tileSize: 64,
       builtIn: true,
       blockTextures: buildFaithful64xTextures(),
+      itemTextures: {},
+      entityTextures: {},
+    });
+
+    this.availablePacks.set('realism_128x', {
+      id: 'realism_128x',
+      name: 'Blockyland Realism (128x)',
+      description: 'Realistic stone, wood, brick, sand and plants.',
+      packFormat: 46,
+      tileSize: 128,
+      builtIn: true,
+      blockTextures: buildRealism128xTextures(),
       itemTextures: {},
       entityTextures: {},
     });
@@ -436,8 +460,23 @@ export class ResourcePackManager {
     }
   }
 
+  /**
+   * The game's default is Realism 128x. Called once by main.js before the atlas is built. A player still on the old
+   * default, Faithful, is moved over one time; any other choice, and a later return to Faithful, is kept.
+   */
+  useGameDefault() {
+    this.defaultPackId = 'realism_128x';
+    this.loadSettings();
+    let moved = null;
+    try { moved = globalThis.localStorage?.getItem(REALISM_DEFAULT_KEY) ?? null; } catch { /* blocked storage: every session starts on the default */ }
+    if (moved) return;
+    this.activePackIds = this.activePackIds.map(id => id === 'faithful_64x' ? 'realism_128x' : id);
+    this.saveSettings();
+    try { globalThis.localStorage?.setItem(REALISM_DEFAULT_KEY, 'true'); } catch { /* as above */ }
+  }
+
   resetToDefault() {
-    this.activePackIds = ['faithful_64x'];
+    this.activePackIds = [this.defaultPackId];
     this.saveSettings();
     return this.notifyChange();
   }
@@ -464,7 +503,9 @@ export class ResourcePackManager {
       if (saved) {
         const ids = JSON.parse(saved);
         if (Array.isArray(ids)) {
-          this.activePackIds = ids.filter(id => this.availablePacks.has(id));
+          // Realism is the game's own choice: a film or tool page on the same address keeps Faithful (useGameDefault).
+          const own = id => id === 'realism_128x' && this.defaultPackId !== id ? this.defaultPackId : id;
+          this.activePackIds = [...new Set(ids.map(own))].filter(id => this.availablePacks.has(id));
           // A stack saved before presets were exclusive keeps only the preset that was in effect (the highest one).
           const preset = this.activePresetId();
           this.activePackIds = this.activePackIds.filter(id => !FEATURED_PRESETS.includes(id) || id === preset);

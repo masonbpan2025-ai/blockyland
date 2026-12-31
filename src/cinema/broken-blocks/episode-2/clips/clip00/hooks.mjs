@@ -51,7 +51,9 @@ async function capture(clip) {
       if (fx && fx.style.display !== 'none') x.drawImage(fx, 0, 0, 1280, 720);
       return c.toDataURL('image/jpeg', q).split(',')[1];
     };
-    for (const h of hooks) {
+    let walked = 0; // the clip is stepped through on the way to each hook, as a viewer plays it: jumped to, clip 7 never showed Galen's bow again after hiding it in its first scene, and he drew an arrow on nothing (2026-12-24)
+    for (const h of [...hooks].sort((a, b) => a.from - b.from)) {
+      for (; walked < h.from; walked += .5) await page.evaluate(t => { const th = window.pilot.theater; th.seek(t); th.renderFrame(t); }, walked);
       const dir = path.join(OUT, h.name), t1 = Date.now(); rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
       await page.evaluate(grab, [h.from, Q]);                // (one frame drawn and dropped: the shot's first draw compiles and uploads)
       for (let i = 0; i < h.frames; i++) {

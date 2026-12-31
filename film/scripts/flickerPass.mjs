@@ -101,7 +101,7 @@ export function measureFlicker({ overlay = true, debug = false } = {}) {
       const bb = new T.Box3().setFromObject(o), c = bb.getCenter(new T.Vector3()), d = bb.getSize(new T.Vector3()), m0 = Array.isArray(o.material) ? o.material[0] : o.material;
       path[0] += ` at ${c.x.toFixed(2)}, ${c.y.toFixed(2)}, ${c.z.toFixed(2)}, ${d.x.toFixed(2)} x ${d.y.toFixed(2)} x ${d.z.toFixed(2)}${m0?.color ? ', #' + m0.color.getHexString() : ''}${m0?.map ? ', textured' : ''}${o.parent && o.parent !== scene ? ', in a ' + o.parent.type : ''}`; }
     return path.join(' / '); };
-  const top = [...pairs].sort((x, y) => y[1] - x[1]).slice(0, 3).map(([k, n]) => { const [i, j] = k.split('|').map(Number); return { a: nameOf(i), b: nameOf(j), px: n }; });
+  const top = [...pairs].sort((x, y) => y[1] - x[1]).slice(0, 3).map(([k, n]) => { const [i, j] = k.split('|').map(Number); return { a: nameOf(i), b: nameOf(j), px: n, instanced: !!(ids[i]?.isInstancedMesh && ids[j]?.isInstancedMesh) }; });
   if (count && overlay) { // the pixels in magenta over the picture, for the frame's screenshot
     const cv = document.createElement('canvas'); cv.id = 'scout-flicker'; cv.width = w; cv.height = h; const g = cv.getContext('2d'), img = g.createImageData(w, h);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (keepPx[y * w + x]) { const o = ((h - 1 - y) * w + x) * 4; img.data[o] = 255; img.data[o + 1] = 0; img.data[o + 2] = 255; img.data[o + 3] = 200; }

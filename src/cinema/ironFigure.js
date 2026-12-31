@@ -367,14 +367,18 @@ function setCaps(fig) {
 /**
  * The last guard (film/guides/CHARACTER.md, "Holding things"): whatever posed the hand (a carry, a gesture, a battle
  * pose with its own wrist), a held prop that would sit inside its holder's head, torso, legs or other arm is turned
- * about the fist by the smallest roll or pitch that clears it (up to 1.2 rad): a blade drawn back past the head goes
- * beside it, a crossbow held over a rider's shin lifts. q.keepIn: true leaves a prop where it is (a sheathed sword
- * meant to touch the hip). Each prop's own rest rotation is kept and the turn is applied on top of it.
+ * about the fist just far enough to leave it (up to 0.8 rad): a blade drawn back past the head goes beside it, a
+ * crossbow held over a rider's shin lifts. The turn (cineBodies.js clearTurn) is a smooth function of the pose alone:
+ * it grows from nothing as the thing goes in, and a frame is the same whichever frame was drawn before it.
+ * q.keepIn: true leaves a prop where the pose has it (a sheathed sword meant to touch the hip): on its own rotation,
+ * never on the turn an earlier frame gave it. Each prop's own rest rotation is kept and the turn is applied on top of it.
  */
-const _rq = new T.Quaternion(), _bq = new T.Quaternion(), _dq = new T.Quaternion(), _de = new T.Euler();
-const CLEAR_TRIES = [.3, -.3, .6, -.6, .9, -.9, 1.2, -1.2].flatMap(a => [[0, 0, a], [a, 0, 0]]);
+const _hq2 = new T.Quaternion(), GUARDED = new WeakMap(); // (a prop the guard has turned: the rotation it had, and the one it was left on)
 export function keepHeldClear(fig, q = {}) {
-  if (q.keepIn || !fig.spec?.torso || !bodiesMod) return;
+  if (!fig.spec?.torso) return;
+  // this guard's own turn of an earlier frame is taken off first (a rotation anyone has set since is theirs, and stays)
+  for (const hand of [fig.handL, fig.handR]) for (const p of hand?.children ?? []) { const g = GUARDED.get(p); if (g) { if (p.quaternion.equals(g.left)) p.quaternion.copy(g.own); GUARDED.delete(p); } }
+  if (q.keepIn) return;
   let vols = null;
   for (const [k, hand] of [['L', fig.handL], ['R', fig.handR]]) {
     if (!hand) continue;
@@ -384,16 +388,10 @@ export function keepHeldClear(fig, q = {}) {
       if (!p.userData.restQ) p.userData.restQ = p.quaternion.clone();
       if (!p.userData.carried) p.quaternion.copy(p.userData.restQ);
       if (!vols) { fig.updateWorldMatrix(true, true); vols = bodiesMod.holderVolumes(fig); if (!vols) return; }
-      const S = fig.scale.x || 1;
-      let least = bodiesMod.propDepth(vols, p, k, { scale: S, margin: .015 }); if (least <= 0) continue;
-      _rq.copy(p.quaternion); _bq.copy(_rq);
-      for (const [x, y, z] of CLEAR_TRIES) { // the smallest turn that clears it, else the one that leaves it least deep
-        p.quaternion.copy(_rq).multiply(_dq.setFromEuler(_de.set(x, y, z)));
-        const d = bodiesMod.propDepth(vols, p, k, { scale: S, margin: .015 });
-        if (d < least) { least = d; _bq.copy(p.quaternion); }
-        if (d <= 0) break;
-      }
-      p.quaternion.copy(_bq);
+      const turn = bodiesMod.clearTurn(vols, p, k, { scale: fig.scale.x || 1 }); if (!turn) continue;
+      const own = p.quaternion.clone(); hand.getWorldQuaternion(_hq2).normalize(); // (the world's turn, in the hand's frame)
+      p.quaternion.premultiply(_hq2).premultiply(turn).premultiply(_hq2.invert()).normalize();
+      GUARDED.set(p, { own, left: p.quaternion.clone() });
     }
   }
 }
@@ -464,17 +462,31 @@ export const CARRY_BETWEEN = Object.freeze({
   cant: .22, frame: 'torso', tilt: 0,
 });
 export const CARRY_BETWEEN_AXE_CANT = .3;
+/**
+ * The hand-over (opt-in, per figure: fig.userData.handOver = true). Where a pose with a wrist of its own is blended with one that leaves the hand to the
+ * carry, the held thing goes from the carry to the wrist by the blend's own share, in place of all at once on its first frame (the user, B-30: a guard's
+ * board turned 130 degrees in one frame as he raised it). A pose HELD at a part of a blend holds the thing part way too: look at those before switching
+ * it on. A board at the side is about half a turn from a board raised, so the shortest way there changes sides as the arm moves; it always goes
+ * round the way measured on the library's shield poses (_boardWay; the right hand's is its mirror image).
+ */
+const _boardWay = { L: new T.Quaternion(.5, .8, .15, .3).normalize(), R: new T.Quaternion(.5, -.8, -.15, .3).normalize() }, _plainWay = new T.Quaternion(), _pw = new T.Quaternion(), _pa = new T.Vector3();
+function partWay(q, to, share, way) {
+  _pw.copy(q).invert().multiply(to).normalize(); if (_pw.dot(way) < 0) _pw.set(-_pw.x, -_pw.y, -_pw.z, -_pw.w);
+  const l = Math.hypot(_pw.x, _pw.y, _pw.z); if (l < 1e-9) return;
+  q.multiply(_pw.setFromAxisAngle(_pa.set(_pw.x / l, _pw.y / l, _pw.z / l), 2 * Math.atan2(l, _pw.w) * share));
+}
 export function carryHeld(fig, q = {}) {
   let ready = false;
   const own = fig.userData?.carry;
   for (const [k, hand] of [['L', fig.handL], ['R', fig.handR]]) {
     if (!hand) continue;
-    const owned = q['wrist' + k] !== undefined || q['free' + k];
+    const w = q['wrist' + k], owned = w !== undefined || q['free' + k];
+    const share = !owned ? 0 : fig.userData?.handOver && !q['free' + k] && w?.length > 3 ? w[3] : 1; // (a wrist on its way in or out: cineActing.js blendPose)
     for (const p of hand.children) {
       const hold = p.userData?.hold; if (hold !== 'upright' && hold !== 'shield' && hold !== 'level' && hold !== 'blade') continue;
       if (!p.userData.restQ) p.userData.restQ = p.quaternion.clone();
-      p.userData.carried = !owned;
-      if (owned) { p.quaternion.copy(p.userData.restQ); continue; }
+      p.userData.carried = share < 1;
+      if (share >= 1) { p.quaternion.copy(p.userData.restQ); continue; }
       if (!ready) { fig.updateWorldMatrix(true, true); ready = true; }
       (own?.frame === 'torso' && fig.torso ? fig.torso : fig).getWorldQuaternion(_fq); hand.getWorldQuaternion(_hq);
       // (a film's cant: the pole's top leans out, away from the head, on the side of the hand that holds it)
@@ -496,7 +508,8 @@ export function carryHeld(fig, q = {}) {
       // (the side carry hangs the board with its top rim, the grip's -Z, DOWN: nobody sees it on a plain board, which is the same either way up. A board
       //  with a device on it says so, userData.device, and is carried the right way up: half a turn about its own face. film/README.md guideline 6)
       if (hold === 'shield' && p.userData.device) _tq.multiply(_halfY);
-      p.quaternion.copy(_hq.invert().multiply(_tq));
+      p.quaternion.copy(_hq.clone().invert().multiply(_tq));
+      if (share > 0) partWay(p.quaternion, p.userData.restQ, share, hold === 'shield' ? _boardWay[k] : _plainWay);
     }
   }
 }

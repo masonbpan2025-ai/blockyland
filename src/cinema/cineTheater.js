@@ -2,6 +2,7 @@
 // Renders the Three.js WebGL canvas directly (no per-frame 2D framebuffer copy), layers crisp HTML/CSS
 // letterbox, title cards, bilingual subtitles, auto-hiding Netflix-style controls, chapter markers,
 // instant streaming soundtrack.mp3 playback, Fast/Cinema/Ultra quality switching, and Pause-to-Orbit 3D camera.
+import { guardGpuLoss } from './cineGpuLoss.js';
 import * as T from 'three';
 import { shutterTime } from './cineLens.js';
 import { softShadowKernel } from './cineRender.js';
@@ -277,7 +278,7 @@ export async function mountTheater({
   const $ = s => root.querySelector(s);
   const stageEl = $('.th-stage');
   const webglCanvas = stage.renderer.domElement;
-  webglCanvas.className = 'th-webgl';
+  webglCanvas.className = 'th-webgl'; guardGpuLoss(() => stopPlay());
   stageEl.prepend(webglCanvas);
 
   const fxCanvas = $('.th-fx');

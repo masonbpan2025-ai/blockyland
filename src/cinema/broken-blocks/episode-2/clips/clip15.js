@@ -298,16 +298,19 @@ const ROW_FAR = [0, 1, 2, 3, 7, 8, 9].map((di, k) => { const c = sets.covers[di]
   return { di, pose }; });
 
 // ================================================================== the few who are full figures
-// ---- B-27: the three of Qi's who stand gasping (III.5), each with room round him and each his own way, COPIED from BODY_ACTING's breathe-hard idle (bodyActingMoves.js:337: A.idle over the kit's own fitted
-//  poses, A.posesFor): g0 bent over (hunch; seed 141, shifting his feet and looking down), g1 leaning on his sword, point down (leanOnWeapon; 147, hitching and looking down), g2 upright with his chest sunk
-//  (restStand; 153, his chin coming up), each his own breath. They stand on GSPOT's marks from the battle's 70 to its 97; g2 is turned to the cavalry that passes north of him
+// The three of Qi breathe hard on their own marks. Fit their sword carries once, above the mud, so the idle can
+// move continuously. The middle soldier has a shield in his left fist, so he carries his sword one-handed.
 const GM = GSPOT.ms.map(([x, z], k) => ({ x: WX(x), z: WZ(z), y: groundAt(x, z), yaw: WEST + [.1, -.08, .7][k] }));
-const GPS = trio.map(f => A.posesFor(f));
-const gaspPose = [A.idle(141, { base: GPS[0].hunch, kinds: ['shiftFoot', 'lookDown'], energy: .6, alive: 1.6, rate: .55, period: 1.1, arms: .3, carry: 'R' }),
-  A.idle(147, { base: GPS[1].leanOnWeapon, kinds: ['hitch', 'lookDown'], energy: .6, alive: 1.5, rate: .62, period: 1.3, arms: .2 }),
-  A.idle(153, { base: GPS[2].restStand, kinds: ['chinUp', 'shiftFoot'], energy: .6, alive: 1.5, rate: .5, period: 1.2, arms: .3, carry: 'R' })];
-// A held sword or board is kept out of the ground: the forearm that carries it bends until its lowest point is clear of the block under it (the gasping three lean over their swords in the mud; a leaper's
-// sword passes the mound; a runner's passes the mud). No arm is moved for anything else.
+const gaspStances = [
+  A.carryArm(trio[0], A.POSES.hunch, { toward: [.36, -1, .26], extend: .93, blade: [.43, -.14, .89] }),
+  A.carryArm(trio[1], { ...A.POSES.leanOnWeapon, twoHand: 0, armL: [.30, -.28], elbowL: .58 },
+    { toward: [.30, -1, .35], extend: .87, blade: [.30, -.38, .86] }),
+  A.carryArm(trio[2], A.POSES.restStand, { toward: [.37, -1, .22], extend: .93, blade: [.56, -.12, .82] }),
+];
+const gaspPose = [A.idle(141, { base: gaspStances[0], kinds: ['shiftFoot', 'lookDown'], energy: .6, alive: 1.6, rate: .55, period: 1.1, arms: .3, carry: 'R' }),
+  A.idle(147, { base: gaspStances[1], kinds: ['lookDown', 'shiftFoot'], energy: .5, alive: 1.5, rate: .62, period: 1.3, arms: .2, carry: 'R' }),
+  A.idle(153, { base: gaspStances[2], kinds: ['chinUp', 'shiftFoot'], energy: .6, alive: 1.5, rate: .5, period: 1.2, arms: .3, carry: 'R' })];
+// Clear a fallen rider's held gear from the ground after settling his body.
 const _pb = new T.Box3();
 function clearProps(f, margin = .05) {
   for (const [prop, fore] of [[f.props.sword ?? f.props.weapon, f.foreR], [f.props.shield, f.foreL]]) { if (!prop || !prop.visible || !fore) continue; let sign = 0;
@@ -334,7 +337,7 @@ function gaspOne(k, s) { const f = trio[k]; let m = GM[k], p = gaspPose[k](s);
     if (kf > 0) { const { yLift, down, ...keys } = AR.fallBackward(kf, f); act(f, { x: m.x + st.push[0], z: m.z + st.push[1], yaw: m.yaw }, s, { ...laidBack(keys, (kf - .6) / .4), y: m.y + yLift, freeR: true }); f.updateMatrixWorld(true);
       restOn(f, gWf, { lying: clamp((kf - .8) / .2) }); return; }   // (B-38: his bent knee had his shin 11 cm in the ground as he lay: the legs go straight as he lands, and what is under lifts him)
     p = { ...p, lean: (p.lean ?? 0) + st.lean, twist: (p.twist ?? 0) + st.twist, spine: (p.spine ?? 0) + st.spine, headPitch: (p.headPitch ?? 0) + st.headPitch, tilt: (p.tilt ?? 0) + st.tilt }; m = { ...m, x: m.x + st.push[0], z: m.z + st.push[1] }; }
-  stand(f, m, p, s); clearProps(f); }
+  stand(f, m, p, s); }
 function gaspAt(s) { for (let k = 0; k < 3; k++) gaspOne(k, s); }
 // ---- run3's lens runs before three of the record's own runners (they are drawn as the copies they are: nobody hidden for them)
 const runRoute = RUN.trio.map((m, k) => { const keys = []; for (let s = BT0.run3 - .8; s <= BT0.run3 + 2.4; s += .25) { const w = whereOf(m, s); keys.push([+s.toFixed(2), WX(w.x), WZ(w.z)]); } return route(keys, { leg: trio[k] }); });
@@ -839,7 +842,8 @@ const clipOf = (name, bt) => SH[name] + (bt - BT0[name]);
 const OPEN = { haldor: 'fury', bors: 'doubt', lucian: 'resolve', corin: 'resolve', g0: 'fear', g1: 'doubt', g2: 'fear', l0: 'resolve', d0: 'resolve', d1: 'resolve', d2: 'resolve', bearer: 'fear', q0: 'fury', q1: 'fury', rh: 'resolve', y7: 'fury', s3: 'fear', s5: 'alarm', t1: 'resolve', r2: 'resolve' };
 const BEATS = [
   { who: 'g0', t: SH.gasp + .05, emotion: 'fear', amount: .55, look: toWall }, { who: 'g1', t: SH.gasp + .05, emotion: 'doubt', amount: .6, look: ridgeN }, { who: 'g2', t: SH.gasp + .05, emotion: 'fear', amount: .45, look: toWall },
-  { who: 'g0', t: SH.gasp + .8, emotion: 'fear', amount: .7, look: ridgeS, snap: true }, { who: 'g1', t: SH.gasp + 1.5, emotion: 'alarm', amount: .5, look: ridgeS, snap: true }, { who: 'g2', t: SH.gasp + 1.9, emotion: 'fear', amount: .7, look: ridgeN, snap: true }, { who: 'g0', t: SH.gasp + 2.5, emotion: 'fear', amount: .7, look: ridgeN, snap: true },
+  { who: 'g0', t: SH.gasp + .8, emotion: 'fear', amount: .7, look: ridgeS, tempo: 1.4 }, { who: 'g1', t: SH.gasp + 1.5, emotion: 'alarm', amount: .5, look: ridgeS, tempo: 1.4 },
+  { who: 'g2', t: SH.gasp + 1.9, emotion: 'fear', amount: .7, look: ridgeN, tempo: 1.4 }, { who: 'g0', t: SH.gasp + 2.5, emotion: 'fear', amount: .7, look: ridgeN, tempo: 1.4 },
   // (B-28: Qi's drummers by DRUMMING S9-S11: fresh on the first drum, fading on the second, spent on the third)
   ...['q0', 'q1'].flatMap((who, k) => [{ who, t: SH.d3, emotion: 'pain', amount: .9, look: skinQ(k) }, { who, t: SH.f1 - .05, emotion: 'fury', amount: 1, look: skinQ(k) }, { who, t: SH.f2 - .05, emotion: 'doubt', amount: .8, look: skinQ(k) }, { who, t: SH.f2 + .5, emotion: 'pain', amount: .6, look: skinQ(k) }, { who, t: SH.f3 - .05, emotion: 'pain', amount: 1, look: skinQ(k) }]),
   { who: 'haldor', t: SH.ha1, emotion: 'fury', amount: .9, look: toWall }, { who: 'haldor', t: E.HA + 2.75, emotion: 'shout', amount: 1, look: toDrums }, { who: 'haldor', t: E.KILL - .2, emotion: 'fury', amount: 1, look: toWall },
@@ -1070,7 +1074,7 @@ const CAMS = {
   rip: few(framed([corin], 'rip', 'free', { size: .7, height: 'chest', fov: 38, also: [headG.C.clone(), headG.C.clone().add(V(0, -1.1, 0))] }, { dir: [1.9, 3.6], rate: .03, arc: 1, t0: SH.rip + 1.1, alsoAt: [SH.rip + .05, SH.rip + 2.4] }), () => [headOf(corin), headG.C.clone()], { behind: 6 }),   // (round 03: fewSharp on him and the drum, at most five sharp)
   c1: few(framed([corin], 'c1', 'closeUp', { tilt: 0, size: 1.5 }, { dir: [1.6, 2.6], rate: .06, arc: 1 }), () => [headOf(corin)], { behind: 6 }),
   lu: few(framed([corin, lucian], 'lu', 'twoShot', { size: .9 }, { dir: [3.2, 1.3], rate: .06, arc: 1 }), () => [headOf(corin), headOf(lucian)], { behind: 6 }),   // (round 01: the speaker on screen: Corin speaks, Lucian listens beside him (CAMERA_SHOTS' twoShot, as ha2))
-  c3: few(framed([corin], 'c3', 'closeUp', { tilt: 0, size: 1.5 }, { dir: [2.0, 2.3], rate: .05, arc: -1.2 }), () => [headOf(corin)], { behind: 5 }),
+  c3: few(framed([corin], 'c3', 'closeUp', { tilt: 0, size: 1.5 }, { dir: [2.0, 2.3], rate: .05, arc: -1.2 }), () => [corin], { behind: 5 }),
   res: few(resCam, () => [headOf(corin)], { behind: 6 }),
   // (round 03, X-6: DRUMMING S7 `down the line` by its numbers, drummingMoves.js:105 (7.3 along the row past its middle, 2.3 before it, 1.5 up, looking .55 behind the drums at 1.15, fov 38, truck across .35 pan .5), the offsets x s; the cloths leave under it on his word, S13's coverPull)
   unc: few(truck(() => ({ pos: P(ROWS.x + 2.3 * 1.19, ROWS.g + 1.5, ROW_Z(ROW_FULL[2]) + 3.7), look: P(ROWS.x - .55 * 1.19, ROWS.g + 1.15, ROWS.zc), fov: 38 }),   /* (round 04: as round 03, the lens 3.7 m past the near drum; 1.19 the old row's scale) */ { from: SH.unc, across: .35, pan: .5 }), () => ld.map(headOf), { behind: 12 }),
@@ -1184,7 +1188,7 @@ await director.mount({ shots: litShots, light, directors, soundtrack, wavBase64,
 const PASS = new Set(['TORCH', 'WALL_TORCH', 'LANTERN', 'IRON_BARS', 'GLASS', 'SHORT_GRASS', 'TALL_GRASS', 'DEAD_BUSH', 'WATER'].map(k => BLOCKS[k]).filter(Boolean));
 async function checkBlocks({ from = 0, to = END, step = 1 / 12, times } = {}) {
   const found = [], Bx = new T.Box3(), Mx = new T.Box3(), Sz = new T.Vector3(), shown = o => { for (; o; o = o.parent) if (o.visible === false) return false; return true; };
-  const solid = (x, y, z) => { const id = stage.world.getVoxel(Math.floor(x), Math.floor(y), Math.floor(z)); return id && !PASS.has(id); };
+  const solid = (x, y, z) => { const id = stage.world.getVoxel(Math.floor(x), Math.floor(y), Math.floor(z)); return id && !PASS.has(id) && !K.isPlant(id); };
   const body = a => { Bx.makeEmpty(); a.traverse(o => { if (o.isMesh && shown(o) && !o.material?.transparent && !o.isPoints) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); Bx.union(Mx.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); } }); if (Bx.isEmpty()) return null; return Bx.clone().expandByVector(Bx.getSize(Sz).multiplyScalar(.12).negate()); };
   const ts = Array.isArray(times) && times.length ? times : Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => +(from + i * step).toFixed(4));
   for (let i = 0; i < ts.length; i++) { const t = ts[i]; window.pilot.renderFrame(t); scene.updateMatrixWorld(true);

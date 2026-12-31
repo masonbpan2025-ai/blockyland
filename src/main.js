@@ -60,8 +60,9 @@ import { isFrame, insertEye, tryActivateAround, isEndPortal, portalDestination, 
   bearingName, ENDER_EYE_LIFE } from './endPortal.js';
 import { WaterSplashes } from './waterSplashes.js';
 import * as THREE from 'three';
-import { LightweightShader } from './lightweightShader.js';
+import { createGameShader } from './gameShader.js';
 import { BowController } from './bow.js';
+import { SpearController } from './spearCombat.js';
 import { CrossbowController } from './crossbow.js';
 import { ZombieSiege } from './zombieSiege.js';
 import { createMapData, exploreMap, MAP_SIZE } from './maps.js';
@@ -403,9 +404,10 @@ export class Game {
     this.bindStartScreen();
 
     // 1. Initialize Texture Atlas & Materials
+    resourcePackManager.useGameDefault();
     await this.textures.init();
     this.waterSplashes = new WaterSplashes(this.scene, this.world);
-    this.shader = new LightweightShader(this);
+    this.shader = createGameShader(this);
     this.shader.bindButton(document.getElementById('btn-shader'));
     this.music.bindButtons({
       toggle: document.getElementById('btn-music'),
@@ -425,6 +427,7 @@ export class Game {
 
     // Immediately re-mesh active chunks whenever a resource pack is activated, deactivated, or reordered
     resourcePackManager.onChange(async () => {
+      this.shader.materialsChanged();
       if (this.world?.chunks) {
         for (const chunk of this.world.chunks.values()) {
           this.rebuildChunkMesh?.(chunk);
@@ -518,6 +521,8 @@ export class Game {
     // 5. Initialize Held Item 3D Renderer
     this.heldItemRenderer = new HeldItemRenderer(this.camera, this.textures);
     this.bow = new BowController(this);
+    // The spear's jab, charge and Lunge (spearCombat.js, on spear.js's rules).
+    this.spear = new SpearController(this);
     this.crossbow = new CrossbowController(this);
     this.eating = new EatingController(this);
     // Thrown lingering potions' clouds (lingeringPotion.js).
@@ -2335,7 +2340,8 @@ export class Game {
         // Left Click: Mine / Attack
         this.isMouseDown = true;
         this.miningTime = 0;
-        this.heldItemRenderer.swing();
+        // A spear does not swing: its jab stabs, and only at a full attack charge (spearCombat.js).
+        if (!this.spear?.held()) this.heldItemRenderer.swing();
         this.handleLeftClick();
       } else if (e.button === 2) {
         // Fishing comes first: with a bobber already out, right-click is a REEL rather than a cast, and
@@ -2344,6 +2350,16 @@ export class Game {
         if (this.fishing.cast()) return;
         // Hold right click to draw the bow; release to fire.
         if (this.bow.start()) return;
+        // A spear: what answers a right click comes first (a door, a chest, a villager, a horse to mount); when nothing
+        // did, the spear is lowered into a charge, held until the button is let go (spearCombat.js).
+        if (this.spear?.held()) {
+          const state = () => [this.ui.isModalOpen?.(), this.player.ridingMob ?? null, this.riding ?? null, this.inventory.getActiveItem(),
+            this.targetBlock ? this.world.getVoxel(this.targetBlock.x, this.targetBlock.y, this.targetBlock.z) : null];
+          const before = state();
+          this.handleRightClick();
+          if (state().every((v, i) => v === before[i])) this.spear.startCharge();
+          return;
+        }
         // A crossbow: hold to load it, press again to shoot (crossbow.js).
         if (this.crossbow.start()) return;
         // Right Click: Place / Interact
@@ -2357,6 +2373,7 @@ export class Game {
 
     window.addEventListener('blur', () => {
       this.bow?.cancel();
+      this.spear?.cancel();
       this.crossbow?.release();
       this.eating?.cancel();
       this.fishing?.cancel();
@@ -2376,6 +2393,7 @@ export class Game {
       this.pointerLocked = document.pointerLockElement === this.renderer.domElement;
       if (wasLocked && !this.pointerLocked) {
         this.bow?.cancel();
+        this.spear?.cancel();
         this.crossbow?.release();
         this.eating?.cancel();
         // Losing pointer lock reels the line in, which is the same as the player looking away: no durability
@@ -2388,6 +2406,7 @@ export class Game {
     window.addEventListener('mouseup', (e) => {
       if (e.button === 2) {
         this.bow.release();
+        this.spear?.release();
         this.crossbow.release();
         this.eating?.release();
       }
@@ -2609,6 +2628,13 @@ export class Game {
     const paintingHit = this.paintings?.raycast(eyePos, lookDir, 5.2);
     if (paintingHit && (!this.targetMob || paintingHit.distance < this.camera.position.distanceTo(this.targetMob.mesh.position))) {
       this.paintings.breakByPlayer(paintingHit.painting, this.player);
+      this.isMouseDown = false;
+      return;
+    }
+
+    // A spear jabs (spearCombat.js): every mob and player along 2 to 4.5 blocks of the look, and never a block ("a jab
+    // attack is performed even if the player is looking at a block"), so the press mines nothing.
+    if (this.spear?.jab()) {
       this.isMouseDown = false;
       return;
     }
@@ -4540,7 +4566,8 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
 
   updateMining(dt) {
     // Adventure and Spectator mine nothing ("cannot be destroyed by the player's fist", and no item carries can_break).
-    if (!this.isMouseDown || !this.targetBlock || this.player.gamemode === 'creative' || !modeRules(this.player.gamemode).breakBlocks) {
+    // A spear breaks no blocks (Spear, Breaking).
+    if (!this.isMouseDown || !this.targetBlock || this.player.gamemode === 'creative' || !modeRules(this.player.gamemode).breakBlocks || this.spear?.held()) {
       this.breakOverlayMesh.visible = false;
       this.miningTime = 0;
       return;
@@ -5293,6 +5320,7 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
     this.railSystem?.update(worldDt);
     if (this.riding) this.updateRiding();
     this.bow.update(dt);
+    this.spear?.update(dt);
     this.crossbow.update(dt);
     this.eating.update(dt);
     this.lingeringClouds?.update(dt);

@@ -70,6 +70,45 @@ export function hairFindings(entry, fig) {
   return [{ kind: 'hair', id: entry.id, text: `no hair and a bare head (${Math.round(c.covered * 100)}% of its top covered${c.by.length ? ` by ${c.by.join(', ')}` : ''}): give it hair (person({ hair })), or say in its cast entry why the story leaves it without (bald: '...')` }];
 }
 
+// ------------------------------------------------------------------ who looks like whom (film/guides/CAST_DIVERSITY.md)
+const rgb = c => { const n = parseInt(String(c ?? '#000000').slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
+const far = (a, b, d) => (!a || !b ? a !== b : Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i])) > d);
+const ON_HEAD = ['helmet', 'hood', 'cap', 'hat', 'crown', 'circlet', 'topknot', 'headband', 'ponytail'], ON_BODY = ['sash', 'cape', 'wrapL', 'wrapR', 'buckle', 'armour', 'breastplate', 'quiver'];
+/** What a viewer knows a person by, in six words: { head, hair, facial, robe, skin, tall, wide, worn } of a dressed figure (its kit, its acting look and what it wears). */
+export function lookSignature(fig) {
+  const kit = fig.userData?.kit ?? {}, face = fig.userData?.actingLook ?? kit.face ?? {}, props = fig.props ?? {}, has = l => l.filter(k => props[k]).join('+');
+  const fringe = face.fringe ?? [], long = Math.max(fringe[0] ?? 0, fringe[7] ?? 0) >= 5 || !!props.ponytail, bald = !kit.hair || (fringe.length > 0 && fringe.every(n => !n));
+  const facial = [props.longBeard ? 'long beard' : face.beard ? `beard ${face.beardStyle ?? 'jaw'}` : '', face.goatee ? 'goatee' : '', face.moustache ? 'moustache' : ''].filter(Boolean).join('+');
+  // (a figure of an earlier episode does not name what it wears: a covered head is read off the head itself, and under a hat a face is still seen; the game's mobs and a masked man have no acting face)
+  const cover = has(ON_HEAD) || (!props.layeredHair && headCover(fig).covered >= COVERED ? 'covered' : 'bare'), mob = !fig.userData?.actingLook;
+  return { mob, head: cover, hair: kit.hair, cut: bald ? 'bald' : props.layeredHair ? `locks ${props.layeredHair.userData.style}` : long ? 'long' : 'short', facial: facial || 'none', robe: kit.robe ?? null, skin: kit.skin ?? null, tall: fig.spec?.torso ? fig.scale?.y ?? 1 : 1, wide: fig.spec?.torso?.size?.[0] ?? .5, worn: has(ON_BODY) };
+}
+/** Which of the outline's features two people differ in (the more the better): head, hair, facial hair, robe, build, skin, the thing worn. */
+export function lookApart(a, b) {
+  const covered = s => /helmet|hood|covered/.test(s.head), out = [];
+  if (a.head !== b.head) out.push('head');
+  if (!(covered(a) && covered(b)) && (a.cut !== b.cut || far(a.hair, b.hair, 60))) out.push('hair');
+  if (a.facial !== b.facial) out.push('facial hair');
+  if (far(a.robe, b.robe, 60)) out.push('robe');
+  if (Math.abs(a.tall - b.tall) > .05 || Math.abs(a.wide - b.wide) > .06) out.push('build');
+  if (far(a.skin, b.skin, 50)) out.push('skin');
+  if (a.worn !== b.worn) out.push('worn');
+  return out;
+}
+/** The fewest features two people of a cast may differ in. */
+export const APART = 3;
+/** The pairs of a cast that look alike: people = [{ id, group, look, one: 'the same person in another dress' | null }]. Compared are people of one group of the page (they stand together) and any two named people (an id with no
+ *  number); left out are two heads both under helmets or hoods (a uniform, on purpose), and the game's own mobs and masked men (no acting face). -> [{ a, b, apart }] */
+export function alikePairs(people) {
+  const out = [];
+  for (let i = 0; i < people.length; i++) for (let j = i + 1; j < people.length; j++) {
+    const a = people[i], b = people[j]; if ((a.one && a.one === b.one) || (/helmet|hood/.test(a.look.head) && /helmet|hood/.test(b.look.head)) || a.look.mob || b.look.mob || !a.look.robe || !b.look.robe) continue;
+    const named = p => !/\d$/.test(p.id); if (a.group !== b.group && !(named(a) && named(b))) continue;
+    const apart = lookApart(a.look, b.look); if (apart.length < APART) out.push({ a: a.id, b: b.id, apart });
+  }
+  return out;
+}
+
 // ------------------------------------------------------------------ beasts
 /** A beast's walk, in place on the page (a treadmill): a route at a walk, posed at t and brought back to the origin. */
 const WALKS = new WeakMap();

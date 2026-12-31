@@ -2,13 +2,17 @@
 // an authored voxel world meshed with the game's own mesher, sky dome, horizon ground,
 // distant mountain ranges (unlit silhouettes with aerial perspective), clouds and flush path decals.
 // A film's set file builds its terrain and buildings with put()/fill(), then calls meshWorld().
+import { settleNature } from './settle.js';
 import './cineCanvas.js'; // first: the film's 2D canvases are CPU-backed, so a read does not wait on the GPU
 import * as T from 'three';
+import { orRetryGpu } from './cineGpuLoss.js';
 import { World } from '../world.js';
 import { TextureManager } from '../textures.js';
 import { atlasSurfaceMaps, surfacedMaterial } from './cineSurfaces.js';
 import { ChunkMesher } from '../mesher.js';
 import { markWater } from '../waterPass.js';
+import { createFilmLook, filmLookWanted } from './filmLook.js';
+import { REALISM_128X_FILES } from '../realism128xManifest.js';
 
 const BASE = import.meta.env?.BASE_URL ?? '/';
 export const rand = (x, z, s = 0) => { let h = Math.imul((x | 0) + s * 131 + 71, 374761393) ^ Math.imul((z | 0) + 613, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
@@ -16,7 +20,9 @@ export const rand = (x, z, s = 0) => { let h = Math.imul((x | 0) + s * 131 + 71,
 const loader = new T.TextureLoader();
 const texCache = {};
 export async function blockTex(name) {
-  if (!texCache[name]) texCache[name] = loader.loadAsync(`${BASE}assets/blocks/${name}`).then(t => { t.magFilter = t.minFilter = T.NearestFilter; t.generateMipmaps = false; t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; return t; });
+  // Under the films' look a prop made of a block shows the pack's picture of it, smooth as the blocks beside it.
+  const fine = filmLookWanted() && REALISM_128X_FILES.includes(name);
+  if (!texCache[name]) texCache[name] = loader.loadAsync(fine ? `${BASE}assets/packs/realism_128x/${name.replace(/\.png$/, '.webp')}` : `${BASE}assets/blocks/${name}`).then(t => { t.magFilter = fine ? T.LinearFilter : T.NearestFilter; t.minFilter = fine ? T.LinearMipmapLinearFilter : T.NearestFilter; t.generateMipmaps = fine; if (fine) t.anisotropy = 4; t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; return t; });
   return texCache[name];
 }
 /** A material showing a block texture at one texel per 1/16 block, whatever the box size. */
@@ -43,8 +49,10 @@ const TEXTURES = ['oak_planks.png', 'spruce_planks.png', 'dark_oak_planks.png', 
 /** Output frame: the live preview draws 1280×720; an export (?export) draws 1920×1080 from a 2× supersampled picture,
  *  which averages away the shimmer of thin texture lines on distant blocks. */
 const EXPORTING = new URLSearchParams(globalThis.location?.search ?? '').has('export');
+/** ?export&check: a test picture (film/scripts/check-quality.mjs), the export's page at the preview's size and cost. */
+const CHECKING = EXPORTING && new URLSearchParams(globalThis.location?.search ?? '').has('check');
 const THEATER = !EXPORTING && (new URLSearchParams(globalThis.location?.search ?? '').has('theater') || Boolean(globalThis.__THEATER_CONFIG__));
-export const FRAME = EXPORTING ? { width: 1920, height: 1080, supersample: 2 } : { width: 1280, height: 720, supersample: 1 };
+export const FRAME = EXPORTING && !CHECKING ? { width: 1920, height: 1080, supersample: 2 } : { width: 1280, height: 720, supersample: 1 };
 /** The world's cut-out threshold in Theater Mode (meshWorld): clear of every pack's glass alpha (0.40 in the 64x pack). */
 export const CUTOUT_THEATER = .3;
 const QUERY = new URLSearchParams(globalThis.location?.search ?? '');
@@ -59,19 +67,19 @@ export function cineSettings(requested) {
   // ?cine.<setting>=<number> overrides one setting (cineRender.js `settings`), e.g. ?cine.aoIntensity=0
   const overrides = Object.fromEntries([...QUERY].filter(([k]) => k.startsWith('cine.')).map(([k, v]) => [k.slice(5), Number(v)]));
   const theaterDefaults = THEATER ? { ao: { ...(typeof requested === 'object' ? requested.ao : {}), intensity: 0 }, shaftSteps: 16 } : {};
-  return { ...(typeof requested === 'object' ? requested : {}), ...theaterDefaults, samples: Number(QUERY.get('samples') ?? (EXPORTING ? 16 : 1)), overrides };
+  return { ...(typeof requested === 'object' ? requested : {}), ...theaterDefaults, samples: Number(QUERY.get('samples') ?? (EXPORTING && !CHECKING ? 16 : 1)), overrides };
 }
 
 /** Renderer, lights, textures, prop materials and an empty authored world of (2·chunks+1)² chunks. */
-export async function createStage({ seed = 1907, chunks = 4, extraTextures = [], cine } = {}) {
-  const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+export async function createStage({ seed = 1907, chunks = 4, extraTextures = [], cine, filmLook } = {}) {
+  const renderer = orRetryGpu(() => new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }));
   renderer.setPixelRatio(FRAME.supersample); renderer.setSize(FRAME.width, FRAME.height);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.outputColorSpace = T.SRGBColorSpace; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   const scene = new T.Scene(); scene.fog = new T.Fog(0xcfe0e6, 60, 230);
   const camera = new T.PerspectiveCamera(40, 16 / 9, .1, 600);
   const hemi = new T.HemisphereLight(0xdcecff, 0x7d7a52, 1.9), sun = new T.DirectionalLight(0xfff0d0, 3.2);
-  const shadowRes = THEATER ? 2048 : 4096;
+  const shadowRes = THEATER || CHECKING ? 2048 : 4096;
   sun.castShadow = true; sun.shadow.mapSize.set(shadowRes, shadowRes); sun.shadow.normalBias = .03; sun.shadow.bias = -.0004;
   Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 140 }); sun.shadow.camera.updateProjectionMatrix();
   scene.add(hemi, sun, sun.target);
@@ -88,7 +96,9 @@ export async function createStage({ seed = 1907, chunks = 4, extraTextures = [],
   for (let cx = -chunks; cx <= chunks; cx++) for (let cz = -chunks; cz <= chunks; cz++) world.getOrCreateChunk(cx, cz);
   const put = (x, y, z, id) => world.getChunk(Math.floor(x / 16), Math.floor(z / 16))?.setVoxel((x % 16 + 16) % 16, y, (z % 16 + 16) % 16, id);
   const fill = (x0, y0, z0, x1, y1, z1, id) => { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) put(x, y, z, id); };
-  return { renderer, scene, camera, hemi, sun, tex, M, textures, world, put, fill, cine: cineSettings(cine) };
+  const look = filmLookWanted(filmLook) ? createFilmLook({ renderer, textures, scene, camera, sun, hemi, world }, { exporting: EXPORTING && !CHECKING }) : null;
+  textures.filmLook = look; // (meshWorld is handed the textures, not always the stage)
+  return { renderer, scene, camera, hemi, sun, tex, M, textures, world, put, fill, filmLook: look, cine: cineSettings(cine) };
 }
 
 /** The atlas tiles whose holes fillLeafHoles fills: the leaves of every tree (a cube face with holes). Bamboo's leaves
@@ -200,6 +210,8 @@ function gameWater(textures, scene, sun) {
  *  { surfaces: true } (or { surfaces: { pbr, normalScale, strength } }) blocks get normal maps made from their textures,
  *  and with pbr roughness and metalness too (cineSurfaces.js). */
 export function meshWorld({ world, textures, scene, sun = null }, { lights = false, surfaces = false, water = false } = {}) {
+  const cut = globalThis.__beforeMesh?.(world);   // (structurePage.js: the trees its edges would slice)
+  if (settleNature(world).length || cut) world.light.relightAll?.();   // no crown without its trunk, in any film (settle.js)
   world.light.skyDarken = 0; world.light.update(40000);
   const mesher = new ChunkMesher(textures);
   // The game's atlas has no mipmaps, so distant floors flicker as the camera drifts; films get a mipmapped copy.
@@ -209,6 +221,8 @@ export function meshWorld({ world, textures, scene, sun = null }, { lights = fal
   // its level crawls as the lens moves: the keep's tiled roofs in stripes (Broken Blocks ep. 1 clip 1, 2026-12-03,
   // round-02/STRIPES.md: shimmer halved, 3.2 -> 1.8). So Theater minifies trilinearly; blocks near the lens are
   // magnified and stay crisp either way (magFilter nearest).
+  // Under the films' look (filmLook.js, the default since 2026-12-22) the blocks have its materials instead of these copies.
+  const film = textures.filmLook ?? null, filmKind = { opaqueGeo: 'opaque', transparentGeo: 'cutout', lightGeo: 'light' }, filmMats = film && Object.fromEntries(Object.entries(filmKind).map(([k, kind]) => [k, film.material(kind)]));
   const src = textures.atlasTexture.image, mipmaps = [src];
   for (let size = src.width / 2, tile = textures.tileSize / 2; tile >= 1; size /= 2, tile /= 2) {
     const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d');
@@ -217,7 +231,7 @@ export function meshWorld({ world, textures, scene, sun = null }, { lights = fal
   if (SMOOTH_WORLD) fillLeafHoles(textures, mipmaps);
   const atlas = new T.CanvasTexture(src); Object.assign(atlas, { mipmaps, generateMipmaps: false, magFilter: T.NearestFilter, minFilter: SMOOTH_WORLD ? T.LinearMipmapLinearFilter : T.NearestMipmapLinearFilter, colorSpace: T.SRGBColorSpace });
   const sources = [], finish = surfaces && { ...(typeof surfaces === 'object' ? surfaces : {}) }; let waterMat = null, unseenWater = false;
-  const maps = finish && atlasSurfaceMaps(textures, finish);
+  const maps = finish && !film && atlasSurfaceMaps(textures, finish);
   const chunkMeshes = new Map(); // chunk key -> its block meshes (remesh() below swaps a chunk for an edited copy)
   const meshesOf = (c, parent, lightOut) => {
     const g = mesher.meshChunk(c, world), out = [];
@@ -230,6 +244,7 @@ export function meshWorld({ world, textures, scene, sun = null }, { lights = fal
       let mat = source.clone(); mat.map = atlas; mat.transparent = false; mat.alphaTest = SMOOTH_WORLD ? CUTOUT_THEATER : .4;
       if (maps && key === 'opaqueGeo') mat = surfacedMaterial(mat, maps, finish); // cut-outs (leaves, plants) stay matt
       if (SMOOTH_WORLD) sampleInTile(mat, atlas); // no neighbour tile bled round a far block (sampleInTile)
+      if (film) { mat = filmMats[key]; film.meshed([g[key]], g[key].userData.sources, world); }
       const mesh = new T.Mesh(g[key], mat); mesh.castShadow = key !== 'lightGeo'; mesh.receiveShadow = true; parent.add(mesh); out.push(mesh);
       if (key === 'lightGeo' && lightOut) lightOut.push(...(g.lightGeo.userData.sources ?? []));
     }
@@ -241,7 +256,7 @@ export function meshWorld({ world, textures, scene, sun = null }, { lights = fal
     // a film's water blocks are not drawn at all and a pool shows its dry floor
     if (!water && g.waterGeo) unseenWater = true;
     if (water === 'game' && g.waterGeo) { // (B-56, the user: "Water in the movie also doesn't look like that in the game. Just use the water ... in the game")
-      waterMat ??= gameWater(textures, scene, sun);
+      waterMat ??= gameWater(textures, scene, sun); film?.water(waterMat);
       const mesh = markWater(new T.Mesh(g.waterGeo, waterMat)); mesh.receiveShadow = true; mesh.renderOrder = 1; scene.add(mesh);
     } else if (water && g.waterGeo) {
       waterMat ??= new T.MeshStandardMaterial({ color: typeof water === 'object' ? water.color ?? 0x3a68b8 : 0x3a68b8, roughness: .12, metalness: 0, transparent: true, opacity: typeof water === 'object' ? water.opacity ?? .84 : .84, depthWrite: false }); // a plain colour: the game draws water with its own shader, and the atlas tile alone is see-through

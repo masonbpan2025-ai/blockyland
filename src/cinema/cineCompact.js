@@ -32,7 +32,7 @@
 // material's shader once, and the compact materials are new.
 import './cineCanvas.js'; // first: the film's 2D canvases are CPU-backed, so a read does not wait on the GPU
 import * as T from 'three';
-import { DEPTH_STEP } from '../outfitLayers.js';
+import { DEPTH_STEP, settleLayers } from '../outfitLayers.js';
 
 /** The layer a compacted figure's own meshes are moved to: no camera draws it, a probe that enables its own layer on
  *  them still does. */
@@ -377,13 +377,21 @@ export function compactFigure(fig, { rig = null, keep = null, props = true, shar
   if (normals) attrs.compactPiece = attrs.lookPiece;   // (one buffer, read under two names)
   const skeleton = new T.Skeleton(bones, inverses);
   // a hidden piece is not drawn: its bones collapse its vertices to a point
-  skeleton.update = function () { if (handle.on) follow(); T.Skeleton.prototype.update.call(this); const bm = this.boneMatrices; for (const p of pieces) if (p.state !== SHOWN) for (const b of p.bones) bm.fill(0, b * 16, b * 16 + 16); };
+  // The bones are handed to the shader in the FIGURE's own space, worked out here in double precision, not in the world's:
+  // the shader has 32 bits, and a figure 1.5-3 km from the world's origin (every place of an episode has its own corner of
+  // the map) was rounded by 0.07-0.5 mm, differently for each piece and each frame. Flush layers changed places with that,
+  // whatever their depth step (2 microns at 2 m): the collar that flickered in episode 9, clip 4 (the user, 2026-12-23).
+  const toFig = new T.Matrix4(), rel = new T.Matrix4();
+  skeleton.update = function () {
+    if (handle.on) follow(); const bm = this.boneMatrices; toFig.copy(meshes[0].matrixWorld).invert();
+    for (let i = 0; i < this.bones.length; i++) rel.multiplyMatrices(toFig, this.bones[i].matrixWorld).multiply(this.boneInverses[i]).toArray(bm, i * 16);
+    if (this.boneTexture) this.boneTexture.needsUpdate = true; for (const p of pieces) if (p.state !== SHOWN) for (const b of p.bones) bm.fill(0, b * 16, b * 16 + 16); };
   const emptyBox = new T.Box3(), noSphere = new T.Sphere(new T.Vector3(), -1);
   const meshOf = (materials, name) => {
     const geo = new T.BufferGeometry(); for (const [k, a] of Object.entries(attrs)) if (k.startsWith('look') || k === 'compactPiece' ? name !== 'compact shadow' : true) geo.setAttribute(k, a);
     geo.boundingBox = emptyBox.clone(); geo.boundingSphere = noSphere.clone();   // nothing that measures a figure by its meshes' boxes counts this one: the pieces are still there
     const mesh = new T.SkinnedMesh(geo, materials); mesh.name = name; mesh.userData.compactMesh = true; mesh.frustumCulled = false;
-    mesh.bind(skeleton, ID); mesh.boundingBox = emptyBox.clone(); mesh.boundingSphere = noSphere.clone();
+    mesh.bindMode = T.DetachedBindMode; mesh.bind(skeleton, ID); mesh.boundingBox = emptyBox.clone(); mesh.boundingSphere = noSphere.clone();
     mesh.computeBoundingBox = function () { this.boundingBox ??= new T.Box3(); this.boundingBox.makeEmpty(); }; mesh.computeBoundingSphere = function () { this.boundingSphere ??= new T.Sphere(); this.boundingSphere.radius = -1; };
     mesh.raycast = () => {};
     return mesh;
@@ -489,6 +497,9 @@ export function compactFigure(fig, { rig = null, keep = null, props = true, shar
 }
 /** compactFigure for each figure of a cast; returns { figures, drawsBefore, draws, materials } over those it took. */
 export function compactCast(cast, opts = {}) {
+  // every film passes here once, with its figures dressed: the one place where flush layers are put in order, for the
+  // Theater and the export alike (compactFigure itself does nothing in an export)
+  for (const fig of [].concat(cast)) if (fig?.isObject3D && !fig.userData.compact) settleLayers(fig);
   const out = { figures: 0, drawsBefore: 0, draws: 0, materials: new Set(), left: 0 };
   for (const fig of [].concat(cast)) { const h = compactFigure(fig, opts); if (!h) continue; out.figures++; out.drawsBefore += h.drawsBefore; out.draws += h.draws; for (const m of h.meshes[0].material) out.materials.add(m); out.left += h.left.length; }
   if (out.figures && typeof console !== 'undefined') console.info(`[compact] ${out.figures} figures: ${out.drawsBefore} draws -> ${out.draws}, ${out.materials.size} materials; ${out.left} meshes left as they were`);

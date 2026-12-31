@@ -217,6 +217,171 @@ export function propDepth(vols, prop, side, { margin = .03, scale = 1 } = {}) {
   return worst;
 }
 
+/**
+ * How far to turn a held thing about its own origin (the fist) so that it leaves its holder's body: a rotation in the
+ * world's directions (a new THREE.Quaternion, to go before the thing's own), or null when it is clear. Pose the figure
+ * first; the arguments are propDepth's. ironFigure.js keepHeldClear turns every held thing by it on every frame.
+ *
+ * It is a smooth function of the pose (the user on Broken Blocks episode 3, clip 23, 2026-12-21: "this soldier's sword
+ * flickers and changed positions quickly"; B-30: the guard before this one tried eight fixed turns of 17 degrees and up
+ * and took the first that cleared, so a blade that lay 5 cm in a head was thrown from one turn to another and back as he
+ * breathed). So it has no list of turns to choose from, no threshold and no memory:
+ *   - a point `margin` deep or less asks for nothing, and what a deeper one asks for grows from nothing;
+ *   - each part of the body the thing is in asks for the turn that takes the thing's points out through one of its six
+ *     faces. The six are weighed, never picked: the smaller the turn the heavier, and heavier toward the side the fist
+ *     is on. Where two opposite ways are as good as each other the turn is small, and the thing stays in;
+ *   - a point that has only just gone in asks for no more than `ramp` times its depth, however far the way out is;
+ *   - the parts' turns are averaged by their size; four rounds, each from where the last one left the thing; and a
+ *     turn that would not bring the thing out (caught between two parts) is not made.
+ * A thing a pose drives right through the middle of the body therefore crosses in a few steep frames, or stays in it:
+ * no smooth turn can take it round. That pose is wrong; mend the pose.
+ */
+export const CLEAR = Object.freeze({
+  margin: .01, soft: .02, // m: left in the body, and the depth over which the turn sets in
+  ramp: 3,                // the most a point asks for, as a multiple of its depth
+  lever: .1, eps: .05,    // m: a point nearer the fist than this can hardly be moved by a turn, and asks for less
+  sharp: 3, bias: 1,      // how much heavier the smaller turn, and the fist's side, weigh
+  ridge: .5,              // how far the ways must agree (0 opposite, 1 one way) for the whole turn
+  rounds: 4, decay: .2,   // and how much of the way out a later round may still change
+  cap: .8,                // rad: no turn is larger
+  help: .3,               // the share of its depth a turn must take away to be made in full
+});
+const MAX_PTS = 512, P0 = new Float64Array(3 * MAX_PTS), P1 = new Float64Array(3 * MAX_PTS), N6 = new Float64Array(18), D6 = new Float64Array(6);
+const COST = new Float64Array(6), TURN = new Float64Array(6), AXES = new Float64Array(18), SUMS = new Float64Array(6), WAYS = new Float64Array(6);
+const _rot = new T.Quaternion(), _axis = new T.Vector3();
+const needOf = d => { const x = d - CLEAR.margin + CLEAR.soft / 2; return x <= 0 ? 0 : x >= CLEAR.soft ? d - CLEAR.margin : x * x / (2 * CLEAR.soft); };
+export function clearTurn(vols, prop, side, { scale = 1 } = {}) {
+  const o = CLEAR; let n = 0, far = 0;
+  prop.updateWorldMatrix(true, true); const at = prop.matrixWorld.elements, ox = at[12], oy = at[13], oz = at[14];
+  prop.traverse(m => {
+    if (!m.isMesh || m.visible === false) return;
+    const mat = m.material; if (!mat || mat.transparent || mat.blending === T.AdditiveBlending) return;
+    const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox();
+    const { min, max } = g.boundingBox; if (Math.max(max.x - min.x, max.y - min.y, max.z - min.z) < .15) return;
+    for (const q of guardSamples(g)) {
+      if (n >= MAX_PTS) return;
+      _pt.copy(q).applyMatrix4(m.matrixWorld); const x = P0[3 * n] = _pt.x - ox, y = P0[3 * n + 1] = _pt.y - oy, z = P0[3 * n + 2] = _pt.z - oz;
+      far = Math.max(far, x * x + y * y + z * z); n++;
+    }
+  });
+  // the parts of the body within the thing's reach of the fist
+  const near = [];
+  for (const v of vols) {
+    if (v.arm === side) continue;
+    const M = v.inv.elements; let d2 = 0;
+    for (let j = 0; j < 3; j++) { const x = M[j] * ox + M[4 + j] * oy + M[8 + j] * oz + M[12 + j]; d2 += (Math.max(v.min[j] - x, 0, x - v.max[j]) * scale) ** 2; }
+    if (d2 < far) near.push({ v, sum: 0, ways: null, w: null });
+  }
+  if (!near.length) return null;
+  const R = new T.Quaternion(), start = o.margin - o.soft / 2; let turned = false; P1.set(P0.subarray(0, 3 * n));
+  let first = 0, last = 0; // (how deep the thing lies as it came, and as the rounds leave it)
+  for (let round = 0; round <= o.rounds; round++) {
+    let rx = 0, ry = 0, rz = 0, rw = 0; last = 0;
+    for (const h of near) {
+      const { v } = h, M = v.inv.elements, E = v.o.matrixWorld.elements, lo = v.min, hi = v.max; let any = false;
+      for (let i = 0; i < 3 * n; i += 3) {
+        const lx = P1[i], ly = P1[i + 1], lz = P1[i + 2], x = lx + ox, y = ly + oy, z = lz + oz;
+        const a = M[0] * x + M[4] * y + M[8] * z + M[12]; if (a <= lo[0] || a >= hi[0]) continue;
+        const b = M[1] * x + M[5] * y + M[9] * z + M[13]; if (b <= lo[1] || b >= hi[1]) continue;
+        const c = M[2] * x + M[6] * y + M[10] * z + M[14]; if (c <= lo[2] || c >= hi[2]) continue;
+        D6[0] = (a - lo[0]) * scale; D6[1] = (hi[0] - a) * scale; D6[2] = (b - lo[1]) * scale; D6[3] = (hi[1] - b) * scale; D6[4] = (c - lo[2]) * scale; D6[5] = (hi[2] - c) * scale;
+        const inside = Math.min(D6[0], D6[1], D6[2], D6[3], D6[4], D6[5]); if (inside > last) last = inside; if (inside <= start || round === o.rounds) continue;
+        if (!any) { // the six faces' ways out, in the world
+          any = true; COST.fill(0); TURN.fill(0); AXES.fill(0); SUMS.fill(0);
+          for (let j = 0; j < 3; j++) { const l = Math.hypot(E[4 * j], E[4 * j + 1], E[4 * j + 2]) || 1; for (let k = 0; k < 3; k++) N6[6 * j + 3 + k] = -(N6[6 * j + k] = -E[4 * j + k] / l); }
+        }
+        const most = o.ramp * needOf(inside);
+        for (let k = 0; k < 6; k++) {
+          const need = needOf(D6[k]); if (need <= 0) continue;
+          const nx = N6[3 * k], ny = N6[3 * k + 1], nz = N6[3 * k + 2], cx = ly * nz - lz * ny, cy = lz * nx - lx * nz, cz = lx * ny - ly * nx, arm2 = cx * cx + cy * cy + cz * cz, arm = Math.sqrt(arm2);
+          const ask = need * most / Math.sqrt(most * most + need * need), cost = ask / Math.sqrt(arm2 + o.eps * o.eps), turn = ask * arm / (arm2 + o.lever * o.lever);
+          if (cost > COST[k]) COST[k] = cost; if (turn > TURN[k]) TURN[k] = turn;
+          const w = turn * turn / Math.sqrt(arm2 + 1e-8); SUMS[k] += w * arm; AXES[3 * k] += w * cx; AXES[3 * k + 1] += w * cy; AXES[3 * k + 2] += w * cz;
+        }
+      }
+      if (!any) continue;
+      // which way: settled by the first round that finds the thing deep, and only touched up by the later ones
+      const fx = ox - (E[0] * (lo[0] + hi[0]) + E[4] * (lo[1] + hi[1]) + E[8] * (lo[2] + hi[2])) / 2 - E[12], fy = oy - (E[1] * (lo[0] + hi[0]) + E[5] * (lo[1] + hi[1]) + E[9] * (lo[2] + hi[2])) / 2 - E[13], fz = oz - (E[2] * (lo[0] + hi[0]) + E[6] * (lo[1] + hi[1]) + E[10] * (lo[2] + hi[2])) / 2 - E[14], fl = Math.hypot(fx, fy, fz) || 1;
+      let least = Infinity, sum = 0;
+      for (let k = 0; k < 6; k++) { WAYS[k] = COST[k] * Math.exp(-o.bias * (N6[3 * k] * fx + N6[3 * k + 1] * fy + N6[3 * k + 2] * fz) / fl); if (WAYS[k] < least) least = WAYS[k]; }
+      if (least < 1e-12) continue;
+      for (let k = 0; k < 6; k++) sum += WAYS[k] = (least / WAYS[k]) ** o.sharp;
+      const lw = least * o.decay ** round; h.sum += lw; h.ways ??= new Float64Array(6); for (let k = 0; k < 6; k++) h.ways[k] += lw * WAYS[k] / sum;
+      let ax = 0, ay = 0, az = 0, turn = 0;
+      for (let k = 0; k < 6; k++) { if (SUMS[k] < 1e-16) continue; const w = h.ways[k] / h.sum, g = w / SUMS[k]; turn += w * TURN[k]; ax += g * AXES[3 * k]; ay += g * AXES[3 * k + 1]; az += g * AXES[3 * k + 2]; }
+      const agree = Math.hypot(ax, ay, az); if (agree < 1e-9) continue;
+      const u = Math.min(1, agree / o.ridge), r = u * u * (3 - 2 * u) * turn, g = r * r / agree; rx += g * ax; ry += g * ay; rz += g * az; rw += r;
+    }
+    if (!round) first = last;
+    if (rw < 1e-9) break;
+    rx /= rw; ry /= rw; rz /= rw; const a = Math.hypot(rx, ry, rz); if (a < 1e-6) break;
+    R.premultiply(_rot.setFromAxisAngle(_axis.set(rx / a, ry / a, rz / a), a)); turned = true;
+    for (let i = 0; i < 3 * n; i += 3) { _pt.set(P0[i], P0[i + 1], P0[i + 2]).applyQuaternion(R); P1[i] = _pt.x; P1[i + 1] = _pt.y; P1[i + 2] = _pt.z; }
+  }
+  if (!turned) return null;
+  if (R.w < 0) R.set(-R.x, -R.y, -R.z, -R.w);
+  const s = Math.hypot(R.x, R.y, R.z), full = 2 * Math.atan2(s, R.w), easy = .6 * o.cap; if (s < 1e-9) return null;
+  // no larger than the cap, and none at all where it does not help (caught between two parts of the body)
+  const help = Math.min(1, Math.max(0, first - last) / (o.help * first)), a = (full > easy ? easy + (o.cap - easy) * Math.tanh((full - easy) / (o.cap - easy)) : full) * help * help * (3 - 2 * help);
+  return a < 1e-6 ? null : R.setFromAxisAngle(_axis.set(R.x / s, R.y / s, R.z / s), a);
+}
+
+/**
+ * The same for a blade that dips into the ground (a kneeling or falling man's): the turn, in the world's directions, that
+ * lifts it out about the fist, or null when it is clear. solidAt(x, y, z): is that point in a solid block. How deep a point
+ * lies is its distance to the nearest open column, so a terrace's step makes no jump; the blade rises in its own upright
+ * plane, and one hanging straight down swings out, away from the man. No list of turns, no threshold, no memory.
+ */
+const GROUND = Object.freeze({ from: .25, step: .05, deep: 1.5, out: .15, cap: 1.2, rounds: 3 });
+const _up = new T.Vector3(0, 1, 0), _dir = new T.Vector3(), _way = new T.Vector3();
+/** How deep a point lies in the blocks, in metres: up, or aside to a lower column (0 in the open). */
+export function groundDepth(x, y, z, solidAt) {
+  if (!solidAt(x, y, z)) return 0;
+  const cx = Math.floor(x), cz = Math.floor(z), cy = Math.floor(y); let d = GROUND.deep;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    const dx = i < 0 ? x - cx : i > 0 ? cx + 1 - x : 0, dz = j < 0 ? z - cz : j > 0 ? cz + 1 - z : 0;
+    for (let k = 0; k <= 2; k++) if (!solidAt(cx + i + .5, cy + k + .5, cz + j + .5)) { d = Math.min(d, Math.hypot(dx, dz, k ? cy + k - y : 0)); break; }
+  }
+  return d;
+}
+export function clearGround(fig, prop, len, solidAt) {
+  const o = GROUND; prop.updateWorldMatrix(true, false); const M = prop.matrixWorld.elements, ox = M[12], oy = M[13], oz = M[14];
+  const b = _dir.set(M[4], M[5], M[6]), long = b.length() * len; if (long < .15) return null; b.normalize();
+  const F = fig.matrixWorld.elements; let wx = ox - F[12], wz = oz - F[14]; const wl = Math.hypot(wx, wz) || 1; wx *= o.out / wl; wz *= o.out / wl;
+  const R = new T.Quaternion(); let turned = false;
+  for (let round = 0; round < o.rounds; round++) {
+    let ask = 0;
+    for (let k = o.from; k <= 1.0001; k += o.step) {
+      const r = k * long, y = b.y * r, need = needOf(groundDepth(ox + b.x * r, oy + y, oz + b.z * r, solidAt)); if (need <= 0) continue;
+      ask = Math.max(ask, Math.asin(Math.min(1, (y + need) / r)) - Math.asin(Math.max(-1, Math.min(1, y / r))));
+    }
+    if (ask < 1e-6) break;
+    _way.set(b.x + wx, 0, b.z + wz); const h = _way.length(), u = Math.min(1, h / .1); if (h < 1e-6) break;
+    _axis.crossVectors(_way, _up).normalize(); _rot.setFromAxisAngle(_axis, ask * u * u * (3 - 2 * u)); R.premultiply(_rot); b.applyQuaternion(_rot); turned = true;
+  }
+  if (!turned) return null;
+  if (R.w < 0) R.set(-R.x, -R.y, -R.z, -R.w);
+  const s = Math.hypot(R.x, R.y, R.z), full = 2 * Math.atan2(s, R.w), easy = .8 * o.cap; if (s < 1e-9) return null;
+  return R.setFromAxisAngle(_axis.set(R.x / s, R.y / s, R.z / s), full > easy ? easy + (o.cap - easy) * Math.tanh((full - easy) / (o.cap - easy)) : full);
+}
+const turnHeld = (prop, turn) => {
+  if (!turn) return false;
+  const h = prop.parent.getWorldQuaternion(new T.Quaternion()).normalize();
+  prop.quaternion.premultiply(h).premultiply(turn).premultiply(h.invert()).normalize(); prop.updateMatrixWorld(true); return true;
+};
+const BLADES = new WeakMap(); // (a blade this has turned: the rotation it had, and the one it was left on)
+/**
+ * After a film has posed its figures: a held blade out of its holder's own body, then out of the ground (a sword kit keeps a
+ * blade where it is told, so ironFigure's own guard has left it). Called every frame it gives the same turn for the same
+ * pose: a frame that did not pose the man again starts from the pose, not from the last turn. len: the blade's length.
+ */
+export function keepBladeClear(fig, prop, len, solidAt) {
+  const g = BLADES.get(prop); if (g) { if (prop.quaternion.equals(g.left)) prop.quaternion.copy(g.pose); BLADES.delete(prop); }
+  fig.updateWorldMatrix(true, true); const pose = prop.quaternion.clone(), vols = holderVolumes(fig);
+  const body = !!vols && turnHeld(prop, clearTurn(vols, prop, prop.parent === fig.handL ? 'L' : 'R', { scale: fig.scale.x || 1 })), ground = turnHeld(prop, clearGround(fig, prop, len, solidAt));
+  if (body || ground) BLADES.set(prop, { pose, left: prop.quaternion.clone() });
+}
+
 // ------------------------------------------------------------------ the head turns above what the shoulders wear
 // (film/README.md, general guideline 8; the user, 2026-11-27, on a northern lord's fur collar: "You should never have a
 // scarf like this because when people turn the head the scarf looks like something stuck in the neck and penetrate

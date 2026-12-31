@@ -216,6 +216,11 @@ export function offsetOverBody(root, offset = -1) {
   });
 }
 
+// An acting face's pieces (cineFaceAct.js: whites, irises, lids, teeth) are ordered by the face alone, each its own steps in front of the skin. Taken for
+// clothes they ended behind the skin, and the eyes and teeth were gone (episode 3 clip 7, 2026-12-24). When the layers beneath get new steps, the face is told.
+const clothesOnly = k => k.a.userData.faceStep === undefined && k.b.userData.faceStep === undefined;
+const tellFaces = root => root.traverse(o => { if (o.userData.actingFace) o.userData.keepSteps?.(); });
+
 /** Find and settle every flickering layer of a model. Returns { conflicts, changed, left } (left: what remains). */
 export function layerOutfit(root, opts = {}) {
   // ordering by depth offset (grow: false) settles pieces up to 6 mm apart, not only the 2 mm the check flags: a bendy
@@ -224,9 +229,10 @@ export function layerOutfit(root, opts = {}) {
   if (opts.grow === false) opts = { eps: .006, ...opts };
   // growing one layer can bring it flush with a third (a hood's side panel grown back to its back panel): settle again
   // until nothing is left, at most eight times
-  const first = layerConflicts(root, opts), changed = new Set();
+  const find = () => layerConflicts(root, opts).filter(clothesOnly), first = find(), changed = new Set();
   let left = first;
-  for (let pass = 0; pass < 8 && left.length; pass++) { for (const m of resolveLayers(root, left, opts)) changed.add(m); left = layerConflicts(root, opts); }
+  for (let pass = 0; pass < 8 && left.length; pass++) { for (const m of resolveLayers(root, left, opts)) changed.add(m); left = find(); }
+  if (changed.size) tellFaces(root);
   return { conflicts: first.length, changed: changed.size, left: left.length };
 }
 
@@ -245,6 +251,30 @@ export const POSES = [
   { headPitch: .45 }, { headPitch: -.4 }, { headYaw: .6 }, { headYaw: -.6 }, { lean: .35, headPitch: .2 },
   { armR: [2.4, .3], armL: [2.4, -.3], elbowR: .4, elbowL: .4 }, { armR: [1.5, .2], elbowR: 1.4, twist: .35 },
 ];
+
+// the bones turned one way and the other, as far as acting turns them: [bone, axis, radians]
+const BENDS = [[], [['head', 'x', .45]], [['head', 'x', -.4]], [['head', 'y', .6]], [['head', 'y', -.6]], [['chest', 'x', .3], ['torso', 'x', .2]], [['chest', 'x', -.25]],
+  [['armR', 'x', 1.5], ['armL', 'x', 1.5], ['foreR', 'x', 1], ['foreL', 'x', 1]], [['armR', 'x', -1.5], ['armL', 'x', -1.5], ['foreR', 'x', -1], ['foreL', 'x', -1]],
+  [['legL', 'x', .55], ['legR', 'x', -.55], ['shinL', 'x', .3], ['shinR', 'x', -.3]], [['legL', 'x', -.55], ['legR', 'x', .55], ['shinL', 'x', -.3], ['shinR', 'x', .3]]];
+/**
+ * Put a film figure's flush layers in order once, when the film is set up (cineCompact.js compactCast calls it for every
+ * figure of every film): each pair is found with the figure as it stands and with its bones bent either way, its hidden
+ * pieces included (a cloak not yet on, a helmet not yet worn), and the outer piece is drawn a depth step closer. Only
+ * pieces that are flush get a step, so a compact figure costs 2-10 more draws, not the 5-16 of a step for every bone.
+ * The figure is left exactly as it stood. A piece made later, while the film plays, is watchLayers' business.
+ */
+export function settleLayers(root) {
+  const kept = []; let conflicts = 0;
+  const bones = new Set(BENDS.flat().map(b => root[b[0]]).filter(o => o?.isObject3D)); for (const o of bones) kept.push([o, o.quaternion.clone()]);
+  for (const bend of BENDS) {
+    const turns = bend.filter(b => root[b[0]]?.isObject3D); if (bend.length && !turns.length) continue;
+    for (const [n, axis, a] of turns) root[n]['rotate' + axis.toUpperCase()](a);
+    conflicts += layerOutfit(root, { includeHidden: true, grow: false }).conflicts;
+    for (const [o, q] of kept) o.quaternion.copy(q);
+  }
+  root.updateMatrixWorld(true);
+  return conflicts;
+}
 
 /**
  * A film figure kept free of flicker frame by frame: call it every frame after the figure is posed, before it is drawn.
@@ -271,19 +301,23 @@ export function watchLayers(root, { fresh = false, quick = false } = {}) {
   const key = n + ':' + sig;
   let settled = 0;
   if (u.layerSig !== key) {
-    u.layerSig = key; offsetOverBody(root); settled += layerOutfit(root, { includeHidden: true, grow: false }).conflicts; u.layerRisk = null;
+    u.layerSig = key; offsetOverBody(root);
+    // the pairs settleLayers found are ordered again over the steps offsetOverBody just gave: else the bare head, now at its bone's step, was drawn over the
+    // plane that carries the hair, the fringe and the beard (episode 3 clip 6, 2026-12-24)
+    resolveLayers(root, [], { grow: false });
+    settled += layerOutfit(root, { includeHidden: true, grow: false }).conflicts; u.layerRisk = null; tellFaces(root);
   }
   if (!u.layerRisk) {
     // the pieces that share their step with a piece on another bone
     const byStep = new Map();
-    root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh) { const s = offsetOf(o); if (!byStep.has(s)) byStep.set(s, []); byStep.get(s).push(o); } });
+    root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && o.userData.faceStep === undefined) { const s = offsetOf(o); if (!byStep.has(s)) byStep.set(s, []); byStep.get(s).push(o); } });
     u.layerRisk = new Set();
     for (const list of byStep.values()) if (list.length > 1 && new Set(list.map(o => o.parent)).size > 1) for (const o of list) u.layerRisk.add(o);
   }
   if (!u.layerRisk.size) return settled;
   const boxes = boxesOf(root, { only: u.layerRisk, fresh }), eps = .004;
   const found = layerConflicts(root, { boxes: quick ? nearBoxes(boxes, eps) : boxes, eps }).filter(k => k.a.parent !== k.b.parent);
-  if (found.length) { resolveLayers(root, found, { grow: false }); u.layerRisk = null; settled += found.length; }
+  if (found.length) { resolveLayers(root, found, { grow: false }); tellFaces(root); u.layerRisk = null; settled += found.length; }
   return settled;
 }
 

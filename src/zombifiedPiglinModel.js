@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 
 import { adoptWhenReady } from './mobVisuals/modelBuilder.js';
+import { isSpear } from './spear.js';
+import { mobSpearMesh } from './mobSpear.js';
 
 /** The real 64x64 zombified piglin sheet -- the player model with its own skin. */
 const ZOMBIFIED_PIGLIN_SKIN_PATH = '/assets/entity/piglin/zombified_piglin.png';
@@ -121,7 +123,8 @@ export function syncZombifiedWeapon(mob) {
   const gold=new THREE.MeshLambertMaterial({color:weaponId.startsWith('golden_')?0xe9bd3a:weaponId.startsWith('diamond_')?0x58d9db:0xc5c7cc});
   const wood=new THREE.MeshLambertMaterial({color:0x69452c});
   const part=(size,pos,mat)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(...size),mat);m.position.set(...pos);group.add(m);};
-  if(weaponId.includes('spear')){part([.045,1.4,.045],[0,.4,0],wood);part([.09,.3,.07],[0,1.2,0],gold);group.rotation.x=-.3;}
+  // A spear is drawn as in any hand: its in-hand picture, long, its point up the raised arm (mobSpear.js).
+  if(isSpear(weaponId)){const spear=mobSpearMesh(weaponId,'y');spear.position.set(0,.4,0);group.add(spear);group.rotation.x=-.3;}
   else if(weaponId==='crossbow'){part([.55,.07,.09],[0,.05,.15],wood);part([.06,.15,.36],[0,0,0],wood);}
   else if(weaponId.includes('axe')){part([.06,.55,.06],[0,.2,0],wood);part([.28,.25,.08],[.09,.55,0],gold);}
   else if(weaponId.includes('sword')){

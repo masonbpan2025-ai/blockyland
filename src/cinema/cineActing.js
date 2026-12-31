@@ -237,7 +237,7 @@ export function mirrorPose(p) {
     else if (k === 'hips') o[k] = [-v[0], v[1], v[2]];
     else if (/^foot[LR]$/.test(k)) o[SWAP(k)] = [-v[0], v[1], v[2]];
     else if (/^arm[LR]$/.test(k)) o[SWAP(k)] = [v[0], -v[1], ...(v.length > 2 ? [-v[2]] : [])];
-    else if (/^wrist[LR]$/.test(k)) o[SWAP(k)] = Array.isArray(v) ? [v[0], -(v[1] ?? 0), -(v[2] ?? 0)] : v;
+    else if (/^wrist[LR]$/.test(k)) o[SWAP(k)] = Array.isArray(v) ? [v[0], -(v[1] ?? 0), -(v[2] ?? 0), ...v.slice(3)] : v;
     else if (/^leg[LR]z$/.test(k)) o[SWAP(k)] = -v;
     else if (/[a-z][LR]$/.test(k)) o[SWAP(k)] = v;
     else o[k] = v;
@@ -250,8 +250,18 @@ const HOLDS = /^(wrist|ik|pole|free)/; // keys that keep the other pose's value 
 const GRIP2 = [-.065, 0];
 const hasStance = p => !!(p.footL || p.footR || p.hips);
 const hasLegs = p => p.legL !== undefined || p.legR !== undefined;
+// How far a pose's own wrist has taken the hand over from the carry (ironFigure.js carryHeld): 0 none, 1 the whole wrist. Between a
+// pose with a wrist and one without, the wrist is the one's that has it, and the share goes with it as a fourth number: [x, y, z, share].
+// It counts only on a figure that asks for it (fig.userData.handOver); a wrist of three numbers is a whole one, as ever.
+const shareOf = w => (w === undefined ? 0 : Array.isArray(w) && w.length > 3 ? w[3] : 1);
+const withShare = (w, share) => { const s = Math.max(0, Math.min(1, share)); return s >= 1 ? (Array.isArray(w) && w.length > 3 ? w.slice(0, 3) : w) : Array.isArray(w) ? [w[0] ?? 0, w[1] ?? 0, w[2] ?? 0, s] : [w, 0, 0, s]; };
+const WRIST = /^wrist[LR]$/;
 function mixKey(key, x, y, k) {
   if (x === undefined && y === undefined) return undefined;
+  if (WRIST.test(key)) {
+    const share = lerp(shareOf(x), shareOf(y), k); if (x === undefined || y === undefined) return withShare(x ?? y, share);
+    if (x.length > 3 || y.length > 3) return withShare(Array.isArray(x) || Array.isArray(y) ? [0, 1, 2].map(i => lerp((Array.isArray(x) ? x[i] : i ? 0 : x) ?? 0, (Array.isArray(y) ? y[i] : i ? 0 : y) ?? 0, k)) : lerp(x, y, k), share);
+  }
   if (key === 'grip2') { const X = x ?? GRIP2, Y = y ?? GRIP2; return [lerp(X[0], Y[0], k), lerp(X[1] ?? 0, Y[1] ?? 0, k)]; } // (a pose without one holds the hilt, a fist below the first)
   if (HOLDS.test(key) && (x === undefined || y === undefined)) return x ?? y;
   if (Array.isArray(x) || Array.isArray(y)) {
@@ -268,9 +278,10 @@ function mixKey(key, x, y, k) {
 const _ta = new T.Quaternion(), _tb = new T.Quaternion(), _te = new T.Euler();
 function turnKey(key, x, y, k) {
   const arm = key[0] === 'a', q = (v, o) => { const w = Array.isArray(v) ? v : [v ?? 0, 0, 0]; return arm ? o.setFromEuler(_te.set(w[0] ?? 0, w[2] ?? 0, w[1] ?? 0, 'XYZ')) : o.setFromEuler(_te.set(w[0] ?? 0, w[1] ?? 0, w[2] ?? 0, 'XYZ')); };
-  if (!arm && (x === undefined || y === undefined)) return x ?? y; // (a wrist only one pose poses is that pose's)
+  const share = arm ? 1 : lerp(shareOf(x), shareOf(y), k);
+  if (!arm && (x === undefined || y === undefined)) return withShare(x ?? y, share); // (a wrist only one pose poses is that pose's)
   q(x, _ta).slerp(q(y, _tb), k); _te.setFromQuaternion(_ta, 'XYZ');
-  return arm ? [_te.x, _te.z, _te.y] : [_te.x, _te.y, _te.z];
+  return arm ? [_te.x, _te.z, _te.y] : withShare([_te.x, _te.y, _te.z], share);
 }
 /**
  * Two poses mixed (k 0: a, 1: b; k may run past 1 for an overshoot). Stances are mixed as stances, so the feet stay
@@ -297,7 +308,8 @@ export function blendPose(a, b, k, fig, turns = false) {
 export function addPose(a, d, w = 1) {
   const out = { ...a };
   for (const [k, v] of Object.entries(d)) {
-    if (Array.isArray(v)) { const x = out[k] ?? []; out[k] = Array.from({ length: Math.max(x.length, v.length) }, (_, i) => (x[i] ?? 0) + (v[i] ?? 0) * w); }
+    if (WRIST.test(k) && (out[k]?.length > 3 || v?.length > 3 || (out[k] === undefined && w < 1))) { const x = out[k], n = i => (Array.isArray(x) ? x[i] : i ? 0 : x) ?? 0, m = i => (Array.isArray(v) ? v[i] : i ? 0 : v) ?? 0; out[k] = withShare([0, 1, 2].map(i => n(i) + m(i) * w), x === undefined ? shareOf(v) * w : shareOf(x)); }
+    else if (Array.isArray(v)) { const x = out[k] ?? []; out[k] = Array.from({ length: Math.max(x.length, v.length) }, (_, i) => (x[i] ?? 0) + (v[i] ?? 0) * w); }
     else if (typeof v === 'number') out[k] = (out[k] ?? 0) + v * w;
     else if (w > .5) out[k] = v;
   }

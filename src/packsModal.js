@@ -80,6 +80,7 @@ export class PacksModal {
     // Only the preset whose textures are in effect is marked active. The Faithful card said "Active" whenever Faithful
     // was anywhere in the stack, so it still claimed to be in use under Stay True's grass and dirt.
     const preset = resourcePackManager.activePresetId();
+    const isRealismActive = preset === 'realism_128x';
     const isStayTrueActive = preset === 'stay_true';
     const isFaithfulActive = preset === 'faithful_64x';
     const isAshenActive = preset === 'ashen_16x';
@@ -91,13 +92,18 @@ export class PacksModal {
         <div>
           <div style="font-size: 13px; font-weight: bold; color: #ffff55; margin-bottom: 8px;">🌟 Featured Resource Packs</div>
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px;">
+            <div class="preset-card" style="background: rgba(0,0,0,0.3); border: 2px solid ${isRealismActive ? '#facc15' : '#444'}; border-radius: 4px; padding: 10px; text-align: center;">
+              <div style="font-weight: bold; color: #facc15; font-size: 13px;">Realism 128x <span style="font-size: 10px; color: #fde047; font-weight: normal;">(Default)</span></div>
+              <div style="font-size: 11px; color: #cbd5e1; margin: 4px 0 8px; line-height: 1.3;">Realistic stone, wood, brick, sand and plants.</div>
+              <button type="button" class="mc-btn ${isRealismActive ? 'mc-btn-primary' : ''}" data-preset="realism_128x" style="width: 100%; height: 28px; font-size: 12px;">${isRealismActive ? '✓ Active' : 'Activate'}</button>
+            </div>
             <div class="preset-card" style="background: rgba(0,0,0,0.3); border: 2px solid ${isStayTrueActive ? '#a3e635' : '#444'}; border-radius: 4px; padding: 10px; text-align: center;">
               <div style="font-weight: bold; color: #a3e635; font-size: 13px;">Stay True (16x)</div>
               <div style="font-size: 11px; color: #cbd5e1; margin: 4px 0 8px; line-height: 1.3;">Enhanced vanilla-plus with rich organic foliage & detailed stone.</div>
               <button type="button" class="mc-btn ${isStayTrueActive ? 'mc-btn-primary' : ''}" data-preset="stay_true" style="width: 100%; height: 28px; font-size: 12px;">${isStayTrueActive ? '✓ Active' : 'Activate'}</button>
             </div>
             <div class="preset-card" style="background: rgba(0,0,0,0.3); border: 2px solid ${isFaithfulActive ? '#38bdf8' : '#444'}; border-radius: 4px; padding: 10px; text-align: center;">
-              <div style="font-weight: bold; color: #38bdf8; font-size: 13px;">Faithful 64x <span style="font-size: 10px; color: #fde047; font-weight: normal;">(Default)</span></div>
+              <div style="font-weight: bold; color: #38bdf8; font-size: 13px;">Faithful 64x</div>
               <div style="font-size: 11px; color: #cbd5e1; margin: 4px 0 8px; line-height: 1.3;">High-definition 64x upscale preserving authentic classic textures.</div>
               <button type="button" class="mc-btn ${isFaithfulActive ? 'mc-btn-primary' : ''}" data-preset="faithful_64x" style="width: 100%; height: 28px; font-size: 12px;">${isFaithfulActive ? '✓ Active' : 'Activate'}</button>
             </div>

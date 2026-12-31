@@ -75,7 +75,7 @@ cloth, armour pieces and hair are the cast kit's and the surface skill's.
 | **Duke Lucian** (`lucian`; 鲁庄公, about 22) | duke, 22, eager, court; clean-shaven | Luvale's teal-and-white: a white surcoat with teal bands over mail, the **breastplate** (III.2 "buckles on"), a teal cape; brown hair | the game's stick as his riding crop ("riding whip", III.6), its dark outline pixels in the stick's own brown so it does not read black at film distance [M] | a chestnut horse | I.5, III.2, III.6, IV.1 |
 | **Corin** (`corin`; 曹刿, about 38) | adviser, 38, calm, field; stubble | a plain-clothed villager: undyed wool tunic, brown trousers, a rope belt; dark hair | the game's **copper sword** ("a plain, short, bronze blade"); the drum's mallet (III.5, the drumming skill's) | a brown horse (III.6: down to the tracks, up into the stirrups) | III.2, III.3-III.6, IV.1-IV.2 |
 | **The chef** (`chef`) | the game's villager as the game draws it (`cast.js` `gameMob('villager')`: its head, nose box, body, arms and legs in the game's own sheet `entity/villager.png`, its proportions: a short leg, the long head), with an acting face because he speaks and reacts (II.2): the villager's skin, one heavy brow (the facial-acting brow, joined, at the skill's 0.5 px cap), the villager's green eyes, the game's nose box standing out; no hair [M] | the villager's own robe (its sheet), a white butcher's apron painted over its front (the repo has no butcher profession sheet: INVENTIONS P-9), a red headband | a ladle (II.2; the game has none: decided with clip 4) | — | II.1-II.2 |
-| **A frontier captain** (`frontierCaptain`, two: k 0 and 1) | veteran, 46 and 41, grim and weary, war; frostbitten | worn navy steel, a faded azure tabard, a grey fur mantle, an open steel helmet | a ripe melon, both hands (I.3; the game's melon) | — | I.3, I.4 (they draw on Xander) |
+| **A frontier captain** (`frontierCaptain`, two: k 0 and 1) | veteran, 46 and 41, grim and weary, war; frostbitten | worn navy steel, a faded azure tabard, a grey fur mantle, an open steel helmet | a ripe melon, both hands (I.3; the game's melon) | — | I.3, I.4 (they back Wylan, then bolt: B-55) |
 | **A Qi noble** (`qiNoble`, the template of the court) | courtier, by index | azure-and-cream court robe, gold sash; hair | the game's iron sword (I.4) | — | I.3, I.4 (cut Wylan down), II.1, III.7 |
 | **A Goldport courier** (`courier`) | recruit, 20, eager, field | a light azure tunic with a satchel strap, riding boots | — | a horse at the gallop (I.5) | I.5; the messengers of IV.3-IV.4 are copies |
 | **The Raider Chief** (`raiderChief`) | the game's pillager as the game draws it (`gameMob('pillager')`: the pillager sheet `entity/pillager.png` on its head, nose box, jacket, arms and trousers), with an acting face because he laughs and mocks (V.1): the illager's grey skin, one heavy dark brow, the pillager's green eyes, the game's nose box; no hair [M] | the pillager's own jacket and trousers; **the white snow cloak** (cloaks back for V.1, 2026-12-12; `snowCloak.js`; see §6.7) | the game's iron axe R. **No ominous banner on his back**: the game's banner (`createBannerGeometry`, `src/slab.js`) draws a pole and one plain tinted cloth, no pattern, so the illager banner cannot be drawn; a raid banner, if the clip wants one, is decided with clip 24 | — | V.1 (ch-taunt) |
@@ -127,6 +127,14 @@ camera's far plane is 600-900 m).
 | `luvale` (new) | 2800, 3200 | x -96..191, z -48..63 | (48,0) -> (2848,3200) | plains | Longspoon, 1846 m |
 | `longspoon` (new) | 3744, 1600 | x -128..175, z -96..95 | (24,0) -> (3768,1600) | badlands | Goldport, 1715 m |
 | `kestrel` (new) | 4192, -1520 | x -48..47, z -48..47 | (0,0) -> (4192,-1520) | plains | Goldport, 1576 m (moved 16 m north when measured: its box was 1393 m from Goldport's) |
+
+**The looks of 2026-12-27 (B-56, after Gemini's designs).** `design.js`, `designGoldport.js` and `designLands.js` dress the places above without moving a door, a
+walk or a room: Goldport's gate, streets and palace under blue roofs with warped-teal eaves and gold ridges; the quay with an arcade, stalls, cranes and two junks, an
+eight-sided lighthouse; East-Hollow a small mossy timber hall; Luvale under cyan roofs edged in spruce; Kestrel an eight-sided terrace with four fire pillars; Longspoon's
+mounds faced with logs; Jura's walls in ribs. Yan is unchanged. Only this episode shows them (`stage.design`).
+
+**The fields are planted (B-57).** Longspoon, Jura's gorge and Luvale's plain carry grass, tufts, bushes and mossy stones in clumps (`fields.js`), put in after a clip's own ground work; no
+plant stands before a low lens or under a prop (`fieldsKeep.js`). Men and horses walk through plants: any test of "is this block ground or solid" asks `isPlant` first.
 
 The story's map: East-Hollow (Luoyi) lies west of Goldport, as in episode 1; Luvale (Lu) south-west of Goldport;
 Longspoon (Changshao) between them, nearer Luvale; Jura (Ju) south-east of Goldport; Kestrel (Ke) north of Goldport.
@@ -259,6 +267,19 @@ y 12, the gate a 3 x 3 m opening at x 95..97 in the wall at z -62..-61), and one
 | --- | --- | --- |
 | **The watchtower** [M] | **the game's own watchtower** (`src/buildings/watchtower.js`, height 13, radius 3: a 7 x 7 m tower, a 9 x 9 m deck with battlements and four torches) on the keep's south-east corner, x 102..108, z -64..-58, in Yan's stone (cobbled deepslate, deepslate bricks and tiles for its cobblestone, stone bricks and mossy cobblestone; spruce for its oak deck); its door at the foot (x 105, z -64, into the yard); inside a spruce floor at y 11 (stand 12) with doors from the south wall's walk (x 102, z -62..-61) and the east wall's (x 104..105, z -64), the ladder up the shaft to the deck at y 16 (stand 17); in place of the game's floating beacon, four spruce posts and a roof of the game's spruce stairs, eaves y 20 (3 m over the deck), a slab ridge at y 24, open at its gable ends | STORY V.1: "flaming arrows set a watchtower roof ablaze"; the game's watchtower has no roof (its beacon floats over the deck), so the roof is added, of the game's stairs. Eighteen years after episode 1 |
 
+**The castle** (`yanCastle.js`, 2026-12-22, the user: "Yan's keep and watchtower is too small. Make it much bigger so that it
+looks like a small castle for both episode 2 and 3"). The keep and the watchtower above stand as they were, block for block:
+every mark of clip 24 holds. They are the castle's **gatehouse** and its **gate turret** (the roof the fire arrows set ablaze).
+`buildWatchtower` builds the castle with them, so every clip that raises Yan has it; `{ castle: false }` gives the keep alone.
+
+| What | Marks (own) |
+| --- | --- |
+| The ground | levelled at y 3 over x 44..112, z -130..-58 (69 x 73 m; the keep was 19 x 19 m); the hills round it eased down to it over 14 m. **Nothing south of z -58 or east of x 112 is changed**: the field, and the raiders' way north round the keep |
+| The curtain wall | 8 m high, the walk at y 12, one line with the gate's wall (z -62..-61) west to x 55; west x 47..49, north z -127..-125, east x 108..110; round towers at three corners (centres (50, -64), (50, -124), (106, -124), roofs to y 32) and in the middle of the west, north and east sides; a square tower at (78, -63) answers the watchtower across the gate |
+| The great watchtower | 11 x 11 m at x 101..111, z -79..-69, behind the gate turret: the lookout's deck at y 34 (stand 35), a spruce roof to y 54; doors from the gatehouse's yard (x 101, z -77) and from the east wall's walk |
+| The great keep | 23 x 21 m at x 64..86, z -111..-91, its crown at y 34, a steep spruce roof, four round turrets to y 51; its door south at x 74..76, z -91 |
+| The yard | reached from the gatehouse's yard by an arch at x 90..92, z -79..-78; the hall x 91..104, z -112..-100; the barracks x 53..60, z -88..-73; the well at (81, -76) |
+
 ---
 
 ### 2.9 Where the buildings come from
@@ -361,7 +382,7 @@ Seen before they are named (captioned where the table says, not on first sight):
 - Aaron: clip 1 `toss`, face turned.
 - The raiders: clip 1 `raidOver`, a crowd.
 - The frontier captains: clip 3 `hall`.
-- The eldest noble: clip 5 `nobles`.
+- The eldest noble: clip 5 `nobles` (since B-55 the eldest minister: he calls the guards on Wylan and settles on the race; no noble draws a sword).
 - The lords of the realms: clip 10 `lords`, a flash.
 - The archers' captain: clip 12 `line`.
 

@@ -64,6 +64,8 @@ import { updateFrogspawn, updatePregnantFrog } from './frogspawn.js';
 import { meleeCanReach, holdsTemptFood, onAxolotlHurt, updateAxolotlPlayDead, updateDrowning, updateWaterSensitivity, updateSheepGrazing, rollKillXp, meleeDamage, knockbackFactor, applyUnconsumedKnockback, SUN_BURNING_TYPES, canSeeSky } from './mobEnvironment.js';
 import { breachedArmourFraction } from './maceSmash.js';
 import { applyNaturalZombieSpawn, dismountIfChickenDead, lavaChickenDrop, tearsDrop, JOCKEY_CHICKEN_XP } from './chickenJockey.js';
+import { isSpear, RIDER_SPEAR, EQUIPMENT_DROP_CHANCE, rollPiglinWeapon } from './spear.js';
+import { armZombie, syncZombieWeapon, mobSpearStep, scaleForDifficulty } from './mobSpear.js';
 import { SALMON_SIZES, rollSalmonSize, salmonBonusDrops } from './salmonBehavior.js';
 import { creeperDiscDrop } from './musicDiscs.js';
 import { DOLPHIN_HEALTH, DOLPHIN_DIMENSIONS, DOLPHIN_BABY_SCALE, DOLPHIN_MOISTNESS_TICKS, updateDolphinMoistness } from './dolphinBehavior.js';
@@ -1202,7 +1204,8 @@ export class MobManager {
       case 'iron_golem': return this.spawnIronGolem(x, y, z);
       case 'pillager': return this.spawnPillager(x, y, z);
       case 'zombie': {
-        const zombie = this.spawnZombie(x, y, z);
+        // A natural zombie may spawn with an iron sword, spear or shovel (mobSpear.js); `options.weapon` gives one.
+        const zombie = armZombie(this, this.spawnZombie(x, y, z), options);
         return options.natural ? applyNaturalZombieSpawn(zombie, { chickens: this.mobs, spawnChicken: (cx, cy, cz) => this.spawnChicken(cx, cy, cz) }) : zombie;
       }
       case 'giant': return this.spawnGiant(x, y, z, options);
@@ -1258,7 +1261,7 @@ export class MobManager {
       case 'skeleton_horse': return this.spawnUndeadHorse(x, y, z, 'skeleton_horse', options);
       case 'zombie_horse': return this.spawnUndeadHorse(x, y, z, 'zombie_horse', options);
       // Wiki: husk, stray and bogged are zombie and skeleton variants, so they reuse those models.
-      case 'husk': return this.spawnZombieVariant(x, y, z, 'husk', options);
+      case 'husk': return armZombie(this, this.spawnZombieVariant(x, y, z, 'husk', options), options);
       case 'stray': return this.spawnSkeletonVariant(x, y, z, 'stray', options);
       case 'bogged': return this.spawnSkeletonVariant(x, y, z, 'bogged', options);
       case 'parched': return this.spawnSkeletonVariant(x, y, z, 'parched', options);
@@ -6871,8 +6874,9 @@ export class MobManager {
     admiredGold.position.set(0, -0.3, 0.14);
     admiredGold.visible = false;
     leftArm.add(admiredGold);
-    // A bastion says which weapon a piglin it places holds (golden sword or crossbow); otherwise it is a coin toss.
-    const weapon = options.weapon ?? (Math.random() < 0.5 ? 'golden_sword' : 'crossbow');
+    // A bastion says which weapon a piglin it places holds (golden sword or crossbow); otherwise Piglin: "a golden
+    // sword (45% chance), a golden spear (5% chance) or a crossbow (50% chance)" (spear.js rollPiglinWeapon).
+    const weapon = options.weapon ?? rollPiglinWeapon(Math.random);
     // Golden Sword in hand
     const sword = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.85, 0.14), goldMat);
     sword.position.set(0, -0.3, 0.3);
@@ -10053,9 +10057,11 @@ export class MobManager {
       // Wiki: a parched drops bones and arrows like a skeleton, plus its Arrow of Weakness.
       parched: [['bone', false, 0, 2], ['arrow', false, 0, 2]],
       creeper: [['gunpowder', false, 1, 2]],
-      zombie: [['rotten_flesh', false, 1, 2], ['iron_ingot', false, 1, 1, 0.008333333333333333], ['carrot', false, 1, 1, 0.008333333333333333], ['potato', false, 1, 1, 0.008333333333333333]],
+      // Wiki: the weapon it spawned with (a spear: "an 8.5% chance of dropping upon death, increased to a maximum of
+      // 11.5% with the Looting III"), on a kill with player credit, as vanilla's equipment drops are.
+      zombie: [['rotten_flesh', false, 1, 2], ['iron_ingot', false, 1, 1, 0.008333333333333333], ['carrot', false, 1, 1, 0.008333333333333333], ['potato', false, 1, 1, 0.008333333333333333], ...(typeof mob.weapon === 'string' && mob.playerDamaged ? [[mob.weapon, false, 1, 1, EQUIPMENT_DROP_CHANCE]] : [])],
       // Wiki: a husk drops rotten flesh like a zombie.
-      husk: [['rotten_flesh', false, 0, 2], ['iron_ingot', false, 1, 1, 0.008333333333333333], ['carrot', false, 1, 1, 0.008333333333333333], ['potato', false, 1, 1, 0.008333333333333333]],
+      husk: [['rotten_flesh', false, 0, 2], ['iron_ingot', false, 1, 1, 0.008333333333333333], ['carrot', false, 1, 1, 0.008333333333333333], ['potato', false, 1, 1, 0.008333333333333333], ...(typeof mob.weapon === 'string' && mob.playerDamaged ? [[mob.weapon, false, 1, 1, EQUIPMENT_DROP_CHANCE]] : [])],
       zombie_villager: [['rotten_flesh', false, 1, 2], ['iron_ingot', false, 0, 1], ['carrot', false, 1, 1, 0.008333333333333333], ['potato', false, 1, 1, 0.008333333333333333]],
       iron_golem: [['iron_ingot', false, 3, 5], [BLOCKS.POPPY, true, 1, 1]],
       pillager: [['arrow', false, 1, 2]],
@@ -11539,7 +11545,8 @@ export class MobManager {
         lightLevel: this.world.getLightLevel?.(Math.floor(mob.mesh.position.x), Math.floor(mob.mesh.position.y), Math.floor(mob.mesh.position.z)) ?? 15,
         night: (this.game?.worldTime ?? 6000) >= 13000
       })) {
-        const zombie = this.spawnMob('zombie', mob.mesh.position.x, mob.mesh.position.y, mob.mesh.position.z);
+        // Wiki (Zombie Horse): the zombie horseman holds an iron spear.
+        const zombie = this.spawnMob('zombie', mob.mesh.position.x, mob.mesh.position.y, mob.mesh.position.z, { weapon: RIDER_SPEAR });
         if (zombie) { zombie.rider = mob; zombie.mount = mob; mob.rider = zombie; mob.riderCount = 1; }
       }
 
@@ -13164,6 +13171,24 @@ export class MobManager {
         targetEntity = 'player';
       }
 
+      // Its weapon in its hand (mobSpear.js).
+      if (mob.weapon) syncZombieWeapon(mob);
+      // With a spear it charges, and walks off to charge again (mobSpear.js); it does not bite.
+      if (targetPos && isSpear(mob.weapon)) {
+        const { phase } = mobSpearStep(this, mob, player, dt, { baseDamage: meleeDamage(mob.type, 'normal', 3) });
+        const dir = targetPos.clone().sub(mob.mesh.position).setY(0);
+        if (dir.lengthSq() > 1e-6) dir.normalize();
+        const away = phase === 'retreat';
+        const targetYaw = Math.atan2(away ? -dir.x : dir.x, away ? -dir.z : dir.z);
+        const turn = Math.atan2(Math.sin(targetYaw - mob.yaw), Math.cos(targetYaw - mob.yaw));
+        mob.yaw += turn * Math.min(1.0, 9 * dt);
+        if (!mob.avoidTime || mob.avoidTime <= 0) {
+          mob.velocity.x = Math.sin(mob.yaw) * 2.8;
+          mob.velocity.z = Math.cos(mob.yaw) * 2.8;
+        }
+        moveGroundMob(this, mob, dt);
+        return true;
+      }
       if (targetPos) {
         const dir = targetPos.clone().sub(mob.mesh.position);
         dir.y = 0;
@@ -13188,7 +13213,10 @@ export class MobManager {
         mob.attackCooldown = Math.max(0, (mob.attackCooldown || 0) - dt);
         if (distToPlayer < 1.4 && mob.attackCooldown <= 0 && meleeCanReach(this.world, mob, player)) {
           if (!camelProtectsRiderFrom(mob, player)) {
-            player.takeDamage(mobMeleeDamage(mob, meleeDamage(mob.type, this.game?.difficulty, 3)), mob.mesh.position, mob.type, null, { weapon: mobWeapon(mob) });
+            // A sword or shovel adds its attack modifier to the zombie's 3 (the item's attack less the fist's 1).
+            const weaponBonus = typeof mob.weapon === 'string' && ITEMS[mob.weapon]?.attack ? ITEMS[mob.weapon].attack - 1 : 0;
+            const hit = weaponBonus > 0 ? scaleForDifficulty(meleeDamage(mob.type, 'normal', 3) + weaponBonus, this.game?.difficulty ?? 'normal') : meleeDamage(mob.type, this.game?.difficulty, 3);
+            player.takeDamage(mobMeleeDamage(mob, hit), mob.mesh.position, mob.type, null, { weapon: mobWeapon(mob) });
           }
           mob.attackCooldown = 1.0;
         }

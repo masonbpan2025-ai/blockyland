@@ -5,7 +5,10 @@
 // fixed-24fps export show the same frame for the same t.
 import * as T from 'three';
 import { shutterTime } from './cineLens.js';
+import { faceFocus, faceRead, focusDepth, focusLens, lensBlur } from './cineFocus.js';
+import { eyePoint } from './cineFaceAct.js';
 import { FRAME } from './claudeStage.js';
+import { draftClip } from './draftVoice.js';
 import { createCineRenderer } from './cineRender.js';
 import { applyGI } from './cineGI.js';
 import { trackPose, shotsFromEdit, checkEdit } from './cineTracks.js';
@@ -135,10 +138,10 @@ export async function createDirector({ story, stage, cast, audioDir, voiceScript
   const { scene, camera, renderer, groundAt } = stage;
   // a film with no spoken lines (a test reel) needs no voice manifest
   // a draft (not yet voiced) brings its own estimated clip lengths and a made-up syllable rhythm for the mouths
-  const manifest = story.draftManifest ?? (story.lines.length ? await (await fetch(`${BASE}${audioDir}/audio/manifest.json`)).json() : {});
+  const manifest = story.draftManifest ?? (story.lines.length ? await fetch(`${BASE}${audioDir}/audio/manifest.json`).then(r => r.ok ? r.json() : {}).catch(() => ({})) : {});
   for (const [i, line] of story.lines.entries()) {
-    const clip = manifest[line.id]; if (!clip) throw new Error(`Voice clip ${line.id} is missing; run ${voiceScript}`);
-    Object.assign(line, { duration: clip.duration, envelope: clip.envelope });
+    const clip = manifest[line.id] ?? draftClip(line, i, { like: story.draftVoice }); if (clip.draft) console.info(`Voice clip ${line.id} is not recorded yet: played silent for ${clip.duration} s (${voiceScript ?? 'no voice script'})`);
+    Object.assign(line, { duration: clip.duration, envelope: clip.envelope, draft: !!clip.draft }); // (draft: no recording yet; a help for the made-up mouth must not touch a real voice)
     const next = story.lines[i + 1];
     if (next && line.start + clip.duration > next.start - .12) throw new Error(`Line ${line.id} (${clip.duration}s) runs into ${next.id}`);
   }
@@ -280,12 +283,44 @@ export async function createDirector({ story, stage, cast, audioDir, voiceScript
     stage.cineRenderer = cine || null; // for a look rig (cineLook.js): the bloom, grade and sun softness of each shot
     // The lens of a shot: shot.lens = { fstop, focus } (focus: world units, an actor whose head to hold sharp, or a
     // point), a camera may return its own; by default the film's lens, focused on the point the camera looks at.
+    // Every lens then goes through the face rule on the posed frame (cineFocus.js focusLens, B-54): the faces it names
+    // (focusTargets, an actor, a point inside a head) are sharp at their eyes, a rack keeps both its ends, and a lens
+    // that names none never leaves every face a viewer reads soft (focusIntent 'object' or 'rack' says a soft face is meant).
     let lastLens = null;
-    function lensFor(shot, c, t) {
+    function lensFor(shot, c, t, probe) {
       const lens = { ...story.lens, ...shot.lens, ...c.lens }, focus = typeof lens.focus === 'function' ? lens.focus(t) : lens.focus;
-      const point = focus?.isObject3D ? (focus.face ? headPos(focus) : focus.getWorldPosition(new T.Vector3())) : focus?.isVector3 ? focus : null;
-      lastLens = { fstop: lens.fstop, focus: typeof focus === 'number' ? focus : (point ?? c.look).distanceTo(camera.position), backgroundBlur: lens.backgroundBlur, point: point ? point.clone() : null };   // (the render check reads where the lens was focused: pilot.lastLens)
+      const actor = focus?.face && focus.head ? focus : null;
+      const point = focus?.isObject3D ? (actor ? eyePoint(actor) : focus.getWorldPosition(new T.Vector3())) : focus?.isVector3 ? focus : null;
+      const settings = cine?.settings;
+      const base = {
+        fstop: lens.fstop ?? settings?.fstop,
+        focus: typeof focus === 'number' ? focus : Math.max(camera.near, focusDepth(camera, point ?? c.look)),
+        backgroundBlur: lens.backgroundBlur, point: point?.clone() ?? null, focusIntent: lens.focusIntent,
+      };
+      const focusTargets = lens.focusTargets ?? (actor ? [actor] : point ? [point] : undefined);
+      lastLens = focusLens(camera, { ...base, ...(focusTargets && { focusTargets }), ...(lens.rack && { rack: lens.rack }) }, cast, settings ?? {});
+      if (probe) probe.base = { ...base, focus: typeof focus === 'number' ? focus : (point ?? c.look).distanceTo(camera.position) };
       return lastLens;
+    }
+    // This probe poses a frame without drawing it. A render check can inspect every shot's intended and visible faces.
+    function focusFrame(t) {
+      const shot = shotAt(t), probe = {}, lens = lensFor(shot, poseFrame(t, shot), t, probe);
+      const look = typeof shot.look === 'function' ? shot.look(t) : shot.look;
+      const subject = typeof look?.subject === 'function' ? look.subject(t) : look?.subject;
+      const declared = Array.isArray(subject) ? subject : [subject];
+      const settings = cine?.settings ?? {};
+      const blur = (lens, depths) => Math.max(...depths.map(z => lensBlur(camera, lens, z, settings)));   // (the renderer's blur, the look's far blur in it)
+      const faces = [];
+      for (const actor of cast) {
+        if (actor.visible === false || !actor.face || !actor.head) continue;
+        const d = faceFocus(camera, actor), v = d.point.clone().project(camera);
+        if (!(d.near > camera.near && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1)) continue;
+        const { read, width, facing, covered } = faceRead(camera, d, cast), depths = [d.near, d.far];
+        faces.push({ name: actor.name, declared: declared.includes(actor), target: lens.subjects?.some(s => s.actor === actor) ?? false,
+          guarded: lens.guard?.held?.includes(actor) ? lens.guard.weight : 0, x: v.x, y: v.y, depth: d.depth, facing, width, read, covered,
+          before: blur(probe.base, depths), blur: blur(lens, depths) });
+      }
+      return { shot: shot.name, focus: lens.focus, fstop: lens.fstop, focusIntent: lens.focusIntent, tracked: !!lens.subjects?.length, guard: lens.guard?.weight ?? 0, faces };
     }
     // ?draw=off (a film check run with --nodraw: film/README.md, "Running the checks fast"): a frame is posed and its
     // lens placed as always, but not drawn. A check that reads no picture (motion, solids, bodies, story, grips) finds
@@ -343,6 +378,7 @@ export async function createDirector({ story, stage, cast, audioDir, voiceScript
     }
 
     if (stage.onShots) await stage.onShots({ shots, poseFrame }); // (a film's own work that needs every shot's lens: the game's land round a place, drawn only where a shot looks; opt-in, set by cineGameLand gameLook)
+    await stage.filmLook?.prepare({ shots, poseFrame }); // (the films' look: its textures loaded, its block light laid where the shots look)
     if (theaterWanted) {
       let pendingAudio;
       const buildAudio = () => pendingAudio ??= soundtrack().then(r => { window.pilot.audioReport = r.report; return r.buffer; });
@@ -357,7 +393,7 @@ export async function createDirector({ story, stage, cast, audioDir, voiceScript
       window.pilot = {
         ready: true, story, renderFrame: th.renderFrame, buildAudio, mixSoundtrack: soundtrack, // mixSoundtrack: a fresh mix every call (export-soundtrack-fast.mjs mixes it in segments)
         shots: () => shots.map(s => ({ at: s.at, end: s.end, name: s.name, scene: s.scene })),
-        theater: th,
+        theater: th, focusFrame, get lastLens() { return lastLens; },
         camera, renderer, scene, THREE: T, // the lens as the last frame left it, the page's renderer and scene, and the page's own three.js, for a tool that draws with the page's renderer (the scout's FLICKER passes, film/scripts/flickerPass.mjs)
       };
       return window.pilot;
@@ -402,7 +438,8 @@ export async function createDirector({ story, stage, cast, audioDir, voiceScript
       return { time: t, shot: `cold open: ${shot.name}`, scene: shot.scene };
     }
     function renderFrame(t) {
-      t = clamp(t, 0, story.duration);
+      // (the end is the last frame held, never a frame of its own: a clip cut from a longer clock crossed into the next shot's people on that tick, episode 3 B-20)
+      t = clamp(t, 0, Math.max(0, story.duration - .5 / (story.fps ?? 30)));
       if (coldOpen && t < coldOpen.length) return coldOpenFrame(t);
       const open = t - (coldOpen?.length ?? 0); // the film proper: its title and fade-in come after the cold open
       const shot = shotAt(t), next = shots[shots.indexOf(shot) + 1];
@@ -481,7 +518,7 @@ export async function createDirector({ story, stage, cast, audioDir, voiceScript
       checkMotion: (o = {}) => checkMotion(o),
       checkSubtitles: () => checkSubtitles(),
       checkBodies: (o = {}) => checkBodies(o),
-      get lastLens() { return lastLens; }, // the lens of the last frame drawn: { fstop, focus (blocks), point (the world point it is focused on, or null) }, for check-film-render.mjs
+      focusFrame, get lastLens() { return lastLens; }, // the lens of the last frame drawn, for check-film-render.mjs
       camera, cast, // for check-film-camera.mjs: the lens and the bodies as the last renderFrame left them
       renderer, scene, THREE: T, // the page's renderer and scene and its own three.js, for a tool that draws with them (the scout's FLICKER passes, film/scripts/scout-shots.mjs)
     };

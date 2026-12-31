@@ -24,12 +24,12 @@ if (!page || !audio || !out || !clipsArg) {
 }
 const clips = clipsArg.includes('-') && !clipsArg.includes(',')
   ? (([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => a + i))(clipsArg.split('-').map(Number))
-  : clipsArg.split(',').map(Number);
-const fill = (s, n) => s.replaceAll('{NN}', String(n).padStart(2, '0')).replaceAll('{N}', String(n));
+  : clipsArg.split(',').map(c => (/[a-z]$/.test(c) ? c : Number(c)));   // (12b: a clip put in after clip 12)
+const fill = (s, n) => s.replaceAll('{NN}', String(n).padStart(/[a-z]$/.test(n) ? 3 : 2, '0')).replaceAll('{N}', String(n));
 const stamp = () => new Date().toTimeString().slice(0, 8);
 const ffmpeg = process.env.FFMPEG_PATH ?? 'ffmpeg', ffprobe = ffmpeg.replace(/ffmpeg(\.exe)?$/i, m => m.replace(/ffmpeg/i, 'ffprobe'));
 const outDir = path.resolve(out); mkdirSync(outDir, { recursive: true });
-const clipDir = n => path.join(outDir, `clip${String(n).padStart(2, '0')}`);
+const clipDir = n => path.join(outDir, `clip${String(n).padStart(/[a-z]$/.test(n) ? 3 : 2, '0')}`);
 const videoOf = n => path.join(clipDir(n), path.basename(fill(page, n), '.html') + '.mp4');
 
 for (const n of clips) {

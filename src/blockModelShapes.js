@@ -12,6 +12,19 @@
 // `content` names a box drawn with the block's `inner` texture (a cauldron's water, lava or powder snow, a beacon's
 // core). A box with a seventh entry is drawn with that texture instead of the block's own.
 
+// Vanilla's block/template_lantern and template_hanging_lantern (1.21.4). A lantern's picture is a sheet, its parts laid
+// side by side, so `sheet` gives each box the part its faces show ([u0, v0, u1, v1] in pixels from the picture's top
+// left) in place of the part it covers. `chain`: two crossed strips, [y0, y1, the row its picture starts at], three
+// pixels wide. `hung` is the same lantern on its chain (state.hanging).
+function lantern() {
+  const body = { side: [0, 2, 6, 9], top: [0, 9, 6, 15], bottom: [0, 9, 6, 15] }, cap = { side: [1, 0, 5, 2], top: [1, 10, 5, 14], bottom: [1, 10, 5, 14] };
+  const sheet = [body, cap];
+  return {
+    boxes: [[5, 0, 5, 11, 7, 11], [6, 7, 6, 10, 9, 10]], sheet, chain: [[9, 11, 1], [9, 11, 10]],
+    hung: { boxes: [[5, 1, 5, 11, 8, 11], [6, 8, 6, 10, 10, 10]], sheet, chain: [[11, 15, 1], [10, 16, 6]] },
+  };
+}
+
 export const BLOCK_MODEL_SHAPES = {
   'Moss Carpet': { boxes: [[0,0,0,16,1,16]] },
   Cactus: { boxes: [[1, 0, 1, 15, 16, 15]] },
@@ -65,8 +78,8 @@ export const BLOCK_MODEL_SHAPES = {
   'Pointed Dripstone': { boxes: [[5, 0, 5, 11, 16, 11]] },
   'Brewing Stand': { boxes: [[7, 0, 7, 9, 14, 9], [9, 0, 5, 15, 2, 11], [1, 0, 1, 7, 2, 7], [1, 0, 9, 7, 2, 15]] },
   Conduit: { boxes: [[5, 5, 5, 11, 11, 11]] },
-  Lantern: { boxes: [[5, 0, 5, 11, 7, 11], [6, 7, 6, 10, 9, 10]] },
-  'Soul Lantern': { boxes: [[5, 0, 5, 11, 7, 11], [6, 7, 6, 10, 9, 10]] },
+  Lantern: lantern(),
+  'Soul Lantern': lantern(),
   Campfire: { boxes: campfire() },
   'Soul Campfire': { boxes: campfire() },
   'Decorated Pot': { boxes: [[1, 0, 1, 15, 16, 15]] },

@@ -200,6 +200,8 @@ export class AdvancementTracker {
       case 'totem': this.grant('adventure/totem_of_undying'); break;
       case 'lodestone': this.grant('adventure/use_lodestone'); break;
       case 'brush_armadillo': this.grant('adventure/brush_armadillo'); break;
+      // "Mob Kabob": "Hit five mobs in the same Charge attack using the Spear" (spearCombat.js counts them).
+      case 'spear_charge_hits': if ((data.count ?? 0) >= 5) this.grant('adventure/spear_many_mobs'); break;
       case 'cure_zombie_villager': this.grant('story/cure_zombie_villager'); break;
       case 'summon_iron_golem': this.grant('adventure/summon_iron_golem'); break;
       case 'summon_wither': this.grant('nether/summon_wither'); break;

@@ -5,6 +5,7 @@ import { flag, EMBLEMS } from '../../../../brokenSetsGemini4.js';
 import { BLOCKS } from '../../../../../blocks.js';
 import { buildLongspoon, landPlan2, placeAt2, PLACES2, longspoonHeight, G0 } from '../../sets.js';
 import * as K from '../common.js';
+import { stakeLines, liftMud } from '../../fieldsKit.js';
 import { GY, MARKS, STAKES } from './battle.js';
 
 // Clip 12's place (III.3, the re-made Battle of Longspoon, 2026-12-12): Longspoon as episode 2's sets.js builds it (CONTINUITY 2.6: the valley's neck between red-clay ridges, the mud with its pools, the
@@ -61,16 +62,7 @@ export async function makeSets({ merge = true } = {}) {
   const W = await K.buildWorld({ gameLand: true, merge: true, places: ['qi'], edit: st => { buildLongspoon(st); plainOneSurface(st); st.world.light?.relightAll?.(); } });
   const { stage } = W, { scene } = stage;
   // the game's mud tile (#382e2b, near black under a pale sky) lifted to a wet dark brown, one hue, its own grain kept (B-04/S-13-03, the lead 2026-12-13: near-black under 30% of a frame); the whole atlas texture is marked for upload
-  { const tx = stage.textures, tc = tx.tileCoords?.['mud.png']; if (tc && tx.atlasCanvas && tx.atlasTexture) { const ts = tx.tileSize, ctx = tx.atlasCanvas.getContext('2d', { willReadFrequently: true }), im = ctx.getImageData(tc.col * ts, tc.row * ts, ts, ts), d = im.data;
-    for (let i = 0; i < d.length; i += 4) { const l = d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11, u = Math.min(1, Math.max(0, (l - 30) / 60)); d[i] = 112 + 48 * u; d[i + 1] = 82 + 36 * u; d[i + 2] = 56 + 26 * u; }
-    ctx.putImageData(im, tc.col * ts, tc.row * ts); tx.atlasTexture.needsUpdate = true; } }
-  // (the Opus builder, 2026-12-13, clip 13's critics K-2/B-01: the world's atlas keeps its own smaller levels, drawn from the tile sheet before the lift above, so past a few metres the mud stayed #382e2b
-  //  black; the lifted tile is drawn down into every level of every texture made from that sheet)
-  { const tx = stage.textures, tc = tx.tileCoords?.['mud.png'], src = tx.atlasTexture?.image, seen = new Set(); let n = 0;
-    if (tc && src) scene.traverse(o => { for (const m of [o.material].flat()) { const mp = m?.map; if (!mp || seen.has(mp) || !mp.mipmaps?.length || mp.mipmaps[0] !== src) continue; seen.add(mp);
-      let ts = tx.tileSize; for (let i = 1; i < mp.mipmaps.length && ts >= 2; i++) { const a = mp.mipmaps[i - 1], b = mp.mipmaps[i], t2 = ts / 2, g = b.getContext?.('2d'); if (!g) break; g.imageSmoothingEnabled = true; g.clearRect(tc.col * t2, tc.row * t2, t2, t2); g.drawImage(a, tc.col * ts, tc.row * ts, ts, ts, tc.col * t2, tc.row * t2, t2, t2); ts = t2; }
-      mp.needsUpdate = true; n++; } });
-    console.info(`clip12 sets: the mud tile lifted in the smaller levels of ${n} atlas texture(s)`); }
+  liftMud(stage);
   if (stage.landPlan) stage.landPlan.places.push(...landPlan2(['longspoon']).places);
   stage.groundPlane.material.color.set(0xb08a62);
   stage.camera.far = 700; stage.camera.updateProjectionMatrix();
@@ -80,7 +72,7 @@ export async function makeSets({ merge = true } = {}) {
   const light = (site, t, shot) => { const k = KEY_OF[shot] ?? 'e2LsKing'; if (k !== key) { key = k; K.applyLight(stage, LIGHT_DAWN, k); } };
   // ---- the ground a man stands on: the mounds a block up; in a pool his feet are just under the water (the pool's bed is a block down: he stands in its shallows)
   const [OX, , OZ] = at(0, 0, 0);
-  const groundAt = (x, z) => { const wx = Math.floor(x + OX), wz = Math.floor(z + OZ), up = stage.world.getVoxel(wx, F, wz); if (up && up !== BLOCKS.DEAD_BUSH) return F + 1; return stage.world.getVoxel(wx, F - 1, wz) === BLOCKS.WATER ? F - .15 : F; };
+  const groundAt = (x, z) => { const wx = Math.floor(x + OX), wz = Math.floor(z + OZ), up = stage.world.getVoxel(wx, F, wz); if (up && !K.isPlant(up)) return F + 1; return stage.world.getVoxel(wx, F - 1, wz) === BLOCKS.WATER ? F - .15 : F; };
   // ---- the carried banner (INVENTIONS I12-1): Qi's anchor on azure exactly as episode 1's flag() draws it, on a pole a man holds in his fist; head end up, as cast.html's staves
   const banner = (hand, { h = 3.5, w = 1.05, below = .3 } = {}) => {
     const g = new T.Group(); g.name = 'banner'; g.userData.hold = 'upright'; hand.add(g);
@@ -98,12 +90,6 @@ export async function makeSets({ merge = true } = {}) {
   const stills = merge ? { qi: still(scene, qiDrums), lu: still(scene, [...luDrums, ...covers]) } : { qi: [], lu: [] };   // (a side's drums are one mesh a look: a film shows only the side its lens is on)
   // ---- Luvale's stake lines (change 3, the Fortified Kill Zone; INVENTIONS I12-9): on each flank two staggered rows of sharpened posts, leaning toward the enemy, from the wall's end back to a point forward in the funnel
   //      (battle.js STAKES: inner end (x -12.6, |z| 12.4), outer end (x -6, |z| 27.5)); one merged mesh (the draws budget)
-  const stakes = (() => { const geos = [], tip = new T.ConeGeometry(.12, .46, 4), post = new T.BoxGeometry(.16, 1.7, .16), m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), sc = new T.Vector3(1, 1, 1);
-    const [ix, iz] = STAKES.inner, [ox, oz] = STAKES.outer, L = Math.hypot(ox - ix, oz - iz), n = Math.round(L / .85);
-    for (const sgn of [-1, 1]) for (const row of [0, 1]) for (let i = 0; i <= n; i++) {
-      const u = i / n, x = ix + (ox - ix) * u + (row ? -.45 * Math.sign(oz - iz) * 0 + .35 : 0), z = sgn * (iz + (oz - iz) * u) + (row ? sgn * .35 : 0), h = 1.0 + .08 * Math.sin(i * 12.9 + row * 4.1 + sgn), g = groundAt(x, z);
-      const [wx, , wz] = at(x, F, z); e.set(.0, 0, .0); const lean = -.62 + .05 * Math.sin(i * 7.7);       // (leaning toward +x, the enemy: a rotation about z of -lean; round 06, the lead's leftovers (m10): 35 degrees, was 24, and the points larger: they read as a fence)
-      for (const [geo, dy] of [[post, .85], [tip, 1.93]]) { const gg = geo.clone(); gg.translate(0, dy, 0); e.set(0, 0, lean); q.setFromEuler(e); m4.compose(new T.Vector3(wx, g - .1 * h, wz), q, sc); gg.applyMatrix4(m4); geos.push(gg); } }
-    const merged = mergeGeometries(geos, false), mesh = new T.Mesh(merged, new T.MeshStandardMaterial({ color: 0x6b4a2a, roughness: .95 })); mesh.name = 'stakes'; mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh); return mesh; })();
+  const stakes = stakeLines(scene, at, groundAt, STAKES, F);
   return { stage, scene, at, W, light, F, groundAt, banner, qiDrums, luDrums, covers, stills, stakes, OX, OZ };
 }

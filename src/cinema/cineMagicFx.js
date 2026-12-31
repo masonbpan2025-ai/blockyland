@@ -208,7 +208,7 @@ void main() {
     a = 1. - smoothstep((vShape > 1.5 ? .72 : .2) * edge, edge, d);
     if (vShape < .5) a = pow(a, 1.4);
   }
-  a *= vCol.a; if (a < .004) discard;
+  a *= vCol.a; a *= step(.004, a); // (no discard: see cineCatapultOpusDust.js)
   gl_FragColor = vec4(vCol.rgb * expo, a);
 }`;
 function layer(scene, cap, { additive = false, order = 10, name }) {
@@ -237,7 +237,7 @@ function layer(scene, cap, { additive = false, order = 10, name }) {
 // thin camera-facing strips (a bolt's channel, a crescent, a streak, a burst's rays): one additive mesh for all of them, and one
 // opaque one (round 02: on a bright overcast sky an additive pink ray adds up to white; the reference's rays are pink lines on its sky)
 const RIB_VERT = `attribute vec4 col; attribute float across; varying vec4 vCol; varying float vAcross; void main() { vCol = col; vAcross = across; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-const RIB_FRAG = `uniform float expo; varying vec4 vCol; varying float vAcross; void main() { float a = vCol.a * (1. - smoothstep(.35, 1., abs(vAcross))); if (a < .004) discard; gl_FragColor = vec4(vCol.rgb * expo, a); }`;
+const RIB_FRAG = `uniform float expo; varying vec4 vCol; varying float vAcross; void main() { float a = vCol.a * (1. - smoothstep(.35, 1., abs(vAcross))); a *= step(.004, a); gl_FragColor = vec4(vCol.rgb * expo, a); }`;
 function ribbons(scene, cap = 4000, { additive = true, name = 'magic ribbons', order = 12 } = {}) {
   const g = new T.BufferGeometry(), pos = new Float32Array(cap * 4 * 3), col = new Float32Array(cap * 4 * 4), across = new Float32Array(cap * 4), idx = new Uint32Array(cap * 6);
   for (let i = 0; i < cap; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3], i * 6);

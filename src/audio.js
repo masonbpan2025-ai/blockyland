@@ -1280,6 +1280,37 @@ export class SoundEngine {
     thud(240, 70, 0.14, 0.3);
   }
 
+  /**
+   * A spear's sounds (Java's item.spear.* and, for the wooden spear, item.spear_wood.*; spear.js spearSoundEvent):
+   * 'attack' (a jab's whoosh), 'hit' (a jab or charge landing), 'use' (lowering it to charge; the wooden one at 0.7
+   * volume) and 'lunge'. Synthesised like every sound here: a thrust of filtered air, a thud on a hit, and a duller
+   * tone for the wooden set.
+   */
+  playSpear(kind = 'attack', wooden = false) {
+    this.ensureContext();
+    if (!this.soundEnabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const tone = (from, to, length, gain, type = 'triangle') => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(from, now);
+      osc.frequency.exponentialRampToValueAtTime(to, now + length);
+      g.gain.setValueAtTime(gain, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + length);
+      osc.connect(g);
+      g.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + length);
+    };
+    const pitch = wooden ? 0.7 : 1;
+    if (kind === 'hit') { this.noiseBurst(0.08, 1800 * pitch, 1.6, 0.26); tone(320 * pitch, 90, 0.12, 0.3, wooden ? 'triangle' : 'square'); return; }
+    if (kind === 'use') { this.noiseBurst(0.18, 900 * pitch, 0.9, wooden ? 0.1 : 0.14); tone(140 * pitch, 220 * pitch, 0.16, 0.06); return; }
+    if (kind === 'lunge') { this.noiseBurst(0.3, 600, 0.5, 0.3); tone(90, 260, 0.25, 0.12); return; }
+    this.noiseBurst(0.12, 2600 * pitch, 0.7, 0.2);
+    tone(420 * pitch, 160 * pitch, 0.1, 0.08);
+  }
+
   playShieldBlock() {
     this.ensureContext();
     if (!this.soundEnabled || !this.ctx) return;

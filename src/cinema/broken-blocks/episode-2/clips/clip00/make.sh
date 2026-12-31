@@ -32,7 +32,7 @@ job() { local name=$1 f="$DL/$1.log" s=$SECONDS; shift; : > "$f"; say "$name: st
 STEPS=(${@:-capture build install export measure build2 install sheet})
 T0=$SECONDS; say "clip 00 (hooks of: $CLIPS): ${STEPS[*]} ($(date +%F))"
 for s in "${STEPS[@]}"; do case "$s" in
-  capture) job capture node "$HERE/hooks.mjs" "--clips=$CLIPS" --par=5 || say "capture: some clips failed (read $DL/capture.log); going on with the frames as they are" ;;
+  capture) job capture node film/scripts/job-slots.mjs --run=page -- node "$HERE/hooks.mjs" "--clips=$CLIPS" --par=1 || say "capture: some clips failed (read $DL/capture.log); going on with the frames as they are" ;;
   build) job build node film/scripts/build-theater.mjs "$PAGE" --in-place "--out=$OUT" --audioDir=cinema-broken-e2 --quality=cinema || { say "ALL DONE (stopped: the build failed)"; exit 1; } ;;
   install) job install node "$HERE/hooks.mjs" --install ;;
   export) job export node film/scripts/on-bundle.mjs "$OUT" "$CL1/soundExport.mjs" "$PAGE" "$D" || { say "ALL DONE (stopped: the export failed)"; exit 1; } ;;

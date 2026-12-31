@@ -3,7 +3,9 @@
 // as its own test uses it (the user, 2026-11-28: "create 30fps sample for all skills in film\guides\tests\ ... and ask
 // critic to look at them carefully and judge whether the movie actually used those skills as much as possible").
 //   node film/scripts/heavy.mjs node film/scripts/theater-samples.mjs <bundleDir> <outDir> --name=ARCHERY
-//        [--fps=30] [--width=1280] [--jpeg=80] [--quality=cinema] [--redraw]
+//        [--fps=30] [--width=1280] [--jpeg=80] [--quality=cinema] [--redraw] [--from=s] [--to=s]
+// --from and --to draw one stretch of the film only (an act that was added or changed); the sheets of the chapters
+// that stretch does not cover whole are left as they are.
 // Frames are <outDir>/frames30/t<milliseconds>.jpg (the Theater's own picture: labels, subtitles and controls as the
 // user sees them), sheets <outDir>/sheets/<nn>-<chapter>.jpg (12 frames spread over each chapter), and
 // <outDir>/NOTES.md (NOTES.generated.md where NOTES.md is a pointer to notes moved into git), and <outDir>/shots.json (the shot each drawn frame belongs to, for film/scripts/shot-sheets.mjs).
@@ -46,7 +48,8 @@ try {
     return { m: th.getMetrics(), chapters: (th.chapters ?? []).map(c => ({ t: c.t, title: c.title })) };
   }, QUALITY);
   await page.addStyleTag({ content: '.th-splash{display:none!important}' });
-  const from = info.m.clipFrom ?? 0, to = info.m.clipTo ?? info.chapters.at(-1)?.t ?? 0;
+  const from0 = info.m.clipFrom ?? 0, to0 = info.m.clipTo ?? info.chapters.at(-1)?.t ?? 0;
+  const from = Math.max(from0, +opt('from', from0)), to = Math.min(to0, +opt('to', to0));
   const n = Math.floor((to - from) * FPS) + 1;
   console.log(`[${stamp()}] ${NAME}: ${url} ready; ${from}-${to} s, ${n} frames at ${FPS} fps, ${W}x${H}, ${info.chapters.length} chapters`);
   let drawn = 0;

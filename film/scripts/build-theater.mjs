@@ -6,12 +6,14 @@
 //     --out="outputs/broken-blocks/episode 2 - The First Hegemon/broken-blocks-2-theater"
 // Defaults are for speed, like the game: the Fast preset and no soundtrack. A soundtrack is added only when asked for:
 // --audio=<wav> (made by film/scripts/export-soundtrack.mjs), or --sound=mix to mix it in the viewer's browser.
+// --silent drops the soundtrack.mp3 an --in-place build would keep: the picture's times have moved, or no sound is wanted yet.
 // --in-place rebuilds a bundle someone is watching (its folder locked by serve.mjs) and keeps its soundtrack.mp3.
 // --watch keeps running and rebuilds whenever a file the film imports changes; the page open through serve.mjs
 // (watch-theater.cmd) reloads itself after each build and comes back to the same moment.
 import { build } from 'vite';
+import { install as installWatchStory } from './watch-story.mjs';
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 function parseArgs(argv) {
@@ -41,6 +43,20 @@ function findFfmpeg() {
     }
   }
   throw new Error('ffmpeg not found (set FFMPEG_PATH or add ffmpeg to PATH)');
+}
+
+/** Copy a folder's files that are not there yet, differ in size or are older than their source (a copy keeps its source's time). The game's 4,700 pictures
+ *  hardly ever change, and copying them twice a build was 6.6 of a build's 9 s, and as much again for the virus scanner (2026-12-24). */
+function copyChanged(from, to) {
+  let copied = 0;
+  for (const e of readdirSync(from, { withFileTypes: true })) {
+    const a = path.join(from, e.name), b = path.join(to, e.name);
+    if (e.isDirectory()) { copied += copyChanged(a, b); continue; }
+    const st = statSync(a), had = statSync(b, { throwIfNoEntry: false });
+    if (had && had.size === st.size && had.mtimeMs > st.mtimeMs - 2) continue; // (a copy older than its source is stale; a younger one was made from it)
+    mkdirSync(to, { recursive: true }); copyFileSync(a, b); utimesSync(b, st.atime, st.mtime); copied++;
+  }
+  return copied;
 }
 
 function dirSize(dir) {
@@ -114,6 +130,8 @@ const theaterConfig = {
   quality,
   // --draft: a coarse preview that loads fast; the figures keep the cast kit's own paint (cineFigureSurface.js filmDraft)
   ...(args.draft ? { draft: true } : {}),
+  // --film-look=off: the look the films had before 2026-12-22 (src/cinema/filmLook.js)
+  ...(args['film-look'] ? { filmLook: args['film-look'] !== 'off' } : {}),
   ...(args.sound ? { sound: args.sound } : {}),
   subs: args.subs || 'bi',
   ...(args.camera ? { camera: args.camera } : {}),
@@ -148,7 +166,7 @@ function finish(buildMs) {
   if (round === 0) {
     for (const sub of ['blocks', 'block', 'items', 'entity', 'packs']) {
       const src = path.join(root, 'public', 'assets', sub);
-      if (existsSync(src)) cpSync(src, path.join(outDir, 'assets', sub), { recursive: true });
+      if (existsSync(src)) copyChanged(src, path.join(finalDir, 'assets', sub)); // (straight into the bundle, also with --in-place)
     }
 
     let audioDir = args.audioDir;
@@ -265,6 +283,19 @@ server.listen(0, '127.0.0.1', () => {
     }
   }
   const shown = inPlace ? finalDir : outDir;
+  if (args.silent) rmSync(path.join(shown, 'soundtrack.mp3'), { force: true });
+  // The films' look: its textures (film/look, 48 MB) are the same in every bundle, so they are hard links to the one copy
+  // on this disk and take no room of their own; on another disk they are copied. Copy a bundle elsewhere and it holds them.
+  if (round === 0 && args['film-look'] !== 'off') {
+    const from = path.join(root, 'film', 'look'), to = path.join(shown, 'look');
+    for (const name of readdirSync(from, { recursive: true })) {
+      const a = path.join(from, name), b = path.join(to, name), st = statSync(a); if (st.isDirectory()) continue;
+      const had = existsSync(b) ? statSync(b) : null; if (had && had.ino === st.ino) continue; if (had) rmSync(b);
+      mkdirSync(path.dirname(b), { recursive: true }); try { linkSync(a, b); } catch { cpSync(a, b); }
+    }
+  }
+  // a story's clip (theater0, theater1, ...): the folder above gets watch-story.cmd, the whole story in one page
+  if (/^theater\d+[a-z]?$/.test(path.basename(shown))) installWatchStory(path.dirname(shown));
   // written last: serve.mjs reloads the open page when it changes
   writeFileSync(path.join(shown, 'build-stamp.txt'), `${new Date().toISOString()}\n`, 'utf8');
   const totalMs = Math.round(performance.now() - tStart);

@@ -407,7 +407,7 @@ const backBeside0 = travelCam(hAt(pBack), { side: -1, dist: .6 * HEAD_H, height:
 // (B-21 follow-up) the HORSE lens as copied wherever nothing stands between it and him; as he rides through the gate its 9 m of wall stood there for about a second (33.0: the wall,
 // his horse's head and no Haldor), so the lens comes in along its own line to the nearest place clear of the wall, the nearest over the 0.3 s either side so it eases in and out
 const SOLIDS = new Set(['BLUE_CARPET', 'TORCH', 'WALL_TORCH', 'LANTERN', 'SHORT_GRASS', 'TALL_GRASS', 'POPPY', 'DANDELION', 'OAK_LEAVES', 'WATER', 'LAVA', 'DARK_OAK_FENCE', 'OAK_FENCE', 'VINE', 'IRON_BARS', 'GLASS'].map(k => BLOCKS[k]).filter(Boolean));
-const blockedAt = (x, y, z) => { const id = stage.world.getVoxel(Math.floor(x), Math.floor(y), Math.floor(z)); return !!id && !SOLIDS.has(id); };
+const blockedAt = (x, y, z) => { const id = stage.world.getVoxel(Math.floor(x), Math.floor(y), Math.floor(z)); return !!id && !SOLIDS.has(id) && !K.isPlant(id); };
 const clearShare = (pos, to) => { const n = Math.ceil(pos.distanceTo(to) / .25); let s = 1;
   for (let i = 0; i <= n; i++) { const p = pos.clone().lerp(to, i / n); if (blockedAt(p.x, p.y, p.z) || blockedAt(p.x, p.y + .4, p.z)) s = Math.min(s, 1 - i / n); }
   return s >= 1 ? 1 : Math.max(.12, s - .08); };
@@ -481,7 +481,7 @@ await director.mount({ shots: litShots, light: (site, t) => { const n = shotAt(t
 const PASS = new Set(['BLUE_CARPET', 'TORCH', 'WALL_TORCH', 'LANTERN', 'SHORT_GRASS', 'TALL_GRASS', 'POPPY', 'DANDELION', 'OAK_LEAVES', 'WATER', 'LAVA', 'DARK_OAK_FENCE', 'OAK_FENCE', 'VINE', 'IRON_BARS', 'GLASS'].map(k => BLOCKS[k]).filter(Boolean));
 async function checkBlocks({ from = 0, to = END, step = 1 / 12, times } = {}) {
   const found = [], Bx = new T.Box3(), Mx = new T.Box3(), Sz = new T.Vector3(), shown = o => { for (; o; o = o.parent) if (o.visible === false) return false; return true; };
-  const solid = (x, y, z) => { const id = stage.world.getVoxel(Math.floor(x), Math.floor(y), Math.floor(z)); return id && !PASS.has(id); };
+  const solid = (x, y, z) => { const id = stage.world.getVoxel(Math.floor(x), Math.floor(y), Math.floor(z)); return id && !PASS.has(id) && !K.isPlant(id); };
   const body = a => { Bx.makeEmpty(); a.traverse(o => { if (o.isMesh && shown(o) && !o.material?.transparent && !o.isPoints) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); Bx.union(Mx.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); } }); if (Bx.isEmpty()) return null; return Bx.clone().expandByVector(Bx.getSize(Sz).multiplyScalar(.12).negate()); };
   const ts = Array.isArray(times) && times.length ? times : Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => +(from + i * step).toFixed(4));
   for (let i = 0; i < ts.length; i++) { const t = ts[i]; window.pilot.renderFrame(t); scene.updateMatrixWorld(true);

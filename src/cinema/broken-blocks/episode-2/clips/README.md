@@ -11,7 +11,7 @@ Outputs: `outputs/broken-blocks/episode 2 - Honor the Emperor/{theater_mode_clip
 | 2 | I.2 Florin steps down (the quay, the villa gate, the palace steps) | draft, 2026-12-09 | `clip02/STORY.md`; `build-critic/clip02/BUILD.md`; INVENTIONS I2-1..8 |
 | 3 | I.3 Xander's reign of chaos (the Gilded Throne Hall) | draft, 2026-12-09 | `build-critic/clip03/BUILD.md`; INVENTIONS I3-1..10 |
 | 4 | I.4 the midnight escape (Goldport plaza, night) | approved by the user, 2026-12-09 | `build-critic/clip04/BUILD.md`; INVENTIONS I4-1..5 |
-| 5 | I.4 the double coup (the Gilded Throne Hall, night) | draft, 2026-12-10 | `build-critic/clip05/BUILD.md`; INVENTIONS I5-1..5 |
+| 5 | I.4 the double coup (the Gilded Throne Hall, night) | re-made 2026-12-27 (B-55), with sound | `clip05/ANNOTATED_STORY.md`; INVENTIONS I5-1..8 |
 | 6 | I.5 the Great Race (Goldport's gate, Luvale's highway, Jura's gorge, day) | draft, 2026-12-10 | `build-critic/clip06/BUILD.md`; INVENTIONS I6-1..5 |
 | 7 | I.6-I.7 the ambush and the stage death (Luvale's verge, Jura's gorge, morning) | draft, 2026-12-10; round 02, 2026-12-12: the archer's shot is the ARCHERY test's act II call for call, from a low shelf in the south wall (the ambush's pocket); the arrow from his quiver; the fall's own shot | `build-critic/clip07/round-02/BUILD.md` (and `clip07/BUILD.md`); INVENTIONS I7-1..10 |
 | 8 | I.7 the tea and the dash (Jura, Luvale's camp, Goldport's gate by night) | draft, 2026-12-10; the horse clear of Haldor 2026-12-12; round 02, 2026-12-12: Galen looks and leaves (he shot again), 31.2 s | `build-critic/clip08/BUILD.md`, `build-critic/clip07/round-02/BUILD.md`; INVENTIONS I8-1..6 |

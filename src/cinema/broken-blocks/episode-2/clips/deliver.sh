@@ -6,7 +6,7 @@
 #
 # Steps (in this order when none is named): export (the mix: EP/sound/clipNN/mix.wav, via a picture-only build and on-bundle.mjs), measure (soundMeasure.py: length, loudness, gaps),
 # build (the Theater bundle EP/theater_mode_clips/theater<N> rebuilt in place with mix.wav), scout (film/scripts/scout-shots.mjs: a frame a shot, bodies in blocks, heads out, people too near,
-# then Play), checks (= draws solids motion scenery background grips-through grips-facing grips-upright sound render shimmer, all on the bundle).
+# then Play), checks (= draws solids motion scenery background grips-through grips-facing grips-upright sound focus render shimmer, all on the bundle).
 # The log is EP/build-critic/clipNN/delivery/progress.log; it ends with "ALL DONE". Start it detached (it does that itself) and wait with film/scripts/wait-job.mjs.
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 [ -n "$1" ] || { echo "usage: deliver.sh <clip> [--fg] [steps]"; exit 2; }
@@ -44,7 +44,9 @@ s_export() { local P="$DL/export-picture"
 s_measure() { $PY "$CL1/soundMeasure.py" "$D" ${OUT:+--bundle=$OUT} > "$D/measure.log" 2>&1; local rc=$?
   node -e "const m=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));const s=m.storySounds||[],low=s.filter(t=>t.overBedsDB<12).map(t=>t.cue+' '+t.overBedsDB+' dB');
 console.log('length '+(m.length.exact?'exact':'NOT EXACT')+'; '+m.loudness.integratedLUFS+' LUFS; gaps: longest '+m.gaps.longest+' s, silent start '+m.gaps.silentStart+' s, silent end '+m.gaps.silentEnd+' s'+(m.gaps.over3s.length?', OVER 3 s: '+m.gaps.over3s.map(g=>g.from+'-'+g.to).join(' '):'')+'; story sounds '+s.length+(low.length?', under 12 dB over the beds: '+low.join(', '):''))" "$D/measurements.json" 2>&1; return $rc; }
-s_build() { node film/scripts/build-theater.mjs "$PAGE" --in-place --out="$OUT" --audio="$D/mix.wav" --audioDir="$AUDIO_DIR"; }
+s_build() { # (a clip re-made and not yet given its sound has a file clipNN/SILENT: its bundle is silent, with subtitles)
+  if [ -f "src/cinema/broken-blocks/episode-2/clips/clip$NN/SILENT" ]; then node film/scripts/build-theater.mjs "$PAGE" --in-place --out="$OUT" --silent --audioDir="$AUDIO_DIR"
+  else node film/scripts/build-theater.mjs "$PAGE" --in-place --out="$OUT" --audio="$D/mix.wav" --audioDir="$AUDIO_DIR"; fi; }
 s_scout() { node film/scripts/scout-shots.mjs "$OUT" "$DL/scout" --quality=fast; }
 s_draws() { node film/scripts/check-theater-draws.mjs "$OUT" --json="$DL/draws.json"; }
 s_solids() { onb solids --nodraw; }
@@ -56,16 +58,17 @@ s_grips_facing() { onb grips --only=facing --nodraw; }
 s_grips_upright() { onb grips --only=upright --nodraw; }
 s_sound() { onb sound; }
 s_render() { onb render --png="$DL/render"; }   # (the picture the export draws, cinematic renderer on: a milky wash, a soft face; film/scripts/check-film-render.mjs, B-47, B-49)
+s_focus() { onb focus --json="$DL/focus.json"; }   # (every 5th frame, posed and not drawn: a face a viewer reads with no face sharp, a named face soft; film/scripts/check-film-focus.mjs, B-54)
 s_shimmer() { rm -rf "$DL/shimmer"; node film/scripts/check-theater-shimmer.mjs "$OUT" "$DL/shimmer" --quality=fast; }
 STEPS=(); for s in "${@:-export measure build scout checks measure}"; do for w in $s; do case "$w" in
-  checks) STEPS+=(draws solids motion scenery background grips-through grips-facing grips-upright sound render shimmer) ;;
+  checks) STEPS+=(draws solids motion scenery background grips-through grips-facing grips-upright sound focus render shimmer) ;;
   *) STEPS+=("$w") ;; esac; done; done
 T0=$SECONDS; say "deliver clip $NN: ${STEPS[*]} ($(date +%F))"
 for s in "${STEPS[@]}"; do case "$s" in
   export) job export s_export || { say "ALL DONE (${STEPS[*]}) (stopped: the export failed; read $DL/export.log)"; exit 1; } ;;
   build) job build s_build || { say "ALL DONE (${STEPS[*]}) (stopped: the build failed; read $DL/build.log)"; exit 1; } ;;
   measure) s0=$SECONDS; say "measure: start"; s_measure >> "$DL/measure.out" 2>&1; say "measure: done in $((SECONDS - s0)) s: $(lastline "$DL/measure.out")" ;;
-  scout|draws|solids|motion|scenery|background|grips-through|grips-facing|grips-upright|sound|render|shimmer) check "$s" "s_${s//-/_}" ;;
+  scout|draws|solids|motion|scenery|background|grips-through|grips-facing|grips-upright|sound|focus|render|shimmer) check "$s" "s_${s//-/_}" ;;
   *) say "unknown step: $s (exit 2)" ;; esac; done
 N_CHECKS=$(( ${#CLEAN[@]} + ${#FOUND[@]} + ${#BROKEN[@]} ))
 [ $N_CHECKS -gt 0 ] && say "CHECKS: ${#CLEAN[@]} clean; with findings: ${FOUND[*]:-none}$([ ${#BROKEN[@]} -gt 0 ] && echo "; failed: ${BROKEN[*]}")"

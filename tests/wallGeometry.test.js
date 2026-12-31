@@ -56,7 +56,7 @@ test('a wall is a post with two full-height rails', () => {
   assert.equal(b.max.z, 1);
   assert.equal(b.min.y, 0, 'a wall reaches the floor');
   assert.equal(b.max.y, 1, 'and the top, unlike a fence whose rails sit at mid height');
-  assert.equal(geo.attributes.position.count, 72, 'a wall should be three boxes');
+  assert.equal(geo.attributes.position.count, 104, 'a wall should be three boxes, their shared faces drawn once');
   geo.dispose();
 });
 
@@ -91,8 +91,8 @@ test('the mesher draws a wall as three boxes, not a cube', () => {
   world.setVoxel(4, 4, 4, BLOCKS.COBBLESTONE_WALL);
   const g = mesher.meshChunk(chunk, world);
   assert.ok(g.lightGeo, 'a wall produces its own geometry');
-  assert.equal(g.lightGeo.attributes.position.count, 72,
-    'the mesher drew ' + g.lightGeo.attributes.position.count + ' vertices, expected 72');
+  assert.equal(g.lightGeo.attributes.position.count, 104,
+    'the mesher drew ' + g.lightGeo.attributes.position.count + ' vertices, expected 104');
   assert.equal(cornerVertexCount(g.lightGeo), 0, 'and the mesher kept the corners empty');
   for (const v of Object.values(g)) v?.dispose?.();
 });

@@ -97,7 +97,8 @@ export function createSlabGeometry(def, tm, variant = 'bottom') {
  * identical attribute set and knows nothing about `emission` and `flame`. Merging by hand means a
  * multi-box shape cannot silently lose an attribute and render as an invisible block.
  */
-function mergeBoxes(parts) {
+function mergeBoxes(boxes) {
+  const parts = cutToEachOther(boxes);
   const total = parts.reduce((n, g) => n + g.attributes.position.count, 0);
   const position = new Float32Array(total * 3);
   const normal = new Float32Array(total * 3);
@@ -138,6 +139,74 @@ function mergeBoxes(parts) {
   out.setAttribute('flame', new THREE.BufferAttribute(flame, 1));
   out.setIndex(index);
   return out;
+}
+
+/**
+ * Boxes of one shape that share a plane, facing the same way (a wall's post and its two rails all end at its top), drew
+ * the same place two or three times with different texels, and it flickered. Each face is cut to what the boxes before it
+ * leave free, its texels where they were; boxes that share no plane come back as they are.
+ */
+function cutToEachOther(boxes) {
+  const rects = [], quads = boxes.map((g) => {
+    const p = g.attributes.position, n = g.attributes.normal, list = [];
+    if (!g.index || p.count % 4) return null;
+    for (let q = 0; q < p.count; q += 4) {
+      const axis = [0, 1, 2].find((k) => Math.abs(Math.abs(n.getComponent(q, k)) - 1) < 1e-4);
+      if (axis === undefined) return null;
+      const u = (axis + 1) % 3, w = (axis + 2) % 3, at = (k) => [0, 1, 2, 3].map((i) => p.getComponent(q + i, k));
+      const us = at(u), ws = at(w);
+      list.push({ q, axis, u, w, dir: Math.sign(n.getComponent(q, axis)), plane: p.getComponent(q, axis), r: [Math.min(...us), Math.min(...ws), Math.max(...us), Math.max(...ws)] });
+    }
+    return list;
+  });
+  const NAMES = ['position', 'normal', 'uv', 'color', 'emission', 'flame'];
+  return boxes.map((g, b) => {
+    if (!quads[b]) return g;
+    let cut = false;
+    const pieces = quads[b].map((f) => {
+      let free = [f.r];
+      for (const o of rects) {
+        if (o.axis !== f.axis || o.dir !== f.dir || Math.abs(o.plane - f.plane) > 1e-4) continue;
+        free = free.flatMap((a) => {
+          const x0 = Math.max(a[0], o.r[0]), y0 = Math.max(a[1], o.r[1]), x1 = Math.min(a[2], o.r[2]), y1 = Math.min(a[3], o.r[3]);
+          if (x1 - x0 < 1e-5 || y1 - y0 < 1e-5) return [a];
+          cut = true;
+          return [[a[0], a[1], x0, a[3]], [x1, a[1], a[2], a[3]], [x0, a[1], x1, y0], [x0, y1, x1, a[3]]].filter((s) => s[2] - s[0] > 1e-5 && s[3] - s[1] > 1e-5);
+        });
+      }
+      return free;
+    });
+    for (const f of quads[b]) rects.push(f);
+    if (!cut) return g;
+    const data = NAMES.map(() => []), index = [];
+    quads[b].forEach((f, i) => {
+      const p = g.attributes.position, [a0, b0, a1, b1] = f.r;
+      for (const r of pieces[i]) {
+        const base = data[4].length;
+        // Each corner of the piece is a blend of the quad's four corners: a rectangle's attributes run evenly across it.
+        for (let c = 0; c < 4; c++) {
+          const su = p.getComponent(f.q + c, f.u) > (a0 + a1) / 2 ? r[2] : r[0], sw = p.getComponent(f.q + c, f.w) > (b0 + b1) / 2 ? r[3] : r[1];
+          const tu = (su - a0) / (a1 - a0), tw = (sw - b0) / (b1 - b0);
+          NAMES.forEach((name, k) => {
+            const attr = g.attributes[name], size = attr?.itemSize ?? 1;
+            for (let d = 0; d < size; d++) {
+              let v = 0;
+              if (attr) for (let j = 0; j < 4; j++) {
+                const hu = p.getComponent(f.q + j, f.u) > (a0 + a1) / 2, hw = p.getComponent(f.q + j, f.w) > (b0 + b1) / 2;
+                v += attr.getComponent(f.q + j, d) * (hu ? tu : 1 - tu) * (hw ? tw : 1 - tw);
+              }
+              data[k].push(v);
+            }
+          });
+        }
+        for (let t = 0; t < g.index.count; t += 3) if (g.index.getX(t) >= f.q && g.index.getX(t) < f.q + 4) for (let j = 0; j < 3; j++) index.push(g.index.getX(t + j) - f.q + base);
+      }
+    });
+    const out = new THREE.BufferGeometry();
+    NAMES.forEach((name, k) => out.setAttribute(name, new THREE.BufferAttribute(new Float32Array(data[k]), g.attributes[name]?.itemSize ?? 1)));
+    out.setIndex(index);
+    return out;
+  });
 }
 
 // Horizontal rotations around the block centre. 0: East (+X), 1: West (-X), 2: South (+Z), 3: North (-Z).

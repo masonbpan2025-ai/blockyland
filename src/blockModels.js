@@ -15,8 +15,8 @@ function faceTexture(def, kind) {
 // BoxGeometry's face order: +x, -x, +y, -y, +z, -z, four vertices each.
 const FACE_KIND = ['side', 'side', 'top', 'bottom', 'side', 'side'];
 
-/** One box, pixel bounds [x0,y0,z0,x1,y1,z1], with each face's UVs cropped to the area it covers. */
-function box(bounds, def, tm, textureOverride = null) {
+/** One box, pixel bounds [x0,y0,z0,x1,y1,z1], with each face's UVs cropped to the area it covers, or to its part of a `sheet`. */
+function box(bounds, def, tm, textureOverride = null, sheet = null) {
   const [x0, y0, z0, x1, y1, z1] = bounds.map((v) => v / 16);
   const geo = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0);
   geo.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
@@ -25,12 +25,25 @@ function box(bounds, def, tm, textureOverride = null) {
     const name = textureOverride ?? faceTexture(def, FACE_KIND[face]);
     const tile = tm?.getFaceUVs && name ? tm.getFaceUVs(name, 'all') : { u0: 0, v0: 0, u1: 1, v1: 1 };
     // The face's extent in the texture: x or z across, y (or z on top and bottom) up.
-    const [ua, ub, va, vb] = face < 2 ? [z0, z1, y0, y1] : face < 4 ? [x0, x1, z0, z1] : [x0, x1, y0, y1];
+    const part = sheet?.[FACE_KIND[face]];
+    const [ua, ub, va, vb] = part ? [part[0] / 16, part[2] / 16, 1 - part[3] / 16, 1 - part[1] / 16] : face < 2 ? [z0, z1, y0, y1] : face < 4 ? [x0, x1, z0, z1] : [x0, x1, y0, y1];
     for (let i = face * 4; i < face * 4 + 4; i++) {
       const u = THREE.MathUtils.lerp(ua, ub, uv.getX(i));
       const v = THREE.MathUtils.lerp(va, vb, uv.getY(i));
       uv.setXY(i, THREE.MathUtils.lerp(tile.u0, tile.u1, u), THREE.MathUtils.lerp(tile.v0, tile.v1, v));
     }
+  }
+  return geo.toNonIndexed();
+}
+
+/** A lantern's chain: two strips crossed on the diagonals, from the sheet's columns 11 to 14. */
+function chainStrip([y0, y1, row], turned, def, tm) {
+  const geo = new THREE.PlaneGeometry(3 / 16, (y1 - y0) / 16), name = faceTexture(def, 'side');
+  geo.rotateY(turned ? -Math.PI / 4 : Math.PI / 4); geo.translate(0.5, (y0 + y1) / 32, 0.5);
+  const uv = geo.attributes.uv, tile = tm?.getFaceUVs && name ? tm.getFaceUVs(name, 'all') : { u0: 0, v0: 0, u1: 1, v1: 1 };
+  for (let i = 0; i < 4; i++) {
+    const u = (11 + uv.getX(i) * 3) / 16, v = 1 - (row + (1 - uv.getY(i)) * (y1 - y0)) / 16;
+    uv.setXY(i, THREE.MathUtils.lerp(tile.u0, tile.u1, u), THREE.MathUtils.lerp(tile.v0, tile.v1, v));
   }
   return geo.toNonIndexed();
 }
@@ -66,8 +79,9 @@ export function modelBoxes(shape, state = {}) {
 
 /** The block's model as one geometry with the attributes the block materials read (color, emission, flame). */
 export function createModelGeometry(def, tm, state = {}) {
-  const shape = def.model;
-  const parts = modelBoxes(shape, state).map((b) => box(b.slice(0, 6), def, tm, b[6] ?? (state.plantAge>=5?def.textures?.dead:null)));
+  const shape = state.hanging && def.model.hung ? def.model.hung : def.model;
+  const parts = modelBoxes(shape, state).map((b, i) => box(b.slice(0, 6), def, tm, b[6] ?? (state.plantAge>=5?def.textures?.dead:null), shape.sheet?.[i]));
+  shape.chain?.forEach((c, i) => parts.push(chainStrip(c, i === 1, def, tm)));
   if (shape.content) parts.push(box(shape.content, def, tm, def.textures?.inner ?? def.textures?.top ?? null));
   const count = parts.reduce((n, g) => n + g.attributes.position.count, 0);
   const position = new Float32Array(count * 3); const normal = new Float32Array(count * 3); const uvs = new Float32Array(count * 2);

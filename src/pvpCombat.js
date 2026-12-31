@@ -16,6 +16,7 @@
 //   - After a hit the target ignores weaker hits for 10 ticks (0.5 s); a stronger one deals only the difference and
 //     does not knock back (LivingEntity.hurt).
 import { STRONG_ATTACK_CHARGE } from './attackCooldown.js';
+import { isSpear } from './spear.js';
 
 import { TICKS_PER_SECOND } from '../packages/blockyland-mcp/knockback.js';
 export { TICKS_PER_SECOND, BASE_KNOCKBACK, KNOCKBACK_PER_LEVEL, applyKnockback, hitKnockback, hurtWindow } from '../packages/blockyland-mcp/knockback.js';
@@ -45,8 +46,10 @@ export function classifyAttack({ charge, sprinting = false, onGround = true, fal
   climbing = false, blind = false, slowFalling = false, riding = false, flying = false, itemId = null, horizontalSpeed = 0,
   walkSpeed = 4.317 }) {
   const strong = charge >= STRONG_ATTACK_CHARGE;
-  const sprintKnockback = strong && sprinting;
-  const critical = strong && fallDistance > 0 && !onGround && !climbing && !inWater && !blind && !slowFalling
+  // "Unlike all other weapons, including a bare hand, spears cannot do critical hits or sprint-knockback attacks" (Spear).
+  const spear = isSpear(itemId);
+  const sprintKnockback = strong && sprinting && !spear;
+  const critical = !spear && strong && fallDistance > 0 && !onGround && !climbing && !inWater && !blind && !slowFalling
     && !riding && !flying && !sprinting;
   // "the player must be ... moving slower than their walking speed" (Sweep attack).
   const sweep = strong && !critical && !sprintKnockback && onGround && isSword(itemId) && horizontalSpeed < walkSpeed;

@@ -145,19 +145,77 @@ I.4 The midnight escape & the double coup. Moonlit Goldport plaza. Bors drags a 
 
 *(Changed 2026-12-15, rule 15: under Bors's "rebellion is already at the gate", the fear he names is seen: on the dark palace terrace before the Gilded Throne Hall, Wylan and the two frontier captains stand together, their eyes on the hall.)* *(Changed 2026-12-14, B-28: after Galen's line, Bors and Haldor run to two saddled horses waiting on the parade square inside the city's gate (Goldport has one gate, the west; there is no south gate), spring on from mounting blocks and gallop for it.)*
 
-*Snap-cut:* Xander stumbles back from a hunt into his throne hall—*SHING!*—Wylan and the captains draw their swords. Xander drops where he stands; his crooked gold crown flies off his head, and Wylan catches it and jams it on sideways. He cackles for two seconds—*SHING!*—angry Qi nobles cut him down. The crown falls from his head and rolls to rest on the cushion of the empty throne, while the palace guards freeze and awkwardly glance at one another. *(Changed 2026-12-09, review R1, R6.)*
+*Snap-cut to the Gilded Throne Hall, the same night.* Xander sprawls on the throne, crown crooked. Wylan stands below him at the foot of the steps, the two frontier captains behind him, the ministers along the runner.
 
-> **WYLAN** · wy-coup · triumphant, jamming the crown on
+> **XANDER** · xa-beg · lazy, amused
+> Cousin Wylan! Come to beg for your stipend again?
+> 公孙无知！又来讨你的俸禄？
+
+> **WYLAN** · wy-no · sweetly
+> No, cousin...
+> 不，堂兄……
+
+The smile goes out. *SHING!* Wylan's sword is in his hand and he is up the steps. Xander leaps off the throne and runs for it, two steps too late: Wylan cuts him down beside his own throne. The crown flies; Wylan catches it and jams it on sideways.
+
+> **WYLAN** · wy-coup · triumphant, over Xander, then sprawled on the throne exactly as Xander was
 > You cut my stipend, Xander?! Now I take your throne!
 > 削我的俸禄？！现在王座归我了！
 
-> **CROWD** · Qi nobles · drawing blades, furious
-> Usurper! Cut him down!
-> 乱臣贼子！乱刃斩了他！
+> **WYLAN** · wy-hail · beaming at the court
+> All in favor of Duke Wylan? ...Anyone?
+> 谁赞成寡人做国君？……有人吗？
 
-*(Changed 2026-12-14, B-28: on the second SHING the nobles draw one after another, each at his own moment; the first strides at Wylan with his sword up, the others coming on behind him.)*
+Five ministers shake their heads, one after another.
 
-> **SFX** · swords drawn and striking; the crown ringing on stone · `n-coup`
+> **ELDEST MINISTER** · n-guards · furious
+> Usurper! Guards! Cut him down!
+> 乱臣贼子！来人，拿下他！
+
+The palace guards pour in at the great door. The two captains look at the guards, then at each other, and bolt for the side door.
+
+> **WYLAN** · wy-wait · on the throne, the smile gone
+> Wait! I'm the Duke! I order you to—
+> 慢着！我是国君！我命令你们——
+
+The first guard up the steps cuts him down. The crown falls to the cushion of the empty throne and rolls to rest. The palace falls into chaos: ministers and guards run every way at once, one minister round and round on the carpet with his arms in the air.
+
+> **A MINISTER** · n-noduke · shrieking
+> No duke! We have no duke! Again!
+> 国君没了！国君又没了！
+
+Later. Five ministers in a row stare at the crown on the empty throne.
+
+> **A MINISTER** · n-who
+> Two dukes in one night. So... who sits there next?
+> 一夜没了两位国君。那……下一个谁来坐？
+
+All five take a step back.
+
+> **SECOND MINISTER** · n-hal, n-hal2, n-hal3
+> Prince Haldor! He's in Jura! ... Haldor! ... HALDOR!
+> 公子小白！他在莒国！……小白！……小白！！
+
+> **FOURTH MINISTER** · n-jas, n-jas2, n-jas3
+> Prince Jasper! He's in Luvale! ... Jasper! ... JASPER!
+> 公子纠！他在鲁国！……公子纠！……公子纠！！
+
+> **ELDEST MINISTER** · n-enough · cutting across them
+> Enough! Call them both home. Whichever prince gets here first takes the throne!
+> 够了！两位都召回来！谁先进城，谁就是国君！
+
+> **FIFTH MINISTER** · n-race
+> We're choosing a duke... by a race?
+> 选国君……靠赛跑？
+
+> **ELDEST MINISTER** · n-you · pleasantly
+> Would you rather sit there yourself?
+> 要不……你来坐？
+
+> **FIFTH MINISTER** · n-ok · with a look at the throne
+> ...A race it is.
+> ……还是赛跑吧。
+
+*(Re-made 2026-12-27, B-55, on the user's note: a surprise attack by Wylan on the seated Xander, his claim, the ministers' refusal, the guards, the chaos, and the ministers' decision that the first prince home takes the throne. The history: 公孙无知 had 齐襄公 murdered in his palace in 686 BC with the two slighted frontier generals 连称 and 管至父, and was himself killed within months, in the spring of 685; both princes then raced home. The film puts it all in one night. The old text: git, before this date.)*
 
 I.5 The Great Race — Luvale's army vs. Jura's sprint. Two couriers burst out of Goldport's gates in opposite directions, shouting at full lungs.
 

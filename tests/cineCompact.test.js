@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import { setDepthStep, DEPTH_STEP } from '../src/outfitLayers.js';
-import { compactFigure, compactPlan, compactable, packCells, paintAtlas, mipLevels, encode, surfaceKey, setCompact, COMPACT_LAYER, ATLAS } from '../src/cinema/cineCompact.js';
+import { compactCast, compactFigure, compactPlan, compactable, packCells, paintAtlas, mipLevels, encode, surfaceKey, setCompact, COMPACT_LAYER, ATLAS } from '../src/cinema/cineCompact.js';
 
 // ------------------------------------------------------------------ pictures without a canvas: { data, width, height }
 const hex = c => [c >> 16, c >> 8 & 255, c & 255];
@@ -50,12 +50,13 @@ function figure() {
   const sword = new T.Mesh(new T.BoxGeometry(.05, .9, .02), std({ color: 0xcccccc })); sword.name = 'sword'; lower.add(sword); fig.props.weapon = sword;
   return { fig, hips, body, bone, plate, limb, upper, lower, armGroup, veil, sword };
 }
-/** Where three.js's skinning puts vertex i of a compact mesh: sum of weight x boneMatrix x position (bindMatrix is I). */
+/** Where the shader draws vertex i of a compact mesh: sum of weight x boneMatrix x position (bindMatrix is I), in the figure's
+ *  own space, then the mesh's matrixWorld. */
 function skinned(mesh, i, out = new T.Vector3()) {
   const g = mesh.geometry, p = new T.Vector3().fromBufferAttribute(g.attributes.position, i), si = g.attributes.skinIndex, sw = g.attributes.skinWeight, sk = mesh.skeleton, m = new T.Matrix4(), q = new T.Vector3();
   out.set(0, 0, 0);
   for (const k of ['X', 'Y', 'Z', 'W']) { const w = sw['get' + k](i); if (!w) continue; m.fromArray(sk.boneMatrices, si['get' + k](i) * 16); out.addScaledVector(q.copy(p).applyMatrix4(m), w); }
-  return out;
+  return out.applyMatrix4(mesh.matrixWorld);
 }
 
 test('the sRGB coding is exact for every byte', () => {
@@ -388,4 +389,32 @@ test('a picture drawn nearest when it is small (the game\'s horse coats) stays n
   assert.ok(byMap.has(T.NearestFilter) && byMap.has(T.LinearMipmapLinearFilter), 'the body is drawn by a nearest and a filtered material');
   assert.equal(byMap.get(T.NearestFilter).map.image.data, byMap.get(T.LinearMipmapLinearFilter).map.image.data, 'over the same pixels');
   h2.dispose();
+});
+
+test('flush pieces of a figure 3 km from the origin stay in one plane in 32 bits (episode 9: a collar that flickered)', () => {
+  // two boxes of a cloak on one chest, their fronts both at z = -0.24: the shoulder piece and a strip hanging from it
+  const fig = new T.Group(), chest = new T.Group(); fig.add(chest); fig.props = {};
+  const box = (size, at) => { const m = new T.Mesh(new T.BoxGeometry(...size), std({ color: 0x222222 + chest.children.length })); m.position.set(...at); chest.add(m); return m; };
+  const wide = box([.6, .1, .5], [0, .45, .01]), strip = box([.17, .5, .05], [.2, .2, -.215]);
+  const h = compactFigure(fig, { force: true, share: false }), mesh = h.meshes[0], sk = mesh.skeleton, f = Math.fround;
+  // the shader's sum in 32 bits, with the numbers it is handed (Float32Array): bindMatrixInverse x bone x position
+  const z32 = (o, p) => { const b = sk.boneMatrices.slice(sk.bones.indexOf(o) * 16), i = mesh.bindMatrixInverse.elements.map(f), w = [0, 1, 2, 3].map(r => f(f(f(b[r] * f(p[0])) + f(b[r + 4] * f(p[1]))) + f(f(b[r + 8] * f(p[2])) + b[r + 12]))); return f(f(f(i[2] * w[0]) + f(i[6] * w[1])) + f(f(i[10] * w[2]) + f(i[14] * w[3]))); };
+  let worst = 0;
+  for (let k = 0; k < 60; k++) {
+    fig.position.set(3000 + k * .013, 60, 2100 + k * .017); fig.rotation.y = k * .37; fig.updateMatrixWorld(true); sk.update();
+    worst = Math.max(worst, Math.abs(z32(wide, [.2, 0, -.25]) - z32(strip, [0, .25, -.025])));
+  }
+  assert.ok(worst < 1e-6, `the two fronts are ${(worst * 1e6).toFixed(1)} microns apart (a depth step at 2 m is 2.4)`);
+  h.dispose();
+});
+
+test('compactCast puts flush layers in order by itself, on or off, hidden pieces too, and leaves the figure as it stood', () => {
+  const F = figure(); F.fig.head = F.bone; F.bone.rotation.set(.1, .2, .3);
+  const collar = new T.Mesh(F.plate.geometry, std({ color: 0xff0000 })); F.plate.parent.add(collar); collar.position.copy(F.plate.position); collar.rotation.copy(F.plate.rotation); collar.visible = false;
+  assert.equal(collar.userData.depthStep ?? 0, F.plate.userData.depthStep ?? 0, 'at first nothing orders the two');
+  F.fig.updateMatrixWorld(true); const was = F.bone.quaternion.toArray();
+  compactCast([F.fig], { force: true });
+  assert.notEqual(collar.userData.depthStep ?? 0, F.plate.userData.depthStep ?? 0, 'one of the two is drawn closer');
+  assert.deepEqual(F.bone.quaternion.toArray(), was);
+  F.fig.userData.compact.dispose();
 });

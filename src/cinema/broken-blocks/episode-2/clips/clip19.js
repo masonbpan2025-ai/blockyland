@@ -22,7 +22,10 @@ import { skinMarks, HALDOR_BRUISE_FADED, HALDOR_SWEAT } from './faceMarks.js';
 import { mixClip } from './sound.js';
 import { makeSets, F } from './clip19/sets.js';
 import { E, END, FPS, FRAMES, LINES, LABELS, S as SH, SHOTS } from './clip19/timeline.js';
-import { fieldCast, fieldScene, FIELD_KEY } from './flashes/field.js';
+import { fieldCast } from './flashes/field.js';
+import { fieldScene2, FIELD_AT, FIELD_KEY2 as FIELD_KEY } from './flashes/v2/field.js';   // (B-57: on Luvale's own strip, its planted plain round it, not a bare plane)
+import { pocketFrame } from '../../../cinePocket.js';
+import { placeAt2 } from '../sets.js';
 import { warCast, warScenes, kestrelHost, WAR_KEY, WAR_SHOTS } from './clip19/war.js';
 import { kestrelHeight, G0 } from '../sets.js';
 import { MIX, makeSound } from './clip19/sound.js';
@@ -303,15 +306,15 @@ function applyFaces(t, names) { for (const n of names) actors[n].updateMatrixWor
 const NEAR = { field: .3, est: .6, strut: .3, gal: .3, cor: .4, grab: .3, snap: .2, draw: .3, ck: .3, ha: .3, wide: .6, blade: .1, gloat3: .15, war1: .5, duelA: .3, duelB: .3, cost: .3, riders: .5, rout: .5, knees: .3, bnr: .15, tre: .2, trudge: .3, plant: .3, stamp: .2, luc: .3, gloat: .3, sign: .3, gloat2: .3 };
 function setNear(name) { const nn = NEAR[name] ?? .4; if (stage.camera.near !== nn) { stage.camera.near = nn; stage.camera.updateProjectionMatrix(); } }
 const shotAt = t => SHOTS.findLast(s => t >= s.at - 1e-6) ?? SHOTS[0];
-const FS = await fieldScene({ cast: FC, scene, act, place: at, at: SH.field, len: 1.5 });
+const FS = fieldScene2({ cast: FC, scene, act, at: SH.field, len: 1.5 });
 const WS = warScenes({ scene, act, sets, cast: WC, S: SH });
 const HOST = kestrelHost({ scene, cast: WC, at, heightAt: kestrelHeight, G0 });   // (B-36: Luvale's host at the hill's north foot, drawn on every frame)
 // ---- plant (B-35): flashes/field.js's field shown as the planting: Qi's banner still rocking in the ground where it was just driven in, its two guards at their posts; the farmer not yet on the road
-const PL = (() => { const [ox, , oz] = at(-420, 0, 0), Y0 = 200, holder = scene.getObjectByName('Qi banner in the field')?.parent;
-  const lens = pushIn(() => ({ pos: V(ox + 5.0, Y0 + 1.4, oz - 2.5), look: V(ox + 3.6, Y0 + 2.4, oz + 5.5), fov: 38 }), { from: SH.plant, rate: .05 });
+const PL = (() => { const Q = pocketFrame({ origin: placeAt2('luvale', FIELD_AT.origin), yaw: FIELD_AT.yaw }), P = (x, h, z) => Q.at(x, G0 + h, z), holder = scene.getObjectByName('Qi banner in the field')?.parent;
+  const lens = pushIn(() => ({ pos: P(5.0, 1.4, -2.5), look: P(3.6, 2.4, 7.5), fov: 38 }), { from: SH.plant, rate: .05 });
   return { pose(t) { FS.pose(t); FC.farmer.visible = false;
       if (holder) { const dt = Math.max(0, t - SH.plant); holder.rotation.x = .11 * Math.exp(-1.6 * dt) * Math.sin(8.5 * dt + .4); } },
-    reset() { if (holder) holder.rotation.x = 0; }, cam: (t, k) => deep(lens(t, k)), subject: () => V(ox + 3.5, Y0 + 2.2, oz + 5.5) }; })();
+    reset() { if (holder) holder.rotation.x = 0; }, cam: (t, k) => deep(lens(t, k)), subject: () => P(3.5, 2.2, 7.5) }; })();
 const keyOf = n => WAR_KEY[n] ?? (n === 'field' || n === 'plant' ? FIELD_KEY : 'e2Kestrel');
 const directors = { kestrel: t => { const n = shotAt(t).name; setNear(n); HOST.draw(t); WS.off(); FS.off(); PL.reset();
   if (WS.pose(n, t)) return; if (n === 'plant') { PL.pose(t); return; } if (n === 'field') { FS.pose(t); return; }
@@ -395,7 +398,7 @@ await director.mount({ shots: litShots, light: (site, t) => sets.light(site, t, 
 const PASS = new Set(['TORCH', 'WALL_TORCH', 'LANTERN', 'IRON_BARS', 'GLASS', 'SHORT_GRASS', 'TALL_GRASS'].map(k => BLOCKS[k]).filter(Boolean));
 async function checkBlocks({ from = 0, to = END, step = 1 / 12, times } = {}) {
   const found = [], Bx = new T.Box3(), Mx = new T.Box3(), Sz = new T.Vector3(), shown = o => { for (; o; o = o.parent) if (o.visible === false) return false; return true; };
-  const solid = (x, y, z) => { const id = stage.world.getVoxel(Math.floor(x), Math.floor(y), Math.floor(z)); return id && !PASS.has(id); };
+  const solid = (x, y, z) => { const id = stage.world.getVoxel(Math.floor(x), Math.floor(y), Math.floor(z)); return id && !PASS.has(id) && !K.isPlant(id); };
   const body = a => { Bx.makeEmpty(); a.traverse(o => { if (o.isMesh && shown(o) && !o.material?.transparent && !o.isPoints) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); Bx.union(Mx.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); } }); if (Bx.isEmpty()) return null; return Bx.clone().expandByVector(Bx.getSize(Sz).multiplyScalar(.12).negate()); };
   const ts = Array.isArray(times) && times.length ? times : Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => +(from + i * step).toFixed(4));
   for (let i = 0; i < ts.length; i++) { const t = ts[i]; window.pilot.renderFrame(t); scene.updateMatrixWorld(true);

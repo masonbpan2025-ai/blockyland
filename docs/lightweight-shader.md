@@ -1,5 +1,7 @@
 # Lightweight shader mode
 
+**Since 2026-12-22 the game's menu offers the Daylight Shader instead** (`src/gameShader.js`, `src/shaders/opus/README.md`): one button, Off, Low, Medium, High, off by default. The Lightweight Shader below stays for the films and as the showcase page's baseline.
+
 Press ESC and select **Lightweight Shader: ON/OFF**. The preference is saved locally; the default is OFF. Changes take effect immediately.
 
 ON enables dynamic sun and nearby block-light shadows, warmer sunlight, detailed skies and sunsets, animated water with sky/cloud reflections, bloom, depth-based atmospheric haze, screen-space sun shafts, foliage sway, and wind-driven rain. Foliage sway respects the system reduced-motion preference. The hand and HUD remain sharp.

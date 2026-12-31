@@ -33,7 +33,7 @@ test('a fence is a post with two rails', () => {
   assert.equal(b.min.y, 0, 'the post reaches the floor');
   assert.equal(b.max.y, 1, 'and the top');
   // Three boxes of 24 vertices.
-  assert.equal(geo.attributes.position.count, 72, 'a fence should be three boxes');
+  assert.equal(geo.attributes.position.count, 80, 'a fence should be three boxes, their shared faces drawn once');
   geo.dispose();
 });
 
@@ -86,7 +86,7 @@ test('the mesher draws a fence as three boxes, not a cube', () => {
   world.setVoxel(4, 4, 4, BLOCKS.OAK_FENCE);
   const g = mesher.meshChunk(chunk, world);
   assert.ok(g.lightGeo, 'a fence produces its own geometry');
-  assert.equal(g.lightGeo.attributes.position.count, 72,
-    'the mesher drew ' + g.lightGeo.attributes.position.count + ' vertices, expected 72');
+  assert.equal(g.lightGeo.attributes.position.count, 80,
+    'the mesher drew ' + g.lightGeo.attributes.position.count + ' vertices, expected 80');
   for (const v of Object.values(g)) v?.dispose?.();
 });

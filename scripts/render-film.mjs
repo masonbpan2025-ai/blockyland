@@ -10,6 +10,8 @@
 //   node scripts/render-film.mjs --movie=<film> --from=90 --to=130   a clip for review (<film>-clip.mp4)
 //   --fresh renders every frame again. The storyboard (outputs/<theme>/<film>/storyboard.jpg) names each shot's time.
 // How --redo decides what to keep: film/guides/PARTIAL_RERENDER.md.
+//   --bundle=<folder>   with --page: load the clip from its built Theater bundle (packed: seconds) instead of from hundreds of source files (minutes, and often past
+//                       the 5-minute limit). The same code and the same drawing; a bundle older than its sources is refused (rebuild it first).
 import { chromium } from '@playwright/test';
 import { spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
@@ -152,6 +154,17 @@ const previewOnly = process.argv.includes('--preview'), videoName = clip ? `${mo
 const errors = []; let browser, encoder, server;
 try {
   let baseURL = process.env.PILOT_URL;
+  const bundle = arg('bundle');
+  // the final film is drawn by the plain browser; FILM_FAST_BROWSER=1 draws a test with the drawing jobs' fast one (film/DRAWING_SETUP.md)
+  if (process.env.FILM_FAST_BROWSER === '1') (await import('../film/scripts/fast-browser.mjs')).install(chromium); else process.env.FILM_FAST_BROWSER = '0';
+  if (!baseURL && bundle) {
+    const { filmSources } = await import('../film/scripts/checkStamps.mjs'), { statSync } = await import('node:fs'), dir = path.resolve(bundle);
+    const built = Date.parse((await readFile(path.join(dir, 'build-stamp.txt'), 'utf8')).trim()), newer = (await filmSources(previewPage)).filter(f => existsSync(f) && !(statSync(f).mtimeMs <= built + 1000));
+    if (newer.length) throw new Error(`${bundle} is older than its sources (${newer.slice(0, 3).join(', ')}${newer.length > 3 ? `, ${newer.length - 3} more` : ''}): rebuild it, then render.`);
+    process.env.ON_BUNDLE_CONFIG = JSON.stringify({ bundle: dir, keep: false });
+    server = await (await import('../film/scripts/on-bundle.mjs?role=vite')).createServer(); await server.listen(); baseURL = server.resolvedUrls.local[0];
+    console.log(`From the bundle ${bundle} (built ${new Date(built).toISOString()}).`);
+  }
   if (!baseURL) {
     server = await createServer({ configFile: false, root: path.resolve('.'), cacheDir: 'node_modules/.vite-cinema-pilot', optimizeDeps: { entries: [previewPage], include: ['three'], noDiscovery: true }, logLevel: 'warn', server: { host: '127.0.0.1', port: 3012, hmr: false, watch: { ignored: ['**/outputs/**'] } } });
     await server.listen(); baseURL = server.resolvedUrls.local[0];
@@ -165,6 +178,7 @@ try {
     try { return await loadFilm(); } catch (e) { if (tries <= 1) throw e; console.log(`The film page did not load (${e.message.split('\n')[0]}); retrying in a new browser.`); return openFilm(tries - 1); }
   }
   async function loadFilm() {
+    const loadStart = Date.now();
     const page = await browser.newPage({ viewport: { width: 1360, height: 960 } });
     page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -172,6 +186,7 @@ try {
     await page.route('**/@vite/client', r => r.fulfill({ contentType: 'application/javascript', body: 'export const injectQuery=(u,q)=>u+(u.includes("?")?"&":"?")+q;export const createHotContext=()=>({accept(){},prune(){},dispose(){},on(){}});export const updateStyle=()=>{};export const removeStyle=()=>{};' }));
     await page.goto(`${baseURL.replace(/\/$/, '')}/${previewPage}?export${extraQuery ? '&' + extraQuery : ''}`, { waitUntil: 'commit', timeout: 120000 });
     await page.waitForFunction(() => window.pilot?.ready, null, { timeout: 300000 });
+    console.log(`Loaded in ${((Date.now() - loadStart) / 1000).toFixed(0)} s.`);
     return page;
   }
   console.log('Loading the film set and game textures.');
@@ -237,7 +252,7 @@ try {
       const mod = /<script[^>]+src="\/?([^"]+\.js)"/.exec(pageHtml)?.[1];
       if (mod) {
         const dir = path.dirname(mod), own = path.basename(mod, '.js');
-        for (const f of (await readdir(dir)).sort()) if (f.endsWith('.js') && (!/^clip\d+\.js$/.test(f) || f === own + '.js')) pageFiles.push(`${dir}/${f}`);
+        for (const f of (await readdir(dir)).sort()) if (f.endsWith('.js') && (!/^clip\d+[a-z]?\.js$/.test(f) || f === own + '.js')) pageFiles.push(`${dir}/${f}`);
         if (existsSync(`${dir}/${own}`)) for (const f of (await readdir(`${dir}/${own}`)).sort()) if (f.endsWith('.js')) pageFiles.push(`${dir}/${own}/${f}`);
       }
     }
@@ -289,7 +304,7 @@ try {
     console.log(`Narration and original score mixed. ${todo.length ? `Rendering ${todo.reduce((n, s) => n + s.count, 0)} of ${frames} frames (${spans.join(', ')})` : `All ${frames} frames are already rendered`}${done ? `; ${done} of ${segments.length} segments are kept` : ''}.`);
     const run = (args, input) => { const p = spawn(process.env.FFMPEG_PATH ?? 'ffmpeg', ['-hide_banner', '-loglevel', 'warning', '-y', ...args], { stdio: [input ? 'pipe' : 'ignore', 'ignore', 'pipe'], windowsHide: true }); let stderr = ''; p.stderr.on('data', d => { stderr += d; }); p.done = new Promise((resolve, reject) => { p.on('error', reject); p.on('close', code => code === 0 ? resolve() : reject(new Error(`FFmpeg ${code}: ${stderr}`))); }); return p; };
     const total = todo.reduce((n, s) => n + s.count, 0);
-    let rendered = 0, nextReport = Math.round(total / 10), sinceOpen = Infinity;
+    const drawStart = Date.now(); let rendered = 0, nextReport = Math.round(total / 10), sinceOpen = 0;   // (the page that drew the review pictures draws on: it used to be closed and the film loaded a second time)
     for (const seg of todo) {
       if (sinceOpen >= BATCH) { await page?.close().catch(() => {}); page = await openFilm(); sinceOpen = 0; }
       sinceOpen += seg.count;
@@ -305,6 +320,7 @@ try {
       await rename(tmp, seg.file); // only a finished segment gets its final name
       manifest.segments[seg.name] = seg.count; await writeFile(manifestFile, JSON.stringify(manifest, null, 2));
     }
+    if (total) console.log(`Drew ${total} frames in ${((Date.now() - drawStart) / 1000).toFixed(0)} s (${((Date.now() - drawStart) / 1000 / total).toFixed(2)} s a frame, loads between batches included).`);
     // join the segments without re-encoding, and add the soundtrack (cut to the clip, loudness-normalised)
     const list = path.join(segDir, 'segments.txt'); await writeFile(list, segments.map(s => `file '${s.file.replace(/\\/g, '/')}'`).join('\n'));
     await run(['-f', 'concat', '-safe', '0', '-i', list, '-ss', String(from), '-i', path.join(output, 'soundtrack.wav'), '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-ar', '48000', '-b:a', audioArg ? '192k' : '160k', ...(audioArg ? [] : ['-af', 'loudnorm=I=-18:TP=-1.5:LRA=11']), '-t', String(to - from), '-movflags', '+faststart', path.join(output, videoName)]).done;

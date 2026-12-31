@@ -396,3 +396,9 @@ export function createMinecraftShield(hand, {
   if (hand) hand.add(g);
   return g;
 }
+
+/**
+ * An item's picture as createMinecraftSword reads it ({ width, height, data }), for a kit that changes the picture
+ * before it builds the prop (cineSpear.js lengthens a spear's shaft and gives the result back as `pixels`).
+ */
+export const itemPixels = (item = 'diamond_sword') => loadPixels(item.includes('/') || item.endsWith('.png') ? item : `${BASE}assets/items/${item}.png`);

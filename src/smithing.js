@@ -30,9 +30,10 @@ export const NETHERITE_INGOT = 'netherite_ingot';
  * appear in this game's ids and a rewrite would happily "upgrade" something vanilla has no netherite form
  * of, inventing an item that does not exist.
  *
- * The wiki's table also lists Netherite Horse Armour, Nautilus Armour and a Spear. None of those diamond
- * pieces exist in this game (the gold/iron/diamond horse armours are registered but there is no netherite
- * one), so they are absent here rather than mapped onto something close.
+ * The wiki's table also lists Netherite Horse Armour and Nautilus Armour. Neither diamond piece exists in this game
+ * (the gold/iron/diamond horse armours are registered but there is no netherite one), so they are absent here rather
+ * than mapped onto something close. The spear is here: "Netherite Upgrade + Diamond Spear + Netherite Ingot ->
+ * Netherite Spear" (recipe/netherite_spear_smithing.json).
  */
 export const NETHERITE_UPGRADE = {
   diamond_sword: 'netherite_sword',
@@ -44,6 +45,7 @@ export const NETHERITE_UPGRADE = {
   diamond_chestplate: 'netherite_chestplate',
   diamond_leggings: 'netherite_leggings',
   diamond_boots: 'netherite_boots',
+  diamond_spear: 'netherite_spear',
 };
 
 /**

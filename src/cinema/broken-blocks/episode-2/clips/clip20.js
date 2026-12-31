@@ -245,7 +245,7 @@ const horse = (name, coat) => { const h = R.createRideHorse({ name, coat, size: 
 const hR = ['darkbrown', 'creamy', 'gray', 'chestnut', 'brown'].map((c, i) => horse('hRide' + i, c)), hM = horse('hMsg', 'chestnut'), hE = [horse('hEnv0', 'darkbrown'), horse('hEnv1', 'creamy'), horse('hEnv2', 'brown')];
 const trackOf = (beast, keys, yaw0, groundAt) => R.ridePath(keys, { horse: beast, groundAt, yaw0 });
 const [KOX, , KOZ] = atK(0, 0, 0), SOFT = new Set(['TORCH', 'WALL_TORCH', 'SHORT_GRASS', 'TALL_GRASS', 'FERN', 'DANDELION', 'POPPY'].map(k => BLOCKS[k]).filter(Boolean));
-const colTop = (lx, lz) => { const x = Math.floor(KOX + lx), z = Math.floor(KOZ + lz); for (let y = 24; y > 0; y--) { const id = stage.world.getVoxel(x, y, z); if (id && !SOFT.has(id)) return y + 1; } return 4; };
+const colTop = (lx, lz) => { const x = Math.floor(KOX + lx), z = Math.floor(KOZ + lz); for (let y = 24; y > 0; y--) { const id = stage.world.getVoxel(x, y, z); if (id && !SOFT.has(id) && !K.isPlant(id)) return y + 1; } return 4; };
 const GZ0 = -2, GN = 140, GRID = Array.from({ length: GN }, (_, i) => (colTop(-2, GZ0 + i * .5) + colTop(-1, GZ0 + i * .5) + colTop(0, GZ0 + i * .5)) / 3), SMOOTH = GRID.map((_, i) => { let sum = 0, n = 0; for (let k = -6; k <= 6; k++) { const j = Math.min(GN - 1, Math.max(0, i + k)); sum += GRID[j]; n++; } return sum / n; });
 const kGround = (x, z) => { const u = Math.min(GN - 1.001, Math.max(0, (z - KOZ - GZ0) / .5)), i = Math.floor(u); return SMOOTH[i] + (SMOOTH[i + 1] - SMOOTH[i]) * (u - i); };
 const V_RIDE = 8, RIDE_Z0 = [14, 10.5, 9.5, 7, 5.5], RIDE_X = [.6, -.9, 1.4, -.3, .9], RIDE_WHO = [haldor, bors, galen, qg[0], qg[1]];
@@ -459,7 +459,7 @@ await director.mount({ shots: litShots, light: pk.light((site, t) => sets.light(
 const PASS = new Set(['TORCH', 'WALL_TORCH', 'LANTERN', 'IRON_BARS', 'GLASS', 'SHORT_GRASS', 'TALL_GRASS', 'DANDELION', 'POPPY', 'FERN', 'DEAD_BUSH'].map(k => BLOCKS[k]).filter(Boolean));
 async function checkBlocks({ from = 0, to = END, step = 1 / 12, times } = {}) {
   const found = [], Bx = new T.Box3(), Mx = new T.Box3(), Sz = new T.Vector3(), shown = o => { for (; o; o = o.parent) if (o.visible === false) return false; return true; };
-  const solid = (x, y, z) => { const id = stage.world.getVoxel(Math.floor(x), Math.floor(y), Math.floor(z)); return id && !PASS.has(id); };
+  const solid = (x, y, z) => { const id = stage.world.getVoxel(Math.floor(x), Math.floor(y), Math.floor(z)); return id && !PASS.has(id) && !K.isPlant(id); };
   const body = a => { Bx.makeEmpty(); a.traverse(o => { if (o.isMesh && shown(o) && !o.material?.transparent && !o.isPoints) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); Bx.union(Mx.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); } }); if (Bx.isEmpty()) return null; return Bx.clone().expandByVector(Bx.getSize(Sz).multiplyScalar(.12).negate()); };
   const ts = Array.isArray(times) && times.length ? times : Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => +(from + i * step).toFixed(4));
   for (let i = 0; i < ts.length; i++) { const t = ts[i]; window.pilot.renderFrame(t); scene.updateMatrixWorld(true);

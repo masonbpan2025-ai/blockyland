@@ -10,6 +10,11 @@
     "unknown": "Not yet confirmed."
   },
   "folders": {
+    "packs/realism_128x/": {
+      "source": "original",
+      "by": "scripts/build-realism-pack.py",
+      "note": "Blockyland Realism, made by scripts/realism-pack/fable from CC0 1.0 photo scans (Poly Haven, ambientCG) and procedural work."
+    },
     "packs/faithful_64x/": {
       "source": "vanilla-derived",
       "by": "scripts/generate-faithful-64x.py",
@@ -580,6 +585,7 @@
         "blocks/snow.png",
         "blocks/soul_campfire_log.png",
         "blocks/soul_campfire_log_lit.png",
+        "blocks/soul_lantern.png",
         "blocks/soul_sand.png",
         "blocks/spawner.png",
         "blocks/sponge.png",
@@ -742,11 +748,14 @@
         "entity/frog/temperate_frog.png",
         "entity/frog/warm_frog.png",
         "entity/goat/goat.png",
+        "entity/hoglin/hoglin.png",
+        "entity/hoglin/zoglin.png",
         "entity/horse/horse_black.png",
         "entity/horse/horse_chestnut.png",
         "entity/horse/horse_darkbrown.png",
         "entity/horse/horse_gray.png",
         "entity/illager/evoker.png",
+        "entity/illager/ravager.png",
         "entity/illager/vex.png",
         "entity/illager/vex_charging.png",
         "entity/illager/vindicator.png",
@@ -2092,7 +2101,6 @@
         "blocks/copper_chain.png",
         "blocks/copper_door_bottom.png",
         "blocks/copper_door_top.png",
-        "blocks/copper_lantern.png",
         "blocks/copper_torch.png",
         "blocks/copper_trapdoor.png",
         "blocks/crimson_door_bottom.png",
@@ -2120,7 +2128,6 @@
         "blocks/exposed_copper_chain.png",
         "blocks/exposed_copper_door_bottom.png",
         "blocks/exposed_copper_door_top.png",
-        "blocks/exposed_copper_lantern.png",
         "blocks/exposed_copper_trapdoor.png",
         "blocks/exposed_lightning_rod.png",
         "blocks/farmland_moist.png",
@@ -2162,7 +2169,6 @@
         "blocks/oxidized_copper_chain.png",
         "blocks/oxidized_copper_door_bottom.png",
         "blocks/oxidized_copper_door_top.png",
-        "blocks/oxidized_copper_lantern.png",
         "blocks/oxidized_copper_trapdoor.png",
         "blocks/oxidized_lightning_rod.png",
         "blocks/packed_ice.png",
@@ -2217,7 +2223,6 @@
         "blocks/weathered_copper_chain.png",
         "blocks/weathered_copper_door_bottom.png",
         "blocks/weathered_copper_door_top.png",
-        "blocks/weathered_copper_lantern.png",
         "blocks/weathered_copper_trapdoor.png",
         "blocks/weathered_lightning_rod.png",
         "blocks/white_terracotta.png",
@@ -2295,7 +2300,6 @@
         "items/copper_nugget.png",
         "items/copper_pickaxe.png",
         "items/copper_shovel.png",
-        "items/copper_spear.png",
         "items/copper_sword.png",
         "items/copper_trapdoor.png",
         "items/creaking_spawn_egg.png",
@@ -2304,7 +2308,6 @@
         "items/cyan_harness.png",
         "items/dark_oak_trapdoor.png",
         "items/diamond_nautilus_armor.png",
-        "items/diamond_spear.png",
         "items/donkey_spawn_egg.png",
         "items/dragon_egg.png",
         "items/drowned_spawn_egg.png",
@@ -2330,7 +2333,6 @@
         "items/horse_spawn_egg.png",
         "items/husk_spawn_egg.png",
         "items/iron_nautilus_armor.png",
-        "items/iron_spear.png",
         "items/iron_trapdoor.png",
         "items/jungle_trapdoor.png",
         "items/light_blue_harness.png",
@@ -2347,7 +2349,6 @@
         "items/nautilus_spawn_egg.png",
         "items/netherite_horse_armor.png",
         "items/netherite_nautilus_armor.png",
-        "items/netherite_spear.png",
         "items/oak_trapdoor.png",
         "items/ocelot_spawn_egg.png",
         "items/orange_harness.png",
@@ -2378,7 +2379,6 @@
         "items/spider_spawn_egg.png",
         "items/spruce_trapdoor.png",
         "items/squid_spawn_egg.png",
-        "items/stone_spear.png",
         "items/stray_spawn_egg.png",
         "items/strider_spawn_egg.png",
         "items/stripped_acacia_log.png",
@@ -2407,7 +2407,6 @@
         "items/wither_skeleton_spawn_egg.png",
         "items/wither_spawn_egg.png",
         "items/wolf_spawn_egg.png",
-        "items/wooden_spear.png",
         "items/yellow_harness.png",
         "items/zoglin_spawn_egg.png",
         "items/zombie_horse_spawn_egg.png",
@@ -2976,6 +2975,42 @@
         "items/yellow_bed_head.png",
         "items/yellow_cushion.png",
         "items/zombie_pigman_spawn_egg.png"
+      ]
+    },
+    {
+      "source": "vanilla",
+      "from": "InventivetalentDev/minecraft-assets 1.21.11 (assets/minecraft/textures/item); PrismarineJS/minecraft-assets has no 1.21.11 yet",
+      "note": "The spears of 1.21.11: the inventory icon (16x16) and the held picture (_in_hand, 32x32, drawn by the item model spear_in_hand). Replaced the trident-shaped stand-ins, 2026-12-22.",
+      "files": [
+        "items/copper_spear.png",
+        "items/copper_spear_in_hand.png",
+        "items/diamond_spear.png",
+        "items/diamond_spear_in_hand.png",
+        "items/golden_spear.png",
+        "items/golden_spear_in_hand.png",
+        "items/iron_spear.png",
+        "items/iron_spear_in_hand.png",
+        "items/netherite_spear.png",
+        "items/netherite_spear_in_hand.png",
+        "items/stone_spear.png",
+        "items/stone_spear_in_hand.png",
+        "items/wooden_spear.png",
+        "items/wooden_spear_in_hand.png"
+      ]
+    },
+    {
+      "source": "vanilla",
+      "from": "InventivetalentDev/minecraft-assets 1.21.11 (assets/minecraft/textures/block and item); PrismarineJS/minecraft-assets has no 1.21.11 yet",
+      "note": "The copper lanterns: the block sheets (16x48, three frames) and the inventory icons. Replaced squashed, recoloured stand-ins, 2026-12-23.",
+      "files": [
+        "blocks/copper_lantern.png",
+        "blocks/exposed_copper_lantern.png",
+        "blocks/oxidized_copper_lantern.png",
+        "blocks/weathered_copper_lantern.png",
+        "items/copper_lantern.png",
+        "items/exposed_copper_lantern.png",
+        "items/oxidized_copper_lantern.png",
+        "items/weathered_copper_lantern.png"
       ]
     }
   ]

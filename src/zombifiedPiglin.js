@@ -5,6 +5,8 @@ import { canSee } from './piglin.js';
 import { steerGround } from './netherMobAI.js';
 import { wanderMob } from './mobMotion.js';
 import { syncZombifiedWeapon } from './zombifiedPiglinModel.js';
+import { isSpear } from './spear.js';
+import { mobSpearStep } from './mobSpear.js';
 export const isZombifiedPiglin = m => ['zombified_piglin','zombie_pigman'].includes(typeof m==='string'?m:m?.type);
 const position = a => a?.mesh?.position || a?.position;
 const random = manager => manager.random || Math.random;
@@ -133,17 +135,12 @@ export function updateZombified(manager,m,dt){
     if(visible&&m.alarmTimer<=0){alertZombified(manager,m,target);m.alarmTimer=4+random(manager)()*2;}
     if(breakZombifiedDoor(manager,m,p,dt))return;
     const speed=(m.isBaby?5.07:3.38)*(m.hasStatusEffect?.('slowness')?.85:1);
-    // A picked-up BLOCK has a numeric id and no string methods. The spear check is a name test.
-    if (typeof m.weapon === 'string' && m.weapon.includes('spear')) {
-      m.spearTime=(m.spearTime||0)+dt;
-      if(!m.spearPhase)m.spearPhase='charge';
-      if(m.spearPhase==='charge'){
-        steerGround(manager,m,p,dt,speed,1);if(distance<2.2&&visible&&m.attackCooldown===0){attack(manager,m,target,zombifiedDamage(m,manager.game?.difficulty,target));m.attackCooldown=1;}
-        if(distance<1.4||m.spearTime>=3){m.spearPhase='retreat';m.spearTime=0;}
-      }else{
-        const away=pos.clone().sub(p).setY(0).normalize();steerGround(manager,m,pos.clone().addScaledVector(away,4),dt,speed);
-        if(distance>5||m.spearTime>2){m.spearPhase='charge';m.spearTime=0;}
-      }
+    // A spear (any of the seven; a picked-up BLOCK has a numeric id and is none): charge, walk off, charge again, on
+    // the spear's own rules (mobSpear.js). A zombified piglin's attack is 5.
+    if (isSpear(m.weapon)) {
+      const {phase}=mobSpearStep(manager,m,target,dt,{baseDamage:5});
+      if(phase==='charge')steerGround(manager,m,p,dt,speed,.5);
+      else{const away=pos.clone().sub(p).setY(0).normalize();steerGround(manager,m,pos.clone().addScaledVector(away,4),dt,speed);}
     }else{
       steerGround(manager,m,p,dt,speed,1.2);
       if(distance<1.8&&visible&&m.attackCooldown===0){attack(manager,m,target,zombifiedDamage(m,manager.game?.difficulty));m.attackCooldown=1;}
@@ -153,7 +150,7 @@ export function updateZombified(manager,m,dt){
   }else{m.state='idle';wanderMob(manager,m,dt,m.isBaby?3.42:2.28);}
   m.head.rotation.z=m.nauseaTime>0?Math.sin(m.nauseaTime*5)*.08:0;
   m.rightArm.rotation.x=-1.2-Math.sin(m.attackAnimation/.3*Math.PI)*.4;
-  if(m.weaponMesh)m.weaponMesh.rotation.x=(typeof m.weapon === 'string' && m.weapon.includes('spear'))?-.3:1.2;
+  if(m.weaponMesh)m.weaponMesh.rotation.x=isSpear(m.weapon)?-.3:1.2;
   m.leftArm.rotation.x=-1.2+Math.sin(m.walkCycle||0)*.1;
   if(m.jockeyMount?.health>0){m.jockeyMount.velocity.x=m.velocity.x;m.jockeyMount.velocity.z=m.velocity.z;m.jockeyMount.yaw=m.yaw;}
 }

@@ -1,6 +1,18 @@
 // Only three ways to fight in a battle: the horse, the bow, the sword (an axe fought like one). No spear, lance, pike,
 // halberd or trident in any fighter's hand (a witch's or an old man's staff is not a weapon) (film/guides/WAR_ANIMATION.md "Three ways to fight, and no other
 // weapons"; the user, episode 2: "don't use spear at all ... the soldiers with spear looks super stiff").
+// One spear is not a finding: a RIDER's, made by the cavalry spear kit (src/cinema/cineSpear.js createSpear marks the
+// prop: userData.cavalrySpear) and held by a man who is in a saddle on that frame (his mount shown, his hips on it:
+// the kit's mountedSpear, written out below because this runs in the page). That is the horse-riding skill's spear
+// fight (film/guides/HORSE_RIDING.md, "Cavalry spear fights"; its test is act IX of skilltest-horse-riding.html), allowed
+// in a film since the user approved that test on 2026-12-22 ("the new spear fighting scenes in HORSE_RIDING skill is
+// good"). A second one is a DUEL's, on foot: the spear-fight skill (film/guides/SPEAR_FIGHT.md; the user, 2026-12-22: "SPEAR_FIGHT
+// skill is good ... Set the skill as usable"), one spear against a sword, made by splitSpear
+// (src/cinema/cineSpearFightOpusKit.js marks its head: userData.duelSpear). Any number of
+// them passes, and so does an army built with spears: later that day the user allowed "SPEAR_FIGHT in armies with spears on
+// foot", under the five-in-focus rule and the turning camera (check-film-crowdcam.mjs). Every other spear, lance or
+// polearm in an actor's hand, a cavalry spear in the hand of a man on foot, and an army with lances, pikes or halberds
+// are findings as before.
 // For every shot, at 15%, 50% and 85% of it:
 //   actor   an actor on screen carries a visible prop of that kind (a.props.spear, .lance, ...)
 //   army    an army on screen was built with such a weapon (the page lists its armies in window.__armies =
@@ -28,6 +40,9 @@ try {
     const P = window.pilot, out = [], BAD = /^(spear|lance|pike|halberd|glaive|trident|polearm)s?$/i;
     const cast = Object.values(P.debug?.cast ?? P.cast ?? {});
     const shown = o => { for (; o; o = o.parent) if (o.visible === false) return false; return true; };
+    // a kit spear in the hand of a man in a saddle (cineSpear.mountedSpear)
+    const riderSpear = (c, p) => { const h = c.userData?.mount; if (!p.userData?.cavalrySpear || !h || !shown(h) || !h.seatWorld || !c.hips) return false;
+      c.updateWorldMatrix(true, true); return c.hips.getWorldPosition(h.position.clone()).distanceTo(h.seatWorld()) < .6 * (h.size ?? 1) + .3; };
     const armies = window.__armies ?? null;
     for (const sh of (P.shotList ? P.shotList() : P.shots())) {
       const a = Math.max(from, sh.at), b = Math.min(to, sh.end);
@@ -38,9 +53,9 @@ try {
         P.renderFrame(t);
         for (const c of cast) {
           if (!c?.isObject3D || !c.visible || !c.props) continue;
-          for (const [k, p] of Object.entries(c.props)) if (BAD.test(k) && p?.isObject3D && shown(p) && !seen.has(c.name + k)) { seen.add(c.name + k); out.push({ at: sh.at, name: sh.name, t, msg: `${c.name} carries a ${k}` }); }
+          for (const [k, p] of Object.entries(c.props)) if (BAD.test(k) && p?.isObject3D && shown(p) && !riderSpear(c, p) && !p.userData?.duelSpear && !seen.has(c.name + k)) { seen.add(c.name + k); out.push({ at: sh.at, name: sh.name, t, msg: `${c.name} carries a ${k}${p.userData?.cavalrySpear ? ' and is not in a saddle (a cavalry spear is a rider\'s)' : ''}` }); }
         }
-        for (const A of armies ?? []) if (/^(spear|lance|pike|halberd)$/.test(A.weapon ?? '') && A.army.shown?.length && !seen.has(A)) { seen.add(A); out.push({ at: sh.at, name: sh.name, t, msg: `an army of ${A.army.shown.length} with ${A.weapon}s is on screen` }); }
+        for (const A of armies ?? []) if (/^(lance|pike|halberd)$/.test(A.weapon ?? '') && A.army.shown?.length && !seen.has(A)) { seen.add(A); out.push({ at: sh.at, name: sh.name, t, msg: `an army of ${A.army.shown.length} with ${A.weapon}s is on screen` }); }
       }
     }
     return { problems: out, armiesKnown: !!armies };

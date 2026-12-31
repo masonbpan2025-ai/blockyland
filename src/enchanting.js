@@ -97,13 +97,18 @@ export const ENCHANTMENT_REGISTRY = {
   feather_falling: entry('Feather Falling', 4, 5, [[5, 10], [11, 16], [17, 22], [23, 29]], ['boots'], { desc: 'Reduces fall damage.' }),
   depth_strider: entry('Depth Strider', 3, 2, [[10, 19], [20, 29], [30, 45]], ['boots'], { desc: 'Lessens the movement speed reduction that occurs when in water.', incompatible: ['frost_walker'] }),
   frost_walker: entry('Frost Walker', 2, 2, [1, 9], ['boots'], { desc: 'Turns water into frosted ice beneath the wearer’s feet.', treasure: true, tradable: true, incompatible: ['depth_strider'] }),
-  sharpness: entry('Sharpness', 5, 10, [[1, 11], [12, 22], [23, 33], [34, 44], [45, 65]], ['sword'], { secondary: ['axe'], desc: 'Increases melee damage.', incompatible: ['smite', 'bane_of_arthropods'] }),
-  smite: entry('Smite', 5, 5, [[5, 12], [13, 20], [21, 28], [29, 36], [37, 57]], ['sword'], { secondary: ['axe', 'mace'], desc: 'Increases damage dealt against undead mobs.', incompatible: ['sharpness', 'bane_of_arthropods'] }),
-  bane_of_arthropods: entry('Bane of Arthropods', 5, 5, [[5, 12], [13, 20], [21, 28], [29, 36], [37, 57]], ['sword'], { secondary: ['axe', 'mace'], desc: 'Increases damage against arthropods and applies Slowness IV to them.', incompatible: ['sharpness', 'smite'] }),
-  knockback: entry('Knockback', 2, 5, [[5, 24], [25, 75]], ['sword'], { desc: 'Increases melee knockback.' }),
-  fire_aspect: entry('Fire Aspect', 2, 2, [[10, 19], [20, 80]], ['sword'], { secondary: ['mace'], desc: 'Sets naturally flammable mobs on fire.' }),
-  looting: entry('Looting', 3, 2, [[15, 23], [24, 32], [33, 83]], ['sword'], { desc: 'Increases mob item and rare drop quantities.' }),
+  // Spears are primary items of the melee-weapon enchantments (#enchantable/melee_weapon is swords and spears) but
+  // not of Sweeping Edge (#enchantable/sweeping, swords only).
+  sharpness: entry('Sharpness', 5, 10, [[1, 11], [12, 22], [23, 33], [34, 44], [45, 65]], ['sword', 'spear'], { secondary: ['axe'], desc: 'Increases melee damage.', incompatible: ['smite', 'bane_of_arthropods'] }),
+  smite: entry('Smite', 5, 5, [[5, 12], [13, 20], [21, 28], [29, 36], [37, 57]], ['sword', 'spear'], { secondary: ['axe', 'mace'], desc: 'Increases damage dealt against undead mobs.', incompatible: ['sharpness', 'bane_of_arthropods'] }),
+  bane_of_arthropods: entry('Bane of Arthropods', 5, 5, [[5, 12], [13, 20], [21, 28], [29, 36], [37, 57]], ['sword', 'spear'], { secondary: ['axe', 'mace'], desc: 'Increases damage against arthropods and applies Slowness IV to them.', incompatible: ['sharpness', 'smite'] }),
+  knockback: entry('Knockback', 2, 5, [[5, 24], [25, 75]], ['sword', 'spear'], { desc: 'Increases melee knockback.' }),
+  fire_aspect: entry('Fire Aspect', 2, 2, [[10, 19], [20, 80]], ['sword', 'spear'], { secondary: ['mace'], desc: 'Sets naturally flammable mobs on fire.' }),
+  looting: entry('Looting', 3, 2, [[15, 23], [24, 32], [33, 83]], ['sword', 'spear'], { desc: 'Increases mob item and rare drop quantities.' }),
   sweeping_edge: entry('Sweeping Edge', 3, 2, [[5, 13], [14, 22], [23, 38]], ['sword'], { desc: 'Increases the damage of a sword sweep attack.' }),
+  // The spear's own (Lunge; enchantment/lunge.json: weight 5, min cost 5 + 8 a level, the table's ranges from Enchanting
+  // table mechanics). Its effect -- the impulse, the hunger and the durability -- is spear.js's lungeEffect.
+  lunge: entry('Lunge', 3, 5, [[5, 12], [13, 20], [21, 41]], ['spear'], { desc: 'Launches the wielder horizontally when using a jab attack.' }),
   efficiency: entry('Efficiency', 5, 10, [[1, 10], [11, 20], [21, 30], [31, 40], [41, 91]], ['pickaxe', 'shovel', 'hoe', 'axe'], { secondary: ['shears'], desc: 'Increases mining efficiency.' }),
   silk_touch: entry('Silk Touch', 1, 1, [[15, 65]], ['pickaxe', 'shovel', 'hoe', 'axe'], { desc: 'Certain blocks drop themselves instead of other items or nothing.', incompatible: ['fortune'] }),
   fortune: entry('Fortune', 3, 2, [[15, 23], [24, 32], [33, 83]], ['pickaxe', 'shovel', 'hoe', 'axe'], { desc: 'Chance to receive more item drops from certain blocks.', incompatible: ['silk_touch'] }),
@@ -160,7 +165,7 @@ const EXTRA_ENCHANTABLE = {
   warped_fungus_on_a_stick: 'warped_fungus_on_a_stick',
   mace: 'mace',
   elytra: 'elytra',
-  // Spears take the weapon pool
+  // Spears take the weapon pool, as spears (categoriesFor): the melee-weapon enchantments and Lunge, not Sweeping Edge.
   golden_spear: 'weapon',
   wooden_spear: 'weapon',
   stone_spear: 'weapon',
@@ -225,10 +230,12 @@ function categoriesFor(itemId) {
   const out = new Set([category]);
   if (category === 'weapon') {
     // An axe is not a sword: the table offers it the tool enchantments, and Sharpness, Smite and Bane only at an
-    // anvil (they list the axe among their secondary items).
-    if (!itemId.endsWith('_axe')) out.add('sword');
+    // anvil (they list the axe among their secondary items). Nor is a spear: it takes the melee-weapon enchantments
+    // and Lunge, but not Sweeping Edge (#minecraft:enchantable/sweeping is the swords alone).
+    const spear = itemId.endsWith('_spear');
+    if (!itemId.endsWith('_axe') && !spear) out.add('sword');
     if (itemId.endsWith('_axe')) out.add('axe');
-    if (itemId === 'golden_spear') out.add('spear');
+    if (spear) out.add('spear');
   }
   if (category === 'tool') {
     if (itemId.endsWith('_pickaxe')) out.add('pickaxe');

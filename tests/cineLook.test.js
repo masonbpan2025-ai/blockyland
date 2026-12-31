@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { LOOKS, createLookRig, lightDirection, lookLens, shotSize, withLook, mixLooks, softenMetals, lookShade, lookBox, edgeBand, skinTone, shadowBox, naturalLight, aroundSubject, sourceBehind, NATURAL_TIMES, LOOK_ASSUMES } from '../src/cinema/cineLook.js';
+import { LOOKS, createLookRig, lightDirection, lookLens, shotSize, blurBySize, withLook, mixLooks, softenMetals, lookShade, lookBox, edgeBand, skinTone, shadowBox, naturalLight, aroundSubject, sourceBehind, NATURAL_TIMES, LOOK_ASSUMES } from '../src/cinema/cineLook.js';
 import { frameStats, sharpness, acutance, rimStats, separation, offShare, deltaE, judgeLook, roughness, edgeTeeth } from '../src/cinema/cineLookMetrics.js';
 import { softShadowKernel } from '../src/cinema/cineRender.js';
 import { apertureRadius, blurDiameterPx } from '../src/cinema/cineLens.js';
@@ -367,6 +367,22 @@ test('the look’s lens blurs the far background by the look’s amount, for any
   assert.equal(shotSize(30, 2.7), 'close');   // 1.45 blocks of height at the subject
   assert.equal(shotSize(36, 5), 'medium');    // 3.2
   assert.equal(shotSize(44, 12), 'wide');     // 9.7
+});
+
+test('the background blur has no step where a shot goes from close to medium to wide (episode 15 clip 1)', () => {
+  const stage = fakeStage(), cine = stage.cineRenderer = fakeCine(), rig = createLookRig(stage, { install: false }), look = noEnv(LOOKS.goldenHour), far = LOOKS.goldenHour.blur.far;
+  const at = d => { stage.camera.fov = 40; stage.camera.position.copy(SUBJECT).add(new T.Vector3(0, 0, d)); rig.apply(look, { subject: SUBJECT }); return cine.settings.farBlur; };
+  // a push of 5 cm a picture through both borders: the far blur and the lens each change a little a picture, and only one way
+  let was = at(1), lens = null;
+  for (let d = 1.05; d < 10; d += .05) {
+    const now = at(d), blur = blurBySize(LOOKS.goldenHour.blur, 40, d);
+    assert.ok(now <= was + 1e-9 && was - now < far * .08, `at ${d.toFixed(2)} m: ${was.toFixed(1)} -> ${now.toFixed(1)} px`);
+    if (lens !== null) assert.ok(Math.abs(blur - lens) < 4, `the lens at ${d.toFixed(2)} m: ${lens.toFixed(1)} -> ${blur.toFixed(1)} px`);
+    was = now; lens = blur;
+  }
+  // away from the borders each size has its own amount, as before, and a shot that names its size keeps it at any distance
+  assert.equal(at(1.5), far); assert.ok(Math.abs(at(4) - far * .4) < 1e-9); assert.equal(at(10), 0);
+  stage.camera.position.copy(SUBJECT).add(new T.Vector3(0, 0, 4)); rig.apply(look, { subject: SUBJECT, size: 'close' }); assert.equal(cine.settings.farBlur, far);
 });
 
 test('polished metal on a figure is made to take a rim as colour, once, and nothing else is touched', () => {
@@ -1184,4 +1200,11 @@ test('natural keeps a film’s own light: a shot that names no time of day is li
   assert.ok(stage.sun.target.position.distanceTo(new T.Vector3(...WHO)) < .03, 'the map’s middle is the subject');
   assert.ok(stage.sun.position.clone().sub(stage.sun.target.position).normalize().distanceTo(dir) < 1e-6, 'the direction is the film’s');
   assert.equal(stage.sun.shadow.camera.right, 10, 'a medium shot 3.9 blocks tall: 2 + 2 x 3.9 = 9.8, the 10-block step');
+});
+
+test('under a film\'s own light, natural caps a mirror highlight only when the shot asks', () => {
+  const light = { dir: [.4, .7, .5], color: '#fff0d8', intensity: 3, ambient: { sky: '#a8c8f0', ground: '#8a9468', intensity: .5 } };
+  const of = setting => naturalLight(setting, [0, 1.6, 4], [0, 1.6, 0], light).look, plain = of({}), capped = of({ specCap: .55 });
+  assert.equal(plain.specCap, 1e6); assert.equal(capped.specCap, .55);
+  assert.deepEqual({ ...capped, specCap: 0 }, { ...plain, specCap: 0 }, 'nothing else of the look changes');
 });

@@ -381,7 +381,7 @@ function person(o) {
 
   // what the figure was made of, for a film that dresses it again (cineFigureSurface.js surfaceFigure's skin, an acting
   // face's look from cineFaceAct.js): a note only, nothing is drawn differently
-  fig.userData.kit = { skin, hair: o.hair ?? null, face: o.face ?? {}, ownFace: !!o.faceFn };
+  fig.userData.kit = { skin, robe: o.robe ?? null, hair: o.hair ?? null, face: o.face ?? {}, ownFace: !!o.faceFn };
   if (fig.props.jaw) {
     const base = fig.face.set.bind(fig.face);
     const jaw = fig.props.jaw;

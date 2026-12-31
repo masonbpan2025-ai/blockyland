@@ -6,6 +6,74 @@ import { resourcePackManager } from './resourcePackManager.js';
 import { skinManager } from './skinManager.js';
 import { applyBoxUVs } from './playerModel.js';
 import { FIRST_PERSON_BOW, bowMaterial, bowPicture, crossbowMaterial, firstPersonBow, firstPersonCrossbow } from './bowLook.js';
+import { isSpear, SPEAR_IN_HAND_DISPLAY } from './spear.js';
+
+// ---- The spear, as Java draws it in first person --------------------------------------------------------------------
+// In a hand vanilla draws a spear with its 32 x 32 `<tier>_spear_in_hand` picture and the item/spear_in_hand model's
+// first-person transform (rotation -20, 90, -35; translation 3.13, 2, 0.13 px; scale 1.36, 1.36, 0.68): long, from
+// below the lower right corner of the screen forward to its point, low and right of the crosshair. Every other item
+// keeps this game's own first-person place; the spear alone is put where Java's hand transform puts it.
+/** Java's first-person hand: the arm's place in view space (ItemInHandRenderer.applyItemArmTransform), in blocks. */
+const JAVA_FIRST_PERSON_ARM = [0.56, -0.52, -0.72];
+/** Java draws hands with a 70 degree lens; this view's lens is 55 degrees. Depth is scaled so the picture is the same. */
+const JAVA_HAND_FOV = 70;
+const DEG = Math.PI / 180;
+
+/**
+ * Where the spear's picture (a 1 x 1 square, its texture as loaded) sits in the first-person view: the matrix from
+ * the square to the view camera's space, for a lens of `fov` degrees. Java's arm place, then the display transform; the
+ * picture's u axis runs to -x in the model as Java's first-person hand sees it (its sword's point goes in toward the
+ * middle of the screen).
+ * @param {number} [fov] the held-item camera's vertical field of view
+ * @param {'right'|'left'} [hand]
+ * @returns {THREE.Matrix4}
+ */
+export function spearFirstPersonMatrix(fov = 55, hand = 'right') {
+  const left = hand === 'left';
+  const i = left ? -1 : 1;
+  const t = SPEAR_IN_HAND_DISPLAY[left ? 'firstperson_lefthand' : 'firstperson_righthand'];
+  // Java's ItemTransform.apply turns a left hand's y and z back (and its x translation), as playerHands.js does.
+  const r = left ? [t.rotation[0], -t.rotation[1], -t.rotation[2]] : t.rotation;
+  const depth = Math.tan((JAVA_HAND_FOV / 2) * DEG) / Math.tan((fov / 2) * DEG);
+  const m = new THREE.Matrix4().makeScale(1, 1, depth)
+    .multiply(new THREE.Matrix4().makeTranslation(i * JAVA_FIRST_PERSON_ARM[0], JAVA_FIRST_PERSON_ARM[1], JAVA_FIRST_PERSON_ARM[2]))
+    .multiply(new THREE.Matrix4().makeTranslation(i * t.translation[0] / 16, t.translation[1] / 16, t.translation[2] / 16))
+    .multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(r[0] * DEG, r[1] * DEG, r[2] * DEG, 'XYZ')))
+    .multiply(new THREE.Matrix4().makeScale(t.scale[0], t.scale[1], t.scale[2]))
+    .multiply(new THREE.Matrix4().makeScale(-1, 1, 1));
+  return m;
+}
+
+/**
+ * The spear's first-person pose for a stab and for the charge's stages, as offsets of the held item's place: a
+ * position in view space and a turn (radians). `stab` runs 0 to 1 over the attack cooldown (the swing_animation
+ * "stab" lasts it); `stage` is the charge's ('raising', 'engaged', 'tired', 'disengaged', 'spent') with `raise` its
+ * 0-1 progress through the activation delay; `time` drives the tired stage's shake.
+ *   - A stab drives the spear forward along its own line and draws it back.
+ *   - Lowered into a charge, it comes in toward the middle of the screen and its point drops to the crosshair's
+ *     height: "held out steadily" while engaged; tired, "rotating sideways and shaking"; disengaged "lowered down to
+ *     the bottom of the screen".
+ */
+export function spearPose({ stab = null, stage = null, raise = 1, time = 0 } = {}) {
+  const pose = { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 } };
+  if (stab !== null && stab >= 0 && stab < 1) {
+    // Out fast (the first fifth), back slowly.
+    const out = stab < 0.2 ? Math.sin((stab / 0.2) * Math.PI / 2) : Math.cos(((stab - 0.2) / 0.8) * Math.PI / 2);
+    pose.position.x -= 0.12 * out; pose.position.y += 0.06 * out; pose.position.z -= 0.45 * out;
+  }
+  if (stage && stage !== 'spent') {
+    const r = stage === 'raising' ? Math.max(0, Math.min(1, raise)) : 1;
+    pose.position.x -= 0.16 * r; pose.position.y += 0.05 * r;
+    pose.rotation.y += 0.12 * r;
+    if (stage === 'tired') {
+      pose.rotation.z += 0.55;
+      pose.position.x += Math.sin(time * 47) * 0.008; pose.position.y += Math.sin(time * 61) * 0.008;
+    }
+    if (stage === 'disengaged') { pose.position.y -= 0.3; pose.rotation.x -= 0.25; }
+  }
+  if (stage === 'spent') { pose.position.y -= 0.42; pose.rotation.x -= 0.35; }
+  return pose;
+}
 
 // ---- The shield, as Java draws it in first person -------------------------------------------------------------------
 // Java's shield model is a plate 12 x 22 x 1 pixels with a 2 x 6 x 6 grip behind it. In first person it is held big,
@@ -125,6 +193,12 @@ export class HeldItemRenderer {
     this.swingProgress = 0;
     this.isSwinging = false;
     this.swingSpeed = 5.5;
+    // The spear's stab (seconds into it, of how long) and its charge stage (spearCombat.js).
+    this.stabTime = null;
+    this.stabDuration = 0.65;
+    this.spearStage = null;
+    this.spearRaise = 0;
+    this.spearClock = 0;
 
     this.bobTime = 0;
 
@@ -158,6 +232,18 @@ export class HeldItemRenderer {
   swing() {
     this.isSwinging = true;
     this.swingProgress = 0;
+  }
+
+  /** A spear's jab: a stab forward and back over `duration` seconds (the spear's attack cooldown). */
+  stab(duration = 0.65) {
+    this.stabTime = 0;
+    this.stabDuration = Math.max(0.05, duration);
+  }
+
+  /** The spear's charge stage, null when not charging, and how far through the activation delay it is (0-1). */
+  setSpearCharge(stage, raise = 0) {
+    this.spearStage = stage ?? null;
+    this.spearRaise = raise;
   }
 
   recoil() {
@@ -292,6 +378,25 @@ export class HeldItemRenderer {
     // `blockDef` is null, not undefined, for an item that is not a block -- comparing it with undefined made every
     // held item (food, tools, potions) a missing-texture cube. Found by the visual parity audit's V-HELD case.
     const isBlock = Boolean(item.isBlock || blockDef || itemDef?.isBlock || item.id === 'chest');
+
+    if (!isBlock && isSpear(item.id)) {
+      // In a hand, the 32 x 32 in-hand picture, placed by Java's spear_in_hand transform (spearFirstPersonMatrix).
+      const url = resourcePackManager.resolveItemTexture(`${item.id}_in_hand`) || itemDef?.inHandIcon || `/assets/items/${item.id}_in_hand.png`;
+      let mat = this.cachedMaterials.get(url);
+      if (!mat) {
+        mat = new THREE.MeshLambertMaterial({ map: this.loadTexture(url), transparent: true, alphaTest: 0.1, side: THREE.DoubleSide });
+        this.cachedMaterials.set(url, mat);
+      }
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+      mesh.userData = { isItem: true, isSpear: true, itemId: item.id, iconUrl: url, disposeGeo: true };
+      // Its matrix is set from the container's resting place, so the container's bob and the stab move it from there.
+      const rest = new THREE.Matrix4().compose(this.basePos, new THREE.Quaternion().setFromEuler(this.baseRot), new THREE.Vector3(1, 1, 1));
+      mesh.matrixAutoUpdate = false;
+      mesh.matrix.copy(rest.invert().multiply(spearFirstPersonMatrix(this.overlayCamera.fov)));
+      this.currentMesh = mesh;
+      this.container.add(mesh);
+      return;
+    }
 
     if (isBlock && (numericId === BLOCKS.WATER || item.id === BLOCKS.WATER)) {
       let material = this.cachedMaterials.get('held-water');
@@ -460,6 +565,24 @@ export class HeldItemRenderer {
       swingRotZ = s * 0.35;
     }
 
+    // A spear stabs instead of swinging, and is lowered into its charge (spearPose).
+    const spear = this.currentMesh?.userData?.isSpear === true;
+    let spearOffset = null;
+    if (spear) {
+      swingRotX = 0; swingRotY = 0; swingRotZ = 0;
+      this.isSwinging = false;
+      this.spearClock += dt;
+      let stab = null;
+      if (this.stabTime !== null) {
+        this.stabTime += dt;
+        stab = this.stabTime / this.stabDuration;
+        if (stab >= 1) { this.stabTime = null; stab = null; }
+      }
+      spearOffset = spearPose({ stab, stage: this.spearStage, raise: this.spearRaise, time: this.spearClock });
+    } else {
+      this.stabTime = null;
+    }
+
     // Apply combined transforms. A shield in the main hand is held at its own place, not the tools' one.
     const main = mainShield ? shieldPose('main', this.shieldRaise.main) : null;
     const bow = this.drawBow(bowDraw, dt) || this.drawCrossbow(crossbowDraw, loaded, dt);
@@ -476,6 +599,14 @@ export class HeldItemRenderer {
       baseRot.y + swingRotY,
       baseRot.z + swingRotZ
     );
+    if (spearOffset) {
+      this.container.position.x += spearOffset.position.x;
+      this.container.position.y += spearOffset.position.y;
+      this.container.position.z += spearOffset.position.z;
+      this.container.rotation.x += spearOffset.rotation.x;
+      this.container.rotation.y += spearOffset.rotation.y;
+      this.container.rotation.z += spearOffset.rotation.z;
+    }
     if (useElapsed !== null) this.raiseToMouth(eatMotion(useElapsed, consumeSeconds(this.currentItem?.id)));
 
     // The off hand's shield bobs with the walk, mirrored; it does not swing with the main hand.

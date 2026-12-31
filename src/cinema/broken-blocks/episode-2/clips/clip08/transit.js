@@ -72,23 +72,24 @@ export async function makeTransit({ scene, sets, GY, haldor, galen, jasper, stai
   // Haldor: from the nave up the carpet's steps to the third (0.5 m under the dais), where he kneels facing the hall. The noble: at the throne (the pickUp), then down the dais to stand at its edge
   // behind Haldor and to his left (0.68 m, 15 degrees off his back: the crown over his head in reach of both hands, the noble's face to the side of it from the lens), then back and aside
   // (walked backwards, 1.5 m) to kneel clear of him
-  const HA0 = P(8.55, NAVE, 32.05), HA1 = P(11.5, STEP3, 32.05), N0 = P(14.95, DAIS, 32.1), N2 = P(12.16, DAIS, 32.23), N3 = P(12.9, DAIS, 33.6);
+  const HA0 = P(8.55, NAVE, 32.05), HA1 = P(11.5, STEP3, 32.05), N0 = P(14.95, DAIS, 32.1), N2 = P(12.3, DAIS, 32.25), N3 = P(12.9, DAIS, 33.6);
   const YN = yawTo(N2, HA1), YB = yawTo(N3, N2), YK = yawTo(N3, HA1);
-  const rN = route([[E.NPICK - 3, N0.x, N0.z, { yaw: EAST }], [E.NTURN, N0.x, N0.z, { yaw: WEST }], [E.N_GO, N0.x, N0.z], [E.N_ARR, N2.x, N2.z], [E.N_ARR + .05, N2.x, N2.z, { yaw: YN }],
+  const N_IN = max(E.N_ARR, E.NCROWN + .3);   // (he raises the crown in his last step: raised at his stand it came up through the back of Haldor's hair)
+  const rN = route([[E.NPICK - 3, N0.x, N0.z, { yaw: EAST }], [E.NTURN, N0.x, N0.z, { yaw: WEST }], [E.N_GO, N0.x, N0.z], [N_IN, N2.x, N2.z], [N_IN + .05, N2.x, N2.z, { yaw: YN }],
     [E.NBACK, N2.x, N2.z, { yaw: YB }], [E.NBACK + .7, N2.x, N2.z, { back: true }], [E.NBACK + 1.7, N3.x, N3.z], [E.NBACK + 1.8, N3.x, N3.z, { yaw: YK }]], { leg: noble0, turnTime: .7 });
   const rH = route([[E.H_GO - 3, HA0.x, HA0.z, { yaw: EAST }], [E.H_GO, HA0.x, HA0.z], [E.H_AT, HA1.x, HA1.z], [E.HTURN, HA1.x, HA1.z, { yaw: WEST }]], { leg: haldor, turnTime: .7 });
-  const CROWN_CARRY = [.05, .1, .45];   // (clip10.js:92)
+  const CROWN_CARRY = [.05, -.14, .5];   // (clip10.js:92's, lower: before his chest; at .1 the crown stood in his chin, at -.32 it came up through Haldor's hair)
   const pN = G.perform(noble0);
   const mPk = pN.add(E.NPICK, G.pickUp(noble0, { side: 'R', at: GRAB, carry: CROWN_CARRY, lean: .28, reach: 12, wait: 4 }));
   // the crown in his right fist, by its rim: ahead of the fist as it comes off the cushion, then turned across his front (its middle a rim's width to the fist's left) as he walks
   const heldPos = t => { const y = rN(t).yaw, k = smoothK(lin(t, mPk.grab + .3, E.N_GO + .6)); return handOf(noble0, 'R').add(fwdOf(y).multiplyScalar(.08 * (1 - k))).add(rightOf(y).multiplyScalar(-RIM * k)).add(V(0, .02, 0)); };
   const onHead = () => { haldor.updateMatrixWorld(true); return { pos: haldor.head.localToWorld(HOME.pos.clone()), quat: haldor.head.getWorldQuaternion(new T.Quaternion()).multiply(HOME.quat) }; };
-  // its way in both hands (frames from E.NCROWN; INVENTIONS IB-18): straight up before his chest to the height it is held at over Haldor's head (0-9), forward over the head 0.15 m above it
-  // (9-17), held (17-20), down onto it (20-29: on). Level and turned with the noble, then turned to sit as the head wears it. All of it under the noble's chin: no hand passes a face.
+  // its way in both hands (frames from E.NCROWN; INVENTIONS IB-18): up before his chest to the height it is held at over Haldor's head (0-8) as it goes forward over the head, 0.15 m above it
+  // (0-17), held (17-20), down onto it (20-29: on). Level and turned with the noble, then turned to sit as the head wears it. All of it under the noble's chin: no hand passes a face.
   let C0 = null, C0busy = false, cNow = null;
   const LIFT = .15;
-  const crownPath = t => { const u = (t - E.NCROWN) * 30, on = onHead(), C1 = on.pos.clone().add(V(0, LIFT, 0)), Cup = V(C0.x, C1.y, C0.z);
-    const p = u < 9 ? C0.clone().lerp(Cup, smoothK(max(0, u) / 9)) : u < 17 ? Cup.clone().lerp(C1, smoothK((u - 9) / 8)) : u < 20 ? C1 : u < 29 ? C1.clone().lerp(on.pos, smoothK((u - 20) / 9)) : on.pos;
+  const crownPath = t => { const u = (t - E.NCROWN) * 30, on = onHead(), C1 = on.pos.clone().add(V(0, LIFT, 0)), k = smoothK(max(0, min(1, u / 17)));
+    const p = u < 17 ? V(C0.x + (C1.x - C0.x) * k, C0.y + (C1.y - C0.y) * smoothK(max(0, min(1, u / 8))), C0.z + (C1.z - C0.z) * k) : u < 20 ? C1 : u < 29 ? C1.clone().lerp(on.pos, smoothK((u - 20) / 9)) : on.pos;
     return { pos: p, quat: new T.Quaternion().setFromAxisAngle(UPV, rN(t).yaw).slerp(on.quat, smoothK(lin(u, 9, 29))) }; };
   const rim = s => () => cNow.pos.clone().add(rightOf(rN(tNow).yaw).multiplyScalar(s * RIM));   // (a world key: the gesture asks for it each frame)
   const W = s => ({ world: rim(s), drag: 0, elbow: 'down' });

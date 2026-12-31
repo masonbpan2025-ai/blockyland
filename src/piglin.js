@@ -6,6 +6,8 @@ import { BLOCKS, ITEMS, stackLimitFor } from './blocks.js';
 import { wanderMob } from './mobMotion.js';
 import { steerGround, flee } from './netherMobAI.js';
 import { advancementEvent } from './advancements.js';
+import { isSpear } from './spear.js';
+import { mobSpearStep, mobSpearMesh } from './mobSpear.js';
 
 // Java Edition 1.21.6+ barter table (469 total weight, including Dried Ghast).
 export const PIGLIN_BARTER_LOOT = [
@@ -211,10 +213,16 @@ export function updatePiglin(behaviors, mob, dt, player) {
     const direction = player.position.clone().sub(pos).setY(0).normalize();
     mob.yaw = Math.atan2(direction.x, direction.z);
     const ranged = mob.weapon === 'crossbow';
-    if (ranged && distance < 5) flee(manager, mob, player.position, dt, 1.5);
+    // A golden spear: charge, walk off, charge again (mobSpear.js); a piglin's attack is 5.
+    const spear = isSpear(mob.weapon);
+    if (spear) {
+      const { phase } = mobSpearStep(manager, mob, player, dt, { baseDamage: 5 });
+      if (phase === 'retreat') flee(manager, mob, player.position, dt, 2.8);
+      else steerGround(manager, mob, player.position, dt, 2.8, 0.5);
+    } else if (ranged && distance < 5) flee(manager, mob, player.position, dt, 1.5);
     else steerGround(manager, mob, player.position, dt, 2.8, ranged ? 7 : 1.5);
     mob.attackCooldown = Math.max(0, (mob.attackCooldown || 0) - dt);
-    if (mob.attackCooldown === 0 && distance < (ranged ? 12 : 1.8) &&
+    if (!spear && mob.attackCooldown === 0 && distance < (ranged ? 12 : 1.8) &&
       canSee(manager, pos.clone().add(new THREE.Vector3(0, 1.4, 0)), player.position.clone().add(new THREE.Vector3(0, 1, 0)))) {
       mob.attackCooldown = ranged ? 2 : 1;
       if (ranged) {
@@ -295,6 +303,12 @@ export function updatePiglinHunt(behaviors, mob, dt) {
   const distance = target.mesh.position.distanceTo(pos);
   if (distance > 24) { mob.combatTarget = null; return false; }
   const ranged = mob.weapon === 'crossbow';
+  if (isSpear(mob.weapon)) {
+    const { phase } = mobSpearStep(manager, mob, target, dt, { baseDamage: 5 });
+    if (phase === 'retreat') flee(manager, mob, target.mesh.position, dt, 2.8);
+    else steerGround(manager, mob, target.mesh.position, dt, 2.8, 0.5);
+    return true;
+  }
   steerGround(manager, mob, target.mesh.position, dt, 2.8, ranged ? 7 : 1.65);
   mob.attackCooldown = Math.max(0, (mob.attackCooldown || 0) - dt);
   if (mob.attackCooldown === 0 && distance < (ranged ? 12 : 2) && canSee(manager, pos.clone().add(new THREE.Vector3(0, 1.4, 0)), target.mesh.position.clone().add(new THREE.Vector3(0, 1, 0)))) {
@@ -308,8 +322,17 @@ export function updatePiglinHunt(behaviors, mob, dt) {
 }
 
 export function syncPiglinEquipment(mob) {
+  // A golden spear (5% of adults, or picked up) is drawn as a spear is in any hand (mobSpear.js).
+  if (isSpear(mob.weapon) && mob.rightArm && !mob.rightArm.children.some((c) => c.userData.piglinWeapon === 'spear' && c.userData.itemId === mob.weapon)) {
+    for (const old of mob.rightArm.children.filter((c) => c.userData.piglinWeapon === 'spear')) old.removeFromParent();
+    const spear = mobSpearMesh(mob.weapon);
+    spear.userData.piglinWeapon = 'spear';
+    spear.position.set(0, -0.3, 0.05);
+    mob.rightArm.add(spear);
+  }
+  const shown = mob.weapon === 'crossbow' ? 'crossbow' : isSpear(mob.weapon) ? 'spear' : 'sword';
   for (const part of mob.rightArm?.children || []) {
-    if (part.userData.piglinWeapon) part.visible = !mob.isBaby && part.userData.piglinWeapon === (mob.weapon === 'crossbow' ? 'crossbow' : 'sword');
+    if (part.userData.piglinWeapon) part.visible = !mob.isBaby && part.userData.piglinWeapon === shown;
   }
   const visuals = mob.equipmentVisuals ||= {};
   for (const [slot, item] of Object.entries(mob.equipment || {})) {

@@ -12,6 +12,7 @@
 // (Tutorial:Your first 10 minutes, Tutorial:Combat). Attack speeds are the wiki's, from resourceWikiData.js.
 import { WIKI_ITEMS } from './resourceWikiData.js';
 import { ITEMS } from './blocks.js';
+import { spearStats } from './spear.js';
 
 /** An empty hand, and anything without an attack-speed modifier: 4 attacks a second. */
 export const HAND_ATTACK_SPEED = 4;
@@ -19,7 +20,9 @@ export const HAND_ATTACK_SPEED = 4;
 /** Attacks per second for a held item id (null for an empty hand or a block). */
 export function attackSpeedFor(itemId) {
   if (!itemId || typeof itemId !== 'string') return HAND_ATTACK_SPEED;
-  const speed = WIKI_ITEMS[itemId]?.attackSpeed ?? ITEMS[itemId]?.attackSpeed;
+  // A spear's true attack speed (1.5384615659713745, not the tooltip's 1.54): its jab waits for a full charge, so the
+  // cooldown has to be exactly 20 / speed ticks.
+  const speed = spearStats(itemId)?.attackSpeed ?? WIKI_ITEMS[itemId]?.attackSpeed ?? ITEMS[itemId]?.attackSpeed;
   return Number.isFinite(speed) && speed > 0 ? speed : HAND_ATTACK_SPEED;
 }
 

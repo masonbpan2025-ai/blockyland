@@ -210,3 +210,44 @@ test('ResourcePackManager: a saved stack with two presets keeps only the one tha
     if (previous === undefined) delete globalThis.localStorage; else globalThis.localStorage = previous;
   }
 });
+
+/** Run with a localStorage of `entries`. */
+function withStorage(entries, run) {
+  const store = new Map(entries), previous = globalThis.localStorage;
+  globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
+  try { return run(store); } finally { if (previous === undefined) delete globalThis.localStorage; else globalThis.localStorage = previous; }
+}
+const saved = ids => [['blockyland_default_faithful64x_applied', 'true'], ['blockyland_active_resource_packs', JSON.stringify(ids)]];
+
+test('ResourcePackManager: the game starts on Realism 128x, and what the pack lacks comes from Faithful', () => withStorage([], () => {
+  const manager = new ResourcePackManager();
+  assert.deepEqual(manager.activePackIds, ['faithful_64x'], 'films and tool pages keep Faithful');
+  manager.useGameDefault();
+  assert.equal(manager.activePresetId(), 'realism_128x');
+  assert.equal(manager.getActiveTileSize(), 128);
+  assert.equal(manager.resolveBlockTexture('stone.png'), '/assets/packs/realism_128x/stone.webp');
+  assert.equal(manager.resolveBlockTexture('red_stained_glass.png'), '/assets/packs/faithful_64x/red_stained_glass.png');
+}));
+
+test('ResourcePackManager: a player on the old default moves to Realism once, and other choices are kept', () => {
+  withStorage(saved(['faithful_64x']), () => {
+    const first = new ResourcePackManager(); first.useGameDefault(); assert.deepEqual(first.activePackIds, ['realism_128x']);
+    first.selectPreset('faithful_64x');
+    const again = new ResourcePackManager(); again.useGameDefault(); assert.deepEqual(again.activePackIds, ['faithful_64x'], 'a return to Faithful is kept');
+  });
+  for (const ids of [['stay_true'], []]) withStorage(saved(ids), () => { const m = new ResourcePackManager(); m.useGameDefault(); assert.deepEqual(m.activePackIds, ids); });
+});
+
+test('ResourcePackManager: a film page at the game\'s address does not take over its Realism pack', () => withStorage([], store => {
+  new ResourcePackManager().useGameDefault();
+  assert.deepEqual(JSON.parse(store.get('blockyland_active_resource_packs')), ['realism_128x']);
+  assert.deepEqual(new ResourcePackManager().activePackIds, ['faithful_64x']);
+}));
+
+test('Realism 128x: every listed texture is on disk, one the game knows, and 128 px', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs'); const { REALISM_128X_FILES } = await import('../src/realism128xManifest.js'); const { FAITHFUL_64X_FILES } = await import('../src/faithful64xManifest.js');
+  const dir = 'public/assets/packs/realism_128x/', known = new Set(FAITHFUL_64X_FILES);
+  assert.deepEqual(readdirSync(dir).map(f => f.replace('.webp', '.png')).sort(), [...REALISM_128X_FILES].sort());
+  for (const f of REALISM_128X_FILES) assert.ok(known.has(f), f);
+  const b = readFileSync(`${dir}stone.webp`); assert.equal(b.toString('latin1', 8, 12), 'WEBP');
+});

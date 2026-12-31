@@ -59,6 +59,10 @@
 //                   issue should never happen". A small thing of the world in a fist that declares no holder is a NOTE
 //                   (printed, not counted). --only=fist runs this test alone, every 0.1 s (--fistFps=10; 30 for every
 //                   frame); --json=<file> writes the pass's findings and notes.
+//   jumps           it jumps in the hand from one frame to the next, or there and back (src/cinema/cineJitter.js heldJitter;
+//                   the scout's TWITCH is the same test). Added 2026-12-21, after the user on episode 3's clip 23: "this
+//                   soldier's sword flickers and changed positions quickly". A jump the film means: pilot.heldAllow =
+//                   [{ who, from, to, why }]. Not with --only=fist, which does not read every frame.
 //   --only=facing | --only=through | --only=fist   one pass alone        --query=held=asbuilt   the film with every held thing as
 //   its picture laid it (minecraftWeapons.js faceHeld switched off: the fault on purpose; the check must find it)
 //
@@ -212,7 +216,7 @@ try {
     const shots = (P.shotList ? P.shotList() : P.shots()).map(s => ({ at: s.at, name: s.name }));
     const templates = [...(window.__heldTemplates ?? []), ...(P.heldTemplates?.() ?? [])];
     const found = await H.auditHeld({ render: t => P.renderFrame(t), cast: (Array.isArray(P.cast) ? P.cast : Object.values(P.cast ?? {})).filter(a => a?.isObject3D), duration: P.story.duration, fps: P.fps ?? P.story.fps ?? 30, from: from ?? 0, to: to ?? P.story.duration,
-      shots, impacts: (P.impacts?.() ?? []).map(i => ({ t: i.t, by: i.by })), templates, seen, pause: () => new Promise(r => setTimeout(r, 0)),
+      shots, impacts: (P.impacts?.() ?? []).map(i => ({ t: i.t, by: i.by })), allow: P.heldAllow ?? [], templates, seen, pause: () => new Promise(r => setTimeout(r, 0)),
       scene: P.scene ?? P.debug?.stage?.scene ?? null, notes, facing: !fistOnly, ...(fistOnly ? { fps: fistFps } : {}) });
     const rec = f => ({ kind: f.kind, who: f.who, prop: f.prop, item: f.item, hand: f.hand, from: f.from, to: f.to, at: f.at ?? f.from, n: f.n, worst: f.worst, shots: f.shots, text: f.text });
     return { lines: found.map(f => ({ kind: f.kind, what: `${f.who}/${f.prop}/${f.hand}`, line: H.heldLine(f), rec: rec(f) })), notes: notes.map(n => ({ ...n, line: H.heldLine({ ...n, kind: 'note', prop: n.name, n: 1 }) })), seen, templates: templates.length };
@@ -224,7 +228,7 @@ try {
     for (const f of facing.lines) console.log(f.line);
     for (const n of facing.notes) console.log(`NOTE ${n.line}`);
     const kinds = {}; for (const f of facing.lines) kinds[f.kind] = (kinds[f.kind] ?? 0) + 1;
-    console.log(facing.lines.length ? `${new Set(facing.lines.map(f => f.what)).size} held thing(s) ${only === 'fist' ? 'not in the fist' : 'the wrong way round or not in the fist'}, ${facing.lines.length} finding(s) (${Object.entries(kinds).map(([k, n]) => `${n} ${k}`).join(', ')})` : only === 'fist' ? 'clean: every held thing is in its holder\'s fist' : 'clean: everything held is the right way round and in the fist');
+    console.log(facing.lines.length ? `${new Set(facing.lines.map(f => f.what)).size} held thing(s) ${only === 'fist' ? 'not in the fist' : 'the wrong way round, not in the fist or jumping in the hand'}, ${facing.lines.length} finding(s) (${Object.entries(kinds).map(([k, n]) => `${n} ${k}`).join(', ')})` : only === 'fist' ? 'clean: every held thing is in its holder\'s fist' : 'clean: everything held is the right way round, in the fist and steady in it');
     const json = word('json');
     if (json) { const fs = await import('node:fs'); fs.writeFileSync(json, JSON.stringify({ page: page_, only, findings: facing.lines.map(f => f.rec), notes: facing.notes, seen: facing.seen }, null, 1)); }
   }

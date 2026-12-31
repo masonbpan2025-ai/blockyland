@@ -21,13 +21,17 @@
 //             horse from a man by it, or by wide and tall on a page without it). Runs of 10 frames
 //             or more, cut at the shots, are returned: { who, from, to, frames, size, lying, at, hidden } (hidden: the set
 //             stands between the lens and him at the run's first, middle and last frames; read for runs of 1 s or more).
+//   the held  (HELD JITTER; `heldFn`: heldTracker.toString() of src/cinema/cineHeld.js, off without it) what every shown
+//             figure of pilot.cast has in its hands, while it is in the picture: its rotation in the hand and against the
+//             chest and its far end's place (src/cinema/cineJitter.js heldJitter judges it; out.held, and out.heldAllow:
+//             the jumps the page means, pilot.heldAllow: [{ who, from, to, why }]).
 // With it, what the judges need from the page: its blows (pilot.impacts(): an impactCam's shake follows them) and the
 // other hits its impactCam is kicked by (pilot.shakes(): a volley's landings, a fall; the same { t, weight }), its scene
 // clock (pilot.sceneTime(t): the scene's seconds at film time t, through slow motion and hit-stops; FROZEN counts a
 // stillness's length on it), the
 // stretches it declares hand-held (pilot.lensAllow: [{ from, to, why }]) and the people it declares still
 // (pilot.stillAllow: [{ who, from, to, why }]: a corpse, a statue, a sleeper; who 'copies' for the crowd's).
-export async function lensTrackInPage({ from = 0, to = null, fps = null, still = true, rot = .2, pos = .005, minSize = .06, minRun = 10, sampleMin = 1 } = {}) {
+export async function lensTrackInPage({ from = 0, to = null, fps = null, still = true, rot = .2, pos = .005, minSize = .06, minRun = 10, sampleMin = 1, heldFn = null } = {}) {
   const P = window.pilot, cam = P.camera ?? P.debug?.stage?.camera ?? P.stage?.camera;
   if (!cam || typeof P.renderFrame !== 'function') return { skipped: 'the page has no pilot.camera or pilot.renderFrame' };
   const R = P.renderer ?? P.debug?.stage?.renderer ?? P.stage?.renderer ?? null, FPS = fps ?? P.story?.fps ?? P.fps ?? 30;
@@ -145,7 +149,7 @@ export async function lensTrackInPage({ from = 0, to = null, fps = null, still =
       if (++n % 20 === 0) await new Promise(r => setTimeout(r, 0));
     }
   };
-  const keep = R?.render; if (R) R.render = () => {};
+  const keep = R?.render, held = heldFn ? (0, eval)('(' + heldFn + ')')() : null; if (R) R.render = () => {};
   try {
     const k0 = Math.max(0, Math.ceil(from * FPS - 1e-6)), k1 = Math.floor((to ?? dur) * FPS + 1e-6);
     for (let k = k0; k <= k1; k++) {
@@ -153,6 +157,7 @@ export async function lensTrackInPage({ from = 0, to = null, fps = null, still =
       const p = cam.getWorldPosition(cam.position.clone()), q = cam.getWorldQuaternion(cam.quaternion.clone());
       if (sceneT) out.clock.push(+(+sceneT(t)).toFixed(4));
       out.t.push(+t.toFixed(4)); out.shot.push(shotOf(t)); out.pos.push([p.x, p.y, p.z].map(x => +x.toFixed(5))); out.quat.push([q.x, q.y, q.z, q.w].map(x => +x.toFixed(7))); out.fov.push(+(cam.fov ?? 0).toFixed(4)); out.depth.push(depthOf(p));
+      held?.add(k, shotOf(t), cast, x => { const v = ndc(x); return v.inside; });
       if (still) {
         scene?.updateMatrixWorld();   // (the draw that would update the world matrices is skipped)
         if (k === k0 || k % 30 === 0) findMeshes();
@@ -173,6 +178,7 @@ export async function lensTrackInPage({ from = 0, to = null, fps = null, still =
   } finally { if (R) R.render = keep; }
   out.impacts = [...(P.impacts?.() ?? []), ...(P.shakes?.() ?? [])].filter(i => Number.isFinite(i?.t)).map(i => ({ t: +i.t.toFixed(4), weight: i.weight ?? null })).sort((a, b) => a.t - b.t);
   out.allow = (P.lensAllow ?? []).filter(a => Number.isFinite(a?.from) && Number.isFinite(a?.to)).map(a => ({ from: a.from, to: a.to, why: a.why ?? '' }));
+  if (held) { out.held = held.things(); out.heldAllow = (P.heldAllow ?? []).filter(a => Number.isFinite(a?.from) && Number.isFinite(a?.to)); }
   if (still) { out.still = runs; out.stillAllow = (P.stillAllow ?? []).filter(a => a?.who).map(a => ({ who: a.who, from: a.from ?? 0, to: Number.isFinite(a.to) ? a.to : 1e9, why: a.why ?? '' })); }
   return out;
 }

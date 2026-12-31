@@ -39,11 +39,15 @@ export const TEST_NAMES = {
   ALLIANCE_RUSH: { full: ['ALLIANCE_RUSH'] },
   MAGIC_VFX: { full: ['MAGIC_VFX'], short: ['MAGIC'] },
   SWORD_FIGHT: { full: ['SWORD_FIGHT'], short: ['SWORD'] },
+  SWORD_DUEL: { full: ['SWORD_DUEL'] },
   BODY_ACTING: { full: ['BODY_ACTING'], short: ['BODY'] },
   FIGHT_SCENES: { full: ['FIGHT_SCENES'] },
   CAMERA_SHOTS: { full: ['CAMERA_SHOTS'], short: ['CAMERA'] },
   CROWD_SHOTS: { full: ['CROWD_SHOTS'], short: ['CROWD'] },
   DRUMMING: { full: ['DRUMMING'] },
+  CATAPULT: { full: ['CATAPULT'] },
+  BODY_FIGHT: { full: ['BODY_FIGHT'] },
+  SPEAR_FIGHT: { full: ['SPEAR_FIGHT'] },
   HAMMER_ANVIL: { full: ['HAMMER_ANVIL', 'HAMMER_AND_ANVIL'] },
   FACIAL_ACTING: { full: ['FACIAL_ACTING'], short: ['FACIAL'] },
   ARM_ACTING: { full: ['ARM_ACTING', 'ARM_GESTURES'], short: ['ARM'] },
@@ -59,8 +63,8 @@ const NAME_ALT = (() => {
   }
   return all.sort((a, b) => b.len - a.len);
 })();
-// one scene id: S14, S3a, G7, L2, N4, C1 (crowd-shots' A1-D1), an act (V, VII), shot 12, #12
-const ID = String.raw`(?:[SGLN]\d{1,2}[a-e]?(?!\w)|[A-D]\d(?!\d)|[IVX]{1,4}(?![A-Za-z0-9])|shot \d+|#\d+)`;
+// one scene id: S14, S3a, G7, L2, N4, C12 (catapult), A1-D1 (crowd-shots), an act (V, VII), shot 12, #12
+const ID = String.raw`(?:[SGLNC]\d{1,2}[a-e]?(?!\w)|[A-D]\d(?!\d)|[IVX]{1,4}(?![A-Za-z0-9])|shot \d+|#\d+)`;
 const JOIN = String.raw`\s*(?:\/|->|-|–|,|\+|→|and|to)\s*`;
 const KEY = '`([A-Za-z][A-Za-z0-9]{2,})`';
 
@@ -68,16 +72,16 @@ const KEY = '`([A-Za-z][A-Za-z0-9]{2,})`';
 export const normId = id => {
   const s = String(id).trim();
   if (/^#\d+$/.test(s)) return `shot ${+s.slice(1)}`;
-  const m = /^([SGLN])0*(\d+)([a-e]?)$/i.exec(s);
+  const m = /^([SGLNC])0*(\d+)([a-e]?)$/i.exec(s);
   return m ? `${m[1].toUpperCase()}${m[2]}${m[3].toLowerCase()}` : s;
 };
 
 /** Expand "G6-G7", "S9-S10" into the ids between; anything else is returned as it is. */
 const expandRange = (a, b) => {
-  const la = /^([SGLN]\d+)([a-e])$/.exec(a), lb = /^([SGLN]?\d*)([a-e])$/.exec(b);
+  const la = /^([SGLNC]\d+)([a-e])$/.exec(a), lb = /^([SGLNC]?\d*)([a-e])$/.exec(b);
   if (la && lb && (!lb[1] || lb[1] === la[1]) && lb[2] > la[2])
     return Array.from({ length: lb[2].charCodeAt(0) - la[2].charCodeAt(0) + 1 }, (_, k) => `${la[1]}${String.fromCharCode(la[2].charCodeAt(0) + k)}`);
-  const ma = /^([SGLN])(\d+)$/.exec(a), mb = /^([SGLN]?)(\d+)$/.exec(b);
+  const ma = /^([SGLNC])(\d+)$/.exec(a), mb = /^([SGLNC]?)(\d+)$/.exec(b);
   if (!ma || !mb || (mb[1] && mb[1] !== ma[1]) || +mb[2] <= +ma[2] || +mb[2] - +ma[2] > 6) return [a, b];
   return Array.from({ length: +mb[2] - +ma[2] + 1 }, (_, k) => `${ma[1]}${+ma[2] + k}`);
 };
@@ -92,7 +96,7 @@ export function sceneRefs(text, cutKeys = {}) {
   const t = String(text ?? '').replace(/\*\*/g, '');
   const refs = [], taken = [];
   for (const n of NAME_ALT) {
-    const re = new RegExp(String.raw`(?<![A-Za-z_])(${n.src})(?![A-Za-z_])((?:\s+${ID}(?:${JOIN}[SGLN]?\d{1,2}[a-e]?(?!\w)|-[a-e](?!\w))*)?)(?:'s)?(\s+${KEY})?`, n.ci ? 'gi' : 'g');
+    const re = new RegExp(String.raw`(?<![A-Za-z_])(${n.src})(?![A-Za-z_])((?:\s+${ID}(?:${JOIN}[SGLNC]?\d{1,2}[a-e]?(?!\w)|-[a-e](?!\w))*)?)(?:'s)?(\s+${KEY})?`, n.ci ? 'gi' : 'g');
     for (const m of t.matchAll(re)) {
       const at = m.index, end = at + m[0].length;
       if (taken.some(([a, b]) => at < b && end > a)) continue;
@@ -103,7 +107,7 @@ export function sceneRefs(text, cutKeys = {}) {
         const SEP = /\s*(\/|->|–|-|,|\+|→|\band\b|\bto\b)\s*/;
         const parts = idText.split(SEP).filter(p => p && !/^(\/|->|–|-|,|\+|→|and|to)$/.test(p));
         const seps = [...idText.matchAll(new RegExp(SEP.source, 'g'))].map(x => x[1]);
-        const letter = (/^([SGLN])/.exec(parts[0]) ?? [])[1] ?? '';
+        const letter = (/^([SGLNC])/.exec(parts[0]) ?? [])[1] ?? '';
         const full = parts.map(p => (/^\d/.test(p) && letter ? `${letter}${p}` : p));
         ids = [full[0]];
         for (let k = 1; k < full.length; k++) {

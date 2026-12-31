@@ -137,6 +137,7 @@ function blockTables() {
     occludes: new Uint8Array(65536), solid: new Uint8Array(65536), special: new Uint8Array(65536),
     plant: new Uint8Array(65536), transparent: new Uint8Array(65536), foliage: new Uint8Array(65536),
     snow: new Uint8Array(65536), portal: new Uint8Array(65536), waterPlant: new Uint8Array(65536), light: new Uint8Array(65536),
+    clearCube: new Uint8Array(65536), carpet: new Uint8Array(65536), through: new Uint8Array(65536), solidCube: new Uint8Array(65536),
   };
   for (const key in BLOCK_DEFS) {
     const id = Number(key); const def = BLOCK_DEFS[key];
@@ -153,6 +154,11 @@ function blockTables() {
     t.portal[id] = def.portal ? 1 : 0;
     t.waterPlant[id] = def.waterPlant ? 1 : 0;
     t.light[id] = def.light ? 1 : 0;
+    // For the faces that would share a plane (see `coveredSides`, `insetSides` and the cube loop).
+    t.carpet[id] = def.carpet ? 1 : 0;
+    t.clearCube[id] = id !== BLOCKS.AIR && def.transparent && !def.plant && !def.light && id !== BLOCKS.WATER && t.special[id] === SPECIAL.NONE ? 1 : 0;
+    t.solidCube[id] = id !== BLOCKS.AIR && !def.transparent && !def.plant && !def.light && t.special[id] === SPECIAL.NONE ? 1 : 0;
+    t.through[id] = t.clearCube[id] || def.pane || def.door || def.trapdoor || id === BLOCKS.LADDER || id === BLOCKS.SLIME_BLOCK || id === BLOCKS.HONEY_BLOCK ? 1 : 0;
   }
   tables = t;
   return t;
@@ -252,10 +258,28 @@ function coveredSides(T, blockId, def, lx, ly, lz) {
   for (let face = 0; face < 6; face++) {
     const n = FACE_NORMAL[face];
     const id = padGet(lx + n[0], ly + n[1], lz + n[2]);
-    if (T.occludes[id] || (id === blockId && (blockId === BLOCKS.LAVA || (def?.carpet && face >= 2)))) mask |= 1 << face;
+    if (T.occludes[id] || (id === blockId && (blockId === BLOCKS.LAVA || (def?.carpet && face >= 2) || def?.pane || blockId === BLOCKS.LADDER || blockId === BLOCKS.SLIME_BLOCK || blockId === BLOCKS.HONEY_BLOCK))
+      || (def?.door && face < 2 && T.special[id] === SPECIAL.DOOR)
+      || (def?.carpet && face === 1 && T.foliage[id])) mask |= 1 << face;
   }
   return mask;
 }
+
+/**
+ * The sides on which a shape touches something and one of the two can be seen through (a stair on glass, a door beside a
+ * fence). Both faces lie in one plane, every block material is drawn from both sides, and the depth buffer cannot order
+ * them: they flicker as the camera moves. The shape's face steps back `INSET`. Between two solid shapes nobody sees it.
+ */
+function insetSides(T, blockId, lx, ly, lz) {
+  let mask = 0;
+  for (let face = 0; face < 6; face++) {
+    const n = FACE_NORMAL[face], id = padGet(lx + n[0], ly + n[1], lz + n[2]);
+    if (id === BLOCKS.AIR || id === BLOCKS.WATER || T.plant[id] || T.occludes[id]) continue;
+    if (T.through[id] || T.through[blockId]) mask |= 1 << face;
+  }
+  return mask;
+}
+const INSET = 0.004;
 
 const EPS = 1e-4;
 /** Which face a triangle lies flat on, as a FACE_NORMAL index, or -1 when it is inside the block or slanted. */
@@ -279,20 +303,57 @@ function boundaryFace(pos, nrm, a, b, c) {
  * Drop a block-local geometry's triangles on the covered sides. Only the index changes, so the vertex count -- and
  * the attribute layout every merged geometry must share -- stays the same. Returns null when nothing is left.
  */
-function dropCoveredFaces(geometry, mask) {
+function dropCoveredFaces(geometry, mask, inset = 0) {
   const index = geometry.index, pos = geometry.attributes.position, nrm = geometry.attributes.normal;
-  if (!mask || !index || !nrm) return geometry;
-  const kept = [];
+  if (!(mask | inset) || !index || !nrm) return geometry;
+  const kept = [], back = inset ? new Map() : null;
   for (let t = 0; t < index.count; t += 3) {
     const a = index.getX(t), b = index.getX(t + 1), c = index.getX(t + 2);
     const face = boundaryFace(pos, nrm, a, b, c);
     if (face >= 0 && mask & (1 << face)) continue;
+    if (face >= 0 && inset & (1 << face)) { back.set(a, face); back.set(b, face); back.set(c, face); }
     kept.push(a, b, c);
   }
+  if (back) for (const [v, face] of back) { const axis = face < 2 ? 1 : face < 4 ? 2 : 0; pos.setComponent(v, axis, pos.getComponent(v, axis) - FACE_NORMAL[face][axis] * INSET); }
   if (kept.length === index.count) return geometry;
   if (!kept.length) { geometry.dispose(); return null; }
   geometry.setIndex(kept);
   geometry.clearGroups();
+  return geometry;
+}
+
+/** `dropCoveredFaces` with the sides asked of the neighbours: what every block that is not a plain cube goes through. */
+function settleFaces(geometry, T, blockId, def, lx, ly, lz) {
+  return dropCoveredFaces(geometry, coveredSides(T, blockId, def, lx, ly, lz), insetSides(T, blockId, lx, ly, lz));
+}
+
+/**
+ * A shape of several boxes whose faces lie over each other in one plane (a pillow's side in the bed's side, a shelf's
+ * front): the later box is the one on top, so the face under it steps back 2 mm, and one more for each box above that.
+ */
+function layOwnFaces(geometry) {
+  const p = geometry.attributes.position, n = geometry.attributes.normal, ix = geometry.index;
+  if (!ix || !n || p.count % 4 || p.count > 1200) return geometry;
+  const quads = [];
+  for (let q = 0; q < p.count; q += 4) {
+    const axis = Math.abs(n.getX(q)) > 0.999 ? 0 : Math.abs(n.getY(q)) > 0.999 ? 1 : Math.abs(n.getZ(q)) > 0.999 ? 2 : -1;
+    if (axis < 0) continue;
+    const u = (axis + 1) % 3, w = (axis + 2) % 3, plane = p.getComponent(q, axis), r = [Infinity, Infinity, -Infinity, -Infinity];
+    let flat = true;
+    for (let i = q; i < q + 4; i++) {
+      if (Math.abs(p.getComponent(i, axis) - plane) > 1e-4) flat = false;
+      const a = p.getComponent(i, u), b = p.getComponent(i, w);
+      r[0] = Math.min(r[0], a); r[1] = Math.min(r[1], b); r[2] = Math.max(r[2], a); r[3] = Math.max(r[3], b);
+    }
+    if (flat) quads.push({ q, axis, dir: Math.sign(n.getComponent(q, axis)), plane, r, under: 0 });
+  }
+  for (let i = quads.length - 1; i >= 0; i--) for (let j = i + 1; j < quads.length; j++) {
+    const a = quads[i], b = quads[j];
+    if (a.axis !== b.axis || a.dir !== b.dir || Math.abs(a.plane - b.plane) > 1e-3) continue;
+    if (Math.min(a.r[2], b.r[2]) - Math.max(a.r[0], b.r[0]) < 1e-3 || Math.min(a.r[3], b.r[3]) - Math.max(a.r[1], b.r[1]) < 1e-3) continue;
+    a.under = Math.max(a.under, b.under + 1);
+  }
+  for (const a of quads) if (a.under) for (let i = a.q; i < a.q + 4; i++) p.setComponent(i, a.axis, a.plane - a.dir * 0.002 * a.under);
   return geometry;
 }
 
@@ -325,7 +386,7 @@ export class ChunkMesher {
       // Kept as a plain BufferGeometry: `clone()` on a BoxGeometry or CylinderGeometry first builds a default one of
       // its own (a 32-sided cylinder) and then overwrites it, which cost more than the copy itself.
       const built = createBlockGeometry(blockId, this.tm, state);
-      template = new THREE.BufferGeometry().copy(built);
+      template = layOwnFaces(new THREE.BufferGeometry().copy(built));
       built.dispose();
       if (this.shapeCache.size >= 4096) this.shapeCache.clear();
       this.shapeCache.set(key, template);
@@ -495,8 +556,8 @@ export class ChunkMesher {
           if (special === SPECIAL.SHAPED) {
             // A structure's stair carries its facing in `structureOrientations`; everything else here reads redstone state.
             const state = world.redstone?.state([wx, wy, wz]) || ((def.pointedDripstone || def.stair || def.slab || def.plant || blockId===BLOCKS.CHORUS_FLOWER || def.model?.wallAttached) && world.structureOrientations?.get(`${wx},${wy},${wz}`))
-              || (def.model?.connections ? { connect: chorusConnections(world, wx, wy, wz) } : null) || {};
-            const geometry = dropCoveredFaces(this.shapedGeometry(blockId, state), coveredSides(T, blockId, def, lx, ly, lz));
+              || (def.model?.connections ? { connect: chorusConnections(world, wx, wy, wz) } : null) || (def.model?.hung && hangsAt(world, wx, wy, wz) ? { hanging: true } : null) || {};
+            const geometry = settleFaces(this.shapedGeometry(blockId, state), T, blockId, def, lx, ly, lz);
             if (geometry) {
               if (def.snowLayer) {
                 const normals = geometry.attributes.normal, exposure = new Float32Array(normals.count);
@@ -520,7 +581,8 @@ export class ChunkMesher {
           if (special === SPECIAL.DOOR) {
             const doorMgr = world.game?.doorManager || this.game?.doorManager || world.doorManager;
             const state = doorMgr?.getDoor(wx, wy, wz) || {};
-            const geometry = createBlockGeometry(blockId, this.tm, state);
+            const geometry = settleFaces(createBlockGeometry(blockId, this.tm, state), T, blockId, def, lx, ly, lz);
+            if (!geometry) continue;
             geometry.translate(wx, wy, wz);
             const origin = new Float32Array(geometry.attributes.position.count * 3);
             for (let i = 0; i < origin.length; i += 3) origin.set([wx + 0.5, wy + 0.5, wz + 0.5], i);
@@ -530,7 +592,8 @@ export class ChunkMesher {
           }
           if (special === SPECIAL.TRAPDOOR) {
             const state = world.redstone?.state([wx, wy, wz]) || {};
-            const geometry = this.shapedGeometry(blockId, state);
+            const geometry = settleFaces(this.shapedGeometry(blockId, state), T, blockId, def, lx, ly, lz);
+            if (!geometry) continue;
             geometry.translate(wx, wy, wz);
             const origin = new Float32Array(geometry.attributes.position.count * 3);
             for (let i = 0; i < origin.length; i += 3) origin.set([wx + 0.5, wy + 0.5, wz + 0.5], i);
@@ -540,16 +603,18 @@ export class ChunkMesher {
           }
           if (special === SPECIAL.REDSTONE) {
             const state=world.redstone?.state([wx,wy,wz]) || {};
-            const geometry=createBlockGeometry(blockId,this.tm,state);geometry.translate(wx,wy,wz);
+            const geometry=settleFaces(layOwnFaces(createBlockGeometry(blockId,this.tm,state)),T,blockId,def,lx,ly,lz);
+            if(geometry){geometry.translate(wx,wy,wz);
             const origin=new Float32Array(geometry.attributes.position.count*3);for(let i=0;i<origin.length;i+=3)origin.set([wx+.5,wy+.5,wz+.5],i);
-            geometry.setAttribute('lightOrigin',new THREE.Float32BufferAttribute(origin,3));lightGeometries.push(geometry);
+            geometry.setAttribute('lightOrigin',new THREE.Float32BufferAttribute(origin,3));lightGeometries.push(geometry);}
             const level=def.redstoneBulb&&state.on?def.light:blockId===BLOCKS.REDSTONE_LAMP&&state.on?15:[BLOCKS.REDSTONE_TORCH,BLOCKS.REDSTONE_WALL_TORCH].includes(blockId)&&state.output?7:0;
             if(level)lightSources.push({position:new THREE.Vector3(wx+.5,wy+.5,wz+.5),level,color:blockId===BLOCKS.REDSTONE_TORCH?0xff4335:0xffc477});
             continue;
           }
           if (special === SPECIAL.BED) {
             const state = world.game?.bedManager?.getBed(wx, wy, wz) || {};
-            const geometry = createBlockGeometry(blockId, this.tm, state);
+            const geometry = settleFaces(layOwnFaces(createBlockGeometry(blockId, this.tm, state)), T, blockId, def, lx, ly, lz);
+            if (!geometry) continue;
             geometry.translate(wx, wy, wz);
             const origin = new Float32Array(geometry.attributes.position.count * 3);
             for (let i = 0; i < origin.length; i += 3) origin.set([wx + 0.5, wy + 0.5, wz + 0.5], i);
@@ -560,7 +625,8 @@ export class ChunkMesher {
           if (special === SPECIAL.CHEST) {
             const chestMgr = world.game?.chestManager || this.game?.chestManager || world.chestManager;
             const state = chestMgr?.getChest(wx, wy, wz) || {};
-            const geometry = createBlockGeometry(blockId, this.tm, state);
+            const geometry = settleFaces(createBlockGeometry(blockId, this.tm, state), T, blockId, def, lx, ly, lz);
+            if (!geometry) continue;
             geometry.translate(wx, wy, wz);
             const origin = new Float32Array(geometry.attributes.position.count * 3);
             for (let i = 0; i < origin.length; i += 3) origin.set([wx + 0.5, wy + 0.5, wz + 0.5], i);
@@ -590,7 +656,7 @@ export class ChunkMesher {
                 for(let i=0;i<pos.count;i++)if(pos.getY(i)>.5)pos.setY(i,lavaCornerHeight(world,wx+Math.round(pos.getX(i)),wy,wz+Math.round(pos.getZ(i))));
               }
               // After the lava surface is lowered: a lowered top is no longer on the boundary, so it stays.
-              geometry = dropCoveredFaces(geometry, coveredSides(T, blockId, def, lx, ly, lz));
+              geometry = settleFaces(geometry, T, blockId, def, lx, ly, lz);
               if (geometry) {
                 geometry.translate(wx, wy, wz);
                 const origin = new Float32Array(geometry.attributes.position.count * 3);
@@ -622,7 +688,9 @@ export class ChunkMesher {
               } else {
                 trUv.push(uv.u0, uv.v0, uv.u1, uv.v0, uv.u1, uv.v1, uv.u0, uv.v1);
               }
-              const tint = vegetationTint(def) || [1, 1, 1];
+              let tint = vegetationTint(def) || [1, 1, 1];
+              const dry = world.plantTint?.(wx, wz, blockId);
+              if (dry) tint = [tint[0] * dry[0], tint[1] * dry[1], tint[2] * dry[2]];
               for (let i = 0; i < 4; i++) trCol.push(...tint);
               trWind.push(0,0,1,1);
               trSnow.push(0,0,0,0);
@@ -675,6 +743,12 @@ export class ChunkMesher {
             } else if (isTransparent) {
               if (neighborId === blockId) continue;
               if (faceOcclusion[neighborId]) continue;
+              // One face in a plane, not two: a carpet lies over the whole top of glass; on leaves the leaf stays and the
+              // carpet's or snow layer's underside goes (`coveredSides`; the two flickered, 2026-12-28). Of two kinds of see-through cube the leaves draw the shared face, or else the lower id.
+              if (T.clearCube[blockId]) {
+                if ((face === 0 && T.carpet[neighborId] && !T.foliage[blockId]) || T.solidCube[neighborId]) continue;
+                if (T.clearCube[neighborId] && (T.foliage[blockId] !== T.foliage[neighborId] ? T.foliage[neighborId] : neighborId < blockId)) continue;
+              }
             } else {
               // Texture opacity is not shape coverage: a carpet beside a furnace
               // must never remove its entire side or bottom.
@@ -718,6 +792,8 @@ export class ChunkMesher {
             let baseR = 1.0, baseG = 1.0, baseB = 1.0;
             if (blockId === BLOCKS.GRASS && face === 0) {
               baseR = 0.48; baseG = 0.74; baseB = 0.31;
+              const dry = world.plantTint?.(wx, wz, blockId); // (opt-in, a film's dry ground: no world of the game has it)
+              if (dry) { baseR *= dry[0]; baseG *= dry[1]; baseB *= dry[2]; }
             } else if (T.foliage[blockId]) {
               [baseR, baseG, baseB] = vegetationTint(def) || [1, 1, 1];
             }
@@ -857,6 +933,12 @@ export class ChunkMesher {
       waterGeo
     };
   }
+}
+
+/** A lantern with nothing under it and a block over it hangs from that block; on a floor it stands. */
+function hangsAt(world, x, y, z) {
+  const holds = (id) => id !== BLOCKS.AIR && !BLOCK_DEFS[id]?.liquid && !BLOCK_DEFS[id]?.plant;
+  return !holds(world.getVoxel(x, y - 1, z)) && holds(world.getVoxel(x, y + 1, z));
 }
 
 /**

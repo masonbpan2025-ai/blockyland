@@ -33,7 +33,7 @@
     "play": "node scripts/play-mod.mjs",
     "build": "vite build",
     "preview": "vite preview",
-    "deploy:cloudflare:share": "npx wrangler deploy --config cloudflare/share/wrangler.jsonc",
+    "deploy:cloudflare:share": "wrangler deploy --config cloudflare/share/wrangler.jsonc",
     "deploy:cloudflare": "node scripts/deploy-clean.mjs",
     "deploy:cloudflare:dry-run": "node scripts/deploy-clean.mjs --dry-run",
     "check:large-files": "node scripts/checkLargeFiles.mjs",

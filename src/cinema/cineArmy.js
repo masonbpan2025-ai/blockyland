@@ -499,7 +499,7 @@ const DEAD_FACE = { eyeOpen: .04, browY: .3, browTilt: -.3, mouthOpen: .2, smile
  * call and used as the template. horses: [() => gameHorse(...)] for kind 'horse' (a crowd per coat, the riders spread
  * over them), or for a riderless team (rider: false). faceSets: the EXPRESSIONS table of claudeFace.js.
  */
-export function createModelArmy(scene, { n, kind = 'foot', figure, horses = [], rider = true, weapon = 'axe', faceSets, scale = 1, beast = 'wolf', expressions = [] }) {
+export function createModelArmy(scene, { n, kind = 'foot', figure, horses = [], rider = true, weapon = 'axe', faceSets, scale = 1, beast = 'wolf', expressions = [], crowd = null }) {      // (crowd: opt-in, a host in the thousands: { solid, detail, gap } of cineCrowd.js modelCrowd, and `still`: only the weapon arm and the head move, no hand is emptied)
   if (kind === 'beast') return createBeastArmy(scene, { n, figure, beast });
   const riderOn = kind === 'foot' || rider;
   let man = null, manScale = 1, legLen = .75, painted = null;
@@ -508,16 +508,16 @@ export function createModelArmy(scene, { n, kind = 'foot', figure, horses = [], 
     const variants = {};
     for (const k of ['fierce', 'stern', 'fear', 'dead', ...expressions.filter(e => FACE_FALLBACK[e])]) variants[k] = () => fig.face.set(k === 'dead' ? DEAD_FACE : (faceSets?.[FACE_OF[k]] ?? {}));
     painted = new Set(Object.keys(variants));
-    const props = [fig.handR, fig.handL, fig.props?.shield].filter(Boolean);
+    const still = !!crowd?.still, props = still ? [] : [fig.handR, fig.handL, fig.props?.shield].filter(Boolean);
     // elbows and knees are segments too: every copy bends them (film/guides/CHARACTER.md: no rigid soldiers)
     const bend = fig.foreL && fig.shinL ? { foreL: fig.foreL, foreR: fig.foreR, shinL: fig.shinL, shinR: fig.shinR } : {};
-    man = modelCrowd(scene, fig, n, { segments: { armL: fig.armL, armR: fig.armR, legL: fig.legL, legR: fig.legR, head: fig.head, ...bend }, props, face: fig.face?.plane ? { mesh: fig.face.plane, seg: 'head', variants } : null });
+    man = modelCrowd(scene, fig, n, { ...(crowd ?? {}), segments: still ? { armR: fig.armR, head: fig.head, ...(fig.foreR ? { foreR: fig.foreR } : {}) } : { armL: fig.armL, armR: fig.armR, legL: fig.legL, legR: fig.legR, head: fig.head, ...bend }, props, face: fig.face?.plane ? { mesh: fig.face.plane, seg: 'head', variants } : null });
   }
   const herd = kind === 'horse' ? horses.map(make => { const h = make(); return { crowd: modelCrowd(scene, h, Math.ceil(n / horses.length), { segments: { legFL: h.legs[0], legFR: h.legs[1], legBL: h.legs[2], legBR: h.legs[3], head: h.head, tail: h.props.tail } }), scale: h.baseScale ?? 1.12 }; }) : [];
   const root = new T.Matrix4(), drop = new T.Matrix4(), _dq = new T.Quaternion(), _dp = new T.Vector3(), _ds = new T.Vector3();
   const lists = herd.map(() => []), men = [];
   const army = {
-    kind, size: n, shown: [], parts: {}, lookOf: herd.length > 1 ? (f, i) => coatOf(f, i, herd.length) : null,
+    kind, size: n, shown: [], parts: {}, meshes: man ? [...man.parts.map(p => p.im), ...Object.values(man.faces).map(f => f.im)] : [], lookOf: herd.length > 1 ? (f, i) => coatOf(f, i, herd.length) : null,
     hide() { army.shown = []; man?.hide(); for (const h of herd) h.crowd.hide(); },
     draw(list) {
       army.shown = list.slice(0, n); men.length = 0; for (const l of lists) l.length = 0;
@@ -562,7 +562,7 @@ export function createModelArmy(scene, { n, kind = 'foot', figure, horses = [], 
           armL: [aL, 0, -flare],
           legL: [mounted ? 1.3 : legSw + legComp + .95 * cr, 0, mounted ? -.35 : 0],
           legR: [mounted ? 1.3 : -legSw + legComp + .95 * cr, 0, mounted ? .35 : 0],
-          head: [(f.headPitch ?? 0) + headLift - (fleeing ? .2 : 0), (f.headYaw ?? 0) + .14 * Math.sin(ph * .3 + i)],   // (f.headYaw: opt-in, the head turned to what he looks at)
+          head: [(f.headPitch ?? 0) + headLift - (fleeing ? .2 : 0), (f.headYaw ?? 0) + .14 * Math.sin(ph * .3 + (f.sway ?? i))],   // (f.headYaw: opt-in, the head turned to what he looks at)
         };
         // knees fold as the leg swings through (high knee drive + trailing heel kick in a run), elbows bend and pump in phase with armSwing!
         const knee = (c, back) => mounted ? 1.45 : dead ? .2 : walk * (.85 * Math.max(0, c) ** 1.5) * (1 - run) + run * (.25 + 1.35 * Math.max(0, c) + .40 * Math.max(0, back));

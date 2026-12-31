@@ -2583,7 +2583,7 @@ export const FUTURE_ITEMS = {
     "isBlock": true,
     "blockId": 1257,
     "type": "block",
-    "icon": "/assets/blocks/copper_lantern.png"
+    "icon": "/assets/items/copper_lantern.png"
   },
   "copper_torch": {
     "name": "Copper Torch",
@@ -2674,7 +2674,7 @@ export const FUTURE_ITEMS = {
     "isBlock": true,
     "blockId": 1270,
     "type": "block",
-    "icon": "/assets/blocks/exposed_copper_lantern.png"
+    "icon": "/assets/items/exposed_copper_lantern.png"
   },
   "exposed_lightning_rod": {
     "name": "Exposed Lightning Rod",
@@ -2954,7 +2954,7 @@ export const FUTURE_ITEMS = {
     "isBlock": true,
     "blockId": 1310,
     "type": "block",
-    "icon": "/assets/blocks/oxidized_copper_lantern.png"
+    "icon": "/assets/items/oxidized_copper_lantern.png"
   },
   "oxidized_lightning_rod": {
     "name": "Oxidized Lightning Rod",
@@ -3430,7 +3430,7 @@ export const FUTURE_ITEMS = {
     "isBlock": true,
     "blockId": 1378,
     "type": "block",
-    "icon": "/assets/blocks/copper_lantern.png"
+    "icon": "/assets/items/copper_lantern.png"
   },
   "waxed_exposed_copper_bars": {
     "name": "Waxed Exposed Copper Bars",
@@ -3465,7 +3465,7 @@ export const FUTURE_ITEMS = {
     "isBlock": true,
     "blockId": 1383,
     "type": "block",
-    "icon": "/assets/blocks/exposed_copper_lantern.png"
+    "icon": "/assets/items/exposed_copper_lantern.png"
   },
   "waxed_exposed_lightning_rod": {
     "name": "Waxed Exposed Lightning Rod",
@@ -3514,7 +3514,7 @@ export const FUTURE_ITEMS = {
     "isBlock": true,
     "blockId": 1390,
     "type": "block",
-    "icon": "/assets/blocks/oxidized_copper_lantern.png"
+    "icon": "/assets/items/oxidized_copper_lantern.png"
   },
   "waxed_oxidized_lightning_rod": {
     "name": "Waxed Oxidized Lightning Rod",
@@ -3556,7 +3556,7 @@ export const FUTURE_ITEMS = {
     "isBlock": true,
     "blockId": 1396,
     "type": "block",
-    "icon": "/assets/blocks/weathered_copper_lantern.png"
+    "icon": "/assets/items/weathered_copper_lantern.png"
   },
   "weathered_lightning_rod": {
     "name": "Weathered Lightning Rod",
@@ -3598,7 +3598,7 @@ export const FUTURE_ITEMS = {
     "isBlock": true,
     "blockId": 1402,
     "type": "block",
-    "icon": "/assets/blocks/weathered_copper_lantern.png"
+    "icon": "/assets/items/weathered_copper_lantern.png"
   },
   "white_concrete_slab": {
     "name": "White Concrete Slab",

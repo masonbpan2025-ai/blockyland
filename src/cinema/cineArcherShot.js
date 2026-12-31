@@ -267,9 +267,9 @@ export function archerShot({ archer, rig, pose, base = {}, target, aim = null, a
   const looseCam = t => {
     const a = slowCam(Math.min(t, TM.slowEnd + (t - TM.slowEnd) * .35)), s = clock(t), ap = fl.at(s).pos;
     const rk = smooth(TM.cut + (TM.slowEnd - TM.cut) * rack, TM.cut + (TM.slowEnd - TM.cut) * rack + 12 * F, t);
-    if (t <= TM.slowEnd) return { ...a, lens: { fstop, focus: lerp(eye.distanceTo(a.pos), ap.distanceTo(a.pos), rk) } };
+    if (t <= TM.slowEnd) return { ...a, lens: { fstop, focus: lerp(eye.distanceTo(a.pos), ap.distanceTo(a.pos), rk), focusIntent: 'object' } };
     const k = smooth(TM.slowEnd, TM.wideAt, t), b = wideCam(Math.max(t, TM.wideAt)), pos = a.pos.clone().lerp(b.pos, k), look = a.look.clone().lerp(b.look, k);
-    return { pos, look, fov: lerp(a.fov, b.fov, k ** .6), roll: 0, lens: { fstop: lerp(fstop, 5.6, k), focus: ap.distanceTo(pos) } }; // (the lens opens ahead of its travel: a zoom out, then the dolly)
+    return { pos, look, fov: lerp(a.fov, b.fov, k ** .6), roll: 0, lens: { fstop: lerp(fstop, 5.6, k), focus: ap.distanceTo(pos), focusIntent: 'object' } }; // (the lens opens ahead of its travel: a zoom out, then the dolly)
   };
   // ---- 4. the arrival: on what was shot at, from the archer's side of him, the arrow coming in from screen left
   const hitCam0 = frameFor(tgt, { size: hit.size ?? 1.05, side: (hit.side ?? -40) * side, facing: Math.atan2(d.x, d.z), height: hit.height ?? 'chest', fov: hit.fov ?? 36, x: .18 * side, headroom: .12 });

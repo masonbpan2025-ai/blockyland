@@ -32,6 +32,7 @@
 // three.js vectors.
 import * as T from 'three';
 import { camAxes, toScreen, LETTERBOX } from './cineShots.js';
+import { eyePoint } from './cineFaceAct.js';
 import { routeAt, cadence, strideOf, copyPose, rnd, yawOf } from './cineArmyBattle.js';
 import { strideTime } from './cineRide.js';
 
@@ -77,8 +78,12 @@ const depthOf = (c, p) => p.clone().sub(c.pos).dot(camAxes(c).fwd);
  * how far the nearest man who must NOT be read stands behind the ones who are: the mass, the next rank, the riders.
  */
 export function fewLens(c, focus, { behind = 6, share = .18, min = .22, max = 11 } = {}) {
-  const d = Math.max(.3, typeof focus === 'number' ? focus : depthOf(c, focus)), z = d + behind;
-  return { ...c, lens: { fstop: +fstopFor(c.fov, d, z, share * headPx(c.fov, z), { min, max }).toFixed(2), focus: typeof focus === 'number' ? d : focus } };
+  const point = focus?.head ? eyePoint(focus) : focus;
+  const numeric = typeof point === 'number';
+  const d = Math.max(.3, numeric ? point : depthOf(c, point)), z = d + behind;
+  const lens = { fstop: +fstopFor(c.fov, d, z, share * headPx(c.fov, z), { min, max }).toFixed(2), focus: numeric ? d : point };
+  if (!numeric) lens.focusTargets = [focus];
+  return { ...c, lens };
 }
 /**
  * THE FEW, EVERY ONE OF THEM SHARP (section 21, "The few in focus are sharp": the user, 2026-11-30, "the people who are
@@ -96,12 +101,14 @@ export function fewSharp(c, heads, { behind = 6, soft = .7, share = .18, min = .
   // was already out of the frame, and the whole picture came out soft). A head over the picture's edge by more than its own size is not one of the few: none of them
   // in frame, the lens is fewLens's on the camera's look.
   const ax = camAxes(c), fwd = ax.fwd, seen = p => { const q = toScreen(c, p, 16 / 9, ax); return q.z > .3 && Math.abs(q.x) <= 1.15 && Math.abs(q.y) <= 1.15; };
-  const zs = heads.filter(p => p && seen(p)).map(p => p.clone().sub(c.pos).dot(fwd)).filter(z => z > .3);
-  if (!zs.length) return fewLens(c, c.look, { behind, share, min, max });
+  const focusTargets = heads.filter(Boolean);
+  const zs = focusTargets.filter(p => !p.head || p.visible !== false).map(p => p.head ? eyePoint(p) : p)
+    .filter(seen).map(p => p.clone().sub(c.pos).dot(fwd)).filter(z => z > .3);
+  if (!zs.length) return fewLens(c, depthOf(c, c.look), { behind, share, min, max });
   const zn = Math.min(...zs), zf = Math.max(...zs), d = 2 / (1 / zn + 1 / zf), tan = Math.tan(c.fov * D2R / 2);
   const need = (12 / tan) * (540 / tan) * Math.abs(1 / d - 1 / zn) / (2000 * Math.max(.05, soft)), z = zf + behind;
   const crowd = fstopFor(c.fov, d, z, share * headPx(c.fov, z), { min, max });
-  return { ...c, lens: { fstop: Math.ceil(clamp(Math.max(need, crowd), min, max) * 100) / 100, focus: d, near: +zn.toFixed(2), far: +zf.toFixed(2) } };
+  return { ...c, lens: { fstop: Math.ceil(clamp(Math.max(need, crowd), min, max) * 100) / 100, focus: d, near: +zn.toFixed(2), far: +zf.toFixed(2), focusTargets } };
 }
 /** The big view's lens: stopped down and focused on the host, so the picture is soft nowhere and nothing is lost to it but size, haze and the lens's own motion. */
 export const deepLens = (c, focus, fstop = 9) => ({ ...c, lens: { fstop, focus } });

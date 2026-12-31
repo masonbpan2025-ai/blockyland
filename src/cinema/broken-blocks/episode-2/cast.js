@@ -18,6 +18,7 @@ import { createRideHorse, BEASTS } from '../../cineRide.js';
 import { cube } from '../../../mobVisuals/vanillaModel.js';
 import { giltHelmet, giltPauldrons, giltBreastplate } from './armour.js';
 import { gildBarding } from './barding.js';
+import * as W from '../../cineWardrobe.js';
 
 const K = C.CAST_KIT, { person, cape, compose } = K, S = K.SKIN;
 const LOOK = { density: 80 };
@@ -148,7 +149,7 @@ export function galen() {
     front: compose(flat(SL), lapels(DK, '#6a7280'), band(DK, .62, .06)), side: flat(SL), back: flat(SL),
     skirt: [SL, .3, compose(flat(SL), hem(DK, .12))], legs: DK, boot: '#2a1e16', sleeve: SL, cuff: DK,
     face: { iris: '#5a4220', brow: '#161210', goatee: '#161210' },
-    extras: f => { f.props.cap = K.flatCap(f.head, '#1e2228', '#5a6270', { gem: false }); },
+    extras: f => { W.topknot(f, '#161210', { cap: '#1e2228', pin: '#c9ccd2' }); W.wristWraps(f, '#4a2e1c', { sides: ['L'], kind: 'leather', h: .2 }); W.sash(f, DK, { jade: '#7fd0a8', ends: false }); },   // (2026-12-28: the scholar's capped topknot and its pin; the bow arm's leather guard)
   });
 }
 /** Jasper (公子纠): the fussy prince in lavender and pale blue silk with gold, a fur-edged mantle, clean-shaven (a thin
@@ -160,7 +161,7 @@ export function jasper() {
     front: compose(flat(LAV), lapels(QI.gold, PB), band(QI.gold, .62, .06)), side: flat(LAV), back: flat(LAV),
     skirt: [LAV, .3, compose(flat(LAV), hem(QI.gold, .12))], legs: '#5a4a7a', boot: '#4a3020', sleeve: PB, cuff: QI.gold,
     face: { iris: '#4a3a7a', brow: '#1a1416' },
-    extras: f => { mantle(f, furPaint('#e8e0d0'), { h: .12 }); },
+    extras: f => { mantle(f, furPaint('#e8e0d0'), { h: .12 }); W.topknot(f, '#1a1416', { cap: '#c8a8e0', band: QI.gold, pin: '#e0c060', size: 1.1 }); },   // (2026-12-28: a prince's small cap and gold pin)
   });
 }
 /** Duke Xander (齐襄公): the duke of Qi in azure and gold, an ermine mantle, a crooked gold crown, a pointed beard. */
@@ -186,7 +187,7 @@ export function wylan() {
     front: compose(flat(TB), lapels(BR, '#2e6a7a'), K.belt('#2a1a10', BR, .64)), side: flat(TB), back: flat(TB),
     skirt: [TB, .3, compose(flat(TB), hem(BR))], legs: '#1a2a30', boot: '#2a1a10', sleeve: TB, cuff: BR,
     face: { iris: '#5a3a1a', brow: '#141414', moustache: '#141414', goatee: '#141414' },
-    extras: f => { kitSword(f); },
+    extras: f => { kitSword(f); W.ponytail(f, '#141414', { tie: BR }); },   // (2026-12-28: long black hair tied behind in bronze)
   });
 }
 /** Duke Lucian (鲁庄公): Luvale's young duke in teal and white, his breastplate on (III.2), a teal cape. */
@@ -196,7 +197,7 @@ export function lucian() {
     front: compose(flat(LU.white), midStripe(LU.teal, .22)), side: flat(LU.white), back: flat(LU.white),
     skirt: [LU.white, .3, compose(flat(LU.white), hem(LU.teal, .14))], legs: '#2a3a44', boot: '#3a2618', sleeve: LU.teal, cuff: LU.white,
     face: { iris: '#2e6a4a', brow: '#3a2210' },
-    extras: f => { breastplate(f, { glow: null, seed: 41 }); capeOver(f, LU.teal, { len: 1.05, trim: LU.white }); },
+    extras: f => { breastplate(f, { glow: null, seed: 41 }); capeOver(f, LU.teal, { len: 1.05, trim: LU.white }); W.headband(f, '#b07a3a', { tails: false, h: .05, boss: '#e0b040', kind: 'gold' }); },   // (2026-12-28: a young duke's bronze circlet)
   });
 }
 /** Luvale's old duke (B-28, 2026-12-14): I.3's "Luvale's visiting duke", murdered at Xander's table, the flash clips 3 and 10 share (clips/flashes/murder.js): Lucian's
@@ -212,12 +213,13 @@ export function luvaleDuke() {
 }
 /** Corin (曹刿): a plain-clothed villager: undyed wool, a rope belt, stubble. His short copper sword is added by castIndex. */
 export function corin() {
-  const W = '#a8987a';
+  const WOOL = '#a8987a';
   return person({
-    name: 'corin', skin: '#a87050', hair: '#2a1a12', robe: W, tall: 1.0, wide: .5,
-    front: compose(flat(W), band('#c8b080', .64, .05)), side: flat(W), back: flat(W),
-    skirt: [W, .3, flat(W)], legs: '#5a4632', boot: '#3a2a1a', sleeve: W,
+    name: 'corin', skin: '#a87050', hair: '#2a1a12', robe: WOOL, tall: 1.0, wide: .5,
+    front: compose(flat(WOOL), band('#c8b080', .64, .05)), side: flat(WOOL), back: flat(WOOL),
+    skirt: [WOOL, .3, flat(WOOL)], legs: '#5a4632', boot: '#3a2a1a', sleeve: WOOL,
     face: { iris: '#4a3a1a', brow: '#2a1a12' },
+    extras: f => { W.headband(f, LU.teal); W.wristWraps(f, LU.teal); },   // (2026-12-28: Luvale's teal round his head and wrists)
   });
 }
 /** The chef (I.4 "the wretched palace chef", II.1-II.2): the game's villager (villager.png on its own boxes: its head,
@@ -248,15 +250,28 @@ export function frontierCaptain(k = 0) {
     extras: f => { breastplate(f, { glow: null, seed: 51 + k }); mantle(f, flat('#8a8a8e'), { h: .15 }); helmet(f, { glow: null, crest: false, seed: 53 + k }); },
   });
 }
-/** A Qi noble of the court: azure-and-cream robes with gold; a sword (I.4). */
+/** The ministers of Qi's court (I.3-I.4, II.1; the user, 2026-12-28, of clip 5: "the ministers look too similar without variation in hair style, and one of them look too similar to Haldor"). Eight men, each known by his outline: his hat
+ *  or hair, his beard, his build and his robe's own colour; the azure sash (an azure robe's is gold) is what makes them one court. None has Haldor's bare brown head with a moustache. The pieces are cineWardrobe.js's; the faces' own
+ *  features are MINISTER_FACES below. k 0-4 speak in clip 5. */
+export const MINISTERS = [
+  { who: 'the eldest: white hair, a long white beard, the tall black hat', skin: '#d2a48c', hair: '#dcd8d0', robe: '#24386e', inner: QI.cream, trim: QI.gold, tall: .98, wide: .5, face: { iris: '#2a5a8a', brow: '#a8a296', beard: '#dcd8d0' }, sash: QI.gold, jade: '#5fc48e', wear: f => { W.hat(f, 'tall', '#1c1e26', { trim: '#8a6a24' }); W.longBeard(f, '#dcd8d0'); } },
+  { who: 'the stout one: bald on top, ginger mutton chops, a plum robe', skin: '#d99a7c', hair: '#a8542a', robe: '#6a2f55', inner: '#d8b8a0', trim: '#c8a040', tall: .97, wide: .62, face: { iris: '#2e6a4a', brow: '#7a3a1a', beard: '#a8542a' }, sash: QI.azure, wear: () => {} },
+  { who: 'the young clerk: long black hair tied behind, cream and azure', skin: S.light, hair: '#17141a', robe: '#e6dcc4', inner: QI.azure, trim: QI.azure, tall: 1.03, wide: .46, face: { iris: '#4a3a7a', brow: '#17141a' }, sash: QI.azure, wear: f => { W.ponytail(f, '#17141a', { tie: QI.azure }); W.headband(f, QI.azure, { tails: false, h: .05 }); } },
+  { who: 'the fussy one: a pinned topknot in a gold band, a thin moustache, lilac', skin: S.pale, hair: '#2a1c18', robe: '#8a7ab8', inner: '#ece4d0', trim: QI.gold, tall: 1.0, wide: .48, face: { iris: '#13607a', brow: '#2a1c18', moustache: '#2a1c18' }, sash: '#ece4d0', jade: '#7fd0a8', wear: f => W.topknot(f, '#2a1c18', { band: QI.gold, pin: '#e0c060' }) },
+  { who: 'the merchant: a round green cap, a black chin beard, an ochre robe', skin: S.dark, hair: '#141014', robe: '#c08a2e', inner: '#5a3018', trim: '#5a3018', tall: .95, wide: .58, face: { iris: '#4a1a8a', brow: '#141014', beard: '#141014' }, sash: QI.azure, wear: f => W.hat(f, 'round', '#1f6a50', { trim: QI.gold }) },
+  { who: 'the northerner: a red-brown beard and shaggy hair, moss green, a fur mantle', skin: '#dcae96', hair: '#8a4a24', robe: '#4e6236', inner: '#c8b898', trim: '#8a6a3a', tall: 1.05, wide: .58, face: { iris: '#1d4fa0', brow: '#6a3416', beard: '#8a4a24' }, sash: QI.azure, wear: f => mantle(f, furPaint('#7a6a58'), { h: .13 }) },
+  { who: 'the old scholar: a bald head, a grey goatee, plain grey', skin: S.olive, hair: null, robe: '#8a8e96', inner: '#3a3e48', trim: '#3a3e48', tall: .93, wide: .46, face: { iris: '#3a2a1a', brow: '#6a645c', goatee: '#c8c4bc' }, sash: QI.azure, wear: () => {} },
+  { who: 'the ceremonies officer: the winged black cap, a rust-red robe', skin: S.villager, hair: '#1e1816', robe: '#8e3a26', inner: QI.cream, trim: '#1e1816', tall: 1.0, wide: .52, face: { iris: '#0b5a30', brow: '#1e1816', moustache: '#1e1816', goatee: '#1e1816' }, sash: QI.azure, jade: '#5fc48e', wear: f => W.hat(f, 'wings', '#1c1e26', { trim: '#1c1e26' }) },
+];
+/** A Qi noble of the court (MINISTERS above; the ninth man on is the first again in another robe); a sword (I.4). */
 export function qiNoble(k = 0) {
-  const robe = nth(k, [QI.azure, '#e6dcc4', '#2a4a8a', '#3a7ab0']);
+  const m = nth(k, MINISTERS), robe = k < MINISTERS.length ? m.robe : nth(k, ['#2a4a8a', '#3a7ab0', '#7a4a6a']);
   return person({
-    name: `qiNoble${k}`, skin: nth(k, SKINS), hair: nth(k + 2, HAIRS), robe, tall: nth(k, [1, 1.03, .97]), wide: .52,
-    front: compose(flat(robe), lapels(QI.gold, QI.cream), band(QI.gold, .62, .06)), side: flat(robe), back: flat(robe),
-    skirt: [robe, .3, compose(flat(robe), hem(QI.gold))], legs: '#2a2f45', boot: '#3a2618', sleeve: robe, cuff: QI.gold,
-    face: { iris: nth(k, ['#2a5a8a', '#4a3a1a', '#2e6a4a']), brow: nth(k + 2, HAIRS) },
-    extras: f => { kitSword(f); },
+    name: `qiNoble${k}`, skin: m.skin, hair: m.hair, robe, tall: m.tall, wide: m.wide,
+    front: compose(flat(robe), lapels(m.trim, m.inner)), side: flat(robe), back: flat(robe),
+    skirt: [robe, .3, compose(flat(robe), hem(m.trim))], legs: '#2a2f45', boot: '#3a2618', sleeve: robe, cuff: m.trim,
+    face: m.face,
+    extras: f => { kitSword(f); W.sash(f, m.sash, { jade: m.jade }); m.wear(f); },
   });
 }
 /** A Qi swordsman (and the palace guard): navy steel over an azure tabard, an open helmet with an azure crest; the Qi
@@ -308,6 +323,7 @@ export function courier(k = 0) {
     front: compose(flat(c), K.strap('#5a3a22', 1, QI.gold), band('#3a2416', .64, .06)), side: flat(c), back: flat(c),
     skirt: [c, .3, compose(flat(c), hem(QI.gold))], legs: '#3a3a4a', boot: '#5a3a22', bootBand: .34, sleeve: c,
     face: { iris: nth(k, ['#2e6a4a', '#4a3a1a']), brow: nth(k + 4, HAIRS) },
+    extras: f => W.hat(f, 'feather', c, { trim: '#5a3a22' }),   // (2026-12-28: the rider's cap and its feather)
   });
 }
 /** (B-33, 2026-12-15, the captions-dialogue audit on clip 20) An envoy of a smaller realm: the courier's riding cut in his own realm's colour (the
@@ -647,6 +663,12 @@ export function ep2Face(name) {
   }
   return COPY.looks[key.name];
 }
+/** The ministers' own features, put on their designed faces (after the choosing, so nobody else's face moves): the hair over the brow, the beard's cut, the eyes, brows and nose of eight different men. */
+const MINISTER_FACES = [
+  { fringe: 'receding', beard: 'full', eyeH: 1.4, browThick: .5, weathered: 1 }, { fringe: 'bald', beard: 'chops', eyeH: 1.5, browThick: .5 }, { fringe: 'long', eyeH: 2 }, { fringe: 'highPeak', moustache: true, eyeH: 1.5, browThick: .35 },
+  { fringe: 'receding', beard: 'chin', browThick: .5 }, { fringe: 'tufts', beard: 'full', browThick: .5 }, { fringe: 'bald', goatee: true, eyeH: 1.3, weathered: 1 }, { fringe: 'receding', moustache: true, goatee: true },
+];
+const ministerFace = (shape, k) => W.groomed(shape, nth(k, MINISTER_FACES));
 /** How many features of shape each named face stands from its nearest (episode 1's and those before it). */
 export const namedApart = () => ({ ...namedFaces().apart });
 
@@ -654,7 +676,8 @@ const toLuma = (c, max) => { const l = lumaOf(c); if (l <= max) return c; const 
 const mixHex = (a, b, t) => { const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16); return '#' + [16, 8, 0].map(s => Math.round((p >> s & 255) * (1 - t) + (q >> s & 255) * t).toString(16).padStart(2, '0')).join(''); };
 /** A figure's acting face: its designed face in the figure's own colours (as episode 1's episodeLook puts them in). */
 export function ep2Look(a) {
-  const shape = ep2Face(a.name); if (!shape) return null;
+  let shape = ep2Face(a.name); if (!shape) return null;
+  const noble = /^qiNoble(\d+)$/.exec(a.name); if (noble) shape = ministerFace(shape, +noble[1]);
   const { skin, hair, face: f = {} } = a.userData.kit, look = { ...shape, skin };
   const hairC = hair ?? f.brow ?? '#3a2a20';
   look.iris = irisFor(f.iris ?? '#2e8a3a', skin);
@@ -670,6 +693,10 @@ export function ep2Look(a) {
   if (look.beard && !f.beard && Math.abs(lumaOf(look.beard) - lumaOf(skin)) < 45) look.beard = toLuma(look.beard, lumaOf(skin) - 50);
   return look;
 }
+/** Who has hair with thickness (cineWardrobe.js layeredHair; film/guides/CAST_DIVERSITY.md section 4; the user, 2026-12-28: "improve the cast for both episode 2 and 3 by applying such layered hair design for some characters"): the bare-headed
+ *  leads and some of the court. The rest keep the painted hair, so the two kinds are a difference too. Laid on when a figure is dressed, in the hair's colour of that day (an old Haldor's is grey). */
+const LOCKS = { corin: 'messy', haldor: 'swept', haldorArmour: 'swept', lucian: 'open', bors: 'curly', xander: 'under' };
+export const hairOf = name => LOCKS[name] ?? (m => (m ? [null, null, 'long', null, null, 'messy', null, null][+m[1] % 8] : null))(/^qiNoble(\d+)$/.exec(name ?? ''));
 /** Dress one of the episode's new figures as the film will: how it carries what it holds (episode 1's), its acting face,
  *  the hair painted on its one head, its surfaces. Returns the face design's problems (auditFaceDesign). */
 export function dressEp2(a, { faces = true, surface = true } = {}) {
@@ -688,6 +715,7 @@ export function dressEp2(a, { faces = true, surface = true } = {}) {
     } else problems = [`no face designed for "${a.name}"`];
   }
   if (surface && a.userData.kit) surfaceFigure(a, { skin: a.userData.kit.skin });
+  const locks = hairOf(a.name); if (locks && a.userData.kit?.hair) W.layeredHair(a, a.userData.kit.hair, { style: locks });
   return problems;
 }
 

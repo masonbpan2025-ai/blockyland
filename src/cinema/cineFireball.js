@@ -34,7 +34,7 @@ void main() {
   float edge = 1. - ${soft ? '.22' : '.12'} * (sin(ang * 5. + vSeed * 7.) * .6 + sin(ang * 9. - vSeed * 13.) * .4);
   float a = 1. - smoothstep(${soft ? '.25' : '.05'} * edge, edge, d);
   a = pow(a, ${soft ? '1.3' : '1.8'});
-  if (a < .003) discard;
+  a *= step(.003, a); // (no discard: see cineCatapultOpusDust.js)
   gl_FragColor = vec4(vCol.rgb, vCol.a * a);
 }`;
 

@@ -1,7 +1,7 @@
 // Did the clip use the skills it needs? (film/guides/SKILL_CALLS.md; the user, 2026-12-12: clip 14's archers did not hold
 // their bows the way the archery skill holds them; clip 13's fall was not the skill's; clip 12's cavalry held no weapons.)
 // A static read of the clip's source and its plan: no page, about a second. Usage:
-//   node film/scripts/check-film-skills.mjs <path/to/clipNN.js> [--plan=<ANNOTATED_STORY.md>] [--allow=bow,horse,sword]
+//   node film/scripts/check-film-skills.mjs <path/to/clipNN.js> [--plan=<ANNOTATED_STORY.md>] [--allow=bow,horse,sword,acrobatics]
 //
 //  1. THE PLAN. With --plan, its first table must have a "Skill" column and every row an entry that names a scene
 //     (`ARCHERY S1 ...`, `HORSE_RIDING S10 ...`) or says `none: <why>`. A row with an empty cell fails.
@@ -9,7 +9,10 @@
 //       bows     the page shows bows, quivers or archers  -> cineArchery's `createArcher` / `archerShot` / `.carry(` must be there
 //       horses   the page shows horses, riders or cavalry -> cineRide's `createRideHorse` / `createMount` / `ridePath` must be there
 //       swords   the page shows swords, duels or parries  -> cineSwordFight's `swordKit` / `armed(` (or the cast's own `armWith`, which
-//                keeps the cast's sword in the hand) must be there
+//                keeps the cast's sword in the hand) must be there; a duel written as one table is cineSwordDuel's `createDuel`
+//       acrobatics  the page names a somersault, a flip, a dive-roll, a body knocked or thrown back -> cineAcrobatics (`flip`,
+//                `barrel`, `roll`, `backbend`) or cineSwordDuel (`createDuel`: its rows' dodges, `acro`, `knockBack`) must be there;
+//                a kick's or a bash's throw by cineSwordFight's `throwDown` counts too
 //     and for a bow or a sword held by a figure that no kit poses: the cast page's prop bow (`props.bow`) used with no `createArcher`.
 //  --allow=bow (comma list) excuses a rule, and says so in the output; put the reason in the plan and BUILD.md.
 // Exit 0 clean, 1 with findings.
@@ -57,7 +60,8 @@ const all = files.map(f => strip(fs.readFileSync(f, 'utf8'))).join('\n');
 const RULES = [
   { id: 'bow', shows: /\bbows?\b(?!\s*:)|\bquiver\b|\barchers?\b|\bluArcher/i, has: /createArcher|archerShot|\.carry\(|cineArchery|cineArcherShot/, crowd: /\barmy\s*:|armyTemplates|createArmy|cineCrowd/, what: 'bows or archers', kit: 'cineArchery.js: `createArcher(fig, { hand })`, `archer.shots`, `archer.carry(poseKeys)` (a bow carried), or cineArcherShot.js `archerShot`', scene: 'ARCHERY S1, S3, S5; guide 3 "The bow carried"' },
   { id: 'horse', shows: /\bhorses?\b|\brider\b|\bcavalry\b|\bmount(ed)?\b/i, has: /cineRide|createRideHorse|createMount|ridePath/, crowd: /\barmy\s*:|armyTemplates|createArmy|cineCrowd/, what: 'horses or riders', kit: 'cineRide.js: `createRideHorse`, `ridePath`, `createMount` / `seatRider`, and `unseat` for a fall', scene: 'HORSE_RIDING S1-S14; ARMY_RUSH_BATTLE S11 (shot off over the croup)' },
-  { id: 'sword', shows: /\bswords?\b|\bduel\b|\bparr(y|ies)\b|\bblades?\b/i, has: /cineSwordFight|swordKit|\barmed\(|\barmWith\b|cineFight/, what: 'swords', kit: 'cineSwordFight.js: `swordKit`, `armed`, `blowKeys` (or the cast sword kept by `armWith`)', scene: 'SWORD_FIGHT S2-S10; BODY_ACTING S2' },
+  { id: 'sword', shows: /\bswords?\b|\bduel\b|\bparr(y|ies)\b|\bblades?\b/i, has: /cineSwordFight|cineSwordDuel|createDuel|swordKit|\barmed\(|\barmWith\b|cineFight/, what: 'swords', kit: 'cineSwordFight.js: `swordKit`, `armed`, `blowKeys` (or the cast sword kept by `armWith`); a duel between two people the story cares about as one table: cineSwordDuel.js `createDuel` -> `duel.fight(tb => tb.cut(...))`', scene: 'SWORD_FIGHT S2-S10; SWORD_DUEL S1-S13; BODY_ACTING S2' },
+  { id: 'acrobatics', shows: /somersault|back_?flip|front_?flip|barrel_?roll|dive_?roll|knock_?back|thrown_?back|cartwheel/i, has: /cineAcrobatics|cineSwordDuel|createDuel|\bknockBack\(|\bthrowDown\b|cineFight/, what: 'a body that turns over or is thrown back (a somersault, a flip, a dive-roll, a knock-back)', kit: 'cineAcrobatics.js: `flip`, `barrel`, `roll`, `backbend` between a take-off and a landing; or the rows of a duel, cineSwordDuel.js: `cut(..., { dodge: { kind: \'backflip\' | \'diveAway\' | \'diveRoll\' | \'over\' | \'vault\' } })`, `acro`, `knockBack` (a hero cut on his armour, thrown back); check with `auditJumps` / `auditThrows`', scene: 'SWORD_DUEL S2, S5, S6, S8-S12' },
 ];
 const notes = [];
 for (const r of RULES) {

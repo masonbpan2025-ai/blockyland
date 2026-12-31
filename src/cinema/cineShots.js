@@ -16,6 +16,7 @@
 // A camera is (t, k) -> { pos, look, fov, roll?, lens? }, a pure function of the film clock, like the rest of the director.
 // Moves here are driven by t, never by the shot's k: the director eases k, so a move on k stands still at each cut.
 import * as T from 'three';
+import { eyePoint } from './cineFaceAct.js';
 
 /** The films' letterbox: a bar of 38 px of 720 at the top and at the bottom (claudeDirector.js BAR): 5.3% each. */
 export const LETTERBOX = 38 / 720;
@@ -342,7 +343,15 @@ export function blowOrbit(center, { at, fps = 30, orbit = [26, 16], out = [13, 9
   };
 }
 
-const pointAt = (p, t) => { p = typeof p === 'function' ? p(t) : p; if (p?.isObject3D) { const o = (p.head ?? p).getWorldPosition(new T.Vector3()); if (p.head) o.y += .3 * (p.scale?.x ?? 1); return o; } return p?.isVector3 ? p : V3(p[0], p[1], p[2]); };
+const rackPoint = p => {
+  if (p.face && p.head) return eyePoint(p);
+  if (p.isObject3D) {
+    const point = (p.head ?? p).getWorldPosition(new T.Vector3());
+    if (p.head) point.y += .3 * (p.scale?.x ?? 1);
+    return point;
+  }
+  return p.isVector3 ? p : V3(...p);
+};
 /**
  * A rack focus: the lens's focus pulled from one subject to another (a figure: its head; a point; a function of t) in
  * `frames` frames (12) from `at`. Reference shot 1: the near face sharp at 0.80 s, soft by 1.30 s, and the pull is over
@@ -352,7 +361,12 @@ const pointAt = (p, t) => { p = typeof p === 'function' ? p(t) : p; if (p?.isObj
 export function rackFocus(cam, { from, to, at, frames = 12, fps = 30, fstop = null } = {}) {
   return (t, k) => {
     const c = cam(t, k), s = smooth(at, at + frames / fps, t);
-    return { ...c, lens: { ...(c.lens ?? {}), ...(fstop ? { fstop } : {}), focus: lerp(pointAt(from, t).distanceTo(c.pos), pointAt(to, t).distanceTo(c.pos), s) } };
+    const a = typeof from === 'function' ? from(t) : from, b = typeof to === 'function' ? to(t) : to;
+    const A = rackPoint(a), B = rackPoint(b), axis = c.look.clone().sub(c.pos).normalize();
+    const dA = A.clone().sub(c.pos).dot(axis), dB = B.clone().sub(c.pos).dot(axis), focus = lerp(dA, dB, s);
+    // (the director keeps the face at each end sharp on the posed frame and pulls between the two: cineFocus.js rackLens, B-54)
+    const rack = { from: [a?.head ? a : A], to: [b?.head ? b : B], s, ends: [dA, dB] };
+    return { ...c, lens: { ...(c.lens ?? {}), ...(fstop ? { fstop } : {}), focus, focusIntent: 'rack', rack } };
   };
 }
 
@@ -491,16 +505,17 @@ export function twoSharp(cam, a, b, { soft = .7, min = 2, max = 22, up = .3, dep
   return Object.assign((t, k) => {
     const c = cam(t, k), A = at(a, t), B = at(b, t); if (!A || !B) return c;
     const fwd = c.look.clone().sub(c.pos).normalize(), tan = Math.tan(c.fov * D2R / 2), stop = (n, f) => clamp((12 / tan) * (540 / tan) * Math.abs(1 / n - 1 / f) / (4000 * soft), min, max);
+    const focusTargets = [a?.head ? a : A, b?.head ? b : B];
     const right = Math.abs(fwd.y) > .999 ? V3(1, 0, 0) : fwd.clone().cross(V3(0, 1, 0)).normalize(), upv = right.clone().cross(fwd);
     const seen = P => { const r = P.clone().sub(c.pos), z = r.dot(fwd); return z > .3 && Math.abs(r.dot(upv) / z) <= tan * edge && Math.abs(r.dot(right) / z) <= tan * aspect * edge; };
     const sA = seen(A), sB = seen(B);
     if (sA !== sB) {   // the face's front and back as the two: focused between them, each within `soft`
       const z = (sA ? A : B).clone().sub(c.pos).dot(fwd), n = Math.max(.3, z - depth / 2), f = z + depth / 2;
-      return { ...c, lens: { fstop: +stop(n, f).toFixed(2), focus: c.pos.clone().addScaledVector(fwd, 2 / (1 / n + 1 / f)) } };
+      return { ...c, lens: { fstop: +stop(n, f).toFixed(2), focus: c.pos.clone().addScaledVector(fwd, 2 / (1 / n + 1 / f)), focusTargets } };
     }
     const z1 = Math.max(.3, A.clone().sub(c.pos).dot(fwd)), z2 = Math.max(.3, B.clone().sub(c.pos).dot(fwd));
     const d = 2 / (1 / z1 + 1 / z2), fstop = stop(z1, z2);
-    return { ...c, lens: { fstop: +fstop.toFixed(2), focus: c.pos.clone().addScaledVector(fwd, d) } };
+    return { ...c, lens: { fstop: +fstop.toFixed(2), focus: c.pos.clone().addScaledVector(fwd, d), focusTargets } };
   }, cam?.whip ? { whip: cam.whip } : {});
 }
 

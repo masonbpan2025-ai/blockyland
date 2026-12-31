@@ -11,6 +11,8 @@ const kind = (id) => {
   if (/_hoe$/.test(s)) return 'hoe';
   if (/_sword$/.test(s) || s === 'mace') return 'sword';
   if (s === 'trident') return 'trident';
+  // Spears: "Hitting a mob with a jab attack counts as 1 use" and they break no blocks (Durability).
+  if (/_spear$/.test(s)) return 'spear';
   if (s === 'shears') return 'shears';
   return 'other';
 };
@@ -34,7 +36,7 @@ export function blockBreakWear(itemId, hardness, { fire = false } = {}) {
 export function attackWear(itemId) {
   switch (kind(itemId)) {
     case 'digger': return 2;
-    case 'hoe': case 'sword': case 'trident': return 1;
+    case 'hoe': case 'sword': case 'trident': case 'spear': return 1;
     default: return 0;
   }
 }

@@ -28,6 +28,9 @@
 // behind a solid block of the voxel world, or behind a nearer body (a figure's part, or parts of two crowd meshes, within
 // 0.3 m of the line of sight), is marked `behind blocks` / `behind a body`, listed and not counted. A vanish followed by a pop-in at the same place
 // within 5 frames is a BLINK.
+// Between shots that are not neighbours (episode 3 B-20: a wide drew a hole where a close shot's left-out men belonged): the men who stand still through
+// a shot's last frame are kept, and a later shot whose lens sees their place and draws nobody within 1.2 m on its first frame has a HOLE. A man may
+// have walked off between the two, so judge each; --no-holes leaves them out. The sweep runs to the end tick itself, where the player stops.
 // Prints one line per event (time, shot, kind, men, where, what), writes <out>/popins.json and, with --pairs=K, frame pairs
 // (<out>/pair-NN.jpg: the frame before and after, the place circled) for the K worst. Exit 0 clean, 1 found, 2 failed.
 // What is not a fault (judge each): a man walking out of the frame's edge (not reported: his point leaves the frame), a
@@ -43,7 +46,7 @@ const argv = process.argv.slice(2), [page_] = argv.filter(a => !a.startsWith('--
 const opt = (k, d) => argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 if (!page_) { console.error('usage: node film/scripts/find-popins.mjs <page.html> [--nodraw] [--from=s] [--to=s] [--out=dir] [--pairs=6] [--all]'); process.exit(2); }
 const O = { from: +opt('from', 0), to: opt('to') == null ? null : +opt('to'), edge: +opt('edge', .06), far: +opt('far', 90), minDepth: +opt('near', 1),
-  tol: +opt('tol', .6), minParts: +opt('min-parts', 5), all: argv.includes('--all'), pairs: +opt('pairs', 4), pairAt: (opt('pair-at') ?? '').split(',').filter(Boolean).map(Number) };
+  tol: +opt('tol', .6), minParts: +opt('min-parts', 5), all: argv.includes('--all'), holes: !argv.includes('--no-holes'), pairs: +opt('pairs', 4), pairAt: (opt('pair-at') ?? '').split(',').filter(Boolean).map(Number) };
 const OUT = path.resolve(opt('out', path.join('outputs', 'film-checks', 'popins', path.basename(page_, '.html'))));
 const t0 = Date.now(), secs = () => ((Date.now() - t0) / 1000).toFixed(0);
 
@@ -182,6 +185,14 @@ function install(O) {
         behind: hidden(eye, c[0], ex, c[2]) ? 'blocks' : covered(eye, c[0], ex, c[2]) ? 'a body' : false, ndcA: proj(a), ndcB: proj(b), depth: proj(eye)?.[2] ?? null };
     });
   }
+  // the men standing still at the end of each shot, for the later shots that see their place
+  const stood = []; let held = null;
+  const keepStill = (a, b, k) => { const pa = [], g = []; for (const [id, M] of b.ims) { const A = a.ims.get(id); if (!A) continue; const ga = grid(A.pts); for (let i = 0; i < M.pts.length; i += 3) { const x = M.pts[i], y = M.pts[i + 1], z = M.pts[i + 2]; if (near(ga, A.pts, x, y, z, .02) >= 0 && view(b, x, y, z)) g.push({ x, y, z, what: M.label, mesh: id }); } }
+    for (const p of g) pa.push(p); stood.push({ shot: k, snap: b, pts: pa }); };
+  const holes = cur => { const all = []; for (const [, M] of cur.ims) for (const c of M.pts) all.push(c); for (const f of cur.figs) all.push(f.x, f.y, f.z, ...f.pts); const pc = Float32Array.from(all), gc = grid(pc), out = [];
+    const any = p => { const cx = Math.floor(p.x), cz = Math.floor(p.z); for (let u = -2; u <= 2; u++) for (let w = -2; w <= 2; w++) for (const q of gc.get((cx + u) * 100003 + cz + w) ?? []) if (Math.hypot(pc[3 * q] - p.x, pc[3 * q + 2] - p.z) < 1.2 && Math.abs(pc[3 * q + 1] - p.y) < 2.5) return true; return false; };
+    for (const s of stood) { if (s.shot >= cur.shot - 1) continue; const L = s.pts.filter(p => view(cur, p.x, p.y, p.z) && !any(p)); if (L.length) out.push(...groupsOf(L, 'hole', s.snap, cur, 'b')); }
+    return out; };
   let prev = null;
   window.__popins = {
     info: () => ({ fps, duration: P.story.duration, shots, world: !!world?.getVoxel, cast: castSet.size }),
@@ -189,6 +200,7 @@ function install(O) {
       const out = []; let frames = 0;
       for (let f = Math.round(from * fps); f <= Math.round(to * fps); f++) {
         const t = +(f / fps).toFixed(5), cur = snap(t); frames++;
+        if (O.holes) { if (prev && held && cur.shot !== prev.shot) { keepStill(held, prev, prev.shot); out.push(...holes(cur)); } held = prev && prev.shot === cur.shot ? prev : null; }
         if (prev && Math.abs(cur.t - prev.t - 1 / fps) < 1e-4) {
           const turn = Math.acos(Math.max(-1, Math.min(1, cur.dir[0] * prev.dir[0] + cur.dir[1] * prev.dir[1] + cur.dir[2] * prev.dir[2]))) * 180 / Math.PI;
           const cut = cur.shot !== prev.shot || Math.hypot(cur.pos[0] - prev.pos[0], cur.pos[1] - prev.pos[1], cur.pos[2] - prev.pos[2]) > 2.5 || turn > 25;
@@ -215,10 +227,10 @@ try {
   await page.waitForFunction(() => window.pilot?.ready && window.pilot?.renderFrame && window.pilot?.scene && window.pilot?.camera, null, { timeout: 900000 }).catch(e => { console.error(errors.join('\n')); throw e; });
   await page.evaluate(`(${install.toString()})(${JSON.stringify(O)})`);
   info = await page.evaluate(() => window.__popins.info());
-  const to = Math.min(O.to ?? Infinity, info.duration - 1 / info.fps), s0 = Date.now();
+  const to = Math.min(O.to ?? Infinity, info.duration), s0 = Date.now();
   console.log(`[popins] ${page_}: ready after ${secs()} s; ${info.shots.length} shots, ${info.duration.toFixed(2)} s at ${info.fps} fps, ${info.cast} in the cast${info.world ? '' : ', no voxel world (no `behind blocks`)'}`);
-  for (let a = O.from; a <= to; a += 5) {
-    const r = await page.evaluate(([x, y]) => window.__popins.run(x, y), [a, Math.min(to, a + 5 - 1 / info.fps)]);
+  for (let a = O.from; a < to - 1e-6 || a === O.from; a += 5) {
+    const r = await page.evaluate(([x, y]) => window.__popins.run(x, y), [a, a + 5 > to - 1e-6 ? to : a + 5 - 1 / info.fps]);
     events.push(...r.out); frames += r.frames;
     console.log(`[popins] ${Math.min(to, a + 5).toFixed(1)} / ${to.toFixed(1)} s swept (${frames} frames, ${((Date.now() - s0) / 1000).toFixed(0)} s); ${events.filter(e => e.man).length} men so far`);
   }
@@ -236,12 +248,12 @@ try {
   for (const e of (O.all ? events : men)) { const k = `${e.t}|${e.kind}|${e.behind}`; (lines.get(k) ?? lines.set(k, []).get(k)).push(e); }
   for (const [, es] of lines) {
     const e = es[0], near_ = es.reduce((m, q) => (q.depth ?? 1e9) < (m.depth ?? 1e9) ? q : m, e);
-    console.log(`  ${mmss(e.t)}${e.kind.startsWith('cut') ? ' | ' + mmss(e.t2) : ''}  ${e.kind.padEnd(10)} ${String(es.length).padStart(3)} ${es.every(q => q.man) ? 'man/men' : 'thing(s)'} in "${e.kind === 'pop-in' ? e.shot2 : e.shot}"${e.kind.startsWith('cut') ? ` -> "${e.shot2}"` : ''}`
+    console.log(`  ${mmss(e.t)}${/^cut|hole/.test(e.kind) ? ' | ' + mmss(e.t2) : ''}  ${e.kind.padEnd(10)} ${String(es.length).padStart(3)} ${es.every(q => q.man) ? 'man/men' : 'thing(s)'} in "${e.kind === 'pop-in' ? e.shot2 : e.shot}"${/^cut|hole/.test(e.kind) ? ` -> "${e.shot2}"` : ''}`
       + `${e.behind ? ` (behind ${e.behind})` : ''}: nearest at [${near_.at.join(', ')}] ${near_.depth ?? '?'} m from the lens, ${near_.who}${near_.to ? ` -> [${near_.to.join(', ')}]` : ''}${near_.frames ? `, gone ${near_.frames} frame(s)` : ''}`);
   }
   const count = k => men.filter(e => e.kind === k && !e.behind).length;
   console.log(`[popins] swept ${frames} frames in ${sweepS.toFixed(0)} s (${(sweepS * 1000 / Math.max(1, frames)).toFixed(0)} ms a frame); ready to done ${secs()} s`);
-  console.log(`[popins] men: ${count('vanish')} vanish, ${count('pop-in')} pop-in, ${count('blink')} blink, ${count('jump')} jump, ${count('cut-vanish')} cut-vanish, ${count('cut-pop-in')} cut-pop-in; ${men.filter(e => e.behind).length} more behind blocks or a nearer body; ${small.length} small thing(s)${O.all ? '' : ' (--all lists them)'}`);
+  console.log(`[popins] men: ${count('vanish')} vanish, ${count('pop-in')} pop-in, ${count('blink')} blink, ${count('jump')} jump, ${count('cut-vanish')} cut-vanish, ${count('cut-pop-in')} cut-pop-in, ${count('hole')} hole; ${men.filter(e => e.behind).length} more behind blocks or a nearer body; ${small.length} small thing(s)${O.all ? '' : ' (--all lists them)'}`);
   mkdirSync(OUT, { recursive: true });
   writeFileSync(path.join(OUT, 'popins.json'), JSON.stringify({ page: page_, options: { ...O, opaque: undefined }, frames, sweepSeconds: +sweepS.toFixed(1), shots: info.shots, events }, null, 1));
   // frame pairs of the worst: men, in sight, nearest the lens, one a shot and kind

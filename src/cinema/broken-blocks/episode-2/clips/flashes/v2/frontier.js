@@ -5,6 +5,7 @@ import * as A from '../../../../../cineActing.js';
 import * as K from '../../common.js';
 import { raisePlaces } from '../../../pockets.js';
 import { REALMS } from '../../../places.js';
+import { buildWatchtower } from '../../../sets.js';
 
 // "Frontier captains--no relief for you this winter!" (clip 3, xa-decree; the pocket kit's rows, 2026-12-15, film/guides/SKILL_CALLS.md
 // rule 0c; clips/flashes/v2/giants.js is the worked example): CAMERA_SHOTS S12's flash (9 frames, the montage's medium, a push of 30% a
@@ -17,6 +18,7 @@ export const FRONTIER = { yanF: 'yan' };
 
 /** clip 24's white field (clip24/sets.js:44-55), the part before the gate: its trees and plants cleared, its surface the snow block. */
 export function whiteField(st) {
+  buildWatchtower(st);   // (2026-12-22: Yan's castle, yanCastle.js)
   const [fox, , foz] = K.placeAt('yan', [0, 0, 0]);
   const ch = (x, z) => st.world.getChunk(Math.floor(x / 16), Math.floor(z / 16)), vox = (x, y, z) => ch(x, z)?.getVoxel((x % 16 + 16) % 16, y, (z % 16 + 16) % 16);
   for (let x = 84; x <= 110; x++) for (let z = -56; z <= -36; z++) {

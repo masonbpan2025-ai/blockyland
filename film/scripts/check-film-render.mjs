@@ -35,6 +35,12 @@ try {
     for (const t of at) {
       if (t < (o.from ?? 0) || t > (o.to ?? Infinity)) continue;
       const shot = shots.findLast(s => t >= s.at) ?? shots[0];
+      const focus = p.focusFrame?.(t), faces = focus?.faces ?? [];
+      const large = faces.filter(f => f.width >= 100 && f.facing >= .38 && Math.abs(f.x) < .80 && Math.abs(f.y) < .82);
+      // the faces the lens names; when it names none, the look's subject if it is one figure (check-film-focus.mjs)
+      const tracked = large.filter(f => f.target), declared = faces.filter(f => f.declared);
+      const detail = focus?.tracked ?? tracked.length ? tracked : !focus?.focusIntent && declared.length === 1 ? large.filter(f => f.declared) : [];
+      const softFaces = detail.filter(f => f.blur > 3);
       let png, lens, px, wash;   // (a frame drawn black is drawn again, up to twice: clip 5's first posters came out black in the check and not in a probe)
       for (let k = 0; k < 3; k++) {
         png = p.poster(t); lens = p.lastLens;
@@ -52,7 +58,7 @@ try {
         try { const img2 = new Image(); img2.src = 'data:image/png;base64,' + p.poster(t); await img2.decode(); g.drawImage(img2, 0, 0, W, H); veil = +(wash.p2 - L.washOf(g.getImageData(0, 0, W, H).data, W, H).p2).toFixed(3); } finally { delete bl.strength; bl.strength = was; }
       }
       const cs = p.debug?.stage?.cineRenderer?.settings, B = await import('/src/cinema/cineBloom.js'), glow = cs?.frameMedian === undefined ? null : +(B.bloomStrength(1, cs.bloomPassed, cs.frameMedian)).toFixed(2);   // (the share of the look's bloom kept: 1 = as before)
-      out.push({ t, shot: shot.name, black, wash, washed: L.isWashed(wash), veil, glow, median: cs?.frameMedian === undefined ? null : +cs.frameMedian.toFixed(2), sharp, soft: L.isSoft(sharp), where, png });
+      out.push({ t, shot: shot.name, black, wash, washed: L.isWashed(wash), veil, glow, median: cs?.frameMedian === undefined ? null : +cs.frameMedian.toFixed(2), sharp, soft: L.isSoft(sharp), softFaces, where, png });
     }
     return { out, allow: p.renderAllow ?? [] };
   }, { from: arg('from'), to: arg('to'), at: strArg('at')?.split(',').map(Number) });
@@ -63,7 +69,10 @@ try {
     if (r.black && !allowed) { n++; console.log(`${r.t.toFixed(2).padStart(7)} s  ${r.shot}: BLACK frame (drawn black three times)`); continue; }
     if (r.washed && !allowed && (r.veil ?? 1) >= .08) { n++; console.log(`${r.t.toFixed(2).padStart(7)} s  ${r.shot}: WASH black point ${r.wash.p2}, lower tenth ${r.wash.p10}${r.veil === null ? '' : `; the bloom lifts the black point by ${r.veil}`} (a milky veil over a white set)`); }
     else if (r.washed && !allowed) console.log(`   (high key, not counted) ${r.t.toFixed(2)} s ${r.shot}: black point ${r.wash.p2}, lower tenth ${r.wash.p10}, the bloom lifts it by ${r.veil}: a bright set, no veil`);
-    if (r.soft && !allowed) { n++; console.log(`${r.t.toFixed(2).padStart(7)} s  ${r.shot}: SOFT at ${r.where} (edge sharpness ${r.sharp.s90} < 0.43): ${r.where === 'the focus point' ? 'the subject the lens is focused on is out of focus' : 'nothing in the picture is sharp'}`); }
+    if (r.softFaces.length && !allowed) {
+      n++;
+      console.log(`${r.t.toFixed(2).padStart(7)} s  ${r.shot}: SOFT face depth (${r.softFaces.map(f => `${f.name}, ${f.blur.toFixed(1)} px`).join('; ')} at 1080p)`);
+    } else if (r.soft && !allowed) { n++; console.log(`${r.t.toFixed(2).padStart(7)} s  ${r.shot}: SOFT at ${r.where} (edge sharpness ${r.sharp.s90} < 0.43): ${r.where === 'the focus point' ? 'the subject the lens is focused on is out of focus' : 'nothing in the picture is sharp'}`); }
   }
   if (process.argv.includes('--table')) for (const r of rows.out) console.log(`${r.t.toFixed(2).padStart(7)} ${r.shot.padEnd(10)} p05 ${r.wash.p05} p2 ${r.wash.p2} p10 ${r.wash.p10} p50 ${r.wash.p50} sharp ${r.sharp?.s90 ?? null} (${r.where}); HDR median ${r.median}, bloom kept ${r.glow}`);
   console.log(n ? `${n} render finding(s) in ${rows.out.length} frames` : `clean: ${rows.out.length} frames drawn with the cinematic renderer: no wash, no soft face`);

@@ -44,7 +44,7 @@ test('a hanging sign is a bar with a board below it', () => {
   assert.equal(b.maxY, 1, 'the bar is at the top of the block');
   assert.ok(b.minY > 0, 'and the board hangs below it, so the block is empty at the floor');
   // Four boxes: bar, board, two links.
-  assert.equal(geo.attributes.position.count, 96, 'a hanging sign is four boxes');
+  assert.equal(geo.attributes.position.count, 88, 'a hanging sign is four boxes, their shared faces drawn once');
   geo.dispose();
 });
 
@@ -75,7 +75,7 @@ test('the mesher draws a sign as a shape, not a cube', () => {
   world.chunks.set('0,0', chunk);
   const mesher = new ChunkMesher(textures);
 
-  const cases = [[BLOCKS.OAK_SIGN, 48, 'sign'], [BLOCKS.OAK_HANGING_SIGN, 96, 'hanging sign']];
+  const cases = [[BLOCKS.OAK_SIGN, 48, 'sign'], [BLOCKS.OAK_HANGING_SIGN, 88, 'hanging sign']];
   for (const [id, verts, label] of cases) {
     chunk.voxels.fill(0);
     world.setVoxel(4, 4, 4, id);

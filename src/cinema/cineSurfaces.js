@@ -78,6 +78,7 @@ export function atlasSurfaceMaps(textures, { strength = 2.5 } = {}) {
  * { pbr: true } makes it a MeshStandardMaterial with roughness and metalness as well.
  */
 export function surfacedMaterial(material, maps, { pbr = false, normalScale = .8 } = {}) {
+  if (material.userData.filmLook) return material; // the films' look has the pack's own relief and shine (filmLook.js)
   if (!pbr) { const m = material.clone(); m.normalMap = maps.normalMap; m.normalScale = new T.Vector2(normalScale, normalScale); return m; }
   return new T.MeshStandardMaterial({
     map: material.map, vertexColors: material.vertexColors, side: material.side, alphaTest: material.alphaTest, transparent: material.transparent,

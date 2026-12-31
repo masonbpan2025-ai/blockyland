@@ -37,8 +37,25 @@ export const REPAIR_MATERIALS = {
   netherite_helmet: 'netherite_ingot',
   netherite_chestplate: 'netherite_ingot',
   netherite_leggings: 'netherite_ingot',
-  netherite_boots: 'netherite_ingot'
+  netherite_boots: 'netherite_ingot',
+
+  // Spears (Spear, Anvil repair): "adding units of the tiers' repair material" -- the #*_tool_materials tags, so the
+  // wooden spear takes any planks and the stone spear cobblestone, blackstone or cobbled deepslate (blocks).
+  wooden_spear: Object.freeze(Object.keys(BLOCKS).filter((k) => k.endsWith('_PLANKS')).map((k) => BLOCKS[k])),
+  stone_spear: Object.freeze([BLOCKS.COBBLESTONE, BLOCKS.BLACKSTONE, BLOCKS.COBBLED_DEEPSLATE]),
+  copper_spear: 'copper_ingot',
+  iron_spear: 'iron_ingot',
+  golden_spear: 'gold_ingot',
+  diamond_spear: 'diamond',
+  netherite_spear: 'netherite_ingot'
 };
+
+/** Is `item` a unit of the repair material for `itemId`? One id, or a list (a tag) that may hold block ids. */
+export function isRepairMaterial(itemId, item) {
+  const material = REPAIR_MATERIALS[itemId];
+  if (!material || !item) return false;
+  return Array.isArray(material) ? material.includes(item.id) : material === item.id;
+}
 
 // Incompatible enchantment pairs. The list itself lives with the enchantments, in `enchanting.js`: this
 // was a second copy of it, and the two had already drifted -- the pair list here and the registry's own
@@ -90,7 +107,7 @@ export function calculateAnvilResult(leftItem, rightItem, customName = '', playe
     const currentDur = leftItem.durability !== undefined ? leftItem.durability : maxDur;
 
     // A. Material Unit Repair (e.g. Diamond Sword + Diamond)
-    if (REPAIR_MATERIALS[leftItem.id] === rightItem.id) {
+    if (isRepairMaterial(leftItem.id, rightItem)) {
       if (currentDur < maxDur) {
         const repairPerUnit = Math.floor(maxDur * 0.25);
         const neededDur = maxDur - currentDur;

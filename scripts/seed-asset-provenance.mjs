@@ -30,6 +30,11 @@ const VERSIONS = ['1.21.4', '1.20.2', '1.19.1', '1.21.1', '1.21.5', '1.21.6', '1
 
 /** Folders made wholesale by a script from vanilla files. */
 export const FOLDER_RULES = {
+  'packs/realism_128x/': {
+    source: 'original',
+    by: 'scripts/build-realism-pack.py',
+    note: 'Blockyland Realism, made by scripts/realism-pack/fable from CC0 1.0 photo scans (Poly Haven, ambientCG) and procedural work.',
+  },
   'packs/faithful_64x/': {
     source: 'vanilla-derived',
     by: 'scripts/generate-faithful-64x.py',

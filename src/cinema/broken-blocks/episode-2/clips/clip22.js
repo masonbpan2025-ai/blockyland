@@ -223,14 +223,15 @@ const s1 = (far, near, t0, side, from, o = {}) => rackFocus(framedAt(t0, [near, 
 const s1H = (t0, from, o) => s1(haldor, galen, t0, 'frontLeft', from, o), s1G = (t0, from, o) => s1(galen, haldor, t0, 'frontRight', from, o);
 // (B-34 parity: the map-table set-downs (ARM_ACTING G6/G7) had the hand small at the far end behind a sleeve. Now the test's level medium: frameFor on Galen at the set-down's frame, from his left
 // (the setting hand's side, away from Haldor), 1.85 m up as G6's pick-up lens (armActingMoves.js:233: 1.9 m, looking down over the table's things), fov 32, the thing he sets kept inside, so the hand and the thing sit in the middle of the picture)
-const handLens = (t0, from, pts, o = {}) => few(framedAt(t0, galen, { size: 1.15, side: -25, height: 1.6, tilt: 0, fov: 32, also: pts(), margin: .12, ...o }, b => pushIn(b, { from, rate: .025 })), () => [headOf(galen), ...pts()]);
+const handLens = (t0, from, pts, o = {}, watchers = []) => few(framedAt(t0, galen, { size: 1.15, side: -25, height: 1.6, tilt: 0, fov: 32, also: pts(), margin: .12, ...o }, b => pushIn(b, { from, rate: .025 })), () => [galen, ...pts(), ...watchers]);
 const benchLens = (x, from) => pushIn(() => ({ pos: P(x + 1.55, F + 1.9, 9.55 + 3.65), look: P(x, F + 1.1, 9.55 + .35), fov: 34, roll: 0 }), { from, rate: .025, arc: -.8 });
 // (B-34, frames 02:13: framed on Galen the set-down's hand sat under the subtitles at the bottom edge; the thing's own insert instead, G6's lens brought in: 2 m off the spot on the setting hand's
 // side (east, Galen's left), 1 m over the table, looking down at the spot, so the hand comes into the middle with the piece and sets it; Galen's bent head at the top)
 const insert = (x, z, from, pts, o = {}) => few(pushIn(() => ({ pos: P(x + (o.dx ?? .9), TOP + (o.up ?? 1.0), z + (o.dz ?? 1.45)), look: P(x + (o.lx ?? -.05), TOP + (o.ly ?? .3), z - .25), fov: o.fov ?? 38, roll: 0 }), { from, rate: .03 }), () => [...pts(), headOf(galen)], { behind: 1 });
 // (the scout, 02:28 and 02:35: an insert over the table cuts the heads of the men standing round it (Haldor's, the messenger's) at its edges. So G6/G7's own level medium after all, framed on Galen
 // upright at the shot's start (framed on his bent pose the picture shrank to the faces), from the knees up, 1.6 m up, the thing kept 12% inside the edges, clear of the subtitles)
-const setLens = (k, from) => handLens(from + .1, from, () => [EMP[k].clone()]);   // (aimed between Galen and the thing: the test's lens is on its subject)
+const setLens = (k, from) => handLens(from + .1, from, () => [EMP[k].clone()], {}, [haldor]);   // (aimed between Galen and the thing: the test's lens is on its subject)
+// (B-54: Haldor, the shot's other subject, watches from 0.8 m behind Galen with his face to the lens; he was 5.5 px soft at 1080 in tbl2 and tbl3: he is one of the few kept sharp)
 // (B-34 follow-up, rule 0c's places: CAMERA_SHOTS S12's flash lens, flashA (cameraShotsFilm.js:369): a wide at the shin's height, fov 44, a Dutch 8 degrees, pushing in 30% a second
 // from the flash's first frame; no face in them, so deep focus (as clip02/flash.js's beacon). The quay looks east along it to the sea; the treasury from inside its door to the gold and the chests)
 const placeFlash = (pos, look, from, o = {}) => { const p = pushIn(() => ({ pos: P(...pos), look: P(...look), fov: o.fov ?? 44, roll: (o.tilt ?? 8) * Math.PI / 180 }), { from, rate: .3 }); return (t, k) => { const c = p(t, k); return Camera.deepLens(c, c.pos.distanceTo(c.look), 8); }; };
@@ -284,7 +285,7 @@ await director.mount({ shots: litShots, light: (site, t) => sets.light(site, t),
 const PASS = new Set(['TORCH', 'WALL_TORCH', 'LANTERN', 'IRON_BARS', 'GLASS', 'SHORT_GRASS', 'TALL_GRASS'].map(k => BLOCKS[k]).filter(Boolean));
 async function checkBlocks({ from = 0, to = END, step = 1 / 12, times } = {}) {
   const found = [], Bx = new T.Box3(), Mx = new T.Box3(), Sz = new T.Vector3(), shown = o => { for (; o; o = o.parent) if (o.visible === false) return false; return true; };
-  const solid = (x, y, z) => { const id = stage.world.getVoxel(Math.floor(x), Math.floor(y), Math.floor(z)); return id && !PASS.has(id); };
+  const solid = (x, y, z) => { const id = stage.world.getVoxel(Math.floor(x), Math.floor(y), Math.floor(z)); return id && !PASS.has(id) && !K.isPlant(id); };
   const body = a => { Bx.makeEmpty(); a.traverse(o => { if (o.isMesh && shown(o) && !o.material?.transparent && !o.isPoints) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); Bx.union(Mx.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); } }); if (Bx.isEmpty()) return null; return Bx.clone().expandByVector(Bx.getSize(Sz).multiplyScalar(.12).negate()); };
   const ts = Array.isArray(times) && times.length ? times : Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => +(from + i * step).toFixed(4));
   for (let i = 0; i < ts.length; i++) { const t = ts[i]; window.pilot.renderFrame(t); scene.updateMatrixWorld(true);
