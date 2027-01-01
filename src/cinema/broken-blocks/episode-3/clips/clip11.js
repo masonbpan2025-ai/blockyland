@@ -78,7 +78,7 @@ const mixP = (a, b, k, fig) => (k <= 0 ? a : k >= 1 ? b : A.blendPose(a, b, k, f
 
 // ================================================================== the places (local Stonehill: x east, z south; the road along z 0 up from the east edge; the top is flat to about 12 m from its middle)
 const ELD = { x: 4.8, z: -2.0 };                                                                  // where the elder stands, facing east
-const FAM = { v0: [5.4, -5.2, 'kneel'], k0: [4.7, -4.2, 'stand'], v1: [9.4, -4.6, 'hunch'], v2: [4.5, 6.2, 'kneel'], k1: [5.0, 6.9, 'stand'], v3: [10.0, -6.2, 'hunch'] };       // the families among their belongings (hay, barrels and a chest at x 6-9, z -9..-8)
+const FAM = { v0: [5.4, -5.2, 'kneel'], k0: [4.7, -4.2, 'stand'], v1: [9.4, -4.6, 'hunch'], v2: [4.5, 7.1, 'kneel'], k1: [5.0, 7.8, 'stand'], v3: [10.0, -6.2, 'hunch'] };       // the families among their belongings (hay, barrels and a chest at x 6-9, z -9..-8)
 const GM = { x: 6.6, z: -1.7 }, HM = { x: 8.2, z: 2.0 };                                           // Galen's and Haldor's marks by the elder
 const STOPX = 11.6, LANE = { haldor: 1.4, galen: -1.4 };                                          // the horses halted at the top of the road, side by side
 const KNEEL = A.addPose(A.POSES.kneelBeside, {}), HUNCH = A.addPose(A.POSES.hunch, { headPitch: .3 }), STANDK = A.addPose(REST, { lean: .12, spine: .08, headPitch: .18 });
@@ -100,7 +100,7 @@ const ridersOf = { haldor: { fig: haldor, horse: horseH, off: E.OFF_H, lane: LAN
 for (const [k, r] of Object.entries(ridersOf)) {
   const ph = k === 'haldor' ? .3 : .55, w0 = W(24.5, r.lane), w1 = W(15.6, r.lane), w2 = W(STOPX, r.lane);
   r.path = R.ridePath([[0, w0.x, w0.z], [E.STOP - 1.5, w1.x, w1.z], [E.STOP, w2.x, w2.z, { stop: true }], [END + 10, w2.x, w2.z, { stop: true }]], { horse: r.horse, groundAt: gSm, yaw0: WEST, phase: ph });
-  r.OFF = R.getOff(r.horse, r.fig, r.path, { at: r.off, groundAt: gSm });
+  r.OFF = R.getOff(r.horse, r.fig, r.path, { at: r.off, groundAt: gSm, wide: true });
   r.mount = R.createMount(r.horse, r.fig, q => { const { x, z, yaw, ...rest } = q; act(r.fig, { x, z, yaw }, tNow, rest); });
   r.tLand = r.OFF.stand + .1; r.land = (() => { const o = r.OFF(r.tLand); return { x: o.x, z: o.z, yaw: o.yaw }; })();
 }
@@ -108,7 +108,7 @@ const GMw = W(GM.x, GM.z), HMw = W(HM.x, HM.z), yawE = headingOf(ELD.x - GM.x, E
 const rLand = ridersOf.galen.land, hLand = ridersOf.haldor.land;
 const routeG = route([[0, rLand.x, rLand.z, { yaw: rLand.yaw }], [ridersOf.galen.tLand + .3, rLand.x, rLand.z, { yaw: rLand.yaw }], [ridersOf.galen.tLand + .3 + hypot(GMw.x - rLand.x, GMw.z - rLand.z) / 1.45, GMw.x, GMw.z, { yaw: yawE }], [END + 30, GMw.x, GMw.z, { yaw: yawE }]], { leg: galen, turnTime: 1.0 });
 // Haldor: down, walks to the elder's side; stands; at 38.6 s walks to the beam (the south-east of the top)
-const HX = 7.5, HZ = 4.6, ZT = HZ + .6, BX = HX + BEAM.L;                                              // Haldor's carry place (the beam's head end 1.2 m west of it), the beam's axis z (south of the men: it is on their left shoulders), Bors's carry place
+const HX = 7.5, HZ = 4.6, ZT = HZ + .86, BX = HX + BEAM.L;                                              // Haldor's carry place (the beam's head end 1.7 m west of it), the beam's axis z (south of the men: it is on their left shoulders), Bors's carry place
 const tH = ridersOf.haldor.tLand + .2, tWalkH = S.elderB - .3;
 const WALK_T = 3.2, WALK_D = 2.7;
 const routeH = (() => { const hw = HMw, bw = W(HX, HZ), lw = W(HX - WALK_D, HZ); return route([[0, hLand.x, hLand.z, { yaw: hLand.yaw }], [tH, hLand.x, hLand.z, { yaw: hLand.yaw }], [tH + hypot(hw.x - hLand.x, hw.z - hLand.z) / 1.45, hw.x, hw.z, { yaw: yawE2 }], [tWalkH, hw.x, hw.z, { yaw: yawE2 }], [tWalkH + hypot(bw.x - hw.x, bw.z - hw.z) / 1.5, bw.x, bw.z, { yaw: WEST }],
@@ -138,7 +138,8 @@ const carryGesture = (zc, t0, t1) => {                                          
     R: [{ f: 0, rest: true }, { f: 12, world: Rh, ease: 'inout', bow: .1, through: true }, { f: f1 + 600, world: Rh, through: true, drag: 0 }, { f: f1 + 612, rest: true }], marks: { on: 12 }, frames: f1 + 612 }; };
 Ph.add(E.HEAVE0 - .4, carryGesture(BEAM.hand, E.HEAVE0 - .4, E.HEAVE1));
 Pb.add(E.LIFT0 - .4, carryGesture(BEAM.back, E.LIFT0 - .4, E.LIFT1));
-const LOW = A.addPose(REST, { lean: .42, spine: .2, hips: [0, 0, .3], headPitch: .1 }), UPR = A.addPose(REST, { lean: -.1, spine: -.04, hips: [0, 0, .08], tilt: -.08, headPitch: -.04 });
+const AHEAD = () => P(HX - 3.2, GYT + 1.5, HZ - 1.4);   // (where he looks under the beam, past the lens: Bors is straight behind him, and a head turned for him went into the beam and hid his face as he spoke; B-39)
+const LOW = A.addPose(REST, { lean: .42, spine: .2, hips: [0, 0, .3], headPitch: .1 }), UPR = A.addPose(REST, { lean: -.1, spine: -.04, hips: [0, 0, .08], tilt: -.12, headRoll: -.06, headPitch: -.04 });
 const poseHeave = (fig, t0, t1, t) => (t < t0 ? idle[fig.name](t) : t < t0 + .5 ? mixP(REST, LOW, sm(t0, t0 + .5, t), fig) : mixP(LOW, UPR, sm(t0 + .5, t1, t), fig));
 
 // ================================================================== the convoy (CROWD S10-S12 marchCrane; the donkey and llama led, I-12): beasts and their leaders on routes, the foot an instanced crowd
@@ -163,7 +164,7 @@ function convoyAt(t) {
 
 // ================================================================== bodies
 const T_ALL = ['haldor', 'galen', 'elder', 'v0', 'v1', 'v2', 'v3', 'k0', 'k1'];
-const VIS = { crane: T_ALL, off: T_ALL, meet: T_ALL, convoy: [...T_ALL, 'bors', 'convoy'], elderA: T_ALL, chests: [...T_ALL, 'bors', 'convoy'], plots: [...T_ALL, 'bors'], elderB: [...T_ALL, 'bors'], lay: [...T_ALL, 'bors', 'beam'], heave: [...T_ALL, 'bors', 'beam'], under: [...T_ALL, 'bors', 'beam'], bors: [...T_ALL, 'bors', 'beam'], carry: [...T_ALL, 'bors', 'beam'] };
+const VIS = { crane: T_ALL, off: T_ALL, meet: [...T_ALL, 'convoy'], convoy: [...T_ALL, 'bors', 'convoy'], elderA: T_ALL, chests: [...T_ALL, 'bors', 'convoy'], plots: [...T_ALL, 'bors'], elderB: [...T_ALL, 'bors'], lay: [...T_ALL, 'bors', 'beam'], heave: [...T_ALL, 'bors', 'beam'], under: [...T_ALL, 'bors', 'beam'], bors: [...T_ALL, 'bors', 'beam'], carry: [...T_ALL, 'bors', 'beam'] };
 const byName = Object.fromEntries(cast.map(f => [f.name, f]));
 function haldorAt(t) {
   const R_ = ridersOf.haldor; R_.horse.visible = true;
@@ -217,11 +218,11 @@ const face = faceScript({ cast: actors, duration: END, cuts: SHOTS.slice(1).map(
     { who: 'v0', t: E_ + 5.0, emotion: 'notice', amount: .8 }, { who: 'v0', t: E_ + 9.9, emotion: 'joy', amount: .8 }, { who: 'v1', t: E_ + 6.0, emotion: 'doubt', amount: .6 }, { who: 'v1', t: E_ + 10.2, emotion: 'smile', amount: .7 },
     { who: 'v2', t: E_ + 5.2, emotion: 'surprise', amount: .7 }, { who: 'v2', t: E_ + 10.0, emotion: 'joy', amount: .9 }, { who: 'v3', t: E_ + 6.2, emotion: 'notice', amount: .8 }, { who: 'v3', t: E_ + 10.4, emotion: 'resolve', amount: .8 },
     { who: 'k0', t: E_ + 5.5, emotion: 'smile', amount: .9 }, { who: 'k1', t: E_ + 9.5, emotion: 'joy', amount: 1 },
-    { who: 'haldor', t: S.lay, emotion: 'resolve', amount: .8, look: () => P(HX - 1, GYT, ZT) }, { who: 'haldor', t: E.HEAVE0 + .3, emotion: 'resolve', amount: 1, blink: false }, { who: 'haldor', t: E.HEAVE1 - .15, emotion: 'pain', amount: 1, blink: false },
-    { who: 'haldor', t: E.BEAM + 3.0, emotion: 'pain', amount: .8 }, { who: 'haldor', t: E.LIFT1, emotion: 'smile', amount: 1 },
+    { who: 'haldor', t: S.lay, emotion: 'resolve', amount: .8, look: () => P(HX - 1, GYT, ZT) }, { who: 'haldor', t: E.HEAVE0 + .3, emotion: 'resolve', amount: 1, blink: false }, { who: 'haldor', t: E.HEAVE1 - .15, emotion: 'pain', amount: 1, blink: false, look: AHEAD },
+    { who: 'haldor', t: E.BEAM + 3.0, emotion: 'pain', amount: .8, look: AHEAD }, { who: 'haldor', t: E.LIFT1, emotion: 'smile', amount: 1 },
     { who: 'bors', t: S.lay, emotion: 'resolve', amount: .6, look: () => headOf(haldor) }, { who: 'bors', t: E.BEAM + 3.9, emotion: 'smile', amount: .8, look: () => headOf(haldor) }, { who: 'bors', t: E.LIFT0, emotion: 'resolve', amount: 1 }, { who: 'bors', t: E.LIFT1, emotion: 'smile', amount: .9 },
   ],
-  lines: LINES.map(l => ({ ...l, to: l.who === 'wmElder' ? 'galen' : 'bors', emotion: l.who === 'wmElder' ? 'grief' : 'pain', amount: l.who === 'wmElder' ? .9 : .7, after: l.who === 'wmElder' ? 'joy' : 'smile' })) });
+  lines: LINES.map(l => ({ ...l, to: l.who === 'wmElder' ? 'galen' : AHEAD, emotion: l.who === 'wmElder' ? 'grief' : 'pain', amount: l.who === 'wmElder' ? .9 : .7, after: l.who === 'wmElder' ? 'joy' : 'smile' })) });
 const FACES = { crane: [], off: [], meet: ['elder', 'galen', 'haldor', 'v0', 'v1', 'k0'], convoy: [], elderA: ['elder'], chests: [], plots: ['v0', 'k0'], elderB: ['elder'], lay: ['haldor', 'bors'], heave: ['haldor'], under: ['haldor'], bors: ['haldor', 'bors'], carry: ['haldor', 'bors'] };
 function applyFaces(t, names) { const on = names.filter(n => actors[n].visible); for (const n of on) actors[n].updateMatrixWorld(true); face.apply(t, on, { headShare: .22 }); }
 const directors = { stonehill: t => { bodiesAt(t); applyFaces(t, FACES[shotAt(t).name] ?? []); sets.light(); } };
@@ -240,7 +241,8 @@ const CAMS = {
   convoy: t => crane2(t),
   elderA: fixed(P(6.4, G_ + 1.65, -3.8), P(4.8, G_ + 1.65, -2.0), 28, .008, S.elderA),
   chests: Camera.craneInto(fixed(P(15.0, G_ + 3.4, 6.6), P(8.5, G_ + 1.2, 1.5), 44, 0, S.chests), fixed(P(12.0, G_ + 1.0, 4.4), P(9.0, G_ + 1.1, .2), 44, 0, S.chests), { from: S.chests + .3, to: S.chests + 4.4 }),      // CROWD marchCrane's crane down into a few
-  plots: truck(fixed(P(6.0, G_ + 2.7, .8), P(-2, G_ + 2.0, -70), 52, 0, S.plots), { from: S.plots, across: .65 }),      // CAM S2 `line`: a dolly of .65 m/s along the line of plots
+  plots: (() => { const c = truck(fixed(P(6.0, G_ + 2.7, .8), P(-2, G_ + 2.0, -70), 52, 0, S.plots), { from: S.plots, across: .65 }); return (t, k) => ({ ...c(t, k), lens: { fstop: 9, focus: 5.5 } }); })(),      // (focused on the villagers and stopped down: on the far plots, everyone near the lens was a blur)
+          // CAM S2 `line`: a dolly of .65 m/s along the line of plots
   elderB: fixed(P(6.2, G_ + 1.65, -3.2), P(4.8, G_ + 1.65, -2.0), 26, .006, S.elderB),
   lay: truck(fixed(P(4.6, G_ + 1.5, 1.2), P(8.4, G_ + .9, 4.9), 42, 0, S.lay), { from: S.lay, across: .65 }),      // CAM S2 `line`: a dolly of .65 m/s along the line (Haldor and the beam lying in the grass)
   heave: fixed(P(5.2, G_ + 1.3, 1.4), P(6.9, G_ + 1.4, 4.8), 42, .008, S.heave),
@@ -250,7 +252,7 @@ const CAMS = {
 };
 const NEAR = { elderA: .3, elderB: .3, under: .3, off: .3, meet: .3 };
 const shots = SHOTS.map(shot => ({ ...shot, cam: (t, k) => { const nn = NEAR[shot.name] ?? .3; if (stage.camera.near !== nn) { stage.camera.near = nn; stage.camera.updateProjectionMatrix(); } return CAMS[shot.name](t, k); } }));
-const SUBJ = { crane: [haldor, galen], off: [haldor, galen], meet: [galen, elder], convoy: [leaders[0], leaders[1]], elderA: [elder], chests: [leaders[2], leaders[3]], plots: [], elderB: [elder], lay: [haldor, bors], heave: [haldor], under: [haldor], bors: [haldor, bors], carry: [haldor, bors] };
+const SUBJ = { crane: [haldor, galen], off: [haldor, galen], meet: [galen, elder], convoy: [leaders[0], leaders[1]], elderA: [elder], chests: [leaders[0]], plots: [], elderB: [elder], lay: [haldor, bors], heave: [haldor], under: [haldor], bors: [haldor, bors], carry: [haldor, bors] };
 const CLOSE = ['off', 'meet', 'elderA', 'elderB', 'under', 'heave', 'lay'];
 const SUN_AM = { dir: [.62, .5, .32], color: '#ffe6c0', intensity: 2.1, shadow: .9, soft: .05 };                       // LOOK N1: a soft, warm morning
 const EXPO = { crane: 1.1, convoy: 1.1, plots: 1.0, elderA: 1.15, elderB: 1.15 };

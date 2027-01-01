@@ -15,6 +15,8 @@ export const CLIP20_SFX = {
   'sfx-e3t-clang': { model, prompt: 'One sword parry outdoors: a heavy blade striking another blade and being shoved aside, a bright ringing clang and a short metal scrape. About 1 second. No voices, no music.', seconds: 1 },
   'sfx-e3t-dismount': { model, prompt: 'A warhorse pulled up hard on a muddy river bank, hooves skidding in wet mud, a snort, then an armoured rider dropping from the saddle and landing in the mud with a heavy squelch and a clink of armour. About 2 seconds. No voices, no music.', seconds: 2 },
   'sfx-e3t-plant': { model, prompt: 'A heavy wooden banner pole driven down into wet river mud: a deep squelch and thud, then a large cloth banner flapping in a strong wind. About 2 seconds. No voices, no music.', seconds: 2 },
+  // (E, 2026-12-22: the Chu man of the parry leaps off the spit into the river, B-24; its splash is at the take's first sound)
+  'sfx-e3t-plunge': { model, prompt: 'One armoured man jumping off a high river bank into deep water, heard close: at once a single heavy plunge and a big splash, then water spattering down and bubbling, two quick desperate strokes of swimming. About 2 seconds. No voices, no music.', seconds: 2 },
   'sfx-e3t-rout': { model, prompt: 'A broken army fleeing across a wide grassy field toward a river, heard from high above: thousands of running feet, clattering gear, distant panicked shouting with no words, horses neighing. About 4 seconds. No music.', seconds: 4 },
 };
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

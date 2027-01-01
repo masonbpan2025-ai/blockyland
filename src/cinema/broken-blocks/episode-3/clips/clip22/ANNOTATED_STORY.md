@@ -32,7 +32,7 @@ Draft deviations: the flashes of Kestrel, the houses and Chu are stand-ins; twel
 | `fanfare` | 25.5-28.0 | the pillars wide, the horns heard | copy of CAMERA_SHOTS S3 `crowd` (from above the heads, a crane of .45 m/s that keeps looking at the same place; was: invented, a wide of the set) |
 | `envoy` | 28.0-33.5 | the Envoy climbs the steps with the tray | copy of CAMERA_SHOTS S7 `travel` (`travelCam` beside the walker, level, gaining a little, riding the steps' height with him; I-10's walk is kept; was: invented) |
 | `aaronA` | 33.5-42.0 | Aaron leans to Lucian, the court behind | copy of FACIAL_ACTING S3 `S3a` |
-| `flashG` | 42.0-42.3 | the gate bursting (clip 2's own calls) | copy of CAMERA_SHOTS S12 (9-frame flash) |
+| `flashG` | 42.0-42.3 | the gate bursting (clip 2's own calls), by clip 2's own lamps (`clip02/lamps.js`, 2026-12-24) | copy of CAMERA_SHOTS S12 (9-frame flash) |
 | `aaronB` | 42.3-46.0 | Aaron's face, "a fairy tale" | copy of FACIAL_ACTING S3 `S3c` |
 | `luc0` | 46.0-47.4 | Lucian answers (two-shot with Aaron) | copy of FACIAL_ACTING S3 `S3c` (Lucian's firm answer: over Aaron's shoulder, 28 degrees off, 2.74 m, fov 27, roll, the push; `skillLens.js`) |
 | `flashK` | 47.4-47.7 | Kestrel's altar, Corin's blade behind Haldor | copy of CAMERA_SHOTS S12 |

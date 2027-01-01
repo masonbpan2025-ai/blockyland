@@ -30,11 +30,15 @@ Numbering: PLAN row 11 = clip 12. About 48 s timed (the PLAN's 50 s): no split. 
 | 29.1-31.7 `key2` | "Rebuild a neighbor's home," he holds the key out, the elder takes it | copy of ARM G7 (`give`, `take`) |
 | 31.7-34.1 `keyC` | "and you buy an ally for life." the elder's face: joy | copy of FACIAL_ACTING S3d (he smiles) and S4 `joy` |
 | 34.1-38.9 `cheer` | the families cheer, fists raised, no two together, `ep3-cheer` from 34.3; golden hour | copy of ARM G21 and BODY S3; LOOK L1 |
-| 38.9-43.9 `above` | the new village from above, the roofs closed, the families at the doors | copy of CAMERA S3 `crowd` (a high crane); LOOK L1 |
-| 43.9-48.1 `gold` | the families before their houses in the last light | copy of CINEMATIC_LOOK L1 (`goldenHour`, a medium on the group before their doors) |
+| 38.9-40.7 `hail` | Haldor among them, his hand on a villager's shoulder, two Qi soldiers and a villager cheering round him (B-38) | copy of ARM `handOn`/`pressed` and G21 (`cheer`, no two together); LOOK L1 |
+| 40.7-42.1 `dance` | two children hop with their fists up, a soldier, a villager and a mason cheering behind them | copy of ARM G21; the hop is the body lifted (**invented**, small) |
+| 42.1-43.7 `slap` | Bors claps a mason on the shoulder, both laughing | copy of ARM `handOn`/`pressed` |
+| 43.7-45.9 `above` | all of them round Haldor from above, up and away over the new roofs | copy of CAMERA S3 `crowd`; LOOK L1 |
 
 Captions: none (everyone has been named).
 Carries over: Haldor, Bors and the beam from clip 11 (the beam laid on the ridge: not in their hands, the story's "the roof-beam"), Galen and the elder, the families' dress, Qi's masons, the game's key. Clip 11 ends with the families at the belongings and the beam carried toward the plots: this clip is the same hill across the following days.
 Deviations (draft): the held blocks are small bricks (a game block is a metre); the walls are time-lapsed (each cut some hours on).
+
+**B-37, B-38 (2026-12-28):** the masons stand along the wall, face to face, and set each block sideways (their faces were in the stone); the end is the celebration in four quick shots, in place of a long view from above and a group that stood still.
 
 **Skill pass B-14 (builder H, 2026-12-19):** `roofs` and `bundles` are the tests' copies now (CAMERA S3 and S2). The `flash` of Westmarch's roofs is not touched. Story, lines, length and seams as before.

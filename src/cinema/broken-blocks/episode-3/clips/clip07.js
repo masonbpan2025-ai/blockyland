@@ -1,5 +1,6 @@
 import '../../../cineCanvas.js';
 import * as T from 'three';
+import { carriedBanner } from './banner.js';
 import { createDirector } from '../../../claudeDirector.js';
 import { wavBase64 } from '../../../claudeSound.js';
 import { compactCast, compactPilot } from '../../../cineCompact.js';
@@ -23,8 +24,11 @@ import * as K from './common.js';
 import { mixClip } from './sound.js';
 import { createYanBattle } from './yanBattle/world.js';
 import { createKit, emptyHands } from './yanBattle/kit.js';
-import { makeField, LIGHT_DAWN, SUN, GY } from './yanBattle/field.js';
+import { makeField, LIGHT_DAWN, SUN, GY, toYan, toTest } from './yanBattle/field.js';
+import { runRound } from '../../episode-2/yanCastle.js';
 import { GATE, RAM_HIT } from './clip02/sets.js';
+import { DAWN, gateLampBlocks, hangGateLamps } from './clip02/lamps.js';
+import { keepFaceSteps } from './faceSteps.js';
 import { E as E2 } from './clip02/timeline.js';
 import { CUT, E, END, FPS, FRAMES, LINES, S, mOf, T_SHOT, GATE_SHOTS, OWN_SHOTS, MARKS } from './clip07/timeline.js';
 import { MIX, makeSound } from './clip07/sound.js';
@@ -37,8 +41,10 @@ export const SHOTS = CUT;
 // a run (HORSE S14, the quick armed dismount), the Chief's axe is laid across Haldor's gold buckle and bounces off with sparks (SWORD S6 standCut on a board with its
 // rebound, the board's box moved to the buckle: INVENTIONS I-1), the golden sword throws the axe aside (S4), Bors's board throws the Chief down (S7) and he gets up
 // (S8) and runs. Every shot is marked (clip07/ANNOTATED_STORY.md, `Mark` column).
-const F = await makeField();
+const F = await makeField({ also: gateLampBlocks });   // (2026-12-24: clip 2's lamps at the gate; clip02/lamps.js)
 const { sets, stage, scene, mg, place, camW } = F;
+// clip 2's lamps, still burning in the shade of the gate at dawn: turned low (DAWN), no light of theirs on a face
+const LAMPS = hangGateLamps(sets, [], { level: DAWN, people: [] });
 const { PI, sin, cos, min, max, hypot, atan2 } = Math;
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const P = (x, y, z) => F.at(x, y, z);
@@ -70,9 +76,7 @@ EC.realmShield(raider, { plankColor: '#3a2a22', plankDark: '#241812', trimColor:
 const guards = [g0, g1, g2], more = [g3, g4, g5], garrison = [...guards, ...more], crew = [c0, c1, c2, c3], GATE_PARTY = [raider, raiderB, raiderC, ...crew], BEARERS = [bear1, bear2];
 const kits = garrison.map(g => SW.swordKit(g, { hand: 'R', shield: true }));
 for (const f of BEARERS) emptyHands(f);
-const banner = (hand, cloth, trim) => { const g = new T.Group(); g.name = 'banner'; g.userData.hold = 'upright'; g.position.y = -.25; g.rotation.y = PI / 4; hand.add(g);
-  const part = (sz, p, c) => { const m = new T.Mesh(new T.BoxGeometry(...sz), new T.MeshLambertMaterial({ color: c, side: T.DoubleSide })); m.position.set(...p); m.castShadow = true; g.add(m); return m; };
-  part([.06, 4.3, .06], [0, 1.35, 0], 0x6b4a2a); part([.07, .1, .07], [0, 3.58, 0], 0xd8b040); part([.06, .06, .96], [0, 3.38, 0], 0x6b4a2a); part([.03, 1.5, .9], [0, 2.6, 0], cloth); part([.035, .34, .9], [0, 2.7, 0], trim); };
+const banner = (hand, cloth, trim) => carriedBanner(hand, cloth, trim, { turn: PI / 4 });      // (the shared banner.js: bar and cloth beside the pole, B-27)
 banner(bear1.handR, 0x1e5fbf, 0xd8b040); banner(bear2.handR, 0xb02020, 0xd8b040);
 const ARMK = ['armR', 'elbowR', 'wristR'];
 const upOf = (f, i) => { const s = SW.armed(f, A.POSES.restStand, { toward: [.08 + .02 * (i % 3), 1, .12], extend: .98, blade: [0, 1, 0], side: 'R' }); return Object.fromEntries(ARMK.filter(n => s[n] !== undefined).map(n => [n, s[n]])); };
@@ -90,7 +94,7 @@ const yanGround = stage.groundAt;
 stage.groundAt = () => GY;
 const kit = createKit();
 const EARLY = { haldor: false, chief: false, joust: false, rdCharge: false };
-const W = await createYanBattle({ kit, stage: F.stage2, group: mg, root: scene, early: who => EARLY[who], keepOut: () => (OWN_NOW ? KEEP_X : null), copy: (f, s, u, t, row, col, h1) => { liveCopy(f, s, u, h1); if (COPY_REC && !s.dead) COPY_REC.push(f.x, f.z); },
+const W = await createYanBattle({ keepAll: true, testLens: () => T_SHOT[CUT.findLast(s => NOW >= s.at - 1e-6)?.id] ?? null, kit, stage: F.stage2, group: mg, root: scene, early: who => EARLY[who], keepOut: () => (OWN_NOW ? KEEP_X : null), copy: (f, s, u, t, row, col, h1) => { liveCopy(f, s, u, h1); if (COPY_REC && !s.dead) COPY_REC.push(f.x, f.z); },
   makeDirector: async cast => { D = await createDirector({ story, stage, cast: [...cast, ...MINE, ...GROUP_MINE], audioDir: K.AUDIO_DIR }); return D; } });
 stage.groundAt = yanGround;
 for (const a of [...W.ALL_FIGS, ...GROUP_MINE]) mg.add(a);
@@ -179,7 +183,7 @@ function gateAt(t) {
   sets.ram.frame.position.set(...F.sets.at(GATE.x, gyW(GATE.x, RAM_Z), RAM_Z)); sets.ram.trunk.position.z = 0;
   sets.gate.userData.leaves[0].rotation.y = leafAngle(c2, E2.BLOWS, -1); sets.gate.userData.leaves[1].rotation.y = -leafAngle(c2, E2.BLOWS, 1);
   sets.banner.rotation.z = .03 * sin(t * 1.3) + .02 * sin(t * 3.1);
-  sets.burstAt(c2); sets.flurryAt(c2);
+  sets.burstAt(c2); sets.flurryAt(c2); LAMPS.at(t);
 }
 
 // ================================================================== among the pulled-up riders (the test's group, its own coordinates): the pull-up's rider and the way the riders
@@ -340,7 +344,7 @@ function axeAt(t) { if (!AXE_TWIN) return; const p = AXE_DROP && t >= DROP_AT &&
 const chiefWait = A.idle(93, { base: KC.guard, kinds: ['shiftFoot', 'glance'], energy: 1, alive: 1.6 });
 function ownAt(t) {
   // the two horses and the men on them (the dismount: HORSE S14), the Chief, the two Bors rides down
-  if (t < FA) { rideDraw(t, BH, BORS, mB, pathB, offB); rideDraw(t, HH, haldor, mH, pathH, t >= S.dismount - 2.4 ? offH : null); if (t < S.dismount - 2.4) haldor.visible = HH.visible = false; }
+  if (t < FA) { rideDraw(t, BH, BORS, mB, pathB, offB); rideDraw(t, HH, haldor, mH, pathH, t >= S.dismount - 2.4 ? offH : null); if (t < S.dismount - 1e-6) haldor.visible = HH.visible = false;   /* (he is there from the cut to his own shot; from 2.4 s before it he popped in beside Bors, 6.7 m from the lens) */ }
   else { for (const [h, p] of [[HH, pathH], [BH, pathB]]) if (h && p) { h.visible = true; h.pose(p.at(t)); } }
   if (t < FA && FIGHT) { const c = FIGHT.C(FA), p = { ...chiefWait(t), x: c.x, z: c.z, yaw: c.yaw }; play(chief, p, t); }
   fightAt(t);
@@ -364,9 +368,9 @@ function liveCopy(f, s, u, h1) {
     f.lean = (f.lean ?? 0) + .03 * sin(c * (.9 + .5 * h1) + h2 * 5); f.headYaw = (f.headYaw ?? 0) + .35 * sin(c * (.35 + .3 * h2) + h1 * 7); f.headPitch = (f.headPitch ?? 0) + .05 * sin(c * (1.1 + h1) + h2); return; }
   if (/^rd/.test(u)) { const t0 = S.borsRide - .4 + 1.8 * h2, k = c - t0; if (k <= 0) return;
     const C0 = S5, a = Math.atan2(f.z - C0[1], f.x - C0[0]), b = Math.atan2(CRAGS[1] - f.z, CRAGS[0] - f.x), hd = b + .6 * sin(a - b) + (h1 - .5) * .5, vmax = 5.6 + .8 * h1, v = vmax * min(1, k / .5);
-    const dx = cos(hd), dz = sin(hd), dist = vmax * max(0, k - .25);
+    const run = runRound(toYan(f.x, f.z), [sin(hd), -cos(hd)], vmax * max(0, k - .25), h1, h2), dx = -run.dir[1], dz = run.dir[0];   // (2026-12-22: round Yan's castle, not through it)
     for (const n of ['armR', 'armRz', 'elbowR', 'armL', 'elbowL', 'wristR', 'wristL', 'attack', 'fighting', 'blowAt', 'crouch']) delete f[n];
-    f.x += dx * dist; f.z += dz * dist; f.yaw = Math.atan2(-dx, -dz); f.speed = v; f.stride = strideOf(v); f.phase = h1 * 6.28 + PI * cadence(v) * k; f.guard = 0; f.lean = .12;
+    [f.x, f.z] = toTest(run.x, run.z); f.yaw = Math.atan2(-dx, -dz); f.speed = v; f.stride = strideOf(v); f.phase = h1 * 6.28 + PI * cadence(v) * k; f.guard = 0; f.lean = .12;
     f.expr = h2 < .4 ? 'fear' : h2 < .7 ? 'shock' : 'pain'; if (h2 < .33) f.headYaw = (h2 < .17 ? 1 : -1) * .9 * clamp(sin(c * (1.3 + h2) + h2 * 9) * 2.5 - 1.2); else f.headYaw = 0; }
 }
 // ================================================================== the bearers (the test's coordinates)
@@ -408,12 +412,14 @@ const FACES = { aaronSees: ['aaron'], aaronPoint: ['aaron'], sally: ['aaron', 'g
 function applyFaces(t, names) { const on = names.filter(n => actors[n]?.visible); for (const n of on) actors[n].updateMatrixWorld(true); face.apply(t, on, { headShare: .4 }); }
 
 // ================================================================== the directors: the test's at the test's second (mOf); the gate and the riders' own on the clip's clock
+const FACED = [...W.ALL_FIGS, ...MINE, ...GROUP_MINE];
 const directors = { battle: t => { NOW = t; const u = mOf(t), sid = CUT.findLast(s => t >= s.at - 1e-6)?.id; OWN_NOW = OWN_SHOTS.includes(sid); if (OWN_NOW) ownKeep();
   place(false); try { W.directors.battle(u); groupAt(t, u); if (t >= S.borsRide - 1e-6 && t < S.rout) ownAt(t); else for (const v of VICTIMS) v.f.visible = false;
     if (OWN_NOW) { const R0 = W.GEO.rear?.(); for (const o of [R0?.horse, R0?.rider]) if (o) o.visible = false; } } finally { place(true); }
   axeAt(t);
   gateAt(t);
   if (FACES[sid]) applyFaces(t, FACES[sid]);
+  keepFaceSteps(FACED);   // (2026-12-24: the layers' watch put Haldor's whites, pupils and mouth behind his skin)
 } };
 const reset = t => { NOW = t; place(false); try { W.reset(mOf(t)); } finally { place(true); } };
 const poseAt = t => { directors.battle(t); mg.updateMatrixWorld(true); scene.updateMatrixWorld(true); };
@@ -548,8 +554,9 @@ if (FIGHT && FLIGHT_CAM) tryP('the run measured', () => { const out = [];
   PICK_WHY.push('run(man/lens) ' + out.join(' ')); });
 const LENS = {
   aaronSees: t => CS.fewLens(held(seesC, S.aaronSees)(t), headOf(aaron), { behind: 4 }),
-  aaronPoint: t => { const c = held(pointC, S.aaronPoint, { rate: .03 })(t), w = sm(E.POINT + 3.3, E.POINT + 3.9, t); if (w > 0) c.look = c.look.clone().lerp(headOf(aaron), w); return CS.fewLens(c, headOf(aaron), { behind: 4 }); },   // (the lens turns after him as he goes)
-  sally: t => CS.fewLens(sallyCam(t), t < E.LOOSE + .15 ? headOf(aaron) : raiderB.chest.getWorldPosition(V(0, 0, 0)), { behind: 4 }),
+  aaronPoint: t => { const c = held(pointC, S.aaronPoint, { rate: .03 })(t), w = sm(E.POINT + 3.3, E.POINT + 3.9, t); if (w > 0) c.look = c.look.clone().lerp(headOf(aaron), w); return CS.fewLens(c, headOf(aaron), { behind: 4, min: .22 + 7.8 * w }); },   // (and it is stopped down as he goes: his men's heads close to the lens were a blur with nothing sharp behind them)
+    // (the lens turns after him as he goes)
+  sally: t => CS.fewLens(sallyCam(t), t < E.LOOSE + .15 ? headOf(aaron) : raiderB.chest.getWorldPosition(V(0, 0, 0)), { behind: 4, min: t < E.LOOSE + .15 ? .22 : 11 }),   // (from the whip on the lens is stopped down: opened for one man 22 m off, every raider round him was a blur)
   borsRide: rideC ? t => CS.fewLens(rideC(t), headOf(BORS), { behind: 7 }) : testLens('pullUp'),
   dismount: offC ? t => CS.fewLens(offC(t), headOf(haldor), { behind: 7 }) : testLens('pullUp'),
   clang: null, grin: grinC ? t => CS.fewLens(grinC(t), headOf(haldor), { behind: 5 }) : testLens('pullUp'), throwOff: null, bash: null,
@@ -605,7 +612,7 @@ const SOUND = makeSound(HITS);
 const soundtrack = (opts = {}) => mixClip({ frames: FRAMES, fps: FPS, lines: LINES, sound: SOUND, seed: 404, ...MIX, ...opts });
 await D.mount({ shots, directors, reset, light, physics, soundtrack, wavBase64, watch: [] });
 Object.assign(window.pilot, { cast: [...W.ALL_FIGS, ...MINE, ...GROUP_MINE], fps: FPS, sound: SOUND, hits: HITS, solidsAllow: [], compact: compactPilot(), times: { ...S, ...E }, shotsList: CUT, marks: MARKS,
-  debug: { W, D, mg, stage, sets, camW, F, FIGHT, field: window.__yanField, yanGround } });
+  debug: { W, D, mg, stage, sets, camW, F, FIGHT, field: window.__yanField, yanGround, LAMPS } });
 // the builder's probe: the lens, the test's second, the fight's stands, the marks the next brief re-points to (the buckle, the sally, Haldor over the field), errors
 window.pilot.probe = () => { const w = o => { o.updateMatrixWorld(true); return o.getWorldPosition(V(0, 0, 0)).toArray().map(v => +v.toFixed(2)); }, r2 = v => v && v.toArray().map(x => +x.toFixed(2));
   const id = CUT.findLast(s => NOW >= s.at - 1e-6)?.id, c = LENS[id]?.(NOW);

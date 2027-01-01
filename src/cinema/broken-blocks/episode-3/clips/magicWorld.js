@@ -18,7 +18,7 @@ import { faceScript, auditFaces, replacePaintedFace } from '../../../cineFaceAct
 import { CAST_KIT } from '../../../brokenCastGemini4.js';
 import { EXPRESSIONS } from '../../../claudeFace.js';
 import { claimChecker, stillness } from '../../../cineStory.js';
-import { holderVolumes, propDepth } from '../../../cineBodies.js';
+import { keepBladeClear } from '../../../cineBodies.js';
 import * as SF from '../../../cineFigureSurface.js';
 import { createModelArmy, crowdFigures, auditLooks } from '../../../cineArmy.js';
 import * as AB from '../../../cineArmyBattle.js';
@@ -417,14 +417,11 @@ export async function createMagicWorld(env) {
   const WATCH = { fresh: true, quick: true };
   // (checks-final, solids (29) and acting 'sunk' (17): kneeling, struck and lunging men had a boot or a knee 5-23 cm under the ground, and blades of men going down
   //  stood 2-20 cm into it. After each frame's posing: a body whose lowest boot or knee is under its ground is carried up onto it (at most 0.25 m; cineActing's
-  //  own rule, a kneel rests on the knee's edge, 3 cm into it), and a held blade whose length is in a block is turned about the fist by the smallest roll or
-  //  pitch that clears it (up to 1.2 rad), as ironFigure's keepHeldClear turns one clear of the body. Riders, the lying and the thrown are left alone)
+  //  own rule, a kneel rests on the knee's edge, 3 cm into it), and a held blade whose length is in a block is turned about the fist, out of its
+  //  holder's body and up out of the ground, smoothly (cineBodies.js keepBladeClear: no list of turns to choose from). Riders, the lying and the thrown are left alone)
   const GPASS = new Set([0, B.POPPY, B.DANDELION, B.SHORT_GRASS, B.TALL_GRASS, B.FERN, B.SUGAR_CANE, B.LILY_PAD, B.BLUE_ORCHID, B.WATER, B.VINE].filter(x => x !== undefined));
   const solidHere = (x, y, z) => { const id = stage.world.getVoxel(Math.floor(x), Math.floor(y), Math.floor(z)); return !!id && !GPASS.has(id); };
-  const _gv = new T.Vector3(), _gq = new T.Quaternion(), _gq2 = new T.Quaternion(), _ge = new T.Euler();
-  const G_TRIES = [.12, -.12, .25, -.25, .4, -.4, .6, -.6, .8, -.8, 1.0, -1.0, 1.2, -1.2].flatMap(x => [[x, 0, 0], [0, 0, x]]);
   const gShown = o => { for (; o; o = o.parent) if (o.visible === false) return false; return true; };
-  const bladeIn = (w, len) => { for (const k of [.45, .75, .97]) { w.localToWorld(_gv.set(0, len * k, 0)); if (solidHere(_gv.x, _gv.y, _gv.z)) return true; } return false; };
   const ATK_FIGS = new Set([witch, thrower, ...boltArchers, ...fireShields]);
   function groundGuards() {
     for (const a of people) {
@@ -434,16 +431,8 @@ export async function createMagicWorld(env) {
       a.updateMatrixWorld(true); const low = A.lowestOf(a), sunk = a.position.y - low, lift = Math.min(.25, Math.max(0, sunk - .03));
       if (lift > 0) { a.position.y += lift; a.updateMatrixWorld(true); } a.userData.gLift = lift; a.userData.gY = a.position.y;
       const w = a.props?.weapon, tip = a.props?.tip; if (!w || !tip || !gShown(w) || w.parent === ATK.set) continue;
-      const len = tip.position.y;
-      if (bladeIn(w, len)) { _gq.copy(w.quaternion); let best = null;
-        for (const [x, y, z] of G_TRIES) { w.quaternion.copy(_gq).multiply(_gq2.setFromEuler(_ge.set(x, y, z))); w.updateMatrixWorld(true); if (!bladeIn(w, len)) { best = w.quaternion.clone(); break; } }
-        w.quaternion.copy(best ?? _gq); w.updateMatrixWorld(true); }
-      // (checks-final, bodies: in the sword kit's overhead wind-ups Balin's and Bog 1's own blades went 5-6 cm into their heads (the kit keeps a blade where it is told);
-      //  a blade inside its holder's own head or body is turned out by the smallest roll or pitch, as keepHeldClear does: never at a blow's contact, which is in the other man)
-      const side = w.parent === a.handL ? 'L' : 'R', vols = holderVolumes(a), S_ = a.scale.x || 1;
-      if (vols && propDepth(vols, w, side, { scale: S_, margin: .01 }) > 0) { _gq.copy(w.quaternion); let best = null, least = propDepth(vols, w, side, { scale: S_, margin: .01 });
-        for (const [x, y, z] of G_TRIES.slice(0, 12)) { w.quaternion.copy(_gq).multiply(_gq2.setFromEuler(_ge.set(x, y, z))); w.updateMatrixWorld(true); const d = propDepth(vols, w, side, { scale: S_, margin: .01 }); if (d < least && !bladeIn(w, len)) { least = d; best = w.quaternion.clone(); } if (d <= 0 && best) break; }
-        w.quaternion.copy(best ?? _gq); w.updateMatrixWorld(true); }
+      // (the sword kit keeps a blade where it is told: in the overhead wind-ups Balin's and Bog 1's went 5-6 cm into their own heads, and a kneeling man's dips into the ground)
+      keepBladeClear(a, w, tip.position.y, solidHere);
     }
   }
   function settle() { groundGuards(); for (const a of people) if (a.visible) { a.updateMatrixWorld(true); watchLayers(a, WATCH); } }

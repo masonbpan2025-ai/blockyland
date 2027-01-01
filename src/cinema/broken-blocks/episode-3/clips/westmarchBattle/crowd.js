@@ -199,3 +199,33 @@ export function auditHorde(plan, { blocked, from = 0, to = 54, step = .1, extra 
   }
   return out;
 }
+
+/**
+ * The crowd steps aside for the full figures (B-39, 2026-12-28: men of the copies ran through the ram's crew, the torch-bearer and the children).
+ * men[i][m], figs[i][f]: [x, z] of every head at step i, dt seconds apart (heads: a running man's is half a metre ahead of his feet); figs may hold null.
+ * Each man looks `ahead` seconds along his way and the figures'; where a head would come within r of his he veers off, away from it at their nearest, no faster than
+ * `vmax`, and drifts back at `vback` when his own way is free. Returns off[i][m] = [dx, dz]: laid on his route it never jumps. (A rule of one frame alone does: a man
+ * whose way crosses a figure's must change sides in one frame.) blocked(x, z, m, i): ground he may not step onto. The tool that bakes it: broken-blocks/tools/bake-sidestep.mjs.
+ */
+export function sidestep(men, figs, { dt = 1 / 15, r = .8, ahead = 1, vmax = 2.4, vback = .7, blocked = null } = {}) {
+  const N = men.length, K = Math.round(ahead / dt), out = men.map(row => row.map(() => [0, 0]));
+  for (let m = 0; m < (men[0]?.length ?? 0); m++) {
+    /** the nearest any figure comes to him from step i on, with the offset o: { gap (r less the distance), k (steps from now), dir } of the most pressing one */
+    const press = (i, o) => { let best = null; for (let k = 0; k <= K && i + k < N; k++) { const p = men[i + k][m]; for (let j = 0; j < figs[i + k].length; j++) { const f = figs[i + k][j]; if (!f) continue; const dx = p[0] + o[0] - f[0], dz = p[1] + o[1] - f[1], d = Math.hypot(dx, dz); if (d >= r) continue;
+        const need = (r - d) / Math.max(1, k); if (!best || need > best.need) best = { need, gap: r - d, k, j, d, dx, dz }; } }
+      if (best) { let { dx, dz, d } = best; if (d < .05) { const a = i + best.k, q = men[Math.min(N - 1, a + 1)][m], g = figs[Math.min(N - 1, a + 1)][best.j] ?? figs[a][best.j], vx = q[0] - men[a][m][0] - g[0] + figs[a][best.j][0], vz = q[1] - men[a][m][1] - g[1] + figs[a][best.j][1], v = Math.hypot(vx, vz), sg = m % 2 ? 1 : -1; [dx, dz] = v > 1e-6 ? [-vz / v * sg, vx / v * sg] : [sg, 0]; d = 1; } best.dir = [dx / d, dz / d]; }
+      return best; };
+    let o = [0, 0]; for (let n = 0; n < 60; n++) { const b = press(0, o); if (!b) break; o = [o[0] + b.dir[0] * Math.min(.1, b.gap + .01), o[1] + b.dir[1] * Math.min(.1, b.gap + .01)]; }   // (at a cut he is already clear)
+    out[0][m] = o;
+    for (let i = 1; i < N; i++) { const max = vmax * dt; let left = max; o = [...o];
+      for (let n = 0; n < 4 && left > 1e-4; n++) { const b = press(i, o); if (!b) break; const step = Math.min(left, b.gap / Math.max(1, b.k * .6) + .004), q = [o[0] + b.dir[0] * step, o[1] + b.dir[1] * step]; left -= step; if (blocked?.(men[i][m][0] + q[0], men[i][m][1] + q[1], m, i)) break; o = q; }
+      if (left === max) { const d = Math.hypot(...o); if (d > 0) { const k = Math.max(0, 1 - vback * dt / d), q = [o[0] * k, o[1] * k]; if (!press(i, q) && !blocked?.(men[i][m][0] + q[0], men[i][m][1] + q[1], m, i)) o = q; } }
+      out[i][m] = o; }
+  }
+  return out;
+}
+/** The baked offset of man id at t: segs = { id: [[t0, [dx, dz, dx, dz, ...] in cm], ...] }, one run a shot, steps of 1 / fps; [0, 0] where he has none. */
+export function sidestepAt({ fps = 15, men = {}, cuts = [] } = {}, id, t) {
+  const runs = men[id]; if (!runs) return [0, 0]; const shot = cuts.findLast(c => t >= c - 1e-6) ?? 0, run = runs.find(r => Math.abs(r[0] - shot) < 1e-3); if (!run) return [0, 0];
+  const a = run[1], n = a.length / 2, u = Math.min(n - 1, Math.max(0, (t - run[0]) * fps)), i = Math.min(n - 1, Math.floor(u)), j = Math.min(n - 1, i + 1), k = u - i; return [0, 1].map(q => (a[2 * i + q] * (1 - k) + a[2 * j + q] * k) / 100);
+}

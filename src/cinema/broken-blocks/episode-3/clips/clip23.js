@@ -1,5 +1,7 @@
 import '../../../cineCanvas.js';
 import * as T from 'three';
+import { carriedBanner } from './banner.js';
+import { stairGait } from './stairs.js';
 import { createDirector } from '../../../claudeDirector.js';
 import { wavBase64 } from '../../../claudeSound.js';
 import { compactCast, compactPilot } from '../../../cineCompact.js';
@@ -14,12 +16,14 @@ import * as R from '../../../cineRide.js';
 import * as SW from '../../../cineSwordFight.js';
 import * as EC from '../../episode-2/cast.js';
 import * as K from './common.js';
+import { createSuncrownHost } from './suncrownHost.js';
 import { mixClip } from './sound.js';
 import { makeSets } from './clip22/sets.js';
 import { flashPockets } from '../pockets.js';
 import { E, END, FPS, FRAMES, LINES, S, SHOTS } from './clip23/timeline.js';
 import { MARK as YM, QI_DAWN, makeQiFoot, footIdles } from './yanBattle/flashes.js';   // (re-pointed to the new Yan battle, 2026-12-18: the new clip 3's heroLow and E.PING, by name)
 import { MIX, makeSound } from './clip23/sound.js';
+import { makeBowKit, HOLD } from './bowKit.js';
 export { END, E, FPS, FRAMES, LINES, S, SHOTS, MIX };
 
 // Clip 23 (row 19 of PLAN.md, IV.1b: the investiture), builder A, 2026-12-15, the speed process, at Suncrown Bluff (clip22/sets.js, imported unchanged; the plan is in clip23/timeline.js). The Envoy climbs the altar's two steps with the tray
@@ -121,16 +125,35 @@ POSE.bors = (f, t) => stand(f, altarMark('bors'), beatPose(bors, 99, t, E.BORS +
 
 // ================================================================== the Envoy up the altar's steps with the tray (I-10: both hands, walked), the bow (ARM G6-G7), the exit
 const TRAY = sets.tray, TRAY_CARRY = { drop: .385, fwd: .5 };
-const ENVY = (wx, wz) => { const lz = wz - OZs; return PY + clamp((3.7 - lz) / .9) + clamp((2.7 - lz) / .9); };      // (the altar's two 1 m steps as a ramp the walker climbs: z 3.7 to 1.7)
-const EA = W(0, 6.2), EB = W(0, 1.7), EM = W(0, 4.4), EOUT = W(0, 11.2), ET = frameAt(E.EXIT);
-const ENV = route([[0, EA.x, EA.z, { yaw: NORTH }], [E.CLIMB, EA.x, EA.z, { yaw: NORTH }], [E.CLIMB + 3.2, EB.x, EB.z, { yaw: NORTH }], [ET, EB.x, EB.z, { yaw: NORTH }], [ET + .6, EB.x, EB.z + .6, { yaw: SOUTH }], [ET + 2.6, EM.x, EM.z, { yaw: headingOf(EOUT.x - EM.x, EOUT.z - EM.z) }], [ET + 4.4, EOUT.x, EOUT.z, { yaw: NORTH }], [END + 30, EOUT.x, EOUT.z, { yaw: NORTH }]], { leg: envoy, turnTime: .5 });
-const bowCard = (() => { let c = null; TRAY.group.traverse(o => { if (o.isMesh && o.geometry?.type === 'PlaneGeometry' && o.material?.color?.getHex?.() === 0xd05a4a) c = o; }); return c; })();
-if (!bowCard) console.error('clip23: no red bow card on the tray');
-if (bowCard) { bowCard.material = bowCard.material.clone(); bowCard.material.color.setHex(0xff4634); if (bowCard.material.emissive) { bowCard.material.emissive.setHex(0xc81e10); bowCard.material.emissiveIntensity = .85; } }      // (the story's bow is red: the item's dark wood read brown in the light)
+// (B-28, 2026-12-21: "the messenger is not climbing stairs and his body is in the stairs": the altar now has real stairs (sets.js, x -1..1, treads of half a block at z 5-3, tops +.5 to +2) and
+// the Envoy takes them foot by foot (stairs.js: each foot planted flat on a tread, the knee rising, the hips going up with the push, the tray level), up at the start and down at E.EXIT)
+const EA = W(0, 6.6), EB = W(0, 1.825), EOUT = W(0, 11.2), ET = frameAt(E.EXIT), ED = W(0, 6.95);
+// the treads (sets.js, 2026-12-22): z 5-6 +.5, z 4-5 +1, z 3-4 +1.5, the upper tier from z 3 inward +2; the tops by place z, tested against the legs' boxes in clips/stairs-test.mjs (node, no page: no part of the legs, skirt, body or tray deeper than 2 cm)
+const treadTop = z => PY + (z >= 6 ? 0 : z >= 5 ? .5 : z >= 4 ? 1 : z >= 3 ? 1.5 : z >= -2 ? 2 : 0);
+const STEP = .28, SWING = .24, CLIMB0 = .1, STEPD = .24, SWD = .3;
+const UPL = [['R', 5.8, .5], ['L', 5.45, .5], ['R', 4.8, 1], ['L', 4.45, 1], ['R', 3.8, 1.5], ['L', 3.45, 1.5], ['R', 2.75, 2], ['L', 2.3, 2], ['R', 1.9, 2], ['L', 1.75, 2]];
+const DNL = [['L', 2.4, 2], ['R', 2.8, 2], ['L', 3.4, 1.5], ['R', 3.85, 1.5], ['L', 4.4, 1], ['R', 4.85, 1], ['L', 5.4, .5], ['R', 5.85, .5], ['L', 6.4, 0], ['R', 6.9, 0], ['L', 7.0, 0]];
+const upSteps = UPL.map(([foot, lz, r], i) => ({ foot, s: 6.6 - lz, h: PY + r, t0: CLIMB0 + i * STEP, t1: CLIMB0 + i * STEP + SWING }));
+const GC = stairGait(envoy, { O: [EA.x, EA.z], yaw: NORTH, feet: { L: { s: 0, h: PY }, R: { s: 0, h: PY } }, steps: upSteps, clear: sS => treadTop(6.6 - sS), hipPhase: .7, from: 0, to: upSteps.at(-1).t1 + .35, lean: .12, settle: .3 });
+const downSteps = DNL.map(([foot, lz, r], i) => ({ foot, s: lz - 1.825, h: PY + r, t0: ET + .75 + i * STEPD, t1: ET + .75 + i * STEPD + SWD }));
+const GD = stairGait(envoy, { O: [EB.x, EB.z], yaw: SOUTH, feet: { L: { s: 0, h: ALT }, R: { s: 0, h: ALT } }, steps: downSteps, clear: sS => treadTop(1.825 + sS), hipPhase: .5, from: ET + .6, to: downSteps.at(-1).t1 + .35, lean: .1, settle: .3 });
+const RUN = route([[GD.to, ED.x, ED.z, { yaw: SOUTH }], [GD.to + 1.8, EOUT.x, EOUT.z, { yaw: SOUTH }], [END + 30, EOUT.x, EOUT.z, { yaw: SOUTH }]], { leg: envoy, turnTime: .5 });
+const turnYaw = t => NORTH + PI * sm(ET, ET + .6, t);
+/** where the Envoy is: on the steps (`gait`: the planned legs), on the altar or the plaza (`ground`: the height under him) */
+const ENV = t => {
+  if (t < GC.to) { const p = GC.at(t); return { x: p.x, z: p.z, yaw: NORTH, stride: 0, phase: 0, gait: p, ground: p.y }; }
+  if (t < ET + .6) return { x: EB.x, z: EB.z, yaw: turnYaw(t), stride: 0, phase: 0, ground: ALT };
+  if (t < GD.to) { const p = GD.at(t); return { x: p.x, z: p.z, yaw: SOUTH, stride: 0, phase: 0, gait: p, ground: p.y }; }
+  return { ...RUN(t), ground: PY };
+};
+const ENVY = g => g.ground;
+const kit = makeBowKit({ scene, TRAY });      // (B-29, 2026-12-22: redBow.js's dragon bow, one size in every shot, lying across the tray's corners on a crimson cloth; bowKit.js)
 const oneHand = t => t >= E.PICK - .5 && t < E.EXIT + .4;
 function poseEnvoy(f, t) {
-  const g = ENV(t), moving = (g.stride ?? 0) > .01, y = ENVY(g.x, g.z), base = noArms(idle.envoy(t)), mark = { x: g.x, z: g.z, yaw: g.yaw, y };
+  const g = ENV(t), moving = (g.stride ?? 0) > .01, y = ENVY(g), base = noArms(idle.envoy(t)), mark = { x: g.x, z: g.z, yaw: g.yaw, y };
   f.visible = true;
+  if (g.gait) { const p = g.gait, q = { ...base, lean: (base.lean ?? 0) + p.lean, legL: p.legL, legR: p.legR, kneeL: p.kneeL, kneeR: p.kneeR, legLz: p.legLz, legRz: p.legRz }, w = { x: g.x, z: g.z, yaw: g.yaw, phase: 0, stride: 0, y: p.y };
+    act(f, w, t, { ...q, y: p.y }); const h = K.trayBefore(f, TRAY, TRAY_CARRY); TRAY.update(t); act(f, w, t, { ...q, ...h.ik, y: p.y }); return; }
   if (moving) { const q = { ...base, ...noArms(A.runStyle(g, {})) }, w = { x: g.x, z: g.z, yaw: g.yaw, phase: g.phase ?? 0, stride: g.stride ?? 0, y };
     act(f, w, t, { ...q, y }); const h = K.trayBefore(f, TRAY, TRAY_CARRY); TRAY.update(t); act(f, w, t, { ...q, ...h.ik, y }); return; }
   const first = figAt(f, mark, PF.envoy, base, t); f.updateMatrixWorld(true);
@@ -141,10 +164,10 @@ function poseEnvoy(f, t) {
 POSE.envoy = poseEnvoy;
 // the bow: on the tray, in the Envoy's right fist from the grab, in Haldor's right hand from the take
 let BOWAT = V(0, ALT + 1, 1.2);
-{ tNow = E.PICK - 1.0; poseEnvoy(envoy, tNow); envoy.updateMatrixWorld(true); TRAY.group.updateMatrixWorld(true); if (bowCard) bowCard.getWorldPosition(BOWAT); }
+{ tNow = E.PICK - 1.0; poseEnvoy(envoy, tNow); envoy.updateMatrixWorld(true); TRAY.group.updateMatrixWorld(true); kit.onTray(); TRAY.group.updateMatrixWorld(true); kit.bow.group.getWorldPosition(BOWAT); }
 const HANDAT = P(0, ALT + 1.02, .96);
 const pickM = PF.envoy.add(E.PICK, G.pickUp(envoy, { side: 'R', at: BOWAT.clone(), lean: .08, carry: CARRY, reach: 12, wait: 3 }));
-const giveM = PF.envoy.add(E.GIVE, G.give(envoy, { side: 'R', to: HANDAT, wait: 14, lean: .04, look: () => headOf(haldor), lookAmt: .8, from: { arm: CARRY } }));
+const giveM = PF.envoy.add(E.GIVE, G.give(envoy, { side: 'R', to: HANDAT.clone().add(V(0, -.07, 0)), wait: 14, lean: .04, look: () => headOf(haldor), lookAmt: .8, from: { arm: CARRY } }));
 PF.haldor.add(giveM.taken - 12 / FPS, G.take(haldor, { side: 'R', at: HANDAT, off: [0, 0, .12], wait: 5, lean: .03, look: () => headOf(envoy), carry: CARRY }));
 // BODY S7: the salute at the sky, the arm straight up and the fist where it stops (here the bow in the fist)
 { stand(haldor, altarMark('haldor'), idle.haldor(0), 0); haldor.updateMatrixWorld(true); const sh = haldor.armR.getWorldPosition(V(0, 0, 0));      // (read his shoulder where he stands: read at the world's origin, the salute pointed sideways)
@@ -155,14 +178,17 @@ PF.haldor.add(giveM.taken - 12 / FPS, G.take(haldor, { side: 'R', at: HANDAT, of
   // (BODY S7's hold is the whole line: the arm goes up with the first words and stays at the sky to the end of the speech, 4.6 s, then again for "no neighbor stands alone")
   PF.haldor.add(E.RAISE, salute(Math.round((S.lords2 - .5 - E.RAISE) * FPS)));
   PF.haldor.add(E.RAISE2, salute(Math.round((S.bors + .3 - E.RAISE2) * FPS))); }
-const BOWS = { held: 2.4, sky: 3.0 };
+// the bow: on the tray (lying across its corners) until the Envoy's right fist closes on the jade, upright in his fist, handed over (one bow moving from fist to fist), then in Haldor's right fist: at his side, and straight up at the sun with the salutes (BODY S7)
+const mixPose = (a, b, k) => ({ along: a.along.map((v, i) => v + (b.along[i] - v) * k), back: a.back.map((v, i) => v + (b.back[i] - v) * k) });
+const SALUTES = [[E.RAISE, S.lords2 - .5], [E.RAISE2, S.bors + .3]];
+const skyK = t => SALUTES.reduce((m, [a, b]) => Math.max(m, sm(a, a + 14 / FPS, t) * (1 - sm(b, b + 16 / FPS, t))), 0);
 const bowAt = t => {
-  if (!bowCard) return;
-  const holder = t >= giveM.taken ? haldor : t >= pickM.grab ? envoy : null, hand = holder?.handR ?? null;
-  if (hand && bowCard.parent !== hand) { hand.add(bowCard); bowCard.rotation.set(0, PI / 2, -.5); bowCard.position.set(0, -.12, .06); }
-  if (!hand && bowCard.parent !== TRAY.group) { TRAY.group.add(bowCard); bowCard.rotation.set(-PI / 2, 0, -.35); bowCard.position.set(.02, .03, -.04); bowCard.scale.setScalar(1); }
-  if (hand) bowCard.scale.setScalar(holder === haldor ? lerp(BOWS.held, BOWS.sky, sm(E.RAISE, E.RAISE + .6, t)) : BOWS.held);
-  bowCard.visible = true;
+  if (t < pickM.grab) kit.onTray();
+  else if (t < giveM.taken - .15) kit.hold(envoy, HOLD.give);
+  else if (t < giveM.taken + .4) kit.pass(envoy, haldor, t, giveM.taken - .15, giveM.taken + .3, HOLD.give, HOLD.give);
+  else kit.hold(haldor, mixPose(mixPose(HOLD.give, HOLD.carry, sm(giveM.taken + .4, giveM.taken + .9, t)), HOLD.sky, skyK(t)));
+  const holder = t < pickM.grab ? null : t < giveM.taken - .15 ? envoy : t < giveM.taken + .4 ? (envoy.visible || haldor.visible ? envoy : null) : haldor; if (holder && !holder.visible && !(t < giveM.taken + .4 && haldor.visible)) kit.hide();
+  kit.bow.update(t);
 };
 POSE.haldor = (f, t) => { figAt(f, altarMark('haldor'), PF.haldor, idle.haldor(t), t); };
 
@@ -176,9 +202,7 @@ const still = (k, [x, z]) => { const a = YW(x, z); return R.ridePath([[0, a.x, a
 const crest3 = Object.fromEntries(Object.entries(SEATSQ).map(([k, v]) => [k, still(k, v)]));
 const t3of = t => YM.PING - .1 + (t - S.flashQ);
 const FOOT_IDLE = footIdles(QIF, REST);
-{ const banner = (hand, cloth, trim) => { const g = new T.Group(); g.name = 'banner'; g.userData.hold = 'upright'; g.position.y = -.25; hand.add(g);
-    const part = (sz, p, c) => { const m = new T.Mesh(new T.BoxGeometry(...sz), new T.MeshLambertMaterial({ color: c, side: T.DoubleSide })); m.position.set(...p); m.castShadow = true; g.add(m); return m; };
-    part([.06, 4.3, .06], [0, 1.35, 0], 0x6b4a2a); part([.07, .1, .07], [0, 3.58, 0], 0xd8b040); part([.06, .06, .96], [0, 3.38, 0], 0x6b4a2a); part([.03, 1.5, .9], [0, 2.6, 0], cloth); part([.035, .34, .9], [0, 2.7, 0], trim); };
+{ const banner = (hand, cloth, trim) => carriedBanner(hand, cloth, trim);      // (the shared banner.js: bar and cloth beside the pole, B-27)
   banner(cvA.handR, 0x1e5fbf, 0xd8b040); banner(cvB.handR, 0xb02020, 0xd8b040); }
 const upOf = (f, i) => { const s = SW.armed(f, A.POSES.restStand, { toward: [.08 + .02 * (i % 3), 1, .12], extend: .98, blade: [0, 1, 0], side: 'R' }); return Object.fromEntries(['armR', 'elbowR', 'wristR'].filter(n => s[n] !== undefined).map(n => [n, s[n]])); };
 const UPS = { hA: upOf(hA, 0), bors: upOf(bors, 1), cvA: upOf(cvA, 2), cvB: upOf(cvB, 3) };      // (the two bearers hold their banners upright in the fist, as clip 8's: the scout's GRIP)
@@ -201,8 +225,8 @@ function bodiesAt(t) {
   { const sw = hA.props?.sword ?? hA.props?.weapon; if (sw) sw.visible = false; }
   if (nm === 'flashQ') { flashQ(t); return; }
   if (vis.has('envoy')) POSE.envoy(envoy, t);
-  bowAt(t);
   for (const n of vis) { if (n === 'envoy') continue; const f = byName[n]; if (f) POSE[n]?.(f, t); }
+  bowAt(t);
 }
 
 // ================================================================== the faces
@@ -223,13 +247,14 @@ const lineCam = t => { const k = sm(S.lords, S.lords + 3.0, t), x = lerp(-5.6, 7
 const heroCamAt = (t0, s0 = 1) => t => { const n = clamp((t - t0) * FPS, 0, 38), size = s0 + (1.5 - s0) * sm(0, 38, n), d = 5.4 / size; return { pos: P(-1.7 * d / 4.6, ALT + .5, .2 + d), look: P(.1, ALT + 2.45, .2), fov: 58, roll: 0 }; }, heroCam = heroCamAt(S.hero);      // (CAM S4 `hero`: from his knee, frontLeft x .2, fov 56, the push 1.0 to 1.5 in 38 frames)
 const answerCam = t => { const k = clamp((t - S.answer) / 3.0), a = -48 * PI / 180, tx = lerp(-.9, .9, k); return { pos: P(cos(a) * 6.4 + tx, PY + .48, sin(a) * 6.4), look: P(cos(a) * RING_R + tx * .3, PY + 1.15, sin(a) * RING_R), fov: 40, roll: .12 }; };      // (CAM S5 `answer`: his men from the shin, tilted 7 degrees, a dolly across them)
 const CAMS = {
-  open: (() => { const tc = travelCam(t => ENV(t), { side: -1, dist: 3.0, height: 1.45, ground: PY, lookUp: 1.55, ahead: -1.2, gain: .25, aim: 1, fov: 40, from: S.open }); return t => { const c = tc(t), g = ENV(t), y = ENVY(g.x, g.z) - PY; c.pos.y += y; c.look.y += y; return c; }; })(),      // (CAM S7 `travel`: the travelling lens with the walker, level, gaining a little; behind and aside him (the altar's wall hides a walker from a beside lens), riding the steps' height with him)
+  open: t => { const g = ENV(t), rise = ENVY(g) - PY, zE = clamp(g.z - OZs, 2.5, 6.4); return { pos: P(-4.5, PY + 1.25 + rise * .85, zE), look: P(0, PY + .95 + rise, zE), fov: 36, roll: 0 }; },      // (2026-12-22, the user: "the messenger doesn't climb": a lens low at the west, in profile, level with his knees, trucking with him: his feet, the treads and the knee rising are in the picture the whole climb; the tray's tier hides nothing above the lens)
   env: pairLens(P(0, ALT, 1.7), P(0, ALT, .2), { from: S.env, len: 4, side: -1, floor: ALT, eyeY: 1.66 }),      // (FACIAL S6 `pairCam`: the ruler and the one who speaks to him side by side, 2.4 m off at the eyes, fov 30, a push of 0.3 m)
   lords: lineCam, ring: ringCam(-52, 10, S.ring, 3.6),
   envC: s3Lens('reply', P(0, ALT + 1.62, 1.7), P(0, ALT + 1.62, .2), { from: S.envC, side: -1 }),      // (FACIAL S3c `she is sure`: over the listener's shoulder onto the speaker's face, 28 degrees off, fov 27, roll -2.3, the push)
   alt: pairLens(P(-1.5, ALT, .3), P(0, ALT, .2), { from: S.alt, len: 3.4, side: 1, floor: ALT, eyeY: 1.66 }),      // (FACIAL S6 again: Haldor and Galen, the ruler and his wary counsellor; the Envoy is off the picture, between the lens and them)
-  pick: fixed(P(2.7, ALT + 1.3, 2.9), P(.0, ALT + 1.05, 1.35), 36, .004, S.pick),
-  give: fixed(P(-3.0, ALT + 1.5, 3.2), P(0, ALT + 1.2, 1.0), 36, .004, S.give),      // (oblique from the south-west: Galen's head filled the side view, the Envoy's back the high one)
+  pick: fixed(P(2.2, ALT + 4.3, 5.2), P(0, ALT + 1.5, .9), 36, .004, S.pick),      // (2026-12-22: from the south over the Envoy's head and a little east: the bow, lifted on the east side, is never between the lens and Haldor's face)
+  give: t => { const d = t - S.give, cut = d >= 1.6;      // (round 4, 2026-12-22: no swing: the south-west profile while the bow passes (both fists on the jade, the whole bow), held to 25.6 s, then a CUT to a high lens on the same side, further south and over Galen (his z .3 is 1.7 m off the ray) and clear of the Envoy's body (.8 m off at his z 1.35): the bow in Haldor's fist, his face and hands from the first frame, a slow drift on)
+    return cut ? { pos: P(-3.3 + .2 * (d - 1.6), ALT + 3.7, 4.5), look: P(-.1, ALT + 1.7, .4), fov: 34, roll: 0 } : { pos: P(-4.5 + .12 * d, ALT + 2.2, 3.0), look: P(0, ALT + 1.15, .8), fov: 30, roll: 0 }; },
   hero: heroCam,
   lords2: s3Lens('listens', P(-3.3, PY + 1.62, LINE_Z), P(0, PY + 1.62, .2), { from: S.lords2, yaw: NORTH, dist: 3.8 }),      // (FACIAL S3b `he listens`: the listener's reaction held, 40 degrees off the line, fov 28, the slow push; 3.8 m, not 2.8, to hold Aaron and Corin beside Lucian)
   ringB: ringCam(10, -52, S.ringB, 4.2),      // (the other arc of the ring: the same CROWD S1 lens turning back; it sat at the end of the `lords2` comment, so the Theater found no lens at 35.0, sweep B-15, 2026-12-20)
@@ -249,11 +274,13 @@ const FP = flashPockets({ stage, shots: SHOTS, byShot: { flashQ: 'ridge' } });
 const rig = createLookRig(stage, { default: 'natural' });
 const litShots = rig.shots(shots.map(sh => ({ ...sh, look: sh.name === 'flashQ' ? { ...FP.look('flashQ'), subject: SUBJ.flashQ, close: false } : { name: 'natural', time: 'day', sun: SUN_GOLD, subject: SUBJ[sh.name], sources: sets.lightSources, close: CLOSE.includes(sh.name), exposure: EXPO[sh.name] ?? 1.2 } })));
 console.log('clip23 windows', JSON.stringify(FP.windowCheck([...SHOTS.map(x => x.at), SHOTS.end])));
-const directors = { suncrown: t => { FP.sync(t); bodiesAt(t); applyFaces(t, FACES[shotAt(t).name] ?? []); if (!FP.pk.pocketAt(t)) sets.light(); } };
+// the six realms' hosts round the bluff (B-32, 2026-12-21: suncrownHost.js, one module for clips 1 and 22-25: the same army stands there all day)
+const host = await createSuncrownHost({ stage, scene, sets, makeFigure: mk });
+const directors = { suncrown: t => { FP.sync(t); bodiesAt(t); applyFaces(t, FACES[shotAt(t).name] ?? []); if (!FP.pk.pocketAt(t)) sets.light(); host.at(t, { raise: E.BEAT0, pump: [[E.BEAT0 + 1.2, END + 5]] }); } };
 
 compactCast(cast, { skipHidden: true });
 const SOUND = makeSound();
 const soundtrack = (opts = {}) => mixClip({ frames: FRAMES, fps: FPS, lines: LINES, sound: SOUND, seed: 2300, ...MIX, ...opts });
 await director.mount({ shots: litShots, light: FP.light((site, t) => sets.light(site, t), sets.forgetLight), directors, soundtrack, wavBase64, reset() { for (const h of Object.values(horseOf)) h.visible = false; } });
 Object.assign(window.pilot, { cast, fps: FPS, sound: SOUND, compact: compactPilot(), times: E, shotsList: SHOTS,
-  debug: { stage, sets, haldor, envoy, bors, guards, horses: horseOf, bodiesAt, TRAY, bowCard, pickM, giveM, BOWAT, HANDAT, altarMark, ringMark } });
+  debug: { stage, sets, haldor, envoy, bors, guards, ET, GC, GD, ENV, horses: horseOf, bodiesAt, TRAY, kit, pickM, giveM, BOWAT, HANDAT, altarMark, ringMark } });

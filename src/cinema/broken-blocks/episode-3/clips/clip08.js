@@ -1,5 +1,6 @@
 import '../../../cineCanvas.js';
 import * as T from 'three';
+import { carriedBanner } from './banner.js';
 import { createDirector } from '../../../claudeDirector.js';
 import { wavBase64 } from '../../../claudeSound.js';
 import { compactCast, compactPilot } from '../../../cineCompact.js';
@@ -27,7 +28,7 @@ export { END, E, FPS, FRAMES, LINES, S, SHOTS, MIX };
 // (Qi on the ridge: clip 3's line of riders; the charge: clip 5's gallop at the lens; the axe on the buckle: clip 7's blow, standCut on the hips); Haldor's hand on his shoulder (ARM G17: handOn) raises him; he mounts (HORSE S1: getOn, calm); Aaron's big wave (ARM G2) and Haldor's small
 // answer, looking back (G1); the column's cheer (BODY S3: G.cheer, no two together). Every move over the ground is walked or ridden; arms at rest unless the story names them. This is a draft: the lenses and the timings are the first, nothing is scouted.
 const TER = { x: [125, 137], z: [-70, -39] }, RAMP = { x: [104, 124], z: [-56, -20], y0: 4, y1: 19 };                  // clip 5's terrace and stair: the ridge, the stair and the yard are all in this one world, far from the valley (PLAN 4.4: a flash of another place builds that place too)
-const sets = await makeSets({ xMax: 156, zMin: -140, ridge: true, terrace: TER, ramp: RAMP });
+const sets = await makeSets({ xMax: 156, zMin: -140, ridge: true, terrace: TER, ramp: RAMP, castle: false });   // (2026-12-22: without Yan's castle, whose west wall would stand 16 m from the column in this valley fifteen miles off)
 const { stage, scene, at } = sets;
 const { PI, sin, cos, min, max, hypot, atan2 } = Math;
 const V = (x, y, z) => new T.Vector3(x, y, z);
@@ -96,7 +97,7 @@ const AX = 32.0, Z0 = -69.5, ZSTOP = -79.4, BACK = 4.5;
 const SHIFT = 2.6, T_SHIFT = [E.SHIFT, E.SHIFT + 2.8];
 const standAt = z => R.ridePath([[0, AX + OX, z + OZ, { stop: true }], [END + 10, AX + OX, z + OZ, { stop: true }]], { horse: horseOf.haldor, groundAt: gW, yaw0: NORTH });
 const standPath = standAt(ZSTOP), standPath2 = standAt(ZSTOP - SHIFT);
-const OFF = R.getOff(horseOf.haldor, haldor, standPath, { at: E.OFF, groundAt: gW });
+const OFF = R.getOff(horseOf.haldor, haldor, standPath, { at: E.OFF, groundAt: gW, wide: true });
 const STEP = .45;                                                                                // (a warhorse of 1.68 is too tall to climb from the flat: he steps up onto a drift of snow at the stirrup, `getOn { step }`)
 const ON = R.getOn(horseOf.haldor, haldor, standPath2, { at: E.MOUNT, groundAt: gW, step: STEP });
 const TM3 = +(ON.seated + .25).toFixed(2), VMARCH = 1.7;
@@ -199,9 +200,7 @@ const LPf = (x, dy, z) => { const w = W(x, z); return V(w.x, gR(w.x, w.z) + dy, 
 const ARMK = ['armR', 'elbowR', 'wristR'];
 const upOf = (f, i) => { const s = SW.armed(f, A.POSES.restStand, { toward: [.08 + .02 * (i % 3), 1, .12], extend: .98, blade: [0, 1, 0], side: 'R' }); return Object.fromEntries(ARMK.filter(n => s[n] !== undefined).map(n => [n, s[n]])); };
 const UPS = { haldor: upOf(haldor, 0), bors: upOf(bors, 1), cav0: upOf(cav0, 2), cav1: upOf(cav1, 3), cav2: upOf(cav2, 4), bear1: upOf(bear1, 5), bear2: upOf(bear2, 6) };   // (round 2: the two bearers hold their banners upright in the fist, as a sword is held: the scout's GRIP at flashA)
-{ const banner = (hand, cloth, trim) => { const g = new T.Group(); g.name = 'banner'; g.userData.hold = 'upright'; g.position.y = -.25; hand.add(g);     // clip 3's banners: Qi's azure and the Emperor's crimson
-    const part = (sz, p, c) => { const m = new T.Mesh(new T.BoxGeometry(...sz), new T.MeshLambertMaterial({ color: c, side: T.DoubleSide })); m.position.set(...p); m.castShadow = true; g.add(m); return m; };
-    part([.06, 4.3, .06], [0, 1.35, 0], 0x6b4a2a); part([.07, .1, .07], [0, 3.58, 0], 0xd8b040); part([.06, .06, .96], [0, 3.38, 0], 0x6b4a2a); part([.03, 1.5, .9], [0, 2.6, 0], cloth); part([.035, .34, .9], [0, 2.7, 0], trim); };
+{ const banner = (hand, cloth, trim) => carriedBanner(hand, cloth, trim);      // (the shared banner.js: bar and cloth beside the pole, B-27)
   for (const f of [bear1, bear2]) for (const k of ['sword', 'weapon', 'spear', 'shield']) if (f.props?.[k]) f.props[k].visible = false;
   banner(bear1.handR, 0x1e5fbf, 0xd8b040); banner(bear2.handR, 0xb02020, 0xd8b040); }
 // ---- A (re-pointed 2026-12-18): the new clip 3's heroLow and its PING: Qi's host halted on the open snow before Yan's south gate at dawn, Haldor mounted before

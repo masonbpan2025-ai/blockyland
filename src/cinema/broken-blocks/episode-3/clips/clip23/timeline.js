@@ -12,22 +12,23 @@ export const END = SHOTS.end, FRAMES = fr(END);
 export const S = Object.fromEntries(SHOTS.map(shot => [shot.name, shot.at]));
 export const E = {
   CLIMB: 0.2,                   // the Envoy starts up the altar's steps with the tray
-  VOICE_E: 3.4,                 // ku-meat (21.32 s): "Hear the voice of the Son of Heaven!" 0-3.2; "For nine assemblies that restored peace under heaven," 3.88-7.74; "Emperor Ilian formally names Haldor of Qi" 8.16-10.54; "the Leader of all Lords!" 10.74-14.96; "Receive the royal sacrificial meat" 15.82-18.54; "and the red bow of command!" 18.92-21.3
+  VOICE_E: 3.15,                // (new words and take 2026-12-28, B-42: "red bow" at 19.27, still on PICK; the times that follow are the first take's) ku-meat (21.4 s): "Hear the voice of the Son of Heaven!" 0-3.2; "For calling the lords together and restoring peace under heaven," 3.88-7.74; "Emperor Ilian formally names Haldor of Qi" 8.16-10.54; "the Leader of all Lords!" 10.74-14.96; "Receive the royal sacrificial meat" 15.82-18.54; "and the red bow of command!" 18.92-21.3
   PICK: 22.2,                   // the Envoy's right hand to the bow on the tray ("and the red bow", 22.32)
   GIVE: 23.6,                   // the bow held out to Haldor
   RAISE2: 38.6,                // the second raise, held through `heroB` ("no neighbor stands alone!")
   RAISE: 26.8,                  // Haldor's arm up to the sky with the bow
-  VOICE_H: 27.4,                // ha-hegemon-rise (14.35 s): "By the Emperor's decree and the trust of six realms" 0-3.92; "Qi accepts the charge!" 4.4-6.52; "While this banner flies," 7.2-8.88; "no tyrant goes unchecked" 9.24-11.5; "and no neighbor stands alone!" 11.82-14.12
+  VOICE_H: 27.4,                // ha-hegemon-rise (14.35 s): "By the Emperor's decree and the trust of all the realms" 0-3.92; "Qi accepts the charge!" 4.4-6.52; "While this banner flies," 7.2-8.88; "no tyrant goes unchecked" 9.24-11.5; "and no neighbor stands alone!" 11.82-14.12
   BORS: 41.95,                  // Bors beats his sword on his board (CLANG)
+  WIDE: 2.6,                    // `wide` is so long: clip 25 goes on from its last frame
   BEAT0: 43.6,                  // the armies answer on this beat, each man at his own offset
   EXIT: 25.2,                   // the Envoy goes down the steps
 };
 const phr = (at, en, zh) => ({ at, en, zh });
 export const LINES = [
-  { id: 'ku-meat', who: 'envoy', face: 'envoy', start: E.VOICE_E, en: 'Hear the voice of the Son of Heaven! For nine assemblies that restored peace under heaven, Emperor Ilian formally names Haldor of Qi the Leader of all Lords! Receive the royal sacrificial meat and the red bow of command!',
-    parts: [phr(0, 'Hear the voice of the Son of Heaven!', '奉周天子诏命！'), phr(3.88, 'For nine assemblies that restored peace under heaven,', '齐侯小白九合诸侯、一匡天下，'), phr(8.16, 'Emperor Ilian formally names Haldor of Qi', '今册封为天下第一霸主、'), phr(10.74, 'the Leader of all Lords!', '诸侯之长！'), phr(15.82, 'Receive the royal sacrificial meat', '赐王室祭肉、'), phr(18.92, 'and the red bow of command!', '彤弓彤矢，代天子号令四方！')],
-    zh: '奉周天子诏命！齐侯小白九合诸侯、一匡天下，今册封为天下第一霸主、诸侯之长！赐王室祭肉、彤弓彤矢，代天子号令四方！' },
-  { id: 'ha-hegemon-rise', who: 'haldor', face: 'haldor', start: E.VOICE_H, en: 'By the Emperor’s decree and the trust of six realms—Qi accepts the charge! While this banner flies, no tyrant goes unchecked and no neighbor stands alone!',
-    parts: [phr(0, 'By the Emperor’s decree and the trust of six realms—', '奉天子之命、承六国之托——'), phr(4.4, 'Qi accepts the charge!', '齐国领受此任！'), phr(7.2, 'While this banner flies,', '齐旗所指，'), phr(9.24, 'no tyrant goes unchecked', '无道必伐，'), phr(11.82, 'and no neighbor stands alone!', '有难必救！')],
-    zh: '奉天子之命、承六国之托——齐国领受此任！齐旗所指，无道必伐，有难必救！' },
+  { id: 'ku-meat', who: 'envoy', face: 'envoy', start: E.VOICE_E, en: 'Hear the voice of the Son of Heaven! For calling the lords together and restoring peace under heaven, Emperor Ilian formally names Haldor of Qi the Leader of all Lords! Receive the royal sacrificial meat and the red bow of command!',
+    parts: [phr(0, 'Hear the voice of the Son of Heaven!', '奉周天子诏命！'), phr(3.73, 'For calling the lords together and restoring peace under heaven,', '齐侯小白会盟诸侯、一匡天下，'), phr(8.56, 'Emperor Ilian formally names Haldor of Qi', '今册封齐侯为'), phr(11.19, 'the Leader of all Lords!', '诸侯之长！'), phr(16.13, 'Receive the royal sacrificial meat', '赐王室祭肉、'), phr(19.27, 'and the red bow of command!', '彤弓彤矢，代天子号令四方！')],
+    zh: '奉周天子诏命！齐侯小白会盟诸侯、一匡天下，今册封齐侯为诸侯之长！赐王室祭肉、彤弓彤矢，代天子号令四方！' },
+  { id: 'ha-hegemon-rise', who: 'haldor', face: 'haldor', start: E.VOICE_H, en: 'By the Emperor’s decree and the trust of all the realms—Qi accepts the charge! While this banner flies, no tyrant goes unchecked and no neighbor stands alone!',
+    parts: [phr(0, 'By the Emperor’s decree and the trust of all the realms—', '奉天子之命、承天下诸侯之托——'), phr(4.94, 'Qi accepts the charge!', '齐国领受此任！'), phr(7.75, 'While this banner flies,', '齐旗所指，'), phr(9.4, 'no tyrant goes unchecked', '无道必伐，'), phr(11.65, 'and no neighbor stands alone!', '有难必救！')],
+    zh: '奉天子之命、承天下诸侯之托——齐国领受此任！齐旗所指，无道必伐，有难必救！' },
 ];

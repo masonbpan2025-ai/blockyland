@@ -18,6 +18,7 @@ import * as RC from '../../../reedfordCast.js';
 import { createShamanVolley } from './reedBattle/shamanVolley.js';
 import { groundY as testGround } from '../../../skillTests/allianceRushPlan.js';
 import * as K from './common.js';
+import { keepFaceSteps } from './faceSteps.js';
 import { mixClip } from './sound.js';
 import { makeVariant as MKV } from './variants.js';
 import { bannerGroup } from './clip21/sets.js';
@@ -26,6 +27,8 @@ import { REED_HAZE } from './reedBattle/haze.js';
 import { makeField, LIGHT_DAWN } from './reedBattle/field.js';
 import { dressHaldor } from './reedBattle/kit.js';
 import { emptyHands } from './yanBattle/kit.js';
+import { potionCrates } from './potionCrates.js';
+import { makeFleet13, FAR_END } from './clip13/fleet13.js';
 import { CUT, E, END, FPS, FRAMES, LINES, S, STRIKES } from './clip13/timeline.js';
 import { MIX, makeSound } from './clip13/sound.js';
 export { END, E, FPS, FRAMES, LINES, S, MIX };
@@ -111,14 +114,10 @@ const lantern = () => { const g = new T.Group(); const cage = new T.Group(), pla
   const spr = new T.Sprite(new T.SpriteMaterial({ map: lanternGlow, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); spr.scale.setScalar(.9); g.add(cage, core, spr); return g; };
 const POLE = new T.MeshLambertMaterial({ color: 0x4a3622 }), lampsOn = g => { for (const [x, z] of [[-2.3, -.3], [2.3, .3]]) { const l = lantern(); l.position.set(x, 1.2, z); g.add(l); const pole = new T.Mesh(new T.BoxGeometry(.06, 1.2, .06), POLE); pole.position.set(x, .6, z); g.add(pole); } };   // a soul lantern at each end, each on its own pole
 for (const b of boats) lampsOn(b.g);
-// the tribute reeds in the lead boat: bundles of green stalks, tied, laid across the thwarts
-const reeds = new T.Group(); reeds.name = 'tribute reeds';
-{ const green = new T.MeshLambertMaterial({ color: 0x5f8f3c }), tie = new T.MeshLambertMaterial({ color: 0x8a6a3a });
-  for (let k = 0; k < 9; k++) { const bun = new T.Group(); for (let j = 0; j < 6; j++) { const st = new T.Mesh(new T.BoxGeometry(.05, .05, .9), green); st.position.set(.07 * (j % 3 - 1), .07 * (j % 2), 0); st.rotation.y = .03 * (j - 3); bun.add(st); }
-    const band = new T.Mesh(new T.BoxGeometry(.24, .26, .07), tie); bun.add(band); bun.position.set(0, .36 + .17 * Math.floor(k / 3), -.3 + .3 * (k % 3)); bun.rotation.y = PI / 2 + .04 * (k % 3); reeds.add(bun); } }
-boats[0].g.add(reeds); reeds.position.set(1.6, 0, 0);
+// the tribute in the lead boat (B-22: episode 1's potion of friendship, not reeds): open crates of the game's potion bottles standing in straw, a soft glow (potionCrates.js)
+const reeds = potionCrates(); reeds.position.set(1.6, 0, 0); boats[0].g.add(reeds); await reeds.userData.ready;   // (the name stays: the shots `reeds` and `reeds2` are the tribute's)
 // the boats in depth (the story's "dozens"): eight more long boats out in the mist, empty but for their lanterns, on the boats' clock and held off the bank
-const FAR = [[104, -33], [110, -15], [106, 3], [113, 17], [119, -5], [116, 31], [124, -24], [127, 11]].map(([x0, z], i) => { const g = new T.Group(); g.name = 'farBoat' + i; const bm = createBoatModel('mangrove_boat'); bm.group.scale.set(1.5, 1, 2.5); bm.group.rotation.y = PI / 2; g.add(bm.group);
+const FAR = FAR_END.map(([x0, z], i) => { const g = new T.Group(); g.name = 'farBoat' + i; const bm = createBoatModel('mangrove_boat'); bm.group.scale.set(1.5, 1, 2.5); bm.group.rotation.y = PI / 2; g.add(bm.group);
   bm.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); lampsOn(g); g.visible = false; mg.add(g); return { g, bm, x0, z, ph: i * 1.7 }; });
 // the drummer and the great drum stand in the lead boat (the boat's own frame, solved with the boat at rest at the group's origin)
 const drum = DR.makeDrum({ name: 'war drum', radius: .5, height: .7, head: .95, sides: 16, shell: '#4a1c14', hoop: '#1c1410', stud: '#c9a544', seed: 7 });
@@ -132,12 +131,13 @@ const crewAt = [[crew[0], -.5, .0], [crew[1], 1.0, 0], [crew[2], -.5, 0], [crew[
 // round 03 (the lead: "close the boats in so they are at the bank by 15.6"): one clock for every boat, easing to nothing at their marks by the cut to Chu's host (the story's men then leap over the sides)
 const TA = S.chuHost - .6, LMAX = 24;
 const sBoat = t => { const u = clamp(t / TA); return S_LAND - LMAX * (1 - u) * (1 - u); };
-const boatState = (b, s) => { const k = Math.max(0, S_LAND - s); return { x: XE + 2 * (b.z === -9 ? 0 : b.z === 9 ? 1.5 : 3) + SPEED * k + b.lag, z: b.z, y: WATER + .06 * sin(s * .8 + b.z) }; };
+const F13 = makeFleet13(TA);   // B-29: the ways of the boats, kept on the river (clip13/fleet13.js); clip 13's own way from the second it is on the water
+const boatState = (b, s, t, i) => { const p = F13.main(i, t); return { x: p.x, z: p.z, y: WATER + .06 * sin(s * .8 + b.z) }; };
 const IDLE_BOATMAN = crew.map((_, i) => live(70 + i, REST, .03));
 const idleV = live(81, A.addPose(REST, { lean: .02 }), .03);
 function boatsAt(s, t) {
-  FAR.forEach(b => { const k = Math.max(0, S_LAND - s); b.g.position.set(b.x0 + .8 * SPEED * k, WATER + .05 * sin(s * .8 + b.ph), b.z); b.g.rotation.set(.01 * sin(s * 1.1 + b.ph), 0, .012 * sin(s * .9 + b.ph)); for (const o of [b.bm.leftOar, b.bm.rightOar]) o.rotation.x = k > 0 ? .5 * sin(s * 2.2 + b.ph) : .1; });
-  boats.forEach((b, i) => { const st = boatState(b, s); b.g.position.set(st.x, st.y, st.z); b.g.rotation.set(0, 0, .015 * sin(s * .9 + i)); b.g.rotation.y = 0; b.g.visible = true;
+  FAR.forEach((b, i) => { const k = Math.max(0, S_LAND - s), p = F13.far(i, t); b.g.position.set(p.x, WATER + .05 * sin(s * .8 + b.ph), p.z); b.g.rotation.set(.01 * sin(s * 1.1 + b.ph), 0, .012 * sin(s * .9 + b.ph)); for (const o of [b.bm.leftOar, b.bm.rightOar]) o.rotation.x = .1; });   // (B-29: the far boats lie still, oars shipped)
+  boats.forEach((b, i) => { const st = boatState(b, s, t, i); b.g.position.set(st.x, st.y, st.z); b.g.rotation.set(0, 0, .015 * sin(s * .9 + i)); b.g.rotation.y = F13.mainYaw(i, t); b.g.visible = true;
     const sway = .02 * sin(s * 1.1 + i), moving = s < S_LAND; for (const o of [b.bm.leftOar, b.bm.rightOar]) o.rotation.x = moving ? .5 * sin(s * 2.2 + i) : .1; b.g.rotation.x = sway; });
 }
 function boatCrew(t) {
@@ -208,6 +208,7 @@ const VOL = (() => { place(false); try {
   const shots = shamans.map((_, i) => ({ who: i, release: E.LOOSE[i], target: [-34 + 5 * ((i * 3) % 4), GY + .05, -4.5 + 3 * i], time: 2.6 + .05 * i }));
   return createShamanVolley({ shamans, shots, root: mg, fx: fxA, pose: (fig, w, t, q) => act(fig, w, t, q) }); } finally { place(true); } })();
 const SHOWMASK = new Set(['viraBrow', 'staff', 'rollCall', 'viraA', 'viraA2', 'viraB', 'viraB2', 'shamans', 'vanguard', 'order', 'tail']);
+const FACED = [...W.cast, ...MINE];
 const directors = { battle: t => { NOW = t; const sh = CUT.findLast(c => t >= c.at - 1e-6) ?? CUT[0], s = sOf(sh, t);
   place(false);
   try {
@@ -231,6 +232,7 @@ const directors = { battle: t => { NOW = t; const sh = CUT.findLast(c => t >= c.
     const ids = { drummer: ['drummer'], drumSkin: ['drummer'], drummer2: ['drummer'], galen1: ['galen'], galen2: ['galen'], galen3: ['galen'], viraBrow: ['vira'], viraA: ['vira', 'sh1', 'sh2'], viraA2: ['vira', 'sh1', 'sh2'], viraB: ['vira', 'sh1', 'sh2'], viraB2: ['vira', 'sh1', 'sh2'], shamans: ['vira'], vanguard: ['vira'], rollCall: ['vira'], order: ['vira'], tail: ['vira'], staff: ['vira'] }[sh.id];
     if (ids) { for (const n of ids) actors[n].updateMatrixWorld(true); face.apply(t, ids.filter(n => actors[n].visible), { headShare: .4 }); }
   } finally { place(true); }
+  keepFaceSteps(FACED);   // (2026-12-24: last, after the layers' watch and the faces: a face's pieces before its skin, the hair before the head: faceSteps.js)
   POSED.t = t;
 } };
 // ---- the water parts about the dragon as it wades: spray on its way, deterministic in the clip's time

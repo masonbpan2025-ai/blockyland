@@ -18,7 +18,7 @@ const hs = (i, k) => { const v = Math.sin((i + 1) * 12.9898 + k * 78.233) * 4375
 
 /** The oak beam: episode 1's ram trunk (clip 9's buildRam: dark oak log .68 x .68 x 5.4, its blackstone head .86 x .86 x .95 at its front), no frame, no wheels. Group origin at the middle of the log; the head end is local -z. */
 export const DOOR_Z = 3;                                                                                 // each plot's doorway in its east course: z0 + DOOR_Z (cell), the house door in line with it
-export const BEAM = { head: -3.425, tail: 2.7, hand: -2.225, back: 1.225, L: 3.45 };       // local z: the head's end, the tail's end, where the front man's shoulder takes it (1.2 m from the head end), where the rear man's does (1.475 m from the tail); L: the two shoulders' distance apart
+export const BEAM = { head: -3.425, tail: 2.7, hand: -1.75, back: 1.7, L: 3.45 };       // local z: the head's end, the tail's end, where the front man's shoulder takes it (1.7 m from the head end: the blackstone head begins .7 m before his face; at 1.2 m it stood in his head, B-39), where the rear man's does (1 m from the tail); L: the two shoulders' distance apart
 async function buildBeam(scene) {
   const [log, iron] = await Promise.all(['dark_oak_log', 'blackstone'].map(async key => blockMaterial(await blockTex(key + '.png'))));
   log.color.setScalar(2.6); iron.color.setScalar(2.2);                          // (the dark oak and the blackstone read as black in the morning's shade: brightened)

@@ -319,11 +319,9 @@ const TOOL_OF = { thrust: 'blade', cut: 'blade', rise: 'blade', overhead: 'blade
  * has it: the sword-fight test rebuilt the whole fight three times for that).
  */
 export function createPair(a, b, { name = 'pair', kits, t0 = 0, to, start, ground = 0, play: play0, script = [], seed = 1, guard = 2.3, leads = null, idle = true, enter = null, rests = null, lastGuard = false, table = null, breath = .8, drift = 0 } = {}) {
-  // (lastGuard: false: every pose is drawn with keepIn, so a held thing is where the kit's wrist has it. ironFigure's last guard turns a prop 17 degrees or more out of its holder's
-  //  body when it grazes it, on that frame only: a blade that pops for one frame, and a pair stood for a blade that is somewhere else when the blow is played)
-  //  (and keepIn leaves a prop where an earlier frame's guard turned it: it is put back on its own rest rotation first)
-  const unturn = fig => { for (const h of [fig.handL, fig.handR]) for (const pr of h?.children ?? []) if (pr.userData?.restQ && !pr.userData.carried) pr.quaternion.copy(pr.userData.restQ); };
-  const play = lastGuard ? play0 : (fig, p, t, extra) => { unturn(fig); return play0(fig, p, t, { ...(extra ?? {}), keepIn: true }); };
+  // (lastGuard: false: every pose is drawn with keepIn, so a held thing is where the kit's wrist has it. ironFigure's last guard turns a prop out of its holder's
+  //  body where it grazes it: a pair would be stood for a blade that is somewhere else when the blow is played)
+  const play = lastGuard ? play0 : (fig, p, t, extra) => play0(fig, p, t, { ...(extra ?? {}), keepIn: true });
   const figs = { a, b }, K = { a: kits[0], b: kits[1] }, other = k => (k === 'a' ? 'b' : 'a'), fr = n => t0 + n * F;
   const NF = Math.round((to - t0) / F), problems = [], stands = {};
   const place = (fig, p, mark, t = t0) => play(fig, { ...p, x: mark.x, z: mark.z, yaw: mark.yaw, y: mark.y ?? ground }, t);

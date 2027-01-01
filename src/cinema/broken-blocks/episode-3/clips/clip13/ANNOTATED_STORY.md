@@ -22,8 +22,8 @@ clock for every shot (`sBoat`: easing to nothing at the bank by the cut to Chu's
 | 18.4-20.7 `galen1` | Galen on the ridge before the banners: "Spymaster Vira!" | CROWD_SHOTS S2 (a hard cut onto one face, push of 8 %); FACIAL_ACTING S3 (the line in beats) | `frameFor` (size 1.8) + `pushIn` + `CS.fewLens`, the look lowered .24 m so his face stands above the subtitle band (round 04), the face script's beats on the words: copy of CROWD S2 |
 | 20.7-24.7 `levee` | From the slope over the coalition's heads: Chu's blocks on the levee, the dragon behind the centre, the mist: "Five realms stand here under Emperor Ilian's decree!" | CROWD_SHOTS S3 (the three who lead from the knee, the host soft) | `frameFor` (Qi, Tusker, Lord S) + `truck` + `pushIn` + `CS.fewLens`: copy of CROWD S3 |
 | 24.7-26.2 `heroFace` | AR I `heroFace`: Haldor mounted, his face set at the dragon: "Halt your boats—"; the boats come to rest (25.2) | ALLIANCE_RUSH `heroFace` | the test's own piece: copy of AR `heroFace` |
-| 26.2-30.4 `galen2` | Galen low before the five banners: "answer for crowning yourselves King and withholding the sacred tribute reeds!" | CAMERA_SHOTS S4 (the low hero, a slow growth); FACIAL_ACTING S3 | `framedShot` + `shotKind('lowHero')` (nine growing keys), `few`: copy of CAMERA S4 |
-| 30.4-30.7 `reeds` | 9 frames of the reeds in Vira's boat | none (the flash of PLAN 4.4) | invented: the flash (I-62), from the bow down onto the bundles in the hull |
+| 26.2-30.4 `galen2` | Galen low before the five banners: "answer for crowning yourselves King and withholding the sacred tribute potions!" | CAMERA_SHOTS S4 (the low hero, a slow growth); FACIAL_ACTING S3 | `framedShot` + `shotKind('lowHero')` (nine growing keys), `few`: copy of CAMERA S4 |
+| 30.4-30.7 `reeds` | 9 frames of the crates of potion bottles in Vira's boat | none (the flash of PLAN 4.4) | invented: the flash (I-62), from the bow down onto the crates in the hull |
 | 30.7-31.6 `galen3` | Galen's face: the end of the line | CROWD_SHOTS S2 (the face, the end of the line) | as `galen1`: copy of CROWD S2 |
 | 31.6-33.4 `viraBrow` | Vira steps onto the mud: one brow lifts at the banners, then sets in a scowl | FACIAL_ACTING S2 (a low, rolled lens; a contrasting look, eyes snap front, the brows drop) | the lens, the push and the beats of S2 on Vira's own face: the cast's witch has no mouth, so the line is in her brows, lids and head |
 | 33.4-34.4 `staff` | AR I `staff`: the butt of the staff set on the mud, the host goes still | ALLIANCE_RUSH `staff` (the insert of the butt) | the test's own piece: copy of AR `staff` |
@@ -31,8 +31,8 @@ clock for every shot (`sBoat`: easing to nothing at the bank by the cut to Chu's
 | 38.0-39.5 `viraA` | Vira from low front, the assassin and the archer at her side: "Five little northern states..." | FACIAL_ACTING S3 (a low front lens and a push on the line); BODY_ACTING S1 (the lean on a stress) | `frameFor` + `pushIn` + `CS.fewLens`; her whole figure leans on each stressed word (`viraBody`), the two beside her each his own face (sneer, laugh, shout): copy of FACIAL S3 (no mouth: brows, head, body) |
 | 39.5-40.7 `banners` | Cut-away: the five states' banners on the ridge she names | CROWD_SHOTS S1 (the line-up's lens, closer) | the ridge's line-up lens and a truck: invented use of a copied lens |
 | 40.7-42.0 `viraA2` | Back to her, from her right: "...in a wooden shack?" | FACIAL_ACTING S3 | as `viraA` |
-| 42.0-43.3 `viraB` | "Come take your reeds yourselves!" (from 42.5) | FACIAL_ACTING S3 (the other side) | as `viraA`, from her right |
-| 43.3-44.3 `reeds2` | Cut-away: the tribute reeds in the boat she names, the drum beside them | none (the clip's own: the `reeds` lens again, with a push) | invented: own lens |
+| 42.0-43.3 `viraB` | "Come take your potions yourselves!" (from 42.5) | FACIAL_ACTING S3 (the other side) | as `viraA`, from her right |
+| 43.3-44.3 `reeds2` | Cut-away: the crates of the tribute potions in the boat she names, the drum beside them | none (the clip's own: the `reeds` lens again, with a push) | invented: own lens |
 | 44.3-45.8 `viraB2` | Back to her, closer, from her left | FACIAL_ACTING S3 | as `viraA` |
 | 45.8-46.9 `shamans` | The shaman and the assassin at her side, her host behind: "Shamans—loose! Vanguard—break their line" | MAGIC_VFX S2 (real bows: `createArcher`; the glowing arrows; the eyes lit before the loose) | `reedBattle/shamanVolley.js` on four `RC.chuShaman` along the lip, `fx.arrows`, `fewSharp`: copy of MAGIC S2 |
 | 46.9-48.5 `vanguard` | "Vanguard—break their line": Chu's left wing runs off the levee's lip and down, dust at their heels | ALLIANCE_RUSH `crest` | the test's own piece: copy of AR `crest` (no leap: it falls short, below) |
@@ -43,8 +43,8 @@ clock for every shot (`sBoat`: easing to nothing at the bank by the cut to Chu's
 
 | Line | Take | Where | Parts |
 | --- | --- | --- | --- |
-| `ga-reed-2` (Galen) | 13.14 s, recorded | 18.4-31.54 | "Spymaster Vira!" 0; "Five realms..." 2.17; "Halt your boats-" 6.3; "answer for crowning..." 7.78 |
-| `vi-scoff-2` (Vira) | 17.55 s, recorded | 34.4-51.95 | "Five little northern states..." 0; "Come take your reeds yourselves!" 8.12; "Shamans-loose!" 11.47; "Vanguard-break their line" 12.38; "and throw them off the ridge!" 14.43 |
+| `ga-reed-3` (Galen) | 13.14 s, recorded | 18.4-31.54 | "Spymaster Vira!" 0; "Five realms..." 2.17; "Halt your boats-" 6.3; "answer for crowning..." 7.78 |
+| `vi-scoff-3` (Vira) | 17.55 s, recorded | 34.4-51.95 | "Five little northern states..." 0; "Come take your potions yourselves!" 8.12; "Shamans-loose!" 11.47; "Vanguard-break their line" 12.38; "and throw them off the ridge!" 14.43 |
 
 No new line is recorded for clip 13.
 
@@ -83,6 +83,6 @@ Recorded 2026-12-18 by `sfxTakes.mjs` (a prompt each, nothing else sent): `sfx-e
 
 - **I-60, the soul lanterns** (clip 13): two teal emissive lanterns on poles at each boat's ends; a small additive glow. The story names them; the game's lantern is not a prop a boat can carry.
 - **I-61, the dragon's wade** (clip 13): the test's walk-in (`DP.walkIn`) is begun 17 s earlier from the river, feet on a bed 1.6 m under the surface, up onto the mud spit (`field.js` SHELF x 61..79).
-- **I-62, the flash of the reeds** (clip 13, `reeds`): nine frames of the tribute reeds in Vira's boat (green bundles tied with cord).
+- **I-62, the flash of the tribute** (clip 13, `reeds`): nine frames of the tribute in Vira's boat (B-22: two open crates of the game's potion bottles, episode 1's potion of friendship, standing in straw with a soft violet glow; they were green bundles of reeds).
 - **I-63, the boats' clock** (clip 13): one clock for the boats in every shot, easing to a halt on "Halt your boats".
 - I-7 (the long mangrove boat), I-11 (banners in the fist), clip 3's carry.

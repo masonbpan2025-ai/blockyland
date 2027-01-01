@@ -22,6 +22,7 @@ import { createMinecraftSword, createMinecraftShield } from '../../../minecraftW
 import { AT as DAT, BEATS as DBEATS, CUES as DCUES } from '../../../skillTests/drummingStory.js';
 import { groundY as testGround } from '../../../skillTests/allianceRushPlan.js';
 import * as K from './common.js';
+import { keepFaceSteps } from './faceSteps.js';
 import { mixClip } from './sound.js';
 import { makeVariant as MKV } from './variants.js';
 import { createDrumMoves } from './drumMoves3.js';
@@ -243,6 +244,7 @@ const face = faceScript({ cast: actors, duration: END, cuts: CUT.slice(1).map(s 
 
 // ================================================================== the director
 const POSED = { t: -1 };
+const FACED = [...W.cast, ...MINE];
 const directors = { battle: t => { NOW = t; const sh = shotOf(t);
   place(false);
   try {
@@ -252,6 +254,7 @@ const directors = { battle: t => { NOW = t; const sh = shotOf(t);
     for (const f of MINE) f.updateMatrixWorld(true);
     face.apply(t, NAMES.filter(n => actors[n].visible), { headShare: .45 });
   } finally { place(true); }
+  keepFaceSteps(FACED);   // (2026-12-24: last, after the layers' watch and the faces: a face's pieces before its skin, the hair before the head: faceSteps.js)
   POSED.t = t;
 } };
 const poseAt = t => { if (POSED.t !== t) directors.battle(t); mg.updateMatrixWorld(true); };

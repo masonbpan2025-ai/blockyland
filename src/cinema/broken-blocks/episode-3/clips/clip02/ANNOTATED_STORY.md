@@ -15,6 +15,8 @@ Clip 2 is three tests in one place, on the Yan battle's world:
   - It runs on its own clock (`timeline.js` `win`, `rate`, `sOf`): Act III from 12.4 s and Act V from 21.633 s (the test's own `AT.comes`), each shot at the test's own second.
 - **Episode 1's ram and gate** (I-8, `episode-1/clips/clip16/gate.js`): `ramKeys` (three blows at 2.7, 5.2 and 12.7 s, through the gap), `leafAngle`, and its pushers' straight arms on the ram's rear. After the burst the ram is hauled back to clip 3's mark, walked backwards; then its four step to its sides.
 
+- **The gate's lamps** (`lamps.js`, 2026-12-24, the user's rule of 2026-12-23: a place too dark gets lamps that fit the story). Yan's garrison keeps a lantern on each side of the gate, one in the crown of the passage, a torch on each side of the arch in the yard and a brazier by the keep; the raiders hang a lantern under the rear of the ram's roof, and it swings with each blow. The night stays the dark before dawn. The clips after it that show the gate hang the same lamps by the module's options (clips 3, 4, 6, 7, and clip 22's flash).
+
 Clip 2 ends on clip 3's first marks:
 
 - the Chief at (102.0, -54.6), facing north;

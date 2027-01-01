@@ -29,6 +29,9 @@ has a host behind it.
 | 25.3-27.0 `chief` | T S04: his axe straight up (26.0) on "Form an axe-wall!"; the four's boards; the block's boards ripple up behind | T S04 `chief` (CROWD S3, BODY S1) | copy of ARMY_RUSH_BATTLE hammer-and-anvil S04 |
 | 27.0-28.4 `axeWall` | From over Qi's centre: the whole raider host, boards up along the line, the keep and its gate behind them: "Hold the line!" | T's copies (the boards' ripple) | copy of ARMY_RUSH_BATTLE hammer-and-anvil S04 (its moves at its own seconds: the window T 6.56-7.40, the end of S04's 5.70-7.40; the centre block's boards coming up in a ripple from f28, the Chief's axe down to a guard f37-f46), with the lens of CROWD_SHOTS S4 (`turningWide` in `deepLens`) on the Chief and his four before the axe-wall (round 02). (2026-12-19, the share: the mark was `lens of`; the picture is unchanged) |
 
+**The gate's lamps** (2026-12-24): clip 2's own lamps (`../clip02/lamps.js`) stand and burn as clip 2 leaves them, the lantern on the raiders' ram hanging still. They
+are turned low (`DAWN`) as the day comes, and give no light to a face.
+
 ## The lines
 
 | Line | Take | Where | Parts |

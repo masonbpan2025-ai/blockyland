@@ -10,7 +10,7 @@
 import * as T from 'three';
 import { BLOCKS as B } from '../../../../../blocks.js';
 import * as K from '../common.js';
-import { buildPlaces, landPlan3, placeAt3, PLACES3, G0 } from '../../sets.js';
+import { buildPlaces, landPlan3, placeAt3, PLACES3, G0, reedSpitTop } from '../../sets.js';
 
 export const LIFT = 1;                    // (the test's ground y 3 -> Reedford's 4)
 export const GY = 3;                      // the test's ground
@@ -31,7 +31,7 @@ export async function makeField({ also = null, key = 'e3ReedBattle' } = {}) {
     // the slope's foot at the meadow's height (the archers' ranks)
     for (let x = -72; x <= -65; x++) for (let z = bz0; z <= bz1; z++) { for (let y = TOP + 1; y <= TOP + 4; y++) put(x, y, z, B.AIR); put(x, TOP, z, B.GRASS); put(x, TOP - 1, z, B.DIRT); }
     // the shelf: the levee's mud carried east over the reeds and the shallows
-    for (let x = SHELF.x[0]; x <= SHELF.x[1]; x++) for (let z = SHELF.z[0]; z <= SHELF.z[1]; z++) { for (let y = TOP + 1; y <= TOP + 4; y++) put(x, y, z, B.AIR); for (let y = 1; y <= TOP + 2; y++) put(x, y, z, MUD); }
+    for (let x = SHELF.x[0]; x <= SHELF.x[1]; x++) for (let z = SHELF.z[0]; z <= SHELF.z[1]; z++) { for (let y = TOP + 1; y <= TOP + 4; y++) put(x, y, z, B.AIR); for (let y = 1; y <= TOP + 2; y++) put(x, y, z, MUD); const tx = reedSpitTop(x, z); if (tx) put(x, TOP + 2, z, tx); }   // B-23: the shelf's top is grass and a worn track (texture only)
     // the step a block high where the dragon comes down off the levee's west edge
     for (let x = STEP.x[0]; x <= STEP.x[1]; x++) for (let z = STEP.z[0]; z <= STEP.z[1]; z++) put(x, TOP + 1, z, MUD);
     also?.(st);

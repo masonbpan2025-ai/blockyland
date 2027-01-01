@@ -17,6 +17,7 @@ import { travelCam } from '../../../cineShots.js';
 import * as CS from '../../../cineCrowdShots.js';
 import { groundY as testGround } from '../../../skillTests/allianceRushPlan.js';
 import * as K from './common.js';
+import { keepFaceSteps } from './faceSteps.js';
 import { mixClip } from './sound.js';
 import { createAllyWorld } from './reedBattle/allyWorld.js';
 import { makeField, LIGHT_DAWN } from './reedBattle/field.js';
@@ -75,7 +76,8 @@ const OWNSH = ['stream', 'tuskOff', 'rein', 'tuskRun'];
 const SD = sOf(shot('stream'), E.OFF), SCATCH = sOf(shot('rein'), E.CATCH);         // the battle seconds his hands leave the hoglin's back, and George has the rein
 const clampHP = s => { const h = W.W.HP[1]; return clamp(s, h.t0, h.t1 - 1e-3); };
 const hogAt = s => { const st = W.W.HP[1].at(clampHP(s)); return { x: st.x, z: st.z, yaw: st.yaw }; };            // the test's own track of Tusker's hoglin
-const fwdAt = s => { const a = hogAt(s - .1), b = hogAt(s + .1), l = hypot(b.x - a.x, b.z - a.z) || 1; return V((b.x - a.x) / l, 0, (b.z - a.z) / l); };
+// (2026-12-30: until the battle's second 0 the hoglin stands, so its way was (0, 0) and George's path began ON the hoglin: his horse spun as it whipped out to its lane, 6.07-6.4 s. A standing hoglin's way is the way it faces)
+const fwdAt = s => { const a = hogAt(s - .1), b = hogAt(s + .1), l = hypot(b.x - a.x, b.z - a.z); return l > 1e-3 ? V((b.x - a.x) / l, 0, (b.z - a.z) / l) : V(-sin(a.yaw), 0, -cos(a.yaw)); };
 const rightOf = f => V(-f.z, 0, f.x);                                    // his right when he faces f
 const speedAt = s => { const a = hogAt(s - .15), b = hogAt(s + .15); return hypot(b.x - a.x, b.z - a.z) / .3; };
 // George rides on the hoglin's left, 3.2 m off it, a little behind its shoulder; from the catch he draws away to the left and falls back, and the hoglin follows his horse on the rein (HORSE_RIDING S14: the mount
@@ -187,6 +189,7 @@ const face = faceScript({ cast: actors, duration: END, cuts: CUT.slice(1).map(s 
   beats: [{ who: 'george', t: S.stream, emotion: 'calm', amount: .8 }, { who: 'george', t: E.OFF, emotion: 'alarm', amount: .6 }, { who: 'george', t: E.CATCH - .3, emotion: 'resolve', amount: .9 }, { who: 'george', t: E.CATCH + .2, emotion: 'smile', amount: .6 }],
   lines: [] });
 const POSED = { t: -1 };
+const FACED = [...W.cast, ...MINE];
 const directors = { battle: t => { NOW = t; const sh = CUT.findLast(c => t >= c.at - 1e-6) ?? CUT[0], s = sOf(sh, t);
   place(false);
   try {
@@ -198,6 +201,7 @@ const directors = { battle: t => { NOW = t; const sh = CUT.findLast(c => t >= c.
       georgeAt(sh, t, s); cordAt(sh, t, s); george.updateMatrixWorld(true); if (george.visible) face.apply(t, ['george'], { headShare: .4 });
       tuskFace(t); }
   } finally { place(true); }
+  keepFaceSteps(FACED);   // (2026-12-24: last, after the layers' watch and the faces: a face's pieces before its skin, the hair before the head: faceSteps.js)
   POSED.t = t;
 } };
 const poseAt = t => { if (POSED.t !== t) directors.battle(t); mg.updateMatrixWorld(true); };
@@ -225,9 +229,11 @@ for (const sh of CUT) {
   const subj = OWN[sh.id] ? subjectOf(sh.id) : pcOf(sh.tid)?.subject, big = ['crest', 'surge', 'chuRun', 'stream', 'hoglinOver'].includes(sh.id) && !OWN[sh.id];
   LOOK[sh.id] = { name: 'natural', time: 'day', sun: sh.id === 'chuLift' || sh.id === 'crest' ? SUN : { ...SUN, intensity: 2.2 }, subject: subj?.length ? subj : (t => LENS[sh.id](t).look), ...(big ? {} : { side: 'face' }), haze: REED_HAZE, air: { strength: .08 } };
 }
+{ const c0 = LENS.stream; LENS.stream = t => ({ ...c0(t), lens: { fstop: 11, focus: 4 } }); }      // (2026-12-30: stopped down, near and far: Qi's men run between the lens and Tusker for a second, and they were a blur)
 const rig = createLookRig(stage, { default: 'natural' });
 const shots = rig.shots(CUT.map(sh => ({ at: sh.at, scene: 'battle', name: sh.id, cam: LENS[sh.id], look: LOOK[sh.id] })));
 compactCast([...W.cast, ...W.beasts, ...MINE], { rig, skipHidden: true });
+directors.battle = W.steady(directors.battle, CUT, END);      // (nobody of the crowds comes or goes inside a shot: reedBattle/allyWorld.js)
 const physics = createBake({ duration: END, from: 0 });
 
 // ================================================================== the sound

@@ -10,8 +10,11 @@ import { buildVillagePart } from '../../../worldgen/generators/village.js';
 import { StructureTemplate, parseBlockState } from '../../../worldgen/template.js';
 import { gameBlockFromState } from '../../../io/gameBlockStates.js';
 import { createStage, meshWorld, rand } from '../../claudeStage.js';
+import { dressReedford, spitTopBlock } from './reedfordDress.js';
+import { blocked as reedBlocked, lensNear as reedLensNear, tallBlocked as reedTall } from './reedfordClear.js';
 import { PLACES2, LAND_PLAN2, buildPlaces as buildPlaces2, G0 } from '../episode-2/sets.js';
 
+import { dressPlaces } from './biomes.js';
 export { G0 };
 
 /**
@@ -278,6 +281,9 @@ const fenSteep = (X, Z) => { const h = fenH(X, Z); return Math.max(Math.abs(fenH
 const fenRock = (x, y, z) => { const r = rand(x + 3 * y, z + y, 83); return r < .6 ? B.STONE : r < .74 ? B.COBBLESTONE : r < .88 ? B.MOSSY_COBBLESTONE : B.TUFF; };
 const reedN = (X, Z) => (FENN(X, Z) ? fenH(X, Z) : Z < -125 ? Math.max(0, Math.min(10, Math.round((-125 - Z) * .5 + .8 * Math.sin(X / 21)))) : Z < -12 ? 0 : Z <= 0 ? 2 : Z === 1 ? 1 : Z <= 3 ? 0 : Z <= 9 ? -1 : Z <= 49 ? -3 : 0);
 const reedH = (x, z) => reedN(-z, x - 60);
+/** B-23: Reedford is always dressed (the gate `?dress=1` is gone after the lead's go, 2026-12-22). The spit's top texture for field.js (null where the mud stays). */
+const _spitTop = spitTopBlock(B, rand);
+export const reedSpitTop = (x, z) => _spitTop(x, z);
 const MUDB = B.PACKED_MUD ?? B.MUD;   // (2026-12-17, round 4: the game's mud block is near black in the natural look, so the levee read as a black wall; the packed mud is its brown)
 function reedford(stage) {
   const K = kitFor(stage, 'reedford'), { put, fill, land, tree } = K;
@@ -293,6 +299,8 @@ function reedford(stage) {
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) put(x + dx, G0, z + dz, B.MANGROVE_ROOTS);
   }
   for (let z = -14; z <= 14; z++) for (let x = -92; x <= -86; x++) put(x, G0 - 1 + reedH(x, z), z, B.COARSE_DIRT);   // the command ridge's trodden top
+  // B-23: the camps, terraces, palisades, tracks and rough ground (reedfordDress.js), last, so nothing under it changes. Always on (the lead's go, 2026-12-22).
+  dressReedford(K, { B, G0, rand, ground: reedH, blocked: reedBlocked, lensNear: reedLensNear, tallBlocked: reedTall });
 }
 
 // ------------------------------------------------------------------ Suncrown Bluff (CONTINUITY.md 2.8)
@@ -300,6 +308,8 @@ function reedford(stage) {
  *  the plaza's rim (only the trim, for the light: GUIDELINE.md section 4), the wide steps south up all three, eight
  *  pillars round the plaza each crowned with the game's fire on netherrack, the altar in the middle (two steps up, its top
  *  red wool with gold at its corners); the river below, south (z 46..63). */
+/** the top of the bluff's central steps at place z (15..33): 6 at the foot, +.5 a metre, 14 at the plaza (B-28; clip 22's walkers read it) */
+export const bluffStepTop = z => 6 + .5 * Math.round((33 - Math.min(33, Math.max(15, Math.floor(z)))) * 16 / 18);
 const RING = [[30, 4], [22, 7], [15, 10]];
 const bluffH = (x, z) => { const r = Math.hypot(x, z); let h = z > 44 ? -3 : Math.max(0, Math.round(2 - (r - 34) / 6)); for (const [R, H] of RING) if (r <= R) h = H; return h; };
 function suncrown(stage) {
@@ -308,7 +318,8 @@ function suncrown(stage) {
     { sub: (x, y, z, h) => (Math.hypot(x, z) <= 30 ? B.CUT_SANDSTONE : B.DIRT), rock: (x, y, z) => (Math.hypot(x, z) <= 32 ? B.SANDSTONE : B.STONE) });
   for (let x = -64; x <= 63; x++) for (let z = 46; z <= 63; z++) { for (let y = G0 - 3; y <= G0 - 1; y++) put(x, y, z, B.WATER); }
   // the steps south: x -4..4, from the ground up to the plaza, a stair a block
-  for (let z = 15; z <= 33; z++) { const h = bluffH(0, z), target = Math.min(10, Math.max(2, 2 + Math.round((33 - z) * 8 / 18)))   /* (2026-12-15, clip 22: from the bluff's own height 2 at the foot, no trench) */; for (let x = -4; x <= 4; x++) { fill(x, G0, z, x, G0 + 9, z, B.AIR); if (target > 0) fill(x, G0 - 1, z, x, G0 - 2 + target, z, B.CUT_SANDSTONE); if (target > 0) state(x, G0 - 1 + target, z, 'minecraft:sandstone_stairs[facing=north,half=bottom]'); } void h; }
+  // (2026-12-22, B-28 for the lords' climb: clean half-block treads, a metre deep and half a block higher each, 16 rises over the 19 cells from the foot's own height 6 (z 33) to the plaza's 14 (z 15): the walkers' feet are planned on them, clips/stairs.js)
+  for (let z = 15; z <= 33; z++) { const T = bluffStepTop(z); for (let x = -4; x <= 4; x++) { fill(x, G0, z, x, G0 + 9, z, B.AIR); const k = Math.floor(T), half = T - k > .25; fill(x, G0 - 1, z, x, half ? k - 1 : T - 1, z, B.CUT_SANDSTONE); if (half) state(x, k, z, 'minecraft:cut_sandstone_slab[type=bottom]'); } }
   // the eight pillars round the plaza (r 13): chiselled base, cut shaft 5 m, netherrack and the game's fire on top
   const PLAZA = G0 + 10;
   for (let k = 0; k < 8; k++) {
@@ -319,6 +330,9 @@ function suncrown(stage) {
   fill(-3, PLAZA, -3, 3, PLAZA, 3, B.CUT_SANDSTONE); fill(-2, PLAZA + 1, -2, 2, PLAZA + 1, 2, B.SMOOTH_SANDSTONE);
   fill(-1, PLAZA + 1, -1, 1, PLAZA + 1, 1, B.RED_WOOL);
   for (const [x, z] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) put(x, PLAZA + 1, z, B.GOLD_BLOCK);
+  // the altar's stairs, its south side (B-28, 2026-12-21; redone 2026-12-22 after the leg-box test: the first flight's half-block treads were too steep for a man's knee): three treads, each a metre deep and half a block higher,
+  // x -1..1: z 5 (a slab, top +.5 over the plaza), z 4 (a block, +1: the lower tier's own height), z 3 (a slab on the lower tier, +1.5), then the upper tier at +2. The Envoy's steps (clip23.js) are planned on these treads (clips/stairs.js).
+  for (let x = -1; x <= 1; x++) { state(x, PLAZA, 5, 'minecraft:cut_sandstone_slab[type=bottom]'); put(x, PLAZA, 4, B.CUT_SANDSTONE); state(x, PLAZA + 1, 3, 'minecraft:smooth_sandstone_slab[type=bottom]'); }
 }
 
 const BUILD = { chambers, yanBorder, westmarch, stonehill, reedford, suncrown };
@@ -333,9 +347,10 @@ export function buildPlaces(stage, places = [...REUSED, ...OWN_PLACES]) {
   return stage;
 }
 /** The episode's world as the film builds it (the seed of episode 1, its places far apart). -> { stage, meshed }. */
-export async function buildWorld({ places, mesh = true } = {}) {
+export async function buildWorld({ places, mesh = true, biome = false } = {}) {
   const stage = await createStage({ seed: 1066, chunks: 0 });
   buildPlaces(stage, places);
+  if (biome) dressPlaces(stage, PLACES3);   // (the structure page's: biomes.js)
   const meshed = mesh ? meshWorld(stage, { lights: true, water: true }) : null;
   return { stage, meshed };
 }

@@ -25,6 +25,7 @@ import { createYanBattle } from './yanBattle/world.js';
 import { createKit } from './yanBattle/kit.js';
 import { makeField, GY } from './yanBattle/field.js';
 import { GATE, RAM_HIT, LIGHT_BLIZZARD } from './clip02/sets.js';
+import { gateLampBlocks, hangGateLamps } from './clip02/lamps.js';
 import { createMoves } from './clip02/archery.js';
 import { CAP_AT, BOARD_AT, BOARD_BACK, OXA, OZA, WALL_LIFT, toA, yawA, CHAMP_X, archeryMarks, RANK_DX, yanArcher, closeRaider, twelveArchers, boardUp, armChampion, makeScroll } from './clip02/carry.js';
 import { CUT, E, END, FPS, FRAMES, LINES, S, sOf } from './clip02/timeline.js';
@@ -42,8 +43,8 @@ export const SHOTS = CUT;
 //    (S7-S9), its captain Aaron, who shoots the last arrow from the breach (S2's slow release). Its own clock: clip02/timeline.js `win`, `rate`, sOf.
 //  - episode 1's ram and gate (clip16/gate.js: ramKeys, leafAngle, its pushers' straight arms) as clips 3-7 import them.
 // Its end is clip 3's start: the Chief and his man in the broken gate, the two beside, the ram hauled back with its four, Aaron behind his three locked guards.
-const F = await makeField();
-const { sets, stage, scene, OX, OZ, mg, place, camW } = F;
+const F = await makeField({ also: gateLampBlocks });   // (2026-12-24: the gate's lamps, clip02/lamps.js: only this clip asks for them)
+const { sets, stage, scene, OX, OZ, mg, place, camW } = F, LAMPS = hangGateLamps(sets, E.BLOWS);
 const { PI, sin, cos, min, max, abs } = Math;
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const P = (x, y, z) => F.at(x, y, z);
@@ -392,7 +393,7 @@ const directors = { battle: t => { NOW = t; const s = sOf(t), id = idOf(t);
   guardsAt(t); ramAt(t); sidesAt(t);
   const B = E.BLOWS;
   sets.gate.userData.leaves[0].rotation.y = leafAngle(t, B, -1); sets.gate.userData.leaves[1].rotation.y = -leafAngle(t, B, 1);
-  sets.burstAt(t); sets.dustAt(t); sets.flurryAt(t);
+  sets.burstAt(t); sets.dustAt(t); sets.flurryAt(t); LAMPS.at(t);
   sets.banner.rotation.z = .03 * sin(t * 1.3) + .02 * sin(t * 3.1);
   if (FACES[id]) applyFaces(t, FACES[id]);
 } };
@@ -494,7 +495,7 @@ const soundtrack = (opts = {}) => mixClip({ frames: FRAMES, fps: FPS, lines: LIN
 await D.mount({ shots, directors, reset, light, physics, soundtrack, wavBase64, watch: [] });
 { const before = scene.onBeforeRender; scene.onBeforeRender = (...a) => { before?.(...a); if (!scene.fog) return; const f = FOG(idOf(NOW)); scene.fog.near = f.near; scene.fog.far = f.far; }; }
 Object.assign(window.pilot, { cast: [...W.ALL_FIGS, ...ARCH_FIGS, ...YAN_FIGS], fps: FPS, sound: SOUND, solidsAllow: [], compact: compactPilot(), times: { ...S, ...E }, shotsList: CUT,
-  debug: { W, D, MV, mg, ag, stage, sets, camW, F } });
+  debug: { W, D, MV, mg, ag, stage, sets, camW, F, LAMPS } });
 // the builder's probe: the lens, whether it is in a block, the marks of the people that matter, the wall's top, the copies nearest the gate
 window.pilot.probe = () => { const w = o => { o.updateMatrixWorld(true); const p = o.getWorldPosition(V(0, 0, 0)); return [+(p.x - OX).toFixed(2), +p.y.toFixed(2), +(p.z - OZ).toFixed(2)]; }, r2 = v => v && [+(v.x - OX).toFixed(2), +v.y.toFixed(2), +(v.z - OZ).toFixed(2)];
   const id = idOf(NOW), c = LENS[id]?.(NOW), solid = p => !!stage.world.getVoxel(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z));

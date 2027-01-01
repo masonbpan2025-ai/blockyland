@@ -2,7 +2,7 @@ import { E, END, S } from './timeline.js';
 
 // Clip 21's sound (the speed process, 2026-12-17): Reedford's bank after the battle: the river lapping on the mud and the reeds (a new take, sfx-e3-river-bank), the wind, the host's murmur and the banners' cloth, the oars of the boat (sfx-e3-oars),
 // the three flashes (Chu's line breaking, the board in planks, the masons' hammers), the hulls slapping in the silence, the book on the ground, the swords on the boards (the new take sfx-e3-vi-yield-sfx under them: vi-yield-sfx), the lines
-// (vi-wall-2, ga-wall-2, vi-yield-2) and a thin low score. Never more than 3 s without a meaningful sound, and no fade at a seam; no cue runs past the end.
+// (vi-wall-2, ga-wall-3, vi-yield-3) and a thin low score. Never more than 3 s without a meaningful sound, and no fade at a seam; no cue runs past the end.
 const fx = (at, take, len, gain, what, extra = {}) => ({ kind: 'SFX', recipe: 'takeTone', at, take, len, gain, what, ...extra });
 const M = { meaningful: true };
 export function makeSound() {

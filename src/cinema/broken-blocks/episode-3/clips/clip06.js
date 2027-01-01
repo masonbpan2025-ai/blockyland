@@ -1,5 +1,6 @@
 import '../../../cineCanvas.js';
 import * as T from 'three';
+import { carriedBanner } from './banner.js';
 import { createDirector } from '../../../claudeDirector.js';
 import { wavBase64 } from '../../../claudeSound.js';
 import { compactCast, compactPilot } from '../../../cineCompact.js';
@@ -20,6 +21,8 @@ import { createYanBattle } from './yanBattle/world.js';
 import { createKit, emptyHands } from './yanBattle/kit.js';
 import { makeField, LIGHT_DAWN, SUN, GY } from './yanBattle/field.js';
 import { GATE, RAM_HIT } from './clip02/sets.js';
+import { DAWN, gateLampBlocks, hangGateLamps } from './clip02/lamps.js';
+import { keepFaceSteps } from './faceSteps.js';
 import { E as E2 } from './clip02/timeline.js';
 import { CUT, E, END, FPS, FRAMES, LINES, S, mOf, T_SHOT } from './clip06/timeline.js';
 import { MIX, makeSound } from './clip06/sound.js';
@@ -30,8 +33,10 @@ export const SHOTS = CUT;
 // (`testLens`), frame for frame (test frames 840-1212): Galen's second volley into the north block, the anvil's charge, single men meeting, pairs circling, and
 // the single fights in the test's order to the cut across the chest in the test's own slow motion. No line: the battle's own sound. Every shot is marked
 // (clip06/ANNOTATED_STORY.md, `Mark` column).
-const F = await makeField();
+const F = await makeField({ also: gateLampBlocks });   // (2026-12-24: clip 2's lamps at the gate, in view from above in `footCharge`; clip02/lamps.js)
 const { sets, stage, scene, mg, place, camW } = F;
+// clip 2's lamps, still burning as the day comes: turned low (DAWN), no light of theirs on a face
+const LAMPS = hangGateLamps(sets, [], { level: DAWN, people: [] });
 const { PI, sin, min, max } = Math;
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const P = (x, y, z) => F.at(x, y, z);
@@ -57,9 +62,7 @@ const guards = [g0, g1, g2], crew = [c0, c1, c2, c3], GATE_PARTY = [raider, raid
 const kits = guards.map(g => SW.swordKit(g, { hand: 'R', shield: true }));
 // the two bearers behind Haldor: Qi's anchor banner (azure) and the Emperor's crimson standard, upright in the right fist (clip 3's, clip 8's grip: INVENTIONS I-11)
 for (const f of BEARERS) emptyHands(f);
-const banner = (hand, cloth, trim) => { const g = new T.Group(); g.name = 'banner'; g.userData.hold = 'upright'; g.position.y = -.25; g.rotation.y = PI / 4; hand.add(g);
-  const part = (sz, p, c) => { const m = new T.Mesh(new T.BoxGeometry(...sz), new T.MeshLambertMaterial({ color: c, side: T.DoubleSide })); m.position.set(...p); m.castShadow = true; g.add(m); return m; };
-  part([.06, 4.3, .06], [0, 1.35, 0], 0x6b4a2a); part([.07, .1, .07], [0, 3.58, 0], 0xd8b040); part([.06, .06, .96], [0, 3.38, 0], 0x6b4a2a); part([.03, 1.5, .9], [0, 2.6, 0], cloth); part([.035, .34, .9], [0, 2.7, 0], trim); };
+const banner = (hand, cloth, trim) => carriedBanner(hand, cloth, trim, { turn: PI / 4 });      // (the shared banner.js: bar and cloth beside the pole, B-27)
 banner(bear1.handR, 0x1e5fbf, 0xd8b040); banner(bear2.handR, 0xb02020, 0xd8b040);
 const ARMK = ['armR', 'elbowR', 'wristR'];
 const upOf = (f, i) => { const s = SW.armed(f, A.POSES.restStand, { toward: [.08 + .02 * (i % 3), 1, .12], extend: .98, blade: [0, 1, 0], side: 'R' }); return Object.fromEntries(ARMK.filter(n => s[n] !== undefined).map(n => [n, s[n]])); };
@@ -83,7 +86,7 @@ stage.groundAt = () => GY;   // (the director's ground is the test's, in the gro
 const kit = createKit();
 // nobody stands early in this clip: the test's own seconds everywhere
 const EARLY = { haldor: false, chief: false, joust: false };
-const W = await createYanBattle({ kit, stage: F.stage2, group: mg, root: scene, early: who => EARLY[who], makeDirector: async cast => { D = await createDirector({ story, stage, cast: [...cast, ...MINE, ...BEARERS], audioDir: K.AUDIO_DIR }); return D; } });
+const W = await createYanBattle({ keepAll: true, testLens: () => T_SHOT[CUT.findLast(s => NOW >= s.at - 1e-6)?.id] ?? null, kit, stage: F.stage2, group: mg, root: scene, early: who => EARLY[who], makeDirector: async cast => { D = await createDirector({ story, stage, cast: [...cast, ...MINE, ...BEARERS], audioDir: K.AUDIO_DIR }); return D; } });
 stage.groundAt = yanGround;
 for (const a of [...W.ALL_FIGS, ...BEARERS]) mg.add(a);
 place(true);
@@ -123,7 +126,7 @@ function gateAt(t) {
   sets.ram.frame.position.set(...F.sets.at(GATE.x, gyW(GATE.x, RAM_Z), RAM_Z)); sets.ram.trunk.position.z = 0;
   sets.gate.userData.leaves[0].rotation.y = leafAngle(c2, E2.BLOWS, -1); sets.gate.userData.leaves[1].rotation.y = -leafAngle(c2, E2.BLOWS, 1);
   sets.banner.rotation.z = .03 * sin(t * 1.3) + .02 * sin(t * 3.1);
-  sets.burstAt(c2); sets.flurryAt(c2);
+  sets.burstAt(c2); sets.flurryAt(c2); LAMPS.at(t);
 }
 // ---- inside the group (the test's coordinates): the bearers behind Haldor's mark
 function groupAt(t, u) {
@@ -131,9 +134,11 @@ function groupAt(t, u) {
 }
 
 // ================================================================== the directors: the test's at the test's second (mOf); the gate party as clip 5 leaves it
+const FACED = [...W.ALL_FIGS, ...MINE, ...BEARERS];
 const directors = { battle: t => { NOW = t; const u = mOf(t);
   place(false); try { W.directors.battle(u); groupAt(t, u); } finally { place(true); }
   gateAt(t);
+  keepFaceSteps(FACED);   // (2026-12-24: the layers' watch puts a face's pieces behind its skin: faceSteps.js)
 } };
 const reset = t => { NOW = t; place(false); try { W.reset(mOf(t)); } finally { place(true); } };
 const poseAt = t => { directors.battle(t); mg.updateMatrixWorld(true); };
@@ -179,7 +184,7 @@ const SOUND = makeSound(HITS);
 const soundtrack = (opts = {}) => mixClip({ frames: FRAMES, fps: FPS, lines: LINES, sound: SOUND, seed: 404, ...MIX, ...opts });
 await D.mount({ shots, directors, reset, light, physics, soundtrack, wavBase64, watch: [] });
 Object.assign(window.pilot, { cast: [...W.ALL_FIGS, ...MINE, ...BEARERS], fps: FPS, sound: SOUND, hits: HITS, solidsAllow: [], compact: compactPilot(), times: { ...S, ...E }, shotsList: CUT,
-  debug: { W, D, mg, stage, sets, camW, F, field: window.__yanField, yanGround } });
+  debug: { W, D, mg, stage, sets, camW, F, field: window.__yanField, yanGround, LAMPS } });
 // the builder's probe: the lens of the frame, the champions (seen? where?), the raider horse's centre
 // the builder's probe: the lens of the frame, the test's second, the field's report (how many of the bank's columns had no chunk when it was laid)
 window.pilot.probe = () => { const r2 = v => v && v.toArray().map(x => +x.toFixed(2));

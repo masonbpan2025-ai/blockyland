@@ -25,11 +25,12 @@ export function makeSound({ downs = [] } = {}) {
     fx(E.KEY, 'sfx-c07-robe', 1.2, -12, 'the key changes hands', { offset: 0 }),
     fx(S.keyC, 'sfx-e3-breath', 2.2, -18, 'the elder’s breath, a sob', { offset: 0 }),
     fx(E.CHEER - .3, 'sfx-e3-cheer', 5.2, -11, 'the village cheers', { offset: 2.0 }),
-    fx(S.above, 'sfx-e3-cheer', 5.0, -14, 'the cheering goes on over the new roofs', { offset: 9.0 }),
-    fx(S.gold, 'sfx-e3-cheer', 4.2, -17, 'and fades into the evening', { offset: 16.0 }),
-    fx(S.gold + .4, 'sfx-c19-wind', 3.6, -22, 'evening wind', { offset: 1.0 }),
+    fx(S.hail - .1, 'sfx-e3-cheer', 7.1, -11, 'the village and the soldiers cheer on', { offset: 9.0 }),
+    fx(S.dance + .1, 'sfx-c07-laugh', 1.2, -11, 'the children laugh, hopping', { offset: 1.0, rate: 1.35 }),
+    fx(S.slap + .05, 'sfx-c15r4-thock', .4, -15, 'Bors’s hand on the mason’s shoulder', { offset: 0, rate: .6 }),
+    fx(S.slap + .1, 'sfx-c07-laugh', 1.4, -11, 'Bors laughs', { offset: 0, rate: .95 }),
     { kind: 'MUSIC', recipe: 'strings', gain: -21, attack: 1.4, release: 2.6, bright: .6,
-      chords: [[.1, S.roofs - .2, ['G2', 'D3', 'G3', 'B3', 'D4']], [S.roofs, S.keyA - S.roofs - .1, ['C2', 'G2', 'C3', 'E3', 'G3', 'C4']], [S.keyA, S.cheer - S.keyA - .1, ['D2', 'A2', 'D3', 'F#3', 'A3', 'D4']], [S.cheer, S.gold - S.cheer - .1, ['G2', 'D3', 'G3', 'B3', 'D4', 'G4']], [S.gold, END - S.gold - .1, ['C2', 'G2', 'C3', 'E3', 'G3', 'C4']]] },
+      chords: [[.1, S.roofs - .2, ['G2', 'D3', 'G3', 'B3', 'D4']], [S.roofs, S.keyA - S.roofs - .1, ['C2', 'G2', 'C3', 'E3', 'G3', 'C4']], [S.keyA, S.cheer - S.keyA - .1, ['D2', 'A2', 'D3', 'F#3', 'A3', 'D4']], [S.cheer, S.slap - S.cheer - .1, ['G2', 'D3', 'G3', 'B3', 'D4', 'G4']], [S.slap, END - S.slap - .1, ['C2', 'G2', 'C3', 'E3', 'G3', 'C4']]] },
   ];
 }
 export const MIX = { levels: { voice: 0, story: 0, amb: -10, music: -12, master: 0 }, duck: { amb: -6, music: -8 }, ceil: -1.9 };

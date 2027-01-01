@@ -26,7 +26,7 @@ export function makeSound() {
     fx(E.SWORDS - .35, 'sfx-ls16-horn', 2.6, -9, 'a horn as the swords go up', { offset: 0 }),
     fx(E.SWORDS + .1, 'sfx-c15-shield', 1.6, -12, 'swords and boards, the lords raise their blades', { offset: 0 }),
     fx(E.SWORDS + 1.3, 'sfx-c15r3-shield', 1.8, -13, 'the ring’s swords come up', { offset: 0 }),
-    fx(S.oathB - .5, 'sfx-e3-ku-meat-sfx', 6.35, -2, 'the six realms roar, swords on shields round the amphitheatre (the take ku-meat-sfx)', { offset: 3.0 }),
+    fx(E.VOICE_S + 3.4, 'sfx-e3-ku-meat-sfx', 6.35, -2, 'the six realms roar, swords on shields round the amphitheatre (the take ku-meat-sfx)', { offset: 3.0 }),
     fx(S.oathC, 'sfx-e3-cheer', 9.0, -6, 'the cheer rolls on', { offset: 6.0 }),
     fx(S.end - .3, 'sfx-e3-horns', 5.0, -10, 'Qi’s horns over the bluff', { offset: 6.0 }),
     fx(S.end + 4.4, 'sfx-c19-wind', 0.6, -20, 'the wind, last', { offset: 0 }),

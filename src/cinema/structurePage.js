@@ -5,8 +5,12 @@
 // box are drawn, on an orbit camera, under a plain daylight, with a cut that takes away everything above a height so
 // the inside of a hall can be seen. film/scripts/build-inspectors.mjs packs the page into one file beside the film's
 // Theater clips (structure.html), opened with a double-click.
+import { trimTrees } from './settle.js';
+import { findFloating, wholeView } from '../../film/scripts/floating.mjs';
+import { findCoplanar } from '../../film/scripts/flickerFaces.mjs';
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { texturePackSwitch, tilesUsed } from './texturePackSwitch.js';
 
 const FILMS = { 'broken-blocks-gemini4': () => import('./broken-blocks/episode-1/brokenStructuresGemini4.js'), 'broken-blocks-2': () => import('./broken-blocks/episode-2/brokenStructuresEp2.js'), 'broken-blocks-ep2': () => import('./broken-blocks/episode-2/structures.js'), 'broken-blocks-ep3': () => import('./broken-blocks/episode-3/structures.js'), 'broken-blocks-ep4': () => import('./broken-blocks/episode-4/structures.js') };
 const q = new URLSearchParams(location.search);
@@ -37,6 +41,9 @@ window.addEventListener('error', e => fail(e.error ?? e.message)); window.addEve
 const { FILM, STRUCTURES, buildWorld, G0 } = await FILMS[key]();
 document.title = `Structures · ${FILM.title} · ${FILM.episode}`;
 $('film').textContent = `${FILM.title} · ${FILM.episode}`;
+const drawn = ([x0, z0, x1, z1], margin = 10) => (cx, cz) => cx * 16 + 16 > x0 - margin && cx * 16 < x1 + margin && cz * 16 + 16 > z0 - margin && cz * 16 < z1 + margin; // a structure's own chunks
+const views = new Map(); // structure id -> the keys of its chunks, and of those that hold up what the edge would slice
+globalThis.__beforeMesh = world => { for (const s of STRUCTURES) { const on = drawn(s.box); views.set(s.id, wholeView(world, [...world.chunks.keys()].filter(k => on(...k.split(',').map(Number))))); } return trimTrees(world, [...views.values()].map(v => (cx, cz) => v.has(`${cx},${cz}`))); };
 const t0 = performance.now();
 const { stage, meshed } = await buildWorld();
 const built = Math.round(performance.now() - t0);
@@ -57,11 +64,12 @@ const cut = new T.Plane(new T.Vector3(0, -1, 0), 1e4); renderer.clippingPlanes =
 // ------------------------------------------------------------------ one structure at a time
 let cur = null, whole = false;
 const state = { spin: false };
-function chunksFor(s, margin = 10) {
-  const [x0, z0, x1, z1] = s.box; let n = 0;
+let look = null, recut = 0; // the game's shader and realistic textures (realismLook.js), made when first asked for
+const aimLook = () => look?.focus(cur.box, cur.y ?? G0);
+function chunksFor(s) {
+  const mine = views.get(s.id); let n = 0;
   for (const [ck, meshes] of meshed.chunkMeshes) {
-    const [cx, cz] = ck.split(',').map(Number), a = cx * 16, b = cz * 16;
-    const on = whole || (a + 16 > x0 - margin && a < x1 + margin && b + 16 > z0 - margin && b < z1 + margin);
+    const on = whole || mine.has(ck);
     for (const m of meshes) m.visible = on; if (on) n++;
   }
   return n;
@@ -84,7 +92,7 @@ function aim(kind = 'around') {
   controls.update();
 }
 function show(id) {
-  cur = STRUCTURES.find(s => s.id === id) ?? STRUCTURES[0]; whole = false; $('world').classList.remove('on');
+  cur = STRUCTURES.find(s => s.id === id) ?? STRUCTURES[0]; whole = false; aimLook(); $('world').classList.remove('on');
   const n = chunksFor(cur); aim(cur.view ? 'view' : cur.above ? 'above' : 'around');
   $('card').innerHTML = `<h2>${cur.name}</h2><div>${cur.note}</div><div style="color:#a9b8ca;font-size:12px;margin-top:4px">blocks x ${cur.box[0]} to ${cur.box[2]}, z ${cur.box[1]} to ${cur.box[3]} · ${n} chunks drawn · the world built in ${(built / 1000).toFixed(1)} s</div>`;
   for (const b of document.querySelectorAll('.place')) b.classList.toggle('sel', b.dataset.id === id);
@@ -93,13 +101,51 @@ function show(id) {
 for (const s of STRUCTURES) {
   const b = document.createElement('button'); b.className = 'place'; b.dataset.id = s.id; b.textContent = s.name; b.title = s.note; b.onclick = () => show(s.id); $('list').append(b);
 }
-$('cut').oninput = e => { const v = +e.target.value; cut.constant = v >= 40 ? 1e4 : G0 + v; $('cutv').textContent = v >= 40 ? 'everything shown' : `${v} blocks above the ground`; };
+$('cut').oninput = e => { const v = +e.target.value; cut.constant = v >= 40 ? 1e4 : G0 + v - .01; /* a hair under the faces: on them, a ceiling showed in torn triangles */ $('cutv').textContent = v >= 40 ? 'everything shown' : `${v} blocks above the ground`; clearTimeout(recut); recut = setTimeout(() => look?.recut(), 250); };
 $('around').onclick = () => aim('around'); $('above').onclick = () => aim('above');
 $('spin').onclick = () => { state.spin = !state.spin; $('spin').classList.toggle('on', state.spin); controls.autoRotate = state.spin; };
 $('world').onclick = () => { whole = !whole; $('world').classList.toggle('on', whole); chunksFor(cur); };
 
-function tick() { controls.update(); renderer.render(scene, camera); requestAnimationFrame(tick); }
+let last = 0;
+function tick(at) { const dt = Math.min(.1, (at - last) / 1000 || 0); last = at; controls.update(); if (look?.on) { look.render(dt); if (!look.shader.enabled && !look.told) { look.told = true; fail('The shader switched itself off after an error: this is the pack without it. Reload the page to try again.'); } } else renderer.render(scene, camera); requestAnimationFrame(tick); }
+// the looks the page can show, a button each; T steps through them
+const looks = [];
+function addLook(id, label, on) { const b = document.createElement('button'); b.id = id; b.textContent = label; b.title = 'T steps through the looks'; b.onclick = () => wear(id); looks.push({ id, b, on }); return b; }
+let asked = null;
+async function wear(id) {
+  asked = id; const l = looks.find(x => x.id === id);
+  try { await l.on(); } catch (e) { fail(e); return; }
+  if (asked === id) for (const x of looks) x.b.classList.toggle('on', x === l);
+  if ($('qualityRow')) $('qualityRow').hidden = asked !== 'look' || !look;
+}
+function lookRow() {
+  const row = document.createElement('div'); row.className = 'row'; row.append(...looks.map(l => l.b)); $('list').before(row); if ($('qualityRow')) row.after($('qualityRow'));
+  addEventListener('keydown', e => { if (e.key.toLowerCase() === 't' && !e.ctrlKey && !e.metaKey && !e.altKey) wear(looks[(looks.findIndex(l => l.id === asked) + 1) % looks.length].id); });
+}
+// a resource pack tried on this page (build-inspectors.mjs --pack): the button or the T key goes back and forth
+if (window.__INSPECT_PACK__) {
+  const pack = await texturePackSwitch(stage, meshed.chunkMeshes), set = on => { look?.leave(); pack.set(on); };
+  addLook('ours', 'Our textures', () => set(false)); addLook('pack', pack.title, () => set(true));
+}
+// the films' look, which the page opens with: the Daylight Shader with the Fable 128x textures (build-inspectors.mjs)
+if (window.__INSPECT_LOOK__) {
+  if (!looks.length) addLook('ours', 'Old look', () => look?.leave());
+  const title = window.__INSPECT_LOOK__, button = addLook('look', title, async () => {
+    look ??= await (making ??= (async () => {
+      button.textContent = 'Making the new look…'; const { createRealismLook } = await import('./realismLook.js'), data = JSON.parse($('look-pack').textContent);
+      const made = await createRealismLook({ stage, meshed, camera, cut, sun: stage.sun.position }, data, f => { button.textContent = `Reading the textures… ${Math.round(f * 100)}%`; });
+      made.focus(cur.box, cur.y ?? G0); made.recut(); return made;
+    })().finally(() => { making = null; button.textContent = title; }));
+    if (asked === 'look') look.enter();
+  }); let making = null;
+  const quality = document.createElement('label'); quality.hidden = true; quality.id = 'qualityRow'; quality.innerHTML = 'Shader quality <select id="quality"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select> <button id="air" title="The shader\'s haze and the shadows of its clouds. Off here at first: a page looks at a place from much farther than a player does">Haze and cloud shadows</button>';
+  quality.querySelector('button').onclick = e => { e.preventDefault(); const on = e.target.classList.toggle('on'); look?.setAir(on); };
+  quality.querySelector('select').onchange = e => { look?.setQuality(e.target.value); e.target.blur(); }; $('list').before(quality);
+}
+if (looks.length > 1) { lookRow(); wear(window.__INSPECT_LOOK__ ? 'look' : 'pack');
+}
 show((STRUCTURES.find(s => s.id === location.hash.slice(1)) ?? STRUCTURES[0]).id);
 requestAnimationFrame(tick);
-window.inspector = { kind: 'structure', ids: STRUCTURES.map(s => s.id), show, async all() { return STRUCTURES.length; } };
+// `coplanar`: the blocks' faces that would flicker (two in one plane), asked by build-inspectors.mjs of every page it builds
+window.inspector = { kind: 'structure', floating: () => [...findFloating(stage.world), ...STRUCTURES.flatMap(s => { const v = views.get(s.id); return findFloating({ chunks: new Map([...stage.world.chunks].filter(([k]) => v.has(k))) }).map(g => ({ ...g, view: s.id })); })].map(({ cells, ...g }) => g), coplanar: () => findCoplanar(stage.world).pairs, realism: () => look, ids: STRUCTURES.map(s => s.id), show, async all() { return STRUCTURES.length; }, tiles: () => tilesUsed(stage.textures, meshed.chunkMeshes), look(eye, target) { camera.position.fromArray(eye); controls.target.fromArray(target); controls.update(); }, structures: STRUCTURES };
 window.__inspectorReady = true;

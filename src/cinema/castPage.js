@@ -17,7 +17,7 @@ import { EMOTIONS, emotionPose } from './cineFaceAct.js';
 import { EXPRESSIONS } from './claudeFace.js';
 import { neckClashes, carryClashes, faceClear, HEAD_RANGE } from './cineBodies.js';
 import { watchLayers } from '../outfitLayers.js';
-import { castFindings, headCover, poseMount, COVERED } from './castChecks.js';
+import { lookSignature, alikePairs, castFindings, headCover, poseMount, COVERED } from './castChecks.js';
 import { beastsReady } from './cineRide.js';
 
 const FILMS = { 'broken-blocks-gemini4': () => import('./broken-blocks/episode-1/brokenCastIndexGemini4.js'), 'broken-blocks-2': () => import('./broken-blocks/episode-2/brokenCastIndexEp2.js'), 'broken-blocks-ep2': () => import('./broken-blocks/episode-2/castIndex.js'), 'broken-blocks-ep3': () => import('./broken-blocks/episode-3/castIndex.js'), 'broken-blocks-ep4': () => import('./broken-blocks/episode-4/castIndex.js') };
@@ -51,7 +51,8 @@ const fail = e => { console.error(e); $('error').textContent += (e?.stack || e) 
 window.addEventListener('error', e => fail(e.error ?? e.message)); window.addEventListener('unhandledrejection', e => fail(e.reason));
 
 const mod = await FILMS[key]();
-const { FILM, CAST, buildEntry } = mod;
+const { FILM, buildEntry } = mod;
+const CAST = mod.PAGE_CAST ?? mod.CAST;   // (a film whose clips still build figures its page no longer shows says so: PAGE_CAST, 2026-12-21)
 document.title = `Cast · ${FILM.title} · ${FILM.episode}`;
 $('film').textContent = `${FILM.title} · ${FILM.episode} · ${CAST.length} figures`;
 
@@ -128,6 +129,7 @@ $('emotion').onchange = e => { state.emotion = e.target.value; };
 
 function card(b) {
   const e = b.entry, c = $('card'), m = n => n.toFixed(2);
+  c.style.left = e.cardRight ? 'auto' : ''; c.style.right = e.cardRight ? '18px' : ''; c.style.maxWidth = e.cardRight ? '300px' : '';   // (an entry whose figure holds something high on the left of the picture: the card stands on the right)
   const face = b.acting ? 'an acting face (FACIAL_ACTING.md)' : (b.figure.isMount || b.figure.isHorse) ? "the game's own head" : b.painted ? 'a painted face (its own expressions)' : 'no face that acts';
   const neck = !b.person ? '' : b.neck.length
     ? `<div class="bad">The head passes through what the shoulders wear:<ul>${b.neck.map(n => `<li>${n.piece}: ${(n.depth * 100).toFixed(1)} cm (turned ${(n.yaw * 180 / Math.PI).toFixed(0)}°, nod ${n.pitch})</li>`).join('')}</ul></div>`
@@ -195,6 +197,8 @@ function tick(now) {
       if (state.spin) cur.yaw += dt * .6;
       poseMount(f, { t, walk: state.walk, turn: state.turn ? t * .9 / (2 * Math.PI) : null, yaw: cur.yaw });
     }
+    // a beast that is not a mount (a hen, a sheep: clips/farmBeasts.js) animates itself: figure.userData.castAnimate(t, { walk, turn })
+    if (!cur.person && f.userData?.castAnimate) f.userData.castAnimate(t, { walk: state.walk, turn: state.turn ? Math.sin(t * .9) : null });
     if (cur.person) {
       const ep = cur.acting ? emotionPose(state.emotion) : {};
       const yaw = f.rotation.y;
@@ -224,10 +228,11 @@ window.inspector = { kind: 'cast', ids: CAST.map(e => e.id), show,
   async all() { for (const e of CAST) await build(e.id); await show(first.id); return CAST.length; },
   /** Every entry's checks (castChecks.js): { findings: [{ kind, id, text }], people, beasts: [{ id, game, legMove, headMove }], hair: [{ id, hair, covered, by, bald }] } */
   async checks() {
-    const findings = [], beasts = [], hair = [];
+    const findings = [], beasts = [], hair = [], people = [];
     for (const e of CAST) { const b = await build(e.id); findings.push(...b.checks);
+      if (b.person && b.figure.userData?.kit) people.push({ id: e.id, group: e.group ?? null, look: lookSignature(b.figure), one: b.figure.name || null });
       if (b.person) hair.push({ id: e.id, hair: b.cover.hair, covered: +b.cover.covered.toFixed(2), by: b.cover.by.slice(0, 2), bald: e.bald ?? null });
       else if (b.figure.userData?.castCheck || b.checks.some(x => x.kind.startsWith('beast'))) beasts.push({ id: e.id, ...(b.figure.userData?.castCheck ?? {}) }); }
-    return { findings, hair, beasts };
+    return { findings, hair, beasts, alike: alikePairs(people), people };
   } };
 window.__inspectorReady = true;

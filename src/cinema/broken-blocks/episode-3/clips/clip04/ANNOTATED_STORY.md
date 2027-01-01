@@ -27,6 +27,9 @@ through `haldorArm`; the story names it). No other arm moves but the test's own 
 
 The T shots run at the test's own seconds and lenses (`testLens`): 12.9-21.4 is the test's 7.40-15.90, frame for frame.
 
+**The gate's lamps** (2026-12-24): clip 2's own lamps (`../clip02/lamps.js`), turned low by day (`DAWN`). The `flash` has clip 2's
+own night (its `tauntB`: the light, the sky, the fog) and the lantern east of the gate lights the Chief in it; at no other time do the lamps light a face.
+
 ## The lines
 
 | Line | Take | Where | Parts |

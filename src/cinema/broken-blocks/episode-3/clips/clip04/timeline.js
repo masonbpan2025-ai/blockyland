@@ -23,6 +23,7 @@ export const parts = [
   ['volleyLands', 1.6, 13.50, 1], ['peek', .8, 15.10, 1],
 ];
 export const SHOTS = sequence(0, parts.map(([name, len]) => ({ name, scene: 'battle', frames: fr(len) })), { fps: FPS });
+for (const s of SHOTS) s.at = Math.round(s.at * FPS) / FPS;   // (the exact frame: rounded up, a cut came one frame after the battle's clock had moved on, and the men in front were gone for that frame)
 export const CUT = SHOTS.map((s, i) => ({ ...s, id: s.name, win: parts[i][2], rate: parts[i][3] }));
 export const END = SHOTS.end, FRAMES = fr(END);
 export const S = Object.fromEntries(SHOTS.map(shot => [shot.name, shot.at]));

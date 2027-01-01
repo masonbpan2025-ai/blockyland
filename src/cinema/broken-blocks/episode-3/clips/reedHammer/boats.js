@@ -1,4 +1,4 @@
-// Chu's boats at Reedford for clips 20-21 (E, 2026-12-20): clip 13's long boats (the game's mangrove boat 1.5 wide and 2.5 long), their soul lanterns, the tribute reeds, the war drum and the
+// Chu's boats at Reedford for clips 20-21 (E, 2026-12-20): clip 13's long boats (the game's mangrove boat 1.5 wide and 2.5 long), their soul lanterns, the tribute (crates of potion bottles), the war drum and the
 // drummer in the lead boat, the boatmen, and the eight far boats out in the mist (clip13.js 102-160, copied: clip 13 is a page and cannot be imported; its numbers are kept). What is added:
 // each boat's oars get a handle inboard of the oarlock (a box 1 cm thinner than the shaft, meeting it end to end), so a rower's two hands have something to pull, and a boat can be turned
 // and rowed (row: the oars sweep about the oarlock, the blades in the water on the drive and out on the recovery; the rower's fists on the handles, his body swinging with the stroke).
@@ -7,6 +7,7 @@ import * as T from 'three';
 import * as A from '../../../../cineActing.js';
 import * as DR from '../../../../cineDrum.js';
 import { createBoatModel } from '../../../../../boatModel.js';
+import { potionCrates } from '../potionCrates.js';
 const { PI, sin, cos, max, min } = Math;
 export const WATER = 3.0;                                        // the Heron's surface in the group's frame (clip 13)
 export const BOATS = [[-9, 0], [9, 3], [-21, 6], [21, 8]];        // [z, a head start (s)] (clip 13)
@@ -34,12 +35,8 @@ export async function makeBoats({ mg, MKV, emptyHands }) {
     bm.group.rotation.y = PI / 2; g.add(bm.group); bm.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); mg.add(g); return { g, bm }; };
   const boats = BOATS.map(([z, lag], i) => ({ ...boat('boat' + i), z, lag, i }));
   for (const b of boats) lampsOn(b.g);
-  // the tribute reeds in the lead boat
-  const reeds = new T.Group(); reeds.name = 'tribute reeds';
-  { const green = new T.MeshLambertMaterial({ color: 0x5f8f3c }), tie = new T.MeshLambertMaterial({ color: 0x8a6a3a });
-    for (let k = 0; k < 9; k++) { const bun = new T.Group(); for (let j = 0; j < 6; j++) { const st = new T.Mesh(new T.BoxGeometry(.05, .05, .9), green); st.position.set(.07 * (j % 3 - 1), .07 * (j % 2), 0); st.rotation.y = .03 * (j - 3); bun.add(st); }
-      const band = new T.Mesh(new T.BoxGeometry(.24, .26, .07), tie); bun.add(band); bun.position.set(0, .36 + .17 * Math.floor(k / 3), -.3 + .3 * (k % 3)); bun.rotation.y = PI / 2 + .04 * (k % 3); reeds.add(bun); } }
-  boats[0].g.add(reeds); reeds.position.set(1.6, 0, 0);
+  // the tribute in the lead boat (B-22: open crates of the game's potion bottles, episode 1's potion of friendship, not reeds)
+  const reeds = potionCrates(); reeds.position.set(1.6, 0, 0); boats[0].g.add(reeds); await reeds.userData.ready;
   const FAR = FAR_AT.map(([x0, z], i) => { const b = boat('farBoat' + i, false); lampsOn(b.g); b.g.visible = false; return { ...b, x0, z, ph: i * 1.7 }; });
   // the war drum in the lead boat, the drummer (clip 13's: a Chu swordsman, his hands empty but for the mallet), the boatmen
   const drum = DR.makeDrum({ name: 'war drum', radius: .5, height: .7, head: .95, sides: 16, shell: '#4a1c14', hoop: '#1c1410', stud: '#c9a544', seed: 7 });

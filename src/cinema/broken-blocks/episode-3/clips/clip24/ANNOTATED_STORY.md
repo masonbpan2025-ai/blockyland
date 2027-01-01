@@ -1,6 +1,6 @@
 # Clip 24 · row 20, IV.1c Suncrown Bluff, the Covenant · plan (speed process, builder A, 2026-12-17)
 
-PLAN row 20 = clip 24. 50 s, no split. Suncrown Bluff is clip 22's (`clip22/sets.js`, imported unchanged). `ga-five` (23.16 s) from 6.0 s; the five strokes fall in its five pauses (15.15, 18.2, 20.95, 23.95, 27.75); `six-swear` (4.44 s) from 29.6 s.
+PLAN row 20 = clip 24. 50 s, no split. Suncrown Bluff is clip 22's (`clip22/sets.js`, imported unchanged). `ga-five` (23.16 s) from 6.0 s; the five strokes fall in its five pauses (15.15, 18.2, 20.95, 23.95, 27.75); `six-swear-b` (5.97 s; B-31, 2026-12-21, "WE SWEAR! HAIL THE LEADER OF ALL LORDS!", replaces `six-swear` 4.44 s) from 29.6 s.
 
 | Skill (PLAN row 20) | Scene used | Where (clip time) |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ PLAN row 20 = clip 24. 50 s, no split. Suncrown Bluff is clip 22's (`clip22/sets
 | `drumF` | 27.4-28.5 | the fifth stroke | copy of DRUMMING S14 `S14` |
 | `galenS` | 28.5-29.5 | Galen: "Swear!" | copy of DRUMMING S13 `doubt` (the same face lens from his other side) |
 | `oathA` | 29.5-33.5 | the lords lift their swords to the sky, from the knee, along the line | copy of BODY_ACTING S7 `S7` (the salute) with ARM_ACTING G21 `G21` |
-| `oathB` | 33.5-38.5 | three of the ring, from the knee, the whole raised sword inside | copy of CROWD_SHOTS S3 `standThree` |
+| `oathB` | 35.5-38.5 | three of the ring, from the knee, the whole raised sword inside | copy of CROWD_SHOTS S3 `standThree` |
 | `oathC` | 38.5-45.0 | the lords' backs and raised swords, the altar beyond: Galen at the drum, Haldor, Bors | copy of CAMERA_SHOTS S5 `answer` (the men from the shin, from behind, tilted 7 degrees, a dolly of .9 m/s across them, the altar beyond) with BODY_ACTING S7's raised swords; was: invented |
 | `end` | 45.0-50.0 | the bluff from above, every sword up | copy of CAMERA_SHOTS S3 `crowd` (from above the heads, a crane of .45 m/s that keeps looking at the same place; was: lens of CROWD_SHOTS S1) |
 

@@ -10,8 +10,9 @@ await server.listen();
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 try {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+  page.on('pageerror', e => console.log('PAGEERROR', String(e).slice(0, 400))); page.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 400)); });
   await page.goto(`${server.resolvedUrls.local[0]}${page_}?export&cine=off&physics=off`, { waitUntil: 'commit' });
-  await page.waitForFunction(() => window.pilot?.ready, null, { timeout: 300000 });
+  await page.waitForFunction(() => window.pilot?.ready, null, { timeout: 120000 });
   for (const t of times.split(',').map(Number)) { const png = await page.evaluate(t => window.pilot.poster(t), t); writeFileSync(`${outDir}/t${t.toFixed(2)}.png`, Buffer.from(png, 'base64')); }
   console.log('frames', times);
 } finally { await browser.close(); await server.close(); }

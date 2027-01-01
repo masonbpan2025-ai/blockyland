@@ -1,7 +1,7 @@
 # The Age of Broken Blocks · Episode 3 · The First Hegemon · STORY
 破碎方块纪元 · 第三集 · 第一霸主
 
-*(Revised draft, 2026-12-14 — about 22 minutes as cut into clips (`PLAN.md`); the first draft said ~18.5. Picks up directly from Episode 2's cliffhanger in 663 BC. Covers Haldor and Prime Minister Galen defeating the Mountain Raiders at Yan, rescuing and rebuilding Westmarch, defeating Chu at the Battle of Reedford and forcing them back across the Heron River, receiving formal recognition as the First Hegemon at Suncrown Bluff (651 BC), and Haldor's tragic downfall after Galen's death through his blind trust in Yorick, Slythe, and Kaelen, ending with Haldor's death in 643 BC.)*
+*(Revised 2026-12-21 (the user): episode 3 now ends when Haldor is named Leader of all Lords at Suncrown Bluff. About 19 minutes as cut into clips (`PLAN.md`). Picks up directly from Episode 2's cliffhanger in 663 BC. Covers Haldor and Prime Minister Galen defeating the Mountain Raiders at Yan, rescuing and rebuilding Westmarch, defeating Chu at the Battle of Reedford and forcing them back across the Heron River, and Haldor's naming as Leader of all Lords at Suncrown Bluff (651 BC). Haldor's downfall after Galen's death, his death in 643 BC and Qi's collapse are now told in episode 4, as flash shots.)*
 
 This is the plain story of episode 3, told like a novel: who, where, when, what happens, in what order, and what people think and feel. It says nothing about cameras, skills or code (the dated review notes at the beats say which skill makes a deed; `REVIEW.md` says why).
 
@@ -20,6 +20,34 @@ This is the plain story of episode 3, told like a novel: who, where, when, what 
 **Meaningful sounds:** No more than 3 s of picture may pass without a voice or story SFX.
 
 Names (English fantasy / Chinese historical): Haldor (齐桓公), Prime Minister Galen (管仲), Bors (鲍叔牙), Emperor Ilian (周天子), the Royal Envoy (周室使臣 / 宰孔), Lord Aaron (燕庄公), the Raider Chief (山戎首领), Duke Lucian (鲁庄公) and Corin (曹刿) of Luvale, Spymaster Vira (楚国，维拉; she stands where history has 屈完), George and Tusker-Khan (晋国，獠牙汗), Sorin (宋襄公), Yorick (易牙), Slythe (竖刁), Kaelen (开方). Places: Goldport (临淄), East-Hollow (洛邑), Yan / Frost-Iron Keep (燕), Westmarch (卫), Stonehill (楚丘), Reedford (召陵), the Heron River (汉水), Fenwall Ridge (方城), Suncrown Bluff (葵丘). Realms: Qi (齐), Luvale (鲁), Sorrel (宋), Westmarch (卫), Yan (燕), Jin (晋), Chu (楚).
+
+---
+
+## Changes of 2026-12-21: the episode ends at Suncrown Bluff
+
+**What the user asked** (`clips/NOTES.md` B-19): "Now episode 3 ends when Haldor becomes the Leader of All Lords, and the part Haldor died and Qi fell apart and Sorrel got defeated by Chu all becomes flash shots in episode 4 ... the changes to episode 3 should be mainly deletion of some clips in the end." The user's new STORY.md (kept as written in `STORY-user-draft-2026-12-21.md`) kept chapters I-IV.1 and wrote a new cold open at Suncrown Bluff. Here the beats of I-IV.1 keep the words the clips were built from (the review's text below). Only the cold open is new, and the end follows IV.1.
+
+| # | Where | Was | Now | Why (the skill or the game's thing) |
+| --- | --- | --- | --- | --- |
+| U1 | P | the cold open in Goldport's bedchamber, 643 BC: Haldor knocks, the three brick up the doorway (`ep3-open`, `ep3-open-sfx`) | **the cold open at Suncrown Bluff, 651 BC**: the red bow raised into the sun, the PING on the buckle, the six realms' swords beaten on their shields, the banners dipped toward the altar, the Envoy's decree (`ep3-open-envoy` **new**, `ep3-open2-sfx` **new**) | The user's new P.1-P.2. The bow raised is `body-acting` S7 with `camera-shots` S4's low hero lens, as clip 23 makes it; the PING is clip 3's glint; the swords on shields are episode 2's `sh`; "nine realms" is the six this episode builds (R26). |
+| U2 | IV.2 | the Shadows at the Feast: Yorick, Slythe and Kaelen at Haldor's table; Galen's warning (`ep3-yo1`, `ha-first`, `ga-last`) | **cut** | The user's new story has no IV.2. |
+| U3 | V, VI | the Three Flatterers, Galen's death, the Empty Hall, Haldor's death (`ep3-joke` to `ep3-death`) | **cut from episode 3**; Haldor's death and Qi's collapse are flash shots in episode 4 (its STORY III.1) | The user. The cut clips' bundles stay on disk for those flashes (`clips/README.md`). |
+| U4 | after IV.1 | — | **IV.2 (new): the sun over Suncrown**, the bluff from high in the low sun, the cheer fading into the wind; the end cards: the place and year, the lesson learned (B-33, 2026-12-21: "A throne can be taken, but a true leader is chosen. / Protect the weak, and the world will choose to follow you. (two lines, broken by hand, 2026-12-22)", in place of END OF EPISODE 3), "Next time: Episode 4 · The Exiled Hegemon" | The user's ON SCREEN end line; episode 2's B-43 (an episode ends with "Next time"). |
+| U5 | Clip 0 | the brick into the doorway | the six realms' swords raised to the sky (clip 24) | U3: the brick is no longer in episode 3. |
+| U6 | Clip 0, P | the trailer in two clips, 54 s; its second half the naming at Suncrown Bluff (U1), with the title | **one opening, clip 0, about 20 s**: the logo, eight short hooks, the title; clip 1 is cut and clip 2 follows the title | The user, 2026-12-28 (B-34): the opening is one short thing, as in episode 2. U1 and U5 no longer hold. |
+| U7 | II.4, II.5 (**new**) | nothing between the new houses of Stonehill and the banners at Reedford | **the war room and the call to the banners** (clips 12b and 12c): a courier from Zephyrhold; Haldor asks what Qi gets out of it; Galen's two reasons, Qi's safety and its leadership, shown on the map; then five realms answer. "Honor the Emperor, Repel the Raiders" is a right cause **and** Qi's own advantage | The user, 2026-12-28 (B-41). The realms are the five of R26, not eight; Zheng is Zephyrhold and the river the Heron; the room is episode 2's, the summons and the answers are its realm hosts, its marching column and `arm-acting`'s give and cheer. |
+| U8 | IV.1, clip 0 | the Covenant: Galen's five commands at the great drum, the lords' oath (clip 24) | **cut**: from the swords beaten for Haldor straight to the last sun and the raised bow (clip 23 into 25); clip 0's hook "WE SWEAR!" goes with it | the user, 2026-12-28 (B-46): "The content of Seal the Covenant in clip 24 is unnecessary. Remove it." |
+
+## Change of 2026-12-21 (B-22): the tribute of Chu is episode 1's potion, not reeds
+
+**What the user asked** (`clips/NOTES.md` B-22): "to be consistent with Episode 1 when Vira gave the tribute of potion, the tribute of Chu should still be potion instead of reeds".
+
+| # | Where | Was | Now | Why |
+| --- | --- | --- | --- | --- |
+| P1 | III.1 (clip 13) | Galen: "...withholding the sacred tribute reeds!" (祭祀包茅); Vira: "Come take your reeds yourselves!" (想要包茅，自己来拿！); the flash and the boat show green bundles of reeds | "...withholding the sacred tribute **potions**!" (多年拒贡**友谊药水**); "Come take your **potions** yourselves!" (想要**药水**，自己来拿！); the boat holds open crates of the game's potion bottles in straw, a soft violet glow (`potionCrates.js`) | Episode 1: Vira gave the Emperor a potion of eternal friendship (`vira-gift`, 永恒友谊药水), the game's potion bottle; the tribute is that potion. The real history is the 包茅 of 656 BC (bundles of reeds for the sacrifice); by the user's decision the film uses episode 1's potion for it. |
+| P2 | III.6 (clip 21) | Galen: "...resume the sacred tribute reeds" (照旧进贡包茅); Vira: "...your Emperor gets his precious tribute reeds." (周天子的包茅照旧进贡) | "...resume the sacred tribute **potions**" (照旧进贡**友谊药水**); "...your Emperor gets his precious tribute **potions**." (周天子的**友谊药水**照旧进贡) | the same |
+
+The four takes are the old takes with the changed phrase recorded alone in the same voice and joined in at its breath, as new ids (`ga-reed-3`, `vi-scoff-3`, `ga-wall-3`, `vi-yield-3`; the `-2` takes stay).
 
 ---
 
@@ -54,7 +82,7 @@ The user, 2026-12-14: "which guideline should an agent read when reading a new e
 | R23 | VI.3 | the maid at a high wooden shutter; Haldor's sleeve over his face; the buckle rolls | the game's oak trapdoor high in the wall; his hand over his eyes; the buckle falls from his hand and lies in the bar of moonlight | The game's trapdoor; `arm-acting` G5; `body-acting` `dropPath`. |
 | R24 | Prologue | a cold open, then the title | the studio's logo and a few seconds of hooks (clip 0, made last, from the clips' own shots); then the cold open, then the title | Episode 2's R15 ("the same kind of clip 0 as episode 1"). |
 | R25 | everywhere | lines run together into paragraphs; Pinyin names in English lines | every heard line its own block, kind and id first, English and Chinese on lines of their own; English names for the realms and places, Chinese names in the subtitles (`ep3-reed-charge`, `vi-wall`, `ga-wall`, `ep3-ku-lucian` **changed** in English) | The story's own marks; `GUIDELINE.md` §1. |
-| R26 | III.1-III.6, IV.1 | eight realms at Reedford (Qi, Luvale, Sorrel, Chalkmere, Westmarch, Zephyrhold, Xanthmoor, Cairnhold); nine at Suncrown Bluff; "nine realms", "eight banners" in the lines | **five realms at Reedford**: Qi, Luvale, Sorrel, Westmarch, and Jin with George, Tusker-Khan, Jin's piglins and hoglins; **six on Suncrown Bluff**, the five and Yan's Aaron; the lines say "five" and "six" (五国, 六国); "nine assemblies" (九合诸侯) stays, it counts meetings, not realms; the lords and guards of Chalkmere, Zephyrhold, Xanthmoor and Cairnhold are cut | the user, 2026-12-14 (B-03): "doesn't need 9 realm. A few is good"; Jin's piglins are the alliance-rush test's alliance |
+| R26 | III.1-III.6, IV.1 | eight realms at Reedford (Qi, Luvale, Sorrel, Chalkmere, Westmarch, Zephyrhold, Xanthmoor, Cairnhold); nine at Suncrown Bluff; "nine realms", "eight banners" in the lines | **five realms at Reedford**: Qi, Luvale, Sorrel, Westmarch, and Jin with George, Tusker-Khan, Jin's piglins and hoglins; **six on Suncrown Bluff**, the five and Yan's Aaron; the lines say "five" at Reedford (五国) and, since 2026-12-28 (B-42), "all the realms" (天下诸侯) at Suncrown Bluff, with no count of realms or of assemblies; the lords and guards of Chalkmere, Zephyrhold, Xanthmoor and Cairnhold are cut | the user, 2026-12-14 (B-03): "doesn't need 9 realm. A few is good"; Jin's piglins are the alliance-rush test's alliance |
 | R27 | III.1-III.5 | the coalition holds the ridge against Chu's vanguard and its throwers' fire-flasks, then springs Galen's trap | the battle as the two Reedford tests run it, act by act: the hosts drawn up and Vira's order with her staff, the dragon roaring (alliance-rush Act I); Chu strikes first with the shamans' glowing volley, Vira's lightning and her green fireball, the shields take it (`magic-vfx` Act I); both hosts rush and meet, the hoglins and Tusker among them, the dragon's fire over the second line (alliance-rush Acts II-IV); Galen's drum, the archers bring the dragon down, it throws a hoglin, Haldor levels his sword (`magic-vfx` Act II, alliance-rush Act VI); the wedge through, the foot into the breach, Chu split in two (`magic-vfx` Acts IV-V, alliance-rush Act V); the dragon flies off wounded; the throwers are cut; new orders in `vi-scoff` ("Shamans—loose!") and `ep3-signal` ("Archers—bring down the beast!"); `ep3-tusker`'s "swamp-boat" → "swamp-boards" | the user, 2026-12-14 (B-03): "Reference the magic-vfx and the film\guides\tests\ARMY_RUSH_BATTLE\skilltest-alliance-rush-theater for the Reedford battle closely" |
 | R28 | VI.2 | the sons heard, never seen (the planner's suggestion) | kept: heard only | the user, 2026-12-14 (B-03): "you can decide whether you want to show the sons or not"; the coordinator kept them unseen: the bricked room shuts Haldor off from his sons, and the chambers show no courtyard (`CONTINUITY.md` C-7) |
 
@@ -67,7 +95,7 @@ The user, 2026-12-14: "which guideline should an agent read when reading a new e
 | R35 | II.1 | golden wheat swaying; the ram bursts the gate | a few plots by the palisade; the Horde's leader orders the ram with his axe; Westmarch's three gate guards fight and fall; the elder prays among the families | episode 2's B-24 (no fields of crops); `army-rush-battle` S2; `fight-scenes` I; `body-acting` S16-S17; `arm-acting` G19 |
 | R36 | II.2 | the cavalry into the square; Bors's wall; the Horde flees | riders cut from the saddle and ride men over; Haldor's gallop and rear; Bors against three; three raiders run at the lens; Bors's hand on a mother's shoulder | `horse-riding` S12, S5; `fight-scenes` II; `army-rush-battle` S25; `arm-acting` G17-G18 |
 | R37 | II.3 | Galen holds up a map; a massive oak roof-beam | Haldor and Galen ride up and dismount; Galen shows the elder the map, then points down the road; the beam is **the Horde's own ram** (`clips/INVENTIONS.md` I-6 out), heaved up with both hands; a block tossed up and caught; a flash under ep3-rebuild | `horse-riding` S13; `arm-acting` G4, G3, G11; `body-acting` S10; episode 1's ram (I-8); `camera-shots` S12 |
-| R38 | III.1 | — | the tribute reeds in Vira's boat; Haldor between George and Tusker, three mounts abreast; Vira's brow, then her scowl; a young shield-bearer's hands over his head at the dragon's roar, and Bors's hand on his shoulder | `horse-riding` S3; `facial-acting` S2, S8; `arm-acting` G16-G17; `camera-shots` S12 |
+| R38 | III.1 | — | the tribute potions in Vira's boat; Haldor between George and Tusker, three mounts abreast; Vira's brow, then her scowl; a young shield-bearer's hands over his head at the dragon's roar, and Bors's hand on his shoulder | `horse-riding` S3; `facial-acting` S2, S8; `arm-acting` G16-G17; `camera-shots` S12 |
 | R39 | III.3 | Tusker swings down and tosses the rein to George | down at the run; George catches the rein in both hands; Tusker runs at the lens before his leap (clip 15), and leaps onto a Chu board his axe splits into planks (clip 16: the alliance-rush test's Act IV `leap`, `onBack`, Tusker in PG1's place) | `horse-riding` S14; `arm-acting` G11; `body-acting` S4; `sword-fight` S8 |
 | R40 | III.4-III.5 | the drums answer; Luvale's wall runs in; Vira's mask cracks | the host's swords go up; Corin's flourish and levelled order, a flash of Longspoon; five banner flashes under ep3-reed-charge; Chu's drums tire and Vira sees it; three of Chu's men run at the lens | `drumming` S16, S9-S12; `body-acting` S2; `camera-shots` S12; `army-rush-battle` S25 |
 | R41 | III.6 | the treaty thrown at Galen's feet | Galen picks it up and holds it up; the swords on the boards, no two together; a cutaway under vi-wall, flashes under ga-wall | `arm-acting` G6; `body-acting` S3; `camera-shots` S12; the user on episode 2 (B-24): "show the relevant scene of each of the conversation" |
@@ -83,23 +111,23 @@ The user, 2026-12-14: "which guideline should an agent read when reading a new e
 
 ---
 
-## The story, in order (about 27 minutes)
+## The story, in order (about 20 minutes)
 
-## Clip 0 · The logo and the hooks
+## Clip 0 · The opening (about 20 seconds)
 
-ON SCREEN: the Blocky Studio logo, then black. Then a few seconds of hooks, the episode's highlights cut from its own clips: Haldor before Qi's host on the snow at Yan's south gate as the dawn catches his gold buckle, the axe on the gold buckle, Chu's boats out of the mist, Galen at the great drum, Haldor raising the red bow, and the brick going into the doorway, each with its own sound. *(Added 2026-12-14, review R24: episode 2's R15. Clip 0 is built last, from the bundles of the clips it copies.)* *(Changed 2026-12-18: the first hook follows the new battle of Yan, clip 3's dawn; no ridge.)* *(Changed 2026-12-20: the boats hook is the new clip 13's `boats` shot, the dragon wading up out of the river between the two lead boats; the drum hook is the new clip 17's great drum, its corps fresh.)*
+*(Changed 2026-12-28, the user, `clips/NOTES.md` B-34: "clip 1 and clip 0 should be connected and essentially be the same thing, and the openning should be not very long and detailed. Episode 2 did the right thing". The trailer of 54 s in two clips, with the naming at Suncrown Bluff as its second half, is cut (U6). Haldor is named only where the story reaches it, in IV.1. Its text is kept in `clips/clip00/STORY-trailer.md` and `clips/clip01/STORY.md`.)*
 
-## Prologue · The Cold Open (about 40 seconds)
+ON SCREEN: the Blocky Studio logo. Then a few seconds of hooks, cut from the episode's own clips, each with its own sound, in the story's order:
 
-**P.1** Goldport's royal bedchamber, 643 BC. Pitch dark except for a thin bar of moonlight through a high shutter. An old, white-bearded Haldor—gaunt, trembling, clutching his familiar dented three-pound solid-gold belt buckle—wakes at a scrape of stone beyond the door (groggy, then his eyes find the door, then fear), staggers from his bed to the heavy oak door, sinks to his knees against it and knocks weakly with his fist. *(Changed 2026-12-14, review R22: no skill crawls; he walks, slowly, and goes down to his knees as `archery` S8's heavy target does; the knock is `arm-acting` G14's jab, weak, at the door.)* *(Changed 2026-12-14, menu pass R29: the waking is `facial-acting` S1's, on one face: groggy, the eyes notice first, then alarm; the scrape is P.2's bricks, heard before they are seen.)*
+1. Yan, in the snow before dawn: the ram runs and the gate bursts in.
+2. The Raider Chief's axe comes down on Haldor's gold belt buckle. *CLANG!* Haldor looks at the dent and grins: "Ha! Still undefeated!"
+3. Reedford: Vira's staff goes up, and the lightning comes down among the archers.
+4. The dragon comes over the line, breathing violet fire.
+5. Luvale's wall of shields hits.
+6. Haldor, sword out, on his golden horse: "CHARGE!"
+7. Suncrown Bluff, in low gold light: Haldor raises the red bow of command over his head, seen from below against the sky.
 
-> **HALDOR** · ep3-open · hoarse, weak, knocking on the oak door
-> Water... someone... bring me water... Yorick? Slythe?
-> 水……来人……给寡人一点水……易牙？竖刁？
-
-**P.2** Outside the door, three smiling silhouettes stand in a line in torchlight, each in his own way: a plump chef in a tall white toque, an obsidian-robed attendant, and a scarred noble exile. Without a word, they carry stone bricks from a stack in the corridor and set the first row across the doorway, one brick after another. *(Changed 2026-12-14, review R22: the iron bolt, the wiped cleaver, the goblet and the hand on the dagger are cut; the bricks are the game's stone bricks, picked up and set down by `arm-acting` G6-G7; the door is the game's oak door.)* *(Changed 2026-12-14, menu pass R29: the three stand as `body-acting` S1's line-up, each his own stance and idle; the lens pushes in on them as `camera-shots` S1's held two-shot does.)*
-
-> **SFX** · weak knocking on heavy oak; stone bricks scraping into place, one after another · `ep3-open-sfx`
+Black, and the *CLANG* on the buckle once more under the title. The words are the clips' own takes (`ep3-buckle-win`, `ep3-reed-charge-go`); nothing new is said, and nothing tells how it ends.
 
 ON SCREEN: The Age of Broken Blocks · Episode 3 · The First Hegemon / 破碎方块纪元 · 第三集 · 第一霸主
 
@@ -107,7 +135,7 @@ ON SCREEN: The Age of Broken Blocks · Episode 3 · The First Hegemon / 破碎�
 
 ## Chapter I · Dawn at Frost-Iron Keep — The Rescue of Yan (663 BC, about 6 minutes)
 
-**I.1 The Gate Breaks.** Smash-cut twenty years earlier into howling wind and swirling snow in the dark before dawn. Frost-Iron Keep is on its last breath. Before its south gate stands the whole raider host, two hundred and thirty-four Mountain Raiders in their white snow cloaks: three blocks of axemen, their riders on the east wing, and out in front of them the Chief's strongest axeman, a head taller than the rest in dark iron. Their iron-shod battering ram runs at the gate—BOOM—and again—BOOM; on the wall over the gate Yan's last archers, a dozen frostbitten men kneeling in the gaps of the battlements, loose down into the rammers' raised boards, the last of Yan's arrows thudding into the wood one after another. The Raider Chief lifts his axe and brings it down, and the ram runs a third time—BOOM! The gate's crossbeam snaps in half and the leaves fly in, showering splinters across the snow, and the whole host roars, axes up. Behind the gate Barefoot Lord Aaron stands with a dwindling handful of guards, his frost bow in hand and only a few arrows left in his quiver; as the rammers haul their ram back out of the arrows' reach he walks up into the smoking breach, East-Hollow's ridiculous "THOUGHTS & PRAYERS" scroll trampled in the slush at his feet. Out of the host comes the axeman, alone: the archers on the wall loose at him, each in his own time, arrow after arrow standing in his iron; he goes down on his knees and gets up again. Aaron draws one of his last arrows—the moment stretches—and it takes the axeman in the chest: he falls back, his axe flying, and the snow before the gate is still. Past his body, up to the broken gate, strides the Raider Chief, dragging his iron axe, the man with the board at his side; behind him the host jeers, axes up. *(Changed 2026-12-14, review R3 and R5: the raiders are the game's illagers in a raid as episode 2 made them; the ram and the gate as episode 2's clip 24 left them, and as episode 1's ram bursts a gate; Yan's gate faces south in the set, so it is "the gate"; Aaron is the archer episodes 1 and 2 made him.)* *(Changed 2026-12-14, menu pass R30: the Chief's order to the ram is `army-rush-battle` S2's axe up and down; Yan's arrows in the raised boards are `archery` S4's; the champion is `archery` S7-S9's, the kneeling line in profile, the knees and up, the last shot, the fall back with the axe flying; Aaron's arrow is `archery` S2's slow arrow; the Chief's entrance is `camera-shots` S11's snap zoom onto a heavy.)* *(Changed 2026-12-18, B-10: the battle of Yan's world: the whole raider host stands before the gate (the Yan battle's 234); Yan's arrows come from the garrison on the wall over the gate (the archery test's rank of twelve, six kneeling) into the rammers' four boards (its S4); the one who comes on is the Chief's strongest axeman (the raiders' champion is a rider, at Bors in I.3), the arrows stand in him (its S7-S9), not in a board, and the kneeling line is the garrison on the wall, not guards in the breach; Aaron walks up into the breach for the last shot (its captain; S2's slow arrow); the Chief strides up to the breach past the body, not through it over him.)*
+**I.1 The Gate Breaks.** Straight from the title into howling wind and swirling snow in the dark before dawn. Frost-Iron Keep is on its last breath. Before its south gate stands the whole raider host, two hundred and thirty-four Mountain Raiders in their white snow cloaks: three blocks of axemen, their riders on the east wing, and out in front of them the Chief's strongest axeman, a head taller than the rest in dark iron. Their iron-shod battering ram runs at the gate—BOOM—and again—BOOM; on the wall over the gate Yan's last archers, a dozen frostbitten men kneeling in the gaps of the battlements, loose down into the rammers' raised boards, the last of Yan's arrows thudding into the wood one after another. The Raider Chief lifts his axe and brings it down, and the ram runs a third time—BOOM! The gate's crossbeam snaps in half and the leaves fly in, showering splinters across the snow, and the whole host roars, axes up. Behind the gate Barefoot Lord Aaron stands with a dwindling handful of guards, his frost bow in hand and only a few arrows left in his quiver; as the rammers haul their ram back out of the arrows' reach he walks up into the smoking breach, East-Hollow's ridiculous "THOUGHTS & PRAYERS" scroll trampled in the slush at his feet. Out of the host comes the axeman, alone: the archers on the wall loose at him, each in his own time, arrow after arrow standing in his iron; he goes down on his knees and gets up again. Aaron draws one of his last arrows—the moment stretches—and it takes the axeman in the chest: he falls back, his axe flying, and the snow before the gate is still. Past his body, up to the broken gate, strides the Raider Chief, dragging his iron axe, the man with the board at his side; behind him the host jeers, axes up. *(Changed 2026-12-14, review R3 and R5: the raiders are the game's illagers in a raid as episode 2 made them; the ram and the gate as episode 2's clip 24 left them, and as episode 1's ram bursts a gate; Yan's gate faces south in the set, so it is "the gate"; Aaron is the archer episodes 1 and 2 made him.)* *(Changed 2026-12-14, menu pass R30: the Chief's order to the ram is `army-rush-battle` S2's axe up and down; Yan's arrows in the raised boards are `archery` S4's; the champion is `archery` S7-S9's, the kneeling line in profile, the knees and up, the last shot, the fall back with the axe flying; Aaron's arrow is `archery` S2's slow arrow; the Chief's entrance is `camera-shots` S11's snap zoom onto a heavy.)* *(Changed 2026-12-18, B-10: the battle of Yan's world: the whole raider host stands before the gate (the Yan battle's 234); Yan's arrows come from the garrison on the wall over the gate (the archery test's rank of twelve, six kneeling) into the rammers' four boards (its S4); the one who comes on is the Chief's strongest axeman (the raiders' champion is a rider, at Bors in I.3), the arrows stand in him (its S7-S9), not in a board, and the kneeling line is the garrison on the wall, not guards in the breach; Aaron walks up into the breach for the last shot (its captain; S2's slow arrow); the Chief strides up to the breach past the body, not through it over him.)*
 
 > **CHIEF** · ep3-taunt · booming, triumphant laugh through the smoke
 > Still waiting on your Emperor, little lord? Look around—your wall is ash, your gate is kindling, and nobody under heaven is coming!
@@ -199,7 +227,7 @@ Haldor lays a hand on the kneeling Aaron's shoulder and raises him. Then he moun
 
 ---
 
-## Chapter II · Ashes & Stone — Saving Westmarch (660–658 BC, about 3½ minutes)
+## Chapter II · Ashes & Stone — Saving Westmarch (660–656 BC, about 5 minutes)
 
 **II.1 The Peaceful Village Shattered.** Quick cut south to Westmarch. A warm, sunlit voxel village inside an oak palisade: a few plots of golden wheat swaying by the palisade, villagers at their doors, children chasing a pig down a cobblestone lane. Suddenly, outside the gate, a host of hundreds of wolf-helmed Dire Horde (狄) raiders stands massed on the meadow, and the Horde's leader lifts his axe and brings it down—BOOM! A tree-trunk ram, swung by a dozen raiders, bursts the oak gate, and Westmarch's three gate guards, caught in the open yard behind it, fight three fights at once, board against axe and blade against blade, and fall where they stand. The Horde's hundreds pour through the broken gate into the peaceful streets waving torches and jagged iron axes. Roofs erupt into orange flames, the granary's roof among them. Terrified villagers grab their children and RUN, a mother crying out for help, the old elder running with them, east down the main street toward the far gate, and the hundreds of the Horde stream after them at their heels; the families keep running. *(Changed 2026-12-14, review R9: episode 1's ram and burning roofs; the game's pig; the stalls and the granary's collapse are cut; the cowering is `arm-acting` G16.)* *(Changed 2026-12-14, menu pass R35: a few plots, not a field (episode 2's B-24); the leader's order is `army-rush-battle` S2's axe; the gate guards' fights are `fight-scenes` I, their falls `body-acting` S16-S17; the elder's prayer is `arm-acting` G19.)* *(Changed 2026-12-18, B-10, the battle re-told once on the tests, for clips 9 and 10: the Horde is a host of hundreds, 330 men in 22 units of the army engine (`army-rush-battle`'s units and copies; the test's raiders are 234, its floor), axe-bearers and torch-bearers, and its leader gives the order by S2's axe up and down; the ram's three blows are impacts on the gate, the third bursts it; the guards' fights are `fight-scenes` Act I (three fights in one yard, the lens going from fight to fight on a blow) and Act III (the axe on the captain's board, again, and the board splits), copied with every ending changed so that the guards fall (the test's Qi men win; a regular man hit by a blade goes down where he is, he is not thrown), the captain last, ended by the axe man's chop; the families cower (`arm-acting` G16) and the elder kneels, hands together, head bowed (G19), in the square the Horde closes round. The houses of the west quarter are cleared into the gate yard; the burning roofs are the square's and the east's.)*
 
@@ -249,6 +277,64 @@ Haldor lays a hand on the kneeling Aaron's shoulder and raises him. Then he moun
 
 > **SFX** · a foreman's shout; donkeys braying and llamas' hooves; Haldor groaning under the oak beam; mason hammers and stone blocks set in place, one after another; warm village cheers · `ep3-rebuild-sfx`
 
+**II.4 Not a Charity: the Best Bargain under Heaven.** *(New 2026-12-28, U7.)* Goldport, the war room of episode 2, 656 BC: the golden armour, the open chests of emeralds, the realms' map on the table. Haldor and Galen stand over it. The north door bangs open, and a mud-splattered courier from Zephyrhold (郑国) runs in and drops to his knees, his distress scroll held out. On the map stands a block of solid emerald with a gold crown on it: Chu, and before it, in one line, the small flags of Zephyrhold, Sorrel and Qi. Haldor counts what he has already paid: Yan in the snow (we see Aaron and his men cheering), Westmarch out of the ash (we see the new houses of Stonehill and its people), and now Chu (we see Vira and her host with its swords up)? He pats the dented buckle at his belt: what does Qi get out of it?
+
+Galen sets Emperor Ilian's crimson standard on the map beside Qi's azure flag, and gives him two reasons. **Safety:** with the pointer he pushes the emerald block along the line. Zephyrhold's flag goes down; Sorrel's goes down; and the block stops with its shadow on Qi's own flag. **Power:** he sweeps the pointer over the map, and the flags of Luvale, Westmarch and Jin slide together behind the Emperor's standard toward Chu, and pick up Sorrel's on the way. Haldor looks at the flags, and a slow grin spreads over his face: Yan, Westmarch and the promise to Luvale have bought Qi its friends. Galen, deadpan, bows a little: it was right, and it pays.
+
+> **CROWD** · a courier of Zephyrhold · `ep3-zeph-help` · on his knees, out of breath, the scroll held out
+> Help! Chu is marching on Zephyrhold!
+> 救命啊！楚军正向郑国打来！
+
+> **HALDOR** · `ep3-chu-hesitate` · weary, counting on what he has paid, then patting his dented buckle
+> First Yan. Then Westmarch. Now Zephyrhold wants us to fight Chu? Qi is a kingdom, not a charity! What do we get out of it?
+> 先是燕国，再是卫国，如今郑国又要咱们去打楚国？齐国是诸侯国，不是善堂！咱们到底图什么？
+
+> **GALEN** · `ep3-galen-slogan` · unhurried, almost amused, setting the Emperor's standard beside Qi's flag
+> Charity? My lord, this is the best bargain under heaven: Honor the Emperor, Repel the Raiders!
+> 善堂？君上，这是天底下最划算的买卖：尊王攘夷！
+
+> **GALEN** · `ep3-galen-safety` · the pointer pushing the emerald block over one flag after another
+> First, safety. Chu swallows Zephyrhold today, Sorrel tomorrow, and next year it is at our gate. Better stop it there with friends than here alone.
+> 其一，保自己。楚国今日吞郑，明日吞宋，明年就到咱们家门口。与其将来在家门口独自挨打，不如现在跟朋友一起，把它挡在外头。
+
+> **GALEN** · `ep3-galen-power` · the pointer sweeping the realms' flags in behind the Emperor's standard
+> Second, power. March for ourselves, and we are bullies. March for the Emperor, and every lord marches behind us, and guards our trade roads.
+> 其二，得人心。为自己出兵，咱们就是恶霸；为天子出兵，诸侯都跟在咱们后头，还替咱们守着商路。
+
+> **HALDOR** · `ep3-hal-grin` · it dawns on him, a slow delighted grin
+> So Yan, Westmarch, Luvale... we were not just being nice. We were making friends to face Chu!
+> 原来救燕、救卫、守鲁国的约……不光是做好人，是在攒朋友，一起对付楚国！
+
+> **GALEN** · `ep3-galen-pays` · deadpan, with a small bow and a sly smile
+> It was right, my lord. And it pays.
+> 这事本来就该做，君上。而且，还很划算。
+
+> **SFX** · the door flung open; running boots; the standard's foot on the map; the emerald block grinding along, two little flags knocked over; the flags sliding together; Haldor's chuckle · `ep3-bargain-sfx`
+
+**II.5 Calling the Banners.** *(New 2026-12-28, U7.)* The call goes out, and the picture runs after it. On Goldport's parade square Haldor stands before Qi's host, Bors beside him, between the azure flag and the Emperor's crimson standard, and speaks to every lord in the north. In the southern swamp Vira stands before Chu's host as its swords go up. At Luvale's gate Duke Lucian finishes reading Qi's sealed summons, nods, and hands Corin his sword. On the hill at Stonehill the families Qi rescued stand before their new houses with boards on their arms, and throw up their fists: the first to answer are those who owe Qi their homes. In Jin's yard George shrugs; Tusker-Khan's great axe goes up. Then the bearers of the five realms raise their banners, one after another, round the Emperor's standard, and march; and from above, the columns of five realms fill one road, going south to the Heron River. Straight to III.1: the same banners on the ridge at Reedford.
+
+> **HALDOR** · `ep3-call-raider` · a proclamation, ringing over the square
+> Lords of the North! The biggest raider of all is not in the snow. It sits in the southern swamps!
+> 北方诸侯听着！最大的强盗不在雪原，就坐在南方的沼泽里！
+
+> **HALDOR** · `ep3-call-banners` · over Chu's host and Luvale's gate
+> Chu crowned itself King, kept back the Emperor's tribute, and now marches on our neighbors! Raise your banners with Qi!
+> 楚国僭号称王，不贡天子，如今又来侵犯咱们的邻邦！诸侯们，与齐国一同举旗！
+
+> **CROWD** · Westmarch's villagers · `ep3-westmarch-answer` · roaring, fists up, before the houses Qi built them
+> For Qi and the Emperor!
+> 为了齐国！为了天子！
+
+> **TUSKER** · `ep3-tusker-permit` · grinning, his great axe going up
+> Official permission to whack a giant? Count us in!
+> 奉旨揍大个子？算俺们一份！
+
+> **HALDOR** · `ep3-call-slogan` · over the marching banners
+> Honor the Emperor! Repel the Raiders!
+> 尊王攘夷！
+
+> **SFX** · war-horns, one realm after another, closing into one chord; a blade changing hands; boards beaten; hundreds of boots on one road · `ep3-call-sfx`
+
 ---
 
 ## Chapter III · The Battle of Reedford — Breaking Chu (656 BC, about 6½ minutes)
@@ -257,17 +343,17 @@ Haldor lays a hand on the kneeling Aaron's shoulder and raises him. Then he moun
 
 *(Re-told 2026-12-18, B-10, on the user's note "discard other battle related clip and use the non speed process to re-make them as well similar to what you have done for clip 3 to 7": the battle of Reedford is now ONE battle on ONE field, played forward once in one shared module (`clips/reedBattle/`), as the battle of Yan is on the hammer-and-anvil test's world. The field is Reedford as `sets.js` builds it, laid out as the alliance-rush test's field (x east, z south: the coalition in the west on the meadow below the ridge, facing east; Chu on the levee two blocks above it, its back to the Heron), so the test's own coordinates are the place's. The battle is the alliance-rush test's whole world (its 446 men and five hoglins, Tusker-Khan, Haldor and his riders, Vira with her two, the dragon) with the magic-vfx test's valley battle (its hosts, its shamans and the witch's magic) laid on the field's north half, turned a half turn so that Chu stands on the levee and the coalition on the meadow, for the clips that are its beats. The numbers are the tests' floor: no big view shows fewer men than the test, and no close fight is without its host behind it. Each clip says which test shots it copies.)*
 
-**III.1 The Green Fog on the Heron River.** Dawn mist clings thick over the wide Heron River at Reedford (召陵). On the sunlit northern ridge, five realms' banners snap in the wind, each held high by its bearer—Qi, Luvale, Sorrel, Westmarch and Jin—beside Emperor Ilian's crimson standard. Below it the coalition stands drawn up as the alliance-rush test draws it: Luvale's shield wall, Qi's two blocks with Bors in their centre among Westmarch's new shields, Jin's piglins with their golden axes and four hoglins pawing the ground in the gaps of the line, a fifth at the wing's end, the archers on the foot of the slope behind, and Qi's riders in their golden barding on the south flank. On the centre's flank Jin's grizzled realist George sits his white horse beside his towering piglin axeman Tusker-Khan on his great hoglin, who grins and hefts his golden axe; Haldor rides up from his riders between them, three mounts of three sizes abreast. Suddenly, deep war-drums pound across the water: DOOM—DOOM—DOOM! A Chu drummer, close, beats the drum in the lead boat; out of the swirling mist glide dozens of long, dark mangrove boats, soul lanterns burning blue-green at their bows, and behind them something huge wades out of the river: the black dragon Chu's shamans have bound, as big as a house, its eyes purple. Standing in the lead boat is Spymaster Vira (楚国，维拉) of Chu with her staff, its crystal lit, and in the boat lie the bundles of tribute reeds Chu has kept back from the Emperor. Chu's men leap over the sides into the shallows, run up onto the river's levee—a raised bank of mud two blocks above the meadow—and form there in their blocks as the alliance-rush test forms Chu (three blocks and a wing along the bank), the dragon walking up behind the centre block and stopping, the masked shamans along the levee's crest. *(Changed 2026-12-14, review R12: the game's mangrove boats, long as episode 1's Chu boats; the game's soul lanterns; the boarding ramps are cut; the bamboo horns are Chu's war-drums (`drumming` S5); the whetstone is cut; the realms and the river have English names. Changed again, 2026-12-14, R26-R27: five realms; the hosts drawn up as `magic-vfx` S1 and the alliance-rush test's Act I draw them; Chu on a terrace above the meadow, as the alliance-rush test's Chu stands on its terrace, here the levee; the dragon is that test's. Changed again, 2026-12-18, B-10: the hosts are the alliance-rush test's own, drawn up as its Act I draws them (its roll-call, its three Chu blocks and wing); Chu comes up from its boats to the test's marks instead of appearing on them; the dragon wades up out of the river to its mark behind the centre block; the drummer is added from `drumming` S2-S3.)*
+**III.1 The Green Fog on the Heron River.** Dawn mist clings thick over the wide Heron River at Reedford (召陵). On the sunlit northern ridge, five realms' banners snap in the wind, each held high by its bearer—Qi, Luvale, Sorrel, Westmarch and Jin—beside Emperor Ilian's crimson standard. Below it the coalition stands drawn up as the alliance-rush test draws it: Luvale's shield wall, Qi's two blocks with Bors in their centre among Westmarch's new shields, Jin's piglins with their golden axes and four hoglins pawing the ground in the gaps of the line, a fifth at the wing's end, the archers on the foot of the slope behind, and Qi's riders in their golden barding on the south flank. On the centre's flank Jin's grizzled realist George sits his white horse beside his towering piglin axeman Tusker-Khan on his great hoglin, who grins and hefts his golden axe; Haldor rides up from his riders between them, three mounts of three sizes abreast. Suddenly, deep war-drums pound across the water: DOOM—DOOM—DOOM! A Chu drummer, close, beats the drum in the lead boat; out of the swirling mist glide dozens of long, dark mangrove boats, soul lanterns burning blue-green at their bows, and behind them something huge wades out of the river: the black dragon Chu's shamans have bound, as big as a house, its eyes purple. Standing in the lead boat is Spymaster Vira (楚国，维拉) of Chu with her staff, its crystal lit, and in the boat stand open crates of the potion of friendship Chu has kept back from the Emperor, the game's potion bottles glowing violet in straw. Chu's men leap over the sides into the shallows, run up onto the river's levee—a raised bank of mud two blocks above the meadow—and form there in their blocks as the alliance-rush test forms Chu (three blocks and a wing along the bank), the dragon walking up behind the centre block and stopping, the masked shamans along the levee's crest. *(Changed 2026-12-14, review R12: the game's mangrove boats, long as episode 1's Chu boats; the game's soul lanterns; the boarding ramps are cut; the bamboo horns are Chu's war-drums (`drumming` S5); the whetstone is cut; the realms and the river have English names. Changed again, 2026-12-14, R26-R27: five realms; the hosts drawn up as `magic-vfx` S1 and the alliance-rush test's Act I draw them; Chu on a terrace above the meadow, as the alliance-rush test's Chu stands on its terrace, here the levee; the dragon is that test's. Changed again, 2026-12-18, B-10: the hosts are the alliance-rush test's own, drawn up as its Act I draws them (its roll-call, its three Chu blocks and wing); Chu comes up from its boats to the test's marks instead of appearing on them; the dragon wades up out of the river to its mark behind the centre block; the drummer is added from `drumming` S2-S3.)*
 
 > **GALEN** · ga-reed · icy, carrying clearly across the water
-> Spymaster Vira! Five realms stand here under Emperor Ilian's decree! Halt your boats—answer for crowning yourselves King and withholding the sacred tribute reeds!
-> 楚使听着！五国之师奉周天子之命至此！立刻停船——交代楚国为何僭号称王、多年拒贡祭祀包茅！
+> Spymaster Vira! Five realms stand here under Emperor Ilian's decree! Halt your boats—answer for crowning yourselves King and withholding the sacred tribute potions!
+> 楚使听着！五国之师奉周天子之命至此！立刻停船——交代楚国为何僭号称王、多年拒贡友谊药水！
 
-While Galen calls it from the ridge, Chu forms on the levee and the dragon comes up behind its centre; at "the sacred tribute reeds" there is a 9-frame flash of the reeds in Vira's boat. Vira steps from her boat onto the levee—one brow lifting at the five banners, then setting in a scowl—and sets the butt of her staff on the mud. Her host goes still. On the coalition's flank Haldor looks at the dragon, and his face sets. *(Added 2026-12-14, R27: the alliance-rush test's Act I, the staff's butt set down. Changed 2026-12-18, B-10: Haldor's face is the test's `heroFace`.)*
+While Galen calls it from the ridge, Chu forms on the levee and the dragon comes up behind its centre; at "the sacred tribute potions" there is a 9-frame flash of the crates of potion bottles in Vira's boat. Vira steps from her boat onto the levee—one brow lifting at the five banners, then setting in a scowl—and sets the butt of her staff on the mud. Her host goes still. On the coalition's flank Haldor looks at the dragon, and his face sets. *(Added 2026-12-14, R27: the alliance-rush test's Act I, the staff's butt set down. Changed 2026-12-18, B-10: Haldor's face is the test's `heroFace`.)*
 
 > **VIRA** · vi-scoff · a mocking smile; the staff set down on the mud, then lifted high on the order and levelled at the ridge
-> Five little northern states playing policeman for an Emperor in a wooden shack? Come take your reeds yourselves! Shamans—loose! Vanguard—break their line and throw them off the ridge!
-> 五个北方小国，替木殿里的周天子充大管家？想要包茅，自己来拿！巫箭手——放箭！楚军先锋——踏碎联军大阵！
+> Five little northern states playing policeman for an Emperor in a wooden shack? Come take your potions yourselves! Shamans—loose! Vanguard—break their line and throw them off the ridge!
+> 五个北方小国，替木殿里的周天子充大管家？想要药水，自己来拿！巫箭手——放箭！楚军先锋——踏碎联军大阵！
 
 She says the first of it with the staff planted, along the coalition's line, men afraid and men angry, no two standing alike (the test's roll-call). Then, on the order, she lifts the staff high, holds it, and brings it down level at the ridge; her two attendants, a bog assassin and a bog archer, throw their arms up; behind the boats the dragon lifts its head, half opens its wings and roars, and Chu's host brandishes its swords. On the coalition's line a young Westmarch shield-bearer beside Bors throws his hands over his head at the roar; Bors lays a hand on his shoulder, and the boy lowers his hands and lifts his board. *(Added 2026-12-14, R27: the alliance-rush test's Act I, its order with the staff, beat for beat. Changed 2026-12-14, menu pass R38: Vira's brow is `facial-acting` S2's; the boy's hands are `arm-acting` G16 at the dragon's roar, Bors's hand G17, the two `facial-acting` S8's veteran and recruit. Changed 2026-12-18, B-10: the order is the end of her line, not before it: she speaks planted, and the staff goes up on "Shamans—loose!"'s second half and is level as the last words are said, so that the clip ends on the roar and the brandished swords the moment before the shamans draw; the boy and Bors come after the roar.)*
 
@@ -333,7 +419,7 @@ On the right flank, Haldor's white warhorse rears under him at the dragon's roar
 
 **III.5 The Rout Across the Heron.** IMPACT! The cavalry wedge hits Chu's thinned centre: Chu's men brace with their boards, some step back and run; a rider cuts the nearest down from the saddle; another rides a man over. The riders gallop through the haze of the dragon's fire and on through the rear of Chu's wing: a Chu man turns and braces his board, and the blade from the saddle comes down over it and he folds where he stands; another runs, and a horse's shoulder bowls him over. The lead rider pulls up beyond them and his horse rears, his sword up. The coalition's foot pours into the breach after the riders; on the grass Bors takes a Chu sword on his board; the Chu man cuts at Bors's neck and Bors leans out of it; he sweeps at Bors's legs and Bors drops the board to it; Bors bashes him and kicks him down. Seen from above, Chu is split in two, its halves breaking back toward the river. The dragon, bristling with arrows, beats its wings and labours away low over the Heron into the mist. *(Added 2026-12-14, R27: `magic-vfx` S20-S28 (the shock, the cut from the saddle, bowled, through and the rear, into the breach, Bors in Balin's fight S27, the army split from above) and the alliance-rush test's Act V; the dragon flies as that test flies it.)* *(Change 2026-12-20, the lead's answers to clip 19's review: "through the green smoke" is now "through the haze of the dragon's fire" (no clip lays green smoke over the meadow: the haze of clip 16 is that); and the two blows follow the sword-fight test's choreography, which the picture shows: the Chu man cuts at Bors's neck and Bors leans out of it, the Chu man sweeps and Bors drops his board to it.)*
 
-On the waterline, Haldor swings down from his saddle, parries a Chu sword aside, takes Emperor Ilian's crimson standard from its bearer and sets it upright in the mud right beside Vira's lead boat. Behind her, Chu's drummers falter—one beat flat, one late, one weak. Seeing her vanguard split, her boats threatened and her drums failing, Vira's composed mask finally cracks into fury—she shouts the retreat, and Chu's drums break off. Chu's battered soldiers run back into the shallows, three of them straight past us, scramble aboard, and row furiously across the churning Heron River toward the distant stone cliffs of Fenwall Ridge. Bors stands over the man he put down and looks across the field: the battle is won. *(Changed 2026-12-14, review R2 and R15: the quick armed dismount of `horse-riding` S14; the rising parry of `sword-fight` S5; the standard handed over and set down by `arm-acting` G7; the silver horn is cut, the drums falter and stop as `drumming` S11's spent drums do; the ropes are cut; the oars as episode 1's boats row; the rout of `army-rush-battle` S24-S25. Bors standing over his man is `magic-vfx` S29.)* *(Changed 2026-12-14, menu pass R40: Chu's drums tiring and Vira seeing it are `drumming` S9-S12; the three who run are `army-rush-battle` S25's.)*
+On the waterline, Haldor swings down from his saddle, parries a Chu sword aside, takes Emperor Ilian's crimson standard from its bearer and sets it upright in the mud at the water's edge, a challenge across the water to Vira: rowed off the bank as her host broke, she stands in her lead boat, ten metres of water between her and his sword. Beside her, Chu's drummer falters—one beat flat, one late, one weak. Seeing her vanguard split, her boats threatened and her drums failing, Vira's composed mask finally cracks into fury—she shouts the retreat across the water to the men on the bank, and Chu's drums break off. Chu's battered soldiers leap off the levee into the shallows, three of them straight at us, scramble aboard, and a whole fleet of beaten men rows furiously across the churning Heron River toward the distant stone cliffs of Fenwall Ridge, Vira's boat among them. Bors stands over the man he put down and looks across the field: the battle is won. *(Changed 2026-12-14, review R2 and R15: the quick armed dismount of `horse-riding` S14; the rising parry of `sword-fight` S5; the standard handed over and set down by `arm-acting` G7; the silver horn is cut, the drums falter and stop as `drumming` S11's spent drums do; the ropes are cut; the oars as episode 1's boats row; the rout of `army-rush-battle` S24-S25. Bors standing over his man is `magic-vfx` S29.)* *(Changed 2026-12-14, menu pass R40: Chu's drums tiring and Vira seeing it are `drumming` S9-S12; the three who run are `army-rush-battle` S25's.)* *(Changed 2026-12-21, B-24, B-25 and B-26, the user's three notes on clip 20: "Vira standing here doesn't make sense. He would have been captured if he is there. He should probably be in the boat or something when he asks his army to retreat"; "Chu soldiers went through the walls here"; "there is only 1 boat in this scene. There should be many boat retreating": Vira is in her boat off the bank, the men leap down off the levee, and the river carries the fleet.)*
 
 > **VIRA** · ep3-chu-retreat · sharp, urgent, her face cracking with fury
 > Back to the boats! Pull back across the river—FALL BACK TO FENWALL!
@@ -356,16 +442,16 @@ On the waterline, Haldor swings down from his saddle, parries a Chu sword aside,
 *(English **changed** 2026-12-14, review R25: Mount Fangcheng → Fenwall Ridge, the Han → the Heron. R26: "eight" → "five".)*
 
 > **GALEN** · ga-wall · completely unbothered, pointing at the broken Chu boards in the shallows
-> We don't need to cross, Spymaster Vira. Your vanguard already tasted what five united realms can do. Stay south of the Heron, stop mocking the Emperor, and resume the sacred tribute reeds—or we build rafts tonight.
-> 我们不必渡河，楚使。你的先锋刚才已经尝过五国合力的滋味了。安分守在汉水以南，不再轻慢天子，照旧进贡包茅——否则今夜咱们便扎筏渡江。
+> We don't need to cross, Spymaster Vira. Your vanguard already tasted what five united realms can do. Stay south of the Heron, stop mocking the Emperor, and resume the sacred tribute potions—or we build rafts tonight.
+> 我们不必渡河，楚使。你的先锋刚才已经尝过五国合力的滋味了。安分守在汉水以南，不再轻慢天子，照旧进贡友谊药水——否则今夜咱们便扎筏渡江。
 
 *(English **changed** 2026-12-14, review R25: the Han → the Heron. The point is `arm-acting` G4. R26: "eight" → "five".)*
 
 Long, tense silence—just water slapping against Chu's splintered hulls. Vira looks from her exhausted, dripping troops to the massive wall of northern steel lining the shore. She lets out a dry, grudging laugh; her boat noses into the shallows below the bank, and she throws a green-bound treaty onto the stones at Galen's feet. *(Changed 2026-12-14, review R16: the treaty is the game's written book, thrown overarm by `arm-acting` G12-G13 from close enough to reach.)* Galen stoops, picks it up and holds it up to the five banners, and along the bank the five armies beat their swords on their boards, each man in his own time. *(Added 2026-12-14, menu pass R41: the book picked up is `arm-acting` G6; the swords on the boards answer as `body-acting` S3's men do, no two together. Under vi-wall, a cutaway to Fenwall's cliffs over the river; under ga-wall's "your vanguard already tasted it", 9-frame flashes of Chu split in two (clip 16) and the board in planks (clip 14), and under "rafts tonight", Qi's masons with timber (clip 11).)*
 
 > **VIRA** · vi-yield · wry, forced concession
-> Clever scholar... Fine. Chu stays south of the river, and your Emperor gets his precious tribute reeds. Sign the deal!
-> 好个厉害的书生……也罢。楚国退守汉南，周天子的包茅照旧进贡。签盟约吧！
+> Clever scholar... Fine. Chu stays south of the river, and your Emperor gets his precious tribute potions. Sign the deal!
+> 好个厉害的书生……也罢。楚国退守汉南，周天子的友谊药水照旧进贡。签盟约吧！
 
 > **SFX** · water slapping splintered hulls; the book slapping onto stone; five armies beating their swords on their boards in unison · `vi-yield-sfx`
 
@@ -380,8 +466,8 @@ At the foot of the bluff the lords of the realm swing down from their horses, an
 At the summit of the altar stands Haldor in spotless azure-and-gold state robes—his famous dented three-pound solid-gold belt buckle gleaming at his waist—flanked by Prime Minister Galen and Bors. A hush falls as an imperial fanfare of horns rings out over the bluff, and the Royal Envoy from East-Hollow climbs the central steps carrying three sacred imperial treasures on a silver tray: royal sacrificial meat from the ancestral temple, a red bow with its arrows, and a decree bound in imperial red. *(Changed 2026-12-14, review R17: the trumpeters are heard, not seen; the tray is episode 1's silver tray, carried up the steps on a walked route; the meat is the game's cooked porkchop, the bow the game's bow in red, the decree the game's written book.)*
 
 > **AARON** · ep3-ku-aaron · leaning toward Duke Lucian in hushed awe as the fanfare fades
-> Six realms standing on one cliff without drawing a single sword... ten years ago I would have called this a fairy tale.
-> 六国诸侯同立一崖，竟未动一兵一卒……十年前，我绝不敢信天下真有今日。
+> All the realms standing on one cliff without drawing a single sword... ten years ago I would have called this a fairy tale.
+> 天下诸侯同立一崖，竟未动一兵一卒……十年前，我绝不敢信天下真有今日。
 
 > **LUCIAN** · ep3-ku-lucian · smiling warmly, watching Haldor atop the altar
 > He kept his word at Kestrel, saved Yan from the snow, rebuilt Westmarch from ash, and threw Chu back across the Heron. Today, nobody is here out of fear—we are here by choice.
@@ -390,178 +476,32 @@ At the summit of the altar stands Haldor in spotless azure-and-gold state robes�
 *(English **changed** 2026-12-14, review R25: the Han → the Heron.)*
 
 > **ENVOY** · ku-meat · formal, ringing out across the sunlit bluff and echoing off the valley
-> Hear the voice of the Son of Heaven! For nine assemblies that restored peace under heaven, Emperor Ilian formally names Haldor of Qi the Leader of all Lords! Receive the royal sacrificial meat and the red bow of command!
-> 奉周天子诏命！齐侯小白九合诸侯、一匡天下，今册封为天下第一霸主、诸侯之长！赐王室祭肉、彤弓彤矢，代天子号令四方！
+> Hear the voice of the Son of Heaven! For calling the lords together and restoring peace under heaven, Emperor Ilian formally names Haldor of Qi the Leader of all Lords! Receive the royal sacrificial meat and the red bow of command!
+> 奉周天子诏命！齐侯小白会盟诸侯、一匡天下，今册封齐侯为诸侯之长！赐王室祭肉、彤弓彤矢，代天子号令四方！
 
 *(**Changed** 2026-12-14, review R2: "and the gilded chariot of the realm" / 大路金车 left out; no chariot in the game or the skills. History names it; `REVIEW.md` §5 asks the user.)*
 
-The Royal Envoy lifts the red bow from the tray and places it into Haldor's hands. Haldor raises the red bow high into the golden sun. Instantly, Bors beats his sword on his kite shield—CLANG!—and a rolling thunderwave runs around the entire amphitheatre as the front ranks of all six armies beat their swords on their shields in salute to the First Hegemon. On the altar, Prime Minister Galen steps up to the coalition's great war-drum, brought up from Reedford on its stand, takes up the mallet, and leads the lords in sealing the great covenant of peace, one stroke of the drum for each command; at the first stroke the lords bow their heads, hands together, and when the six realms swear, the lords lift their swords to the sky. *(Changed 2026-12-14, review R17: the handing over is `arm-acting` G7; the bow at the sky is `body-acting` S7's straight-arm salute; the sash and the dipping banners are cut; the swords on the boards are episode 2's clip 26 `sh`; the chime-stone is the game's bell, struck as `drumming` S14's commander strikes the great drum.)* *(Changed 2026-12-14, menu pass R43: the bell on its stand (`clips/INVENTIONS.md` I-4, now out) is the drumming test's great drum, the one Galen beat at Reedford, struck as `drumming` S14's commander strikes it; the bowed heads are `arm-acting` G20; the swords at the sky are `body-acting` S7's salute. At the commands, cuts to what each names: the Heron (clip 12), the grain in the llamas' chests (clip 10), young Sorin among the lords, Galen himself.)*
+The Royal Envoy lifts the red bow from the tray and places it into Haldor's hands. Haldor raises the red bow high into the golden sun. Instantly, Bors beats his sword on his kite shield—CLANG!—and a rolling thunderwave runs around the entire amphitheatre as the front ranks of all six armies beat their swords on their shields in salute to the First Hegemon. *(Cut 2026-12-28, U8: Galen's five commands at the great drum and the lords' oath, clip 24. The beating of the swords goes straight on into the last sun.)* *(Changed 2026-12-14, review R17: the handing over is `arm-acting` G7; the bow at the sky is `body-acting` S7's straight-arm salute; the sash and the dipping banners are cut; the swords on the boards are episode 2's clip 26 `sh`; the chime-stone is the game's bell, struck as `drumming` S14's commander strikes the great drum.)* *(Changed 2026-12-14, menu pass R43: the bell on its stand (`clips/INVENTIONS.md` I-4, now out) is the drumming test's great drum, the one Galen beat at Reedford, struck as `drumming` S14's commander strikes it; the bowed heads are `arm-acting` G20; the swords at the sky are `body-acting` S7's salute. At the commands, cuts to what each names: the Heron (clip 12), the grain in the llamas' chests (clip 10), young Sorin among the lords, Galen himself.)*
 
 > **HALDOR** · ha-hegemon-rise · raising the red bow high, voice booming with pride and majesty
-> By the Emperor's decree and the trust of six realms—Qi accepts the charge! While this banner flies, no tyrant goes unchecked and no neighbor stands alone!
-> 奉天子之命、承六国之托——齐国领受此任！齐旗所指，无道必伐，有难必救！
+> By the Emperor's decree and the trust of all the realms—Qi accepts the charge! While this banner flies, no tyrant goes unchecked and no neighbor stands alone!
+> 奉天子之命、承天下诸侯之托——齐国领受此任！齐旗所指，无道必伐，有难必救！
 
-> **GALEN** · ga-five · striking the great drum once for each command, slow and heavy
-> Seal the Covenant of Suncrown Bluff! Five commands: Do not dam a neighbor's river. Do not hoard grain in a famine. Do not cast aside an heir, do not raise a concubine above a wife, and do not punish a minister without cause. Swear!
-> 刻石立誓！葵丘五命：毋曲防，毋遏籴，毋易树子，毋以妾为妻，毋擅罚大夫。诸侯立誓！
+> **SFX** · the imperial horn fanfare; the fires crackling on the pillars; the rolling wave of thousands of swords beaten on shields; the deafening cheer · `ku-meat-sfx`
 
-> **CROWD** · the six realms · thunderous unison, fists and swords raised, as the shields ring
-> WE SWEAR! HAIL THE FIRST HEGEMON!
-> 我等立誓！拜见第一霸主！
+**IV.2 The Sun over Suncrown.** *(New 2026-12-21, U4.)* The sun sinks toward the river. From high above, the bluff glows gold: the lords in their line, Haldor on the altar with the red bow, the ring of the realms' guards still beating their swords on their shields, the banners stirring in the evening wind. Then, from below, Haldor alone: he raises the red bow of command over his head, proud and still, the bow blazing against the sky. Behind him the hosts of all the realms lift their swords and roar, and Qi's horns answer over the fields. The lens circles slowly at his feet. The cheer fades under the wind and the crackle of the fires on the pillars. Fade to black. *(The raised bow: 2026-12-28, B-44.)*
 
-> **SFX** · the imperial horn fanfare; the fires crackling on the pillars; the rolling wave of thousands of swords beaten on shields; the great drum's five strokes; the deafening six-realm cheer · `ku-meat-sfx`
+> **SFX** · the cheer rolling round the bluff and fading into the evening wind; the fires crackling on the pillars · `ep3-end-sfx`
 
-**IV.2 The Shadows at the Feast.** That evening, lanterns glow across the terrace. Haldor sits at the high table with a cup, glowing and slightly drunk on glory. Stepping smoothly into the lantern light behind his chair are three overly eager courtiers: Yorick (易牙) in a spotless white chef's toque, who sets a silver tray with a glazed roast before him; Slythe (竖刁) in obsidian silk, who hands him a brimming cup with theatrical devotion; and Kaelen (开方), who bows, hands together, lower than everyone else. Galen—now visibly silver-haired and coughing softly—watches them with icy dread. *(Changed 2026-12-14, review R18: the cup is the arm-acting test's cup, gilt (`arm-acting` G7-G10); the tray is episode 1's silver tray with the game's cooked chicken; the bow is `arm-acting` G19's hands together, head bowed (揖); the sleeve is cut.)* Haldor drains the cup, wipes his mouth and sets it down. *(Changed 2026-12-14, menu pass R44: the cup is the arm-acting test's own (`clips/INVENTIONS.md` I-3 is out), drained, the mouth wiped and set down as G8-G10 do; Galen and Haldor are `facial-acting` S6's ruler and wary counsellor; the three step in as `body-acting` S1's line. Under ha-first, a flash of the red bow raised (clip 19); under ga-last's "what made you first", a flash of Haldor under the beam at Stonehill (clip 10).)*
+ON SCREEN: 651 BC · Suncrown Bluff / 公元前六五一年 · 葵丘 / Strength wins respect. Kindness wins friends. A noble cause turns them both into your shield. / 实力赢得敬畏，仁厚赢得挚友，大义则将二者化作你最坚固的盾。 (B-33: the lesson learned, updated 2026-12-28; it was END OF EPISODE 3)
 
-> **YORICK** · ep3-yo1 · silky, buttering Haldor up
-> For the greatest Hegemon in history—my finest glazed roast! Even your dented gold buckle outshines the sun tonight, my lord!
-> 敬天下第一霸主——小人特制御膳！今夜连君上您那块带钩，都比太阳还耀眼！
-
-> **HALDOR** · ha-first · laughing, delighted, lifting his cup
-> Ha! Hear that, Prime Minister Galen? Nine assemblies, one realm—I am the first! The first Hegemon of the age!
-> 哈！听见没，国相？九合诸侯，一匡天下——寡人是第一个！这个时代的第一个霸主！
-
-> **GALEN** · ga-last · quiet, eyes fixed on Yorick, Slythe, and Kaelen
-> You are, my lord. Just remember what made you first. It was never flattery—and it was never the crown.
-> 您是，君上。请记住是什么让您成为第一。从来不是阿谀奉承——也不是那顶冠。
-
-> **SFX** · cups clinking; the silver tray set down on wood; a soft, dry cough from Galen · `ga-last-sfx`
-
----
-
-## Chapter V · The Three Flatterers & Galen's Last Warning (645 BC, about 2.5 minutes)
-
-**V.1 A Soft Court.** Six years later. Goldport's throne room has grown plush and lazy. A greying Haldor lolls on his throne among red cushions as Yorick holds out a bowl of soup to him, Slythe stands at his shoulder, and Kaelen laughs way too loud at Haldor's terrible jokes. Haldor barely notices Bors hurrying in with grim news: Prime Minister Galen is dying. *(Changed 2026-12-14, review R19: the cushions are the game's red wool; the soup is the game's beetroot soup in its bowl, held out by `arm-acting` G7; the fanning, the slippers, the knee-slap and the buckle-polishing are cut.)* *(Added 2026-12-14, menu pass R45: under ep3-joke, a 9-frame flash of Jasper away on his donkey with his tea chests, as episode 2 left him (episode 2's figure, now on the cast page); under ep3-bors-urgent, a flash of Galen in his sickbed (clip 23's room); Bors's entrance is `camera-shots` S6's whip onto his face.)*
-
-> **HALDOR** · ep3-joke · chuckling lazily on his throne
-> ...and then I told Jasper, "Hope your tea stays warm!" Hahaha!
-> ……然后寡人对公子纠说："祝你茶别凉了！"哈哈哈！
-
-> **KAELEN** · ep3-ka1 · doubled over with fake tears of laughter
-> Genius! Pure comedic genius, my lord! Nobody in ten thousand years could match your wit!
-> 绝妙！千古奇才啊君上！一万年也出不了您这么幽默的霸主！
-
-> **BORS** · ep3-bors-urgent · striding in grimly, cutting through the laughter
-> My lord—stop the feast. Prime Minister Galen is fading. He's asking for you.
-> 君上——别笑了。管相快不行了，他想见您最后一面。
-
-> **SFX** · awkward silence; a cup set down hard on the throne's arm · `ep3-bors-urgent-sfx`
-
-**V.2 Galen's Deathbed — The Three Warnings (三竖不可用).** Quiet, dimly lit sickroom in Galen's house; rain on the shutters. Pale, white-haired Galen lies propped on pillows in his bed, an emerald, his old counting stone, in his fingers. Haldor kneels by the bed—his arrogance gone, genuinely shaken, his hand on his old mentor's shoulder. *(Changed 2026-12-14, review R20: the abacus is an emerald, as Galen counted with emeralds in episode 2 (its R8); the bed is the game's bed as episode 1 made it; the kneel is the acting kit's; the hand is `arm-acting` G17's.)* As each of the three is named, we see what is said of him. *(Added 2026-12-14, menu pass R46: under each line, `camera-shots` S12's 9-frame flashes: Yorick taking the blocks off his own family's roof (`arm-acting` G6) and the family under the open rafters in the rain; Slythe at the palace door by day and by night (`body-acting` S1's idle); a brick set into a doorway (clip 1's shot); Kaelen riding away from his old parents at their gate (`horse-riding` S1), their wave unanswered (`arm-acting` G2); the three walked out of the gate (clip 25). Galen and Haldor are `facial-acting` S9's old regent and lord.)*
-
-> **HALDOR** · ep3-who · voice cracking, earnest
-> Don't leave me now, Prime Minister Galen... If you go, who can run Qi? What about Yorick? He's so devoted, he tore down his own family's roof for firewood just to keep my midnight soup warm!
-> 别丢下寡人，国相……您要是走了，谁替我管齐国？易牙行不行？他忠心到连自家房顶都拆了当柴烧，只为替寡人温一碗夜宵汤！
-
-> **GALEN** · ep3-warn-yo · weak, yet sharp as ever
-> No. A man who leaves his own family out in the rain for a bowl of soup... will leave you out in the cold the second your pot runs dry.
-> 不行。为了一碗汤连自家亲人都敢丢去淋雨的人……等您失势那天，他只会把您关在门外。
-
-> **HALDOR** · ep3-who2 · frowning, trying again
-> Then Slythe! He sacrificed his own body just to serve inside my palace day and night!
-> 那竖刁呢！他连自己的身体都狠心残害，只为日夜守在宫里伺候寡人！
-
-> **GALEN** · ep3-warn-sl · dry, piercing stare
-> A man who shows zero mercy to himself... will show zero mercy to you.
-> 连自己都下得去狠手的人……对您只会更狠。
-
-> **HALDOR** · ep3-who3 · desperate now
-> What about Kaelen?! He left his own homeland and aging parents for fifteen years just to stand at my side!
-> 那开方总行吧？！他抛下故国和年迈的父母，整整十五年守在寡人身边！
-
-> **GALEN** · ep3-warn-ka · coughing softly, shaking his head
-> A man who forgets his own parents for power... will forget you the second you fall. Drive all three out of Goldport, my lord. Promise me.
-> 为了权势连亲生父母都能忘掉的人……您一倒下，他转眼就会忘了您。把这三个人全赶出临淄，君上。答应我。
-
-> **HALDOR** · ep3-promise · tears falling, his hand tight on Galen's shoulder
-> I promise, Prime Minister Galen. I swear it—I'll banish all three tonight.
-> 寡人答应你，国相。我发誓——今晚就把他们三个全赶出去。
-
-Galen gives one last, faint, bone-dry smile—and closes his eyes. The emerald slips from his fingers and falls to the stone floor. *(Changed 2026-12-14, review R20: `body-acting`'s `dropPath`.)* Haldor bows his head over the bed, his hands together. *(Changed 2026-12-14, menu pass R46: the bowed head and the hands are `arm-acting` G19's prayer; the last smile is pushed in on as `camera-shots` S14 pushes in.)*
-
-> **SFX** · quiet rain outside; the emerald clicking once on the stone and coming to rest; heavy silence · `ep3-promise-sfx`
-
----
-
-## Chapter VI · The Empty Hall — The Fall of the First Hegemon (643 BC, about 4 minutes)
-
-**VI.1 Without the Ballast Stone — The Palace of Excess.** Quick, darkly comic montage inside Goldport's palace. True to his word, Haldor points Yorick, Slythe, and Kaelen to the door, and his guards walk them out through Goldport's front gate, Slythe lingering until a guard takes him by the forearm. Next beat: Haldor drinks one sip of a plain cook's soup from the bowl, spits it out and wipes his mouth. Next beat: he tells his buckle joke to an honest minister, who just blinks blankly in dead silence. Without Prime Minister Galen to hold him steady, Haldor snaps. *(Changed 2026-12-14, review R21: the point is `arm-acting` G3; the sip is `arm-acting` G8-G9's drink with the game's bowl; the cold slippers are only in his line.)* *(Changed 2026-12-14, menu pass R47: the forearm taken is `body-acting` S11's grab; the wiped mouth is `arm-acting` G10. Under ep3-cave's "bring them back", a flash of the three walking back in through the gate.)*
-
-> **HALDOR** · ep3-cave · tossing the bowl onto the table, miserable
-> This soup tastes like rainwater! My slippers are freezing! Nobody laughs at my jokes! Galen was just being a grumpy old man—bring Yorick, Slythe, and Kaelen back!
-> 这汤淡得像雨水！拖鞋冰得像雪块！连个捧场笑的人都没有！管仲就是老糊涂多心——把易牙、竖刁、开方全给我召回来！
-
-*(Changed 2026-12-14, review R21: the spoon is the bowl, tossed by `arm-acting` G11.)*
-
-The palace doors open—and Goldport's once-disciplined war room has become a glittering carnival of excess. The great map table where Galen once planned Honor the Emperor, Repel the Raiders is now covered in red cloth and piled high with roast chickens and towers of golden apples. An aging, silk-robed Haldor lounges on a heap of red cushions as the three flatterers compete with zero shame and zero limits to keep him entertained: *(Changed 2026-12-14, review R21: the cloth is the game's red carpet; the pheasant is the game's cooked chicken; the golden apples are the game's; the honey fountain and the six gold chains are cut.)* *(Added 2026-12-14, menu pass R47: under ep3-excess-yo, a 9-frame flash of a frontier watch-bell taken down from its post; under ep3-excess-sl, a flash of a border village burning (clip 8's roofs); Kaelen's entrance is `camera-shots` S11's snap zoom.)*
-
-- **Yorick (No Limits):** presents a towering ten-layer cake, ten of the game's cakes stacked high on the table, bragging proudly. *(Changed 2026-12-14, review R21: the face sculpted in it and the emerald dust are cut.)*
-- **Slythe (No Principles):** smoothly tosses a fresh stack of urgent, unopened frontier dispatches into the hearth's fire to keep the Hegemon's feet warm. *(Changed 2026-12-14, review R21: the game's paper, tossed by `arm-acting` G11 into the game's fire.)*
-- **Kaelen (No Dignity):** puts a carved pumpkin on his head for the Raider Chief's helmet, charges across the carpet in theatrical slow motion, and throws himself onto the floor the instant Haldor lazily pokes him with a golden carrot. *(Changed 2026-12-14, review R21: the game lets a player wear its carved pumpkin; the run is `body-acting` S4's, slowed as `camera-shots` S22 slows a face; the poke is `arm-acting` G14's jab; the fall is `body-acting` S17's.)*
-
-> **YORICK** · ep3-excess-yo · beaming wildly, presenting the giant cake
-> Behold, my lord! I melted down two bronze frontier watch-bells just to forge a pan big enough for your midnight roast!
-> 君上请看！小人把边关两口青铜警钟都熔了，才打出一口配得上您夜宵烤肉的大锅！
-
-> **SLYTHE** · ep3-excess-sl · tossing urgent frontier dispatches smoothly into the fire
-> Why trouble the First Hegemon with boring border complaints when your royal slippers need a warmer fire?
-> 边关那些烦人的急报哪配劳烦第一霸主？不如拿来添把火，给君上烘烘拖鞋！
-
-> **KAELEN** · ep3-excess-ka · flopping dramatically onto the carpet after Haldor pokes him with the golden carrot
-> Aaaagh! Struck down by a single flick of the Hegemon's mighty golden carrot! Still the deadliest warrior under heaven!
-> 啊——！竟被霸主一根金胡萝卜一招击败！君上神威不减当年，天下无敌！
-
-*(**Changed** 2026-12-14, review R21: "breadstick" → "golden carrot", 金面包棒 → 金胡萝卜.)*
-
-> **HALDOR** · ep3-excess-ha · roaring with drunken laughter, tossing his palace key to Slythe
-> Hahaha! That's the respect a Hegemon deserves! Here—you three take the palace keys. Handle all the boring state business while I enjoy my peace!
-> 哈哈哈！这才像伺候霸主的样子！拿着——宫门钥匙全交给你们三个！烦人的国政你们替寡人管着，寡人只管享福！
-
-*(**Changed** 2026-12-14, review R21: the royal seal is left out (no seal in the game); the key is the game's trial key, tossed and caught by `arm-acting` G11.)*
-
-At the doorway, an aging Bors steps forward in horror, trying to speak—but Slythe glides over with a cold, polite smile, sets a straight arm against Bors's chest and eases him back over the threshold, and swings the oak door shut right in his face. *(Changed 2026-12-14, review R21: Bors's words were in the paragraph, so they were never heard; they are now his line. The door is the game's oak door, shutting as the game shuts it.)* *(Changed 2026-12-14, menu pass R47: the straight arm is `body-acting` S11's shove, gentle; the door shuts on a 9-frame flash of the brick wall across a doorway (clip 1).)*
-
-> **BORS** · ep3-bors-door · stepping forward, cut off as the door swings shut in his face
-> My lord, you're handing them the entire palace—
-> 君上，您这是把整座王宫都交给他们了——
-
-> **SFX** · the bowl clattering on the table; dispatches crackling in the fire; Kaelen thumping onto the carpet; the key jingling into Slythe's palm; the oak door thudding shut in Bors's face · `ep3-cave-sfx`
-
-**VI.2 The Wall Across the Door (643 BC).** Two years later. Old Haldor lies in his sickbed, too weak to stand. Outside in the sunlit courtyard, his rival sons are already drawing swords and brawling over the empty throne—heard, never seen. Right outside Haldor's bedchamber, Yorick, Slythe, and Kaelen drop their warm smiles completely—a brow lifts, then each face sets hard and flat. They shut the oak door on him and briskly brick up the doorway, carrying stone bricks from a stack and setting them course by course—trapping the First Hegemon inside with no food and no water. *(Changed 2026-12-14, review R22: no iron bolt; the game's stone bricks picked up and set down (`arm-acting` G6-G7); the ladle is cut.)* *(Changed 2026-12-14, menu pass R48: the dropped smiles are `facial-acting` S2's brow and scowl.)*
-
-> **YORICK** · ep3-betray1 · cold, all the warmth gone from his face
-> No food for the old man. Let his sons fight over the crown while we pick the next duke.
-> 断了老头子的粮。让公子们自己去抢王冠，下一任齐君由咱们说了算。
-
-> **SLYTHE** · ep3-betray2 · setting a stone brick cleanly into the doorway
-> Nobody in. Nobody out. Even a Hegemon can't argue with a brick wall.
-> 只进不出。就算是天下第一霸主，也拗不过一堵砖墙。
-
-> **SFX** · swords clashing distantly in the courtyard; the oak door shutting; stone bricks set down one after another · `ep3-betray2-sfx`
-
-**VI.3 The Last Word.** Inside the darkened bedchamber—returning to the Cold Open. Frail Haldor sits slumped against the sealed door, clutching his dented three-pound gold buckle. A frightened palace maid whispers down through the little oak hatch high in the wall. *(Changed 2026-12-14, review R23: the shutter is the game's oak trapdoor.)*
-
-> **CROWD** · a palace maid · trembling whisper through the high hatch
-> My lord... Yorick and Slythe sealed every door with brick... your sons are fighting in the courtyard... nobody is coming!
-> 君上……易牙和竖刁拿砖把宫门全封死了……公子们在院里刀兵相见……没人敢进来救您！
-
-Silence. Haldor stares down at the arrow dent on his solid-gold buckle—the reminder of the day he first met Galen in the red-clay canyon—and for an instant he sees it again, the arrow out of the red rock striking the gold. Slowly, he lifts his hand over his eyes, tears falling onto the dented gold. *(Changed 2026-12-14, review R23: the sleeve over the face is `arm-acting` G5's hand over the eyes.)* *(Changed 2026-12-14, menu pass R48: the canyon arrow is a 9-frame flash of `archery` S2's slow arrow into the buckle, as episode 2's clip 7 made it; under the maid's "sealed every door with brick", flashes of the bricks (clip 28); under ep3-death's "right to the very last word", Galen's three warnings (clips 23-24).)*
-
-> **HALDOR** · ep3-death · broken, quiet, filled with regret
-> Prime Minister Galen... you were right to the very last word. If the dead can still see... how can I ever face you on the other side?
-> 国相……你说到最后一字都没错。若九泉之下真有灵……寡人还有何颜面去见你？
-
-His hand loosens. The dented three-pound solid-gold belt buckle slips from his fingers and falls onto the dark stone floor, coming to rest in the single bar of moonlight. Fade to black. *(Changed 2026-12-14, review R23: `dropPath`; it falls where the moonlight is rather than rolling there.)*
-
-> **SFX** · the faint metallic ring of the gold buckle on stone; the distant courtyard clamour fading into total, wind-swept silence · `ep3-death-sfx`
-
-ON SCREEN: 643 BC · Goldport / 公元前六四三年 · 临淄 / END OF EPISODE 3
+ON SCREEN: Next time: Episode 4 · The Exiled Hegemon / 下集预告：第四集 · 流亡霸主
 
 ---
 
 ## Character Designs (New Cast in Episode 3)
 
-(Haldor, Prime Minister Galen, Bors, Emperor Ilian, Duke Lucian, Corin, Lord Aaron and the Mountain Raider Chief carry over from Episode 2 as its cast page makes them, with aged, grey-haired variants of Haldor, Galen and Bors in Chapters V–VI; Vira, George and Tusker-Khan carry over from Episode 1 as its cast page makes them. *(Changed 2026-12-14: returning characters keep the look their episode gave them; `CONTINUITY.md` §1.)*)
+(Haldor, Prime Minister Galen, Bors, Emperor Ilian, Duke Lucian, Corin, Lord Aaron and the Mountain Raider Chief carry over from Episode 2 as its cast page makes them; Vira, George and Tusker-Khan carry over from Episode 1 as its cast page makes them. *(Changed 2026-12-14: returning characters keep the look their episode gave them; `CONTINUITY.md` §1.)*)
 *(Changed 2026-12-19, ep3 clip 16 round 03: the order is her STAFF raised, not her fist: under the witch hat a raised fist crossed her face. It is the alliance-rush test's own staff lift, and on "push through" she drives the staff level.)*
 
 **Spymaster Vira of Chu (楚国，维拉)** — as episode 1 made her: the deep-green robe with its teal stripe, her painted face, her staff. Her props here: the lead boat (the game's mangrove boat) and the green-bound treaty (the game's written book). *(Changed 2026-12-14: the swamp-tea cup and the jade hairpin are cut.)*
@@ -570,14 +510,10 @@ ON SCREEN: 643 BC · Goldport / 公元前六四三年 · 临淄 / END OF EPISODE
 
 **The Royal Envoy (周室使臣)** — an upright, dignified elder in formal crimson-and-gold court robes with a tall ceremonial cap. Props: the silver tray with the sacrificial meat (the game's cooked porkchop), the red bow and the decree (the game's written book).
 
-**Yorick (易牙)** — a plump, overly smiling master chef in a tall, spotless white chef's toque and a crimson-trimmed apron. Props: the silver tray with the glazed roast; the stone bricks at the end. *(Changed 2026-12-14: the cleaver and the ladle are cut, review R22.)*
-
-**Slythe (竖刁)** — a narrow-eyed, soft-footed palace attendant in sleek obsidian-black, gold-trimmed silk robes. Props: the cup; the palace key (the game's trial key).
-
-**Kaelen (开方)** — a smooth, overly theatrical noble exile in deep-violet silk with a faint cheek scar and an exaggerated bow. Props: the carved pumpkin, worn as a helmet. *(Changed 2026-12-14: the dagger is cut, review R22.)*
+*(Changed 2026-12-21, U3: Yorick, Slythe and Kaelen, and the aged Haldor, Galen and Bors, leave episode 3 with chapters V-VI; they are seen in episode 4's flash shots.)*
 
 **The Dire Horde (狄)** — wolf-helmed raiders of the western plains: grey wolf-fur hoods over leather, the game's iron axes, torches.
 
 **The Duke of Westmarch and young Sorin of Sorrel** — lords at Reedford's ridge and on Suncrown Bluff, each in his realm's colours, each face his own. *(Changed 2026-12-14, R26: the lords of Chalkmere, Zephyrhold, Xanthmoor and Cairnhold are cut.)*
 
-**Westmarch's villagers and elder; Qi's masons; a palace maid; an honest minister; the guards of the six realms; Jin's piglins and hoglins; Chu's masked shamans and the dragon** — people of the crowd, each a polished figure that its copies are made from.
+**Westmarch's villagers and elder; Qi's masons; the guards of the six realms; Jin's piglins and hoglins; Chu's masked shamans and the dragon** — people of the crowd, each a polished figure that its copies are made from.

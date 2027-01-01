@@ -1,29 +1,11 @@
-# Episode 3 · clip 25 (row 21 of PLAN.md; file number 25) · IV.2 Suncrown Bluff, the Shadows at the Feast · 55 s
+# Episode 3 · clip 25 · The sun over Suncrown and the end cards · about 26 s
 
-That evening, lanterns glow across the terrace. Haldor sits at the high table, glowing and slightly drunk on glory. The three step in as a line behind his chair: Yorick (易牙), who carries in the silver tray with the glazed roast and sets it before him; Slythe (竖刁), who hands him the brimming cup; Kaelen (开方), who bows, hands together, lower than everyone. Haldor drains the cup, wipes his mouth and sets it down. Galen, silver-haired, watches with icy dread, coughs softly, and answers.
+*(Rewritten 2026-12-21, B-19, STORY IV.2: the end of the episode is Haldor Leader of All Lords. The old clip 25, the feast and the Shadows, is cut and kept as `clip25-cut.js`, `STORY-cut.md`.)*
 
-*(Change note, B-16, 2026-12-20: two short lines for Haldor added, one at the start and one after Galen's warning; the rack focus moves to 49.2.)*
+It goes on from clip 23's last frame *(B-46, 2026-12-28: clip 24 is out)*: the bluff from high in the low gold sun, the lords in their line, the ring of the realms' guards beating their swords on their shields, Haldor, Galen and Bors on the altar. The crane turns slowly round the bluff while the cheer rolls on and fades under the evening wind and the crackle of the fires on the pillars. Then Haldor on the altar: he raises the red bow of command over his head, and the lens looks up after it from his feet. From before him, the hosts of all the realms at his back, their swords up, roaring. Then close and low, a slow arc round him, the bow blazing against the sky, his stern face giving way to a proud smile. Fade to black. *(The raised bow: 2026-12-28, B-44.)* The cards: "651 BC · Suncrown Bluff", END OF EPISODE 3, "Next time: Episode 4 · The Exiled Hegemon".
 
-> HALDOR · ha-feast-a · warm, leaning back, savouring the day (7.33 s)
-> Six realms bowed to me today. Tonight I could drink the river dry!
-> 今日六国向寡人行礼。今夜，寡人能把这条河都喝干！
+> SFX · the cheer rolling round the bluff and fading into the evening wind; the fires crackling on the pillars · `ep3-end-sfx` (24 s)
 
-> YORICK · ep3-yo1 · silky, buttering Haldor up (12.39 s)
-> For the greatest Hegemon in history—my finest glazed roast! Even your dented gold buckle outshines the sun tonight, my lord!
-> 敬天下第一霸主——小人特制御膳！今夜连君上您那块带钩，都比太阳还耀眼！
+CARDS: 651 BC · Suncrown Bluff / 公元前六五一年 · 葵丘 | Strength wins respect. Kindness wins friends. / A noble cause turns them both into your shield. / 实力赢得敬畏，仁厚赢得挚友，大义则将二者化作你最坚固的盾。 (B-33, 2026-12-21; updated 2026-12-28: the lesson learned, as in episodes 1 and 2, in place of END OF EPISODE 3; 5.0 s) | Next time: Episode 4 · The Exiled Hegemon / 下集预告：第四集 · 流亡霸主
 
-> HALDOR · ha-first · laughing, delighted (9.78 s) · FLASH: the red bow raised at the altar (clip 23)
-> Ha! Hear that, Prime Minister Galen? Nine assemblies, one realm—I am the first! The first Hegemon of the age!
-> 哈！听见没，国相？九合诸侯，一匡天下——寡人是第一个！这个时代的第一个霸主！
-
-> GALEN · ga-last · quiet, eyes fixed on the three (11.21 s) · FLASH: Haldor under the beam at Stonehill (clip 11)
-> You are, my lord. Just remember what made you first. It was never flattery—and it was never the crown.
-> 您是，君上。请记住是什么让您成为第一。从来不是阿谀奉承——也不是那顶冠。
-
-> HALDOR · ha-feast-b · waving off his minister's gloom (5.2 s), after Galen's line
-> Cheer up, Prime Minister! Tonight even the river drinks to Qi.
-> 国相，高兴点！今夜连河水都在为齐国举杯。
-
-> SFX · cups clinking; the silver tray set down on wood; a soft, dry cough from Galen · `ga-last-sfx` (7 s)
-
-Captions: Yorick, the royal cook · 易牙; Slythe, the palace eunuch · 竖刁; Kaelen, a noble exile · 开方.
+*(2026-12-21, B-32: the hosts round the bluff stay for the evening, cheering as the shot opens and then at ease; the same army as in clips 22-24 (`suncrownHost.js`), hidden for the end cards.)*

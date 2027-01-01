@@ -4,11 +4,11 @@ import { sequence } from '../../../../cineShots.js';
 // Fenwall's cliffs; ga-wall with Galen's point at the broken boards and three flashes; the silence, Vira's laugh; the treaty thrown, picked up and held to the banners; the swords on the boards; vi-yield; the end of the chapter.
 export const FPS = 30;
 const fr = t => Math.round(t * FPS);
-// the takes' lengths (public/cinema-broken-e3/audio/manifest.json): vi-wall-2 16.807, ga-wall-2 17.962, vi-yield-2 10.51
+// the takes' lengths (public/cinema-broken-e3/audio/manifest.json): vi-wall-2 16.807, ga-wall-3 17.962, vi-yield-3 10.51
 export const TAKE = { wall: 16.807, ga: 17.962, yield: 10.51 };
 // the phrases (seconds into each take, from its envelope): vi-wall "You won the bank, little merchant" .3-3.3 | "not the south!" 3.65-4.8 | "Chu still has Fenwall Ridge ... for a moat!" 5.25-11.4 | "Try crossing and see what's left" 12.25-15.7 | "of your five banners" 16-16.8
-//   ga-wall "We don't need to cross, Spymaster Vira." 0-2.7 | "Your vanguard already tasted what five united realms can do." 3.3-7.8 | "Stay south of the Heron" 9-10.1 | "stop mocking the Emperor" 10.65-12.3 | "and resume the sacred tribute reeds" 12.75-14.7 | "or we build rafts tonight." 15.9-18
-//   vi-yield "Clever scholar..." 0-1.35 | "Fine." 2-2.65 | "Chu stays south of the river," 3.1-5.1 | "and your Emperor gets his precious tribute reeds." 5.55-9.2 | "Sign the deal!" 9.7-10.5
+//   ga-wall "We don't need to cross, Spymaster Vira." 0-2.7 | "Your vanguard already tasted what five united realms can do." 3.3-7.8 | "Stay south of the Heron" 9-10.1 | "stop mocking the Emperor" 10.65-12.3 | "and resume the sacred tribute potions" 12.75-14.7 | "or we build rafts tonight." 15.9-18
+//   vi-yield "Clever scholar..." 0-1.35 | "Fine." 2-2.65 | "Chu stays south of the river," 3.1-5.1 | "and your Emperor gets his precious tribute potions." 5.55-9.2 | "Sign the deal!" 9.7-10.5
 export const PH = { wall: { cliffs: 5.25, back: 11.4, cross: 12.25 }, ga: { point: 3.3, vanguard: 3.3, south: 9.0, mock: 10.65, reeds: 12.75, rafts: 15.9 }, yield: { clever: 0, fine: 2.0, chu: 3.1, emperor: 5.55, sign: 9.7 } };
 const parts = [
   ['banners', 5.0], ['river', 3.2],                                   // the five banners on the bank; Vira's boat mid-river
@@ -28,8 +28,8 @@ export const S = Object.fromEntries(SHOTS.map(shot => [shot.name, shot.at]));
 // what happens, in film time
 export const E = {
   WALL: S.vira1 + .1,                  // vi-wall-2 (16.8 s)
-  GA: S.galenA,                        // ga-wall-2 (18 s)
-  YIELD: S.viraC + .1,                 // vi-yield-2 (10.5 s)
+  GA: S.galenA,                        // ga-wall-3 (18 s)
+  YIELD: S.viraC + .1,                 // vi-yield-3 (10.5 s)
   POINT: S.point + .25,                // Galen's point at the broken boards (ARM G4): "Your vanguard already tasted..."
   STEP: S.water + .3,                  // the boat begins to come in
   LAUGH: S.laugh + .1,                 // her brow, then the dry laugh (vi-laugh, 2.6 s: a new take on her voice, the 3 s rule)
@@ -40,9 +40,9 @@ export const E = {
 export const LINES = [
   { id: 'vi-wall-2', who: 'vira', face: 'vira', start: E.WALL, en: 'You won the bank, little merchant\u2014not the south! Chu still has Fenwall Ridge for a wall and the Heron River for a moat! Try crossing and see what\u2019s left of your five banners!', zh: '精明的商贾，你们只赢了北岸——没赢江南！楚国仍有方城为城、汉水为池！有本事渡河来攻，看你五国联军还能剩几人！',
     parts: [{ at: 0, en: 'You won the bank, little merchant\u2014not the south!', zh: '精明的商贾，你们只赢了北岸——没赢江南！' }, { at: 5.2, en: 'Chu still has Fenwall Ridge for a wall and the Heron River for a moat!', zh: '楚国仍有方城为城、汉水为池！' }, { at: 12.2, en: 'Try crossing and see what\u2019s left of your five banners!', zh: '有本事渡河来攻，看你五国联军还能剩几人！' }] },
-  { id: 'ga-wall-2', who: 'galen', face: 'galen', start: E.GA, en: 'We don\u2019t need to cross, Spymaster Vira. Your vanguard already tasted what five united realms can do. Stay south of the Heron, stop mocking the Emperor, and resume the sacred tribute reeds\u2014or we build rafts tonight.', zh: '我们不必渡河，楚使。你的先锋刚才已经尝过五国合力的滋味了。安分守在汉水以南，不再轻慢天子，照旧进贡包茅——否则今夜咱们便扎筏渡江。',
-    parts: [{ at: 0, en: 'We don\u2019t need to cross, Spymaster Vira.', zh: '我们不必渡河，楚使。' }, { at: 3.3, en: 'Your vanguard already tasted what five united realms can do.', zh: '你的先锋刚才已经尝过五国合力的滋味了。' }, { at: 9.0, en: 'Stay south of the Heron, stop mocking the Emperor, and resume the sacred tribute reeds\u2014', zh: '安分守在汉水以南，不再轻慢天子，照旧进贡包茅——' }, { at: 15.9, en: 'or we build rafts tonight.', zh: '否则今夜咱们便扎筏渡江。' }] },
+  { id: 'ga-wall-3', who: 'galen', face: 'galen', start: E.GA, en: 'We don\u2019t need to cross, Spymaster Vira. Your vanguard already tasted what five united realms can do. Stay south of the Heron, stop mocking the Emperor, and resume the sacred tribute potions\u2014or we build rafts tonight.', zh: '我们不必渡河，楚使。你的先锋刚才已经尝过五国合力的滋味了。安分守在汉水以南，不再轻慢天子，照旧进贡友谊药水——否则今夜咱们便扎筏渡江。',
+    parts: [{ at: 0, en: 'We don\u2019t need to cross, Spymaster Vira.', zh: '我们不必渡河，楚使。' }, { at: 3.3, en: 'Your vanguard already tasted what five united realms can do.', zh: '你的先锋刚才已经尝过五国合力的滋味了。' }, { at: 9.0, en: 'Stay south of the Heron, stop mocking the Emperor, and resume the sacred tribute potions\u2014', zh: '安分守在汉水以南，不再轻慢天子，照旧进贡友谊药水——' }, { at: 15.9, en: 'or we build rafts tonight.', zh: '否则今夜咱们便扎筏渡江。' }] },
   { id: 'vi-laugh', who: 'vira', face: 'vira', start: E.LAUGH, en: 'Ha... ha. Hah!', zh: '哈……哈。哈！', parts: [{ at: 0, en: 'Ha... ha. Hah!', zh: '哈……哈。哈！' }] },
-  { id: 'vi-yield-2', who: 'vira', face: 'vira', start: E.YIELD, en: 'Clever scholar... Fine. Chu stays south of the river, and your Emperor gets his precious tribute reeds. Sign the deal!', zh: '好个厉害的书生……也罢。楚国退守汉南，周天子的包茅照旧进贡。签盟约吧！',
-    parts: [{ at: 0, en: 'Clever scholar...', zh: '好个厉害的书生……' }, { at: 2.0, en: 'Fine.', zh: '也罢。' }, { at: 3.1, en: 'Chu stays south of the river, and your Emperor gets his precious tribute reeds.', zh: '楚国退守汉南，周天子的包茅照旧进贡。' }, { at: 9.7, en: 'Sign the deal!', zh: '签盟约吧！' }] },
+  { id: 'vi-yield-3', who: 'vira', face: 'vira', start: E.YIELD, en: 'Clever scholar... Fine. Chu stays south of the river, and your Emperor gets his precious tribute potions. Sign the deal!', zh: '好个厉害的书生……也罢。楚国退守汉南，周天子的友谊药水照旧进贡。签盟约吧！',
+    parts: [{ at: 0, en: 'Clever scholar...', zh: '好个厉害的书生……' }, { at: 2.0, en: 'Fine.', zh: '也罢。' }, { at: 3.1, en: 'Chu stays south of the river, and your Emperor gets his precious tribute potions.', zh: '楚国退守汉南，周天子的友谊药水照旧进贡。' }, { at: 9.7, en: 'Sign the deal!', zh: '签盟约吧！' }] },
 ];

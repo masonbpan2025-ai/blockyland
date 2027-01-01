@@ -1,16 +1,16 @@
-# Clip 0 · the logo and the hooks · plan and as-built (speed process, 2026-12-17)
+# Clip 0 · the opening · plan and as-built (B-34, 2026-12-28)
 
-Built last, from the clips it shows. Form: episode 1's clip 0 (studio far from every place; the logo's light and sky switched at the cut), but the hooks are staged again by the pocket kit in their source clip's own place and light (pockets.js, places.js FLASH_PLACES) from the source's own modules and calls, never edited, so a later fix to a source clip's shared module flows here. World: clip 22's (Yan keep and ridge, Suncrown, Kestrel, Stonehill) with Reedford (`raiseReedford`) and the chambers raised in the same edit (`clip00/sets.js`); the studio at (5000, 3, 5000). Every shot has a Mark.
+The logo, the hooks, the title card. Each hook is its source clip's own frames at that clip's own times, with its voice, story and ambience stems; one bed of strings under them. Made by `make.sh [clips]` (`hooks.mjs` bakes the frames and the sound). The trailer before it: `ANNOTATED_STORY-trailer.md`.
 
-| Time | We see and hear | Skill scene | Mark |
+| Time (s) | Shot | Source | What we see |
 | --- | --- | --- | --- |
-| 0-4.0 `logo` | the Blocky Studio logo (soundstage, castle, title); its own soundtrack | BLOCK_STUDIO_LOGO (the skill's test) | copy of `blockStudioLogoFilm.js` (`createBlockStudioLogo`, `studioLogoSoundtrack`, its own lens and light) as episode 1's clip 0 places it |
-| 4.0-4.4 `black` | black | none | overlay |
-| 4.4-6.6 `ridge` | Haldor rides the last steps out before Qi's host on the snow at Yan's south gate at dawn and halts, the banners at his sides, three of Qi's foot before him; the ring on the buckle; horn, hooves | clip 3 (HORSE S3: `ridePath`, `createMount`; the PING) | copy of HORSE_RIDING S3 `heroLow` (re-pointed 2026-12-18 to the new clip 3's `heroLow` and `E.PING` (`yanBattle/flashes.js` QI_DAWN, the same picture as clip 8's flashA and clips 22 and 23's flashQ), place `ridge` (Yan, `dawn`); the lens low in front of him, looking up) |
-| 6.6-8.8 `axe` | the Chief's axe laid across Haldor's gold buckle, the sparks, the axe thrown back; clang | SWORD S6 (`standCut` on the buckle as a board, I-1; `script()`) | copy of SWORD_FIGHT S6 `clang` (re-pointed 2026-12-18 to the new clip 7's `clang` at `MARKS.buckle` (`yanBattle/flashes.js` CLANG: the buckle's box, the sparks, a waist two-shot from Haldor's front quarter), place `ridge`; the test's `script()` as clip 7 plays it) |
-| 8.8-11.0 `boats` | boats with soul lanterns, the dragon, out of the mist; mist, oars, wings | ALLY-D (`cineDragon.stride`, the wade), clip 13's boats | copy of ALLIANCE_RUSH S13 `boats` (clip 13's `boats` shot, re-pointed 2026-12-20: its four boats and eight far ones, soul lanterns on poles, the dragon wading between the two lead boats, `OWN.boats`' lens over the water, its dawn sun and river mist `HAZE_RIVER`), place `heron` (Reedford, `dawnMist`)) |
-| 11.0-13.2 `drum` | Galen at the great drum; the beat | DRUM S13-S14 (great drum) by `drumMoves3.js` | copy of DRUMMING S13 `great drum` (clip 17's ridge scene, re-pointed 2026-12-20 to the new clip 17: `createDrumMoves` with Galen as the warden to the answer, the corps fresh, the mallet carried as there, clip 17's morning sun), the test's own great-drum lens `DM.shots[14]`, place `heron`) |
-| 13.2-15.4 `bow` | Haldor raises the red bow at the sun; fanfare, the armies | BODY S7 (salute), CAM S4 `hero` | copy of BODY_ACTING S7 `salute` (clip 23's salute, `G.perform` keys) and `heroCam`, place `altarDay` (Suncrown, `gold`) |
-| 15.4-17.6 `brick` | Slythe sets a brick at the door; bricks scraping | ARM G7 (`G.putDown`), BODY kneelBeside | copy of ARM_ACTING G7 `putDown` (clip 1's putDown, one of the three; `clip01/sets.js` BRICK, ROW imported), place `doorway` (chambers, `corridor`) |
-
-Open: the logo's floor is not given the skill's PBR surface (episode 1's `surfaceChunks`); the hooks play the source clips' calls, not their exact seconds; no faces in the hooks (default faces); the ridge shot has no sun sprite (the dawn is the light); the axe shot's blade across the buckle reads small; no voices (a hook's voice would need a slice of its take).
+| 0.00-4.00 | `logo` | - | the Blocky Studio logo |
+| 4.00-5.30 | `gate` | clip 2, from 12.30 s | Yan: the ram runs, the gate bursts inward (clip 2 `burst`) |
+| 5.30-6.90 | `axe` | clip 7, from 23.90 s | Yan: the Chief's axe comes down on Haldor's gold belt buckle: CLANG (clip 7 `clang`) |
+| 6.90-9.50 | `grin` | clip 7, from 25.50 s | Haldor looks at the dent and grins: "Ha! Still undefeated!" (clip 7 `grin`, 25.5-28.1) |
+| 9.50-11.60 | `staff` | clip 14, from 6.40 s | Reedford: Vira's staff goes up, the lightning comes down (clip 14 `staff`, `strike`) |
+| 11.60-13.00 | `dragon` | clip 16, from 17.90 s | Reedford: the dragon's breath falls on the line (clip 16 `breath`) |
+| 13.00-14.00 | `crash` | clip 18, from 8.43 s | Luvale's wall of shields hits (clip 18 `crash`) |
+| 14.00-15.50 | `charge` | clip 18, from 18.67 s | Haldor on his golden horse: "CHARGE!" (clip 18 `horse`) |
+| 15.50-17.50 | `bow` | clip 25, from 3.50 s | Suncrown Bluff: Haldor raises the red bow of command over his head, seen from below (clip 25 `lift`; B-44) |
+| 17.50-20.50 | `title` | - | the title over black, the CLANG again |

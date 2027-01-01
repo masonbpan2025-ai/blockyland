@@ -16,6 +16,7 @@ import * as EC from '../../episode-2/cast.js';
 import { placeAt2, landPlan2 } from '../../episode-2/sets.js';
 import { groundY as testGround, charge, GALLOP } from '../../../skillTests/allianceRushPlan.js';
 import * as K from './common.js';
+import { keepFaceSteps } from './faceSteps.js';
 import { mixClip } from './sound.js';
 import { makeVariant as MKV } from './variants.js';
 import { flashPockets, raiseLongspoon } from '../pockets.js';
@@ -268,7 +269,7 @@ const TURN = (() => {
 // (B-18 round 2, the lead: in `crash` the men nearest the wall turn heads and shoulders to the boards as they come in, from its first frame, so the turn is seen there too): each man
 // looks at the wall itself, the front files where they are at that moment (weighted by nearness, so the look sweeps with them, never jumps); in `crash` the body comes further round
 // (to 0.95 of the turn) and the near men lean back from it; the two who fall keep the turn they had, so they fall back over the ground cleared for them.
-const FRONT = wallRoutes.slice(0, FILE), T_OF = s => s - SB.left(0), NEAR_END = [[corinRun, 3], [wallRoutes[0], 1]];
+const FRONT = wallRoutes.slice(0, FILE), T_OF = s => s - SB.left(0), NEAR_END = [[corinRun, 20], [wallRoutes[0], 1]];
 const CRASH_P = at(CC, 4.2, -5.2), CRASH_A = at(CC, -.3, .6), CRASH_AX = atan2(CRASH_A.x - CRASH_P.x, CRASH_A.z - CRASH_P.z);
 const inCrash = (x, z) => { const dx = x - CRASH_P.x, dz = z - CRASH_P.z; return clamp((12 - hypot(dx, dz)) / 2) * clamp((.75 - abs(wrapA(atan2(dx, dz) - CRASH_AX))) / .15); };   // (0-1: who is in that lens, eased at its edges)
 // (in `crash` the wall's near end, Corin at its head and its first two files, comes in on the lens's right, nearer the lens than the men of Chu: the men in that lens turn to it, so their faces
@@ -277,19 +278,24 @@ const nearYaw = (x, z, s) => { const t = T_OF(s); let vx = 0, vz = 0; for (const
   return yawTo(vx, vz); };
 const wallYaw = (x, z, s) => { const t = T_OF(s); let vx = 0, vz = 0; for (const r of FRONT) { const w = r(t), dx = w.x - x, dz = w.z - z, d = hypot(dx, dz) || 1, k = Math.exp(-d / 1.4) / d; vx += dx * k; vz += dz * k; }
   return yawTo(vx, vz); };
+const FALL_MORE = .3;
 const sightAlter = (st, s) => {
   const q = TURN.get(st.id); if (!q || s < q.t0 || st.dead > 0) return null;
   const t = T_OF(s), h = hash(st.idx ?? 0, 25), w2 = q.tf ? 0 : ease((t - S.crash + .06 - .2 * h) / (.3 + .15 * h));   // (in `crash`: further round, each in his own time)
-  const near = q.de < 4.5, frac = q.frac + ((near ? .9 : .55) - q.frac) * w2, y0 = q.tf ? q.yawW : wallYaw(st.x, st.z, s);
+  const near = q.de < 4.5, frac = q.frac + ((near ? 1 : .55) - q.frac) * w2, y0 = q.tf ? q.yawW : wallYaw(st.x, st.z, s);
   const cw = q.tf || !w2 ? 0 : w2 * inCrash(st.x, st.z), yT = cw ? y0 + wrapA(nearYaw(st.x, st.z, s) - y0) * cw : y0;
   const wH = ease((s - q.t0) / .22), wB = ease((s - q.t0 - .08) / q.dur), rel = wrapA(yT - st.yaw), b = rel * frac * wB;
   const keep = st.expr === 'pain' || st.expr === 'dead' || st.expr === 'fierce';
-  const o = { ...st, yaw: st.yaw + b, headYaw: clamp(rel * wH - b, -1.25, 1.25), ...(keep || wH < .4 ? {} : { expr: q.face }) };
+  const o = { ...st, yaw: st.yaw + b, headYaw: (st.headYaw ?? 0) * (1 - wH) + clamp(rel * wH - b, -1.25, 1.25), /* (from where the startle had his head: it snapped to 0 in one frame) */ ...(keep || wH < .4 ? {} : { expr: q.face }) };
   if (near) o.lean = (st.lean ?? 0) - (.08 + .14 * h) * wB - .1 * w2;   // (the near men lean back from it)
+  // (2026-12-22, the lead: at 8.90 one big man near the middle still showed his back, chuInf1:78, the one who falls at 9.01: he had kept the turn of `sight`.) The two who fall look at the wall's near end too in
+  // `crash`: the head all the way, the body a part of it (FALL_MORE: his fall is still over open ground), and the head comes back as he goes down
+  const wf = q.tf ? ease((t - S.crash + .06) / .32) * inCrash(st.x, st.z) : 0;
+  if (wf > 0) { const yN = nearYaw(st.x, st.z, s); o.yaw += wrapA(yN - o.yaw) * FALL_MORE * wf; o.headYaw = lerp(o.headYaw, clamp(wrapA(yN - o.yaw), -1.25, 1.25), wf); }
   if (q.step) { const p = clamp((s - q.t0 - .2) / .6), back = q.step * ease(p);   // (two steps back, walked: one stride cycle, the feet planted at its ends)
     o.x = st.x + q.fd[0] * back; o.z = st.z + q.fd[1] * back;
     if (p > 0 && p < 1) { o.phase = (st.phase ?? 0) + 2 * PI * p; o.stride = max(st.stride ?? 0, .4 * sin(PI * p)); o.lean = (o.lean ?? 0) - .22 * sin(PI * p); o.guard = max(st.guard ?? 0, .4 * sin(PI * min(1, p * 1.5))); } }
-  if (q.tf) { const v = clamp((s - q.tf) / .55); if (v > 0) return { ...o, dead: v * v * (3 - 2 * v), fallDir: -1, stride: 0, lean: 0, roll: 0, guard: 0, crouch: 0, attack: 0, blowAt: null, fighting: false, startle: null, headYaw: 0, expr: v < .97 ? 'fear' : 'dead' }; }
+  if (q.tf) { const v = clamp((s - q.tf) / .55); if (v > 0) return { ...o, dead: v * v * (3 - 2 * v), fallDir: -1, stride: 0, lean: 0, roll: 0, guard: 0, crouch: 0, attack: 0, blowAt: null, fighting: false, startle: null, headYaw: o.headYaw * (1 - ease(v * 1.6)), expr: v < .97 ? 'fear' : 'dead' }; }
   return o;
 };
 const FALLS = [...TURN.entries()].filter(([, q]) => q.tf).map(([id, q]) => ({ id, t0: q.t0, tf: q.tf, de: q.de }));
@@ -416,6 +422,7 @@ const faceH = faceScript({ cast: castH, duration: END, cuts: CUT.slice(1).map(s 
   lines: LINES.slice(2).map(l => ({ ...l, emotion: FURY_TALK, amount: 1, after: FURY_TALK })) });
 
 const POSED = { t: -1 };
+const FACED = [...W.cast, ...MINE];
 const directors = { battle: t => { NOW = t; const sh = shotOf(t);
   FP.sync(t);
   place(false);
@@ -426,6 +433,7 @@ const directors = { battle: t => { NOW = t; const sh = shotOf(t);
     face.apply(t, NAMES.filter(n => actors[n].visible), { headShare: .45 });
     if (t >= E.CH - .3 && HAL.visible) faceH.apply(t, ['haldor', ...(sh.kind === 'wedge' ? ['QC1', 'QC2', 'QC3'] : [])].filter(n => castH[n]?.visible), { headShare: .45 });
   } finally { place(true); }
+  keepFaceSteps(FACED);   // (2026-12-24: last, after the layers' watch and the faces: a face's pieces before its skin, the hair before the head: faceSteps.js)
   POSED.t = t;
 } };
 const poseAt = t => { if (POSED.t !== t) directors.battle(t); mg.updateMatrixWorld(true); };

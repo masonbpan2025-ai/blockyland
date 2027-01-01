@@ -20,25 +20,25 @@ export const E = {
   CUP: 12.4,                    // Slythe holds the cup out (ARM G7)
   DRINK: 14.4,                  // Haldor's hand takes the cup and drains it (sound's cue; the gesture's own marks are logged at the build)
   BOW: 21.4,                    // Kaelen bows, hands together
-  VOICE_H: 21.4,                // ha-first (9.78 s, to 31.2)
+  VOICE_H: 21.1,                // ha-first (10.22 s, to 31.3; new words and take 2026-12-28, B-42)
   COUGH: 31.4,                  // Galen coughs softly
   RACK: 49.2,                   // the focus is pulled from Haldor to Galen, 12 frames, inside `watch` (was 45.6; moved after Haldor's new answer, B-16 2026-12-20)
-  VOICE_H0: .6,                 // ha-feast-a (7.33 s, to 7.9): "Six realms bowed to me today." 0-3.17; "Tonight I could drink the river dry!" 3.42-7.23
+  VOICE_H0: .6,                 // ha-feast-a (7.69 s, to 8.3; new words and take 2026-12-28, B-42, its middle pause cut by .625 s): "All the lords bowed to me today." 0-3.17; "Tonight I could drink the river dry!" 3.42-7.23
   VOICE_H2: 44.6,               // ha-feast-b (5.2 s, to 49.8): "Cheer up, Prime Minister!" 0-1.48; "Tonight even the river drinks to Qi." 1.88-5.06
   VOICE_G: 33.0,                // ga-last (11.21 s, to 44.2)
 };
 const phr = (at, en, zh) => ({ at, en, zh });
 export const LINES = [
-  { id: 'ha-feast-a', who: 'haldor', face: 'haldor', start: E.VOICE_H0, to: 'galen', emotion: 'smile', after: 'joy', en: 'Six realms bowed to me today. Tonight I could drink the river dry!',
-    parts: [phr(0, 'Six realms bowed to me today.', '今日六国向寡人行礼。'), phr(3.42, 'Tonight I could drink the river dry!', '今夜，寡人能把这条河都喝干！')], zh: '今日六国向寡人行礼。今夜，寡人能把这条河都喝干！' },
+  { id: 'ha-feast-a', who: 'haldor', face: 'haldor', start: E.VOICE_H0, to: 'galen', emotion: 'smile', after: 'joy', en: 'All the lords bowed to me today. Tonight I could drink the river dry!',
+    parts: [phr(0, 'All the lords bowed to me today.', '今日诸侯都向寡人行礼。'), phr(3.47, 'Tonight I could drink the river dry!', '今夜，寡人能把这条河都喝干！')], zh: '今日诸侯都向寡人行礼。今夜，寡人能把这条河都喝干！' },
   { id: 'ha-feast-b', who: 'haldor', face: 'haldor', start: E.VOICE_H2, to: 'galen', emotion: 'smile', after: 'joy', en: 'Cheer up, Prime Minister! Tonight even the river drinks to Qi.',
     parts: [phr(0, 'Cheer up, Prime Minister!', '国相，高兴点！'), phr(1.88, 'Tonight even the river drinks to Qi.', '今夜连河水都在为齐国举杯。')], zh: '国相，高兴点！今夜连河水都在为齐国举杯。' },
   { id: 'ep3-yo1', who: 'yorick', face: 'yorick', start: E.VOICE_Y, en: 'For the greatest Hegemon in history—my finest glazed roast! Even your dented gold buckle outshines the sun tonight, my lord!',
     parts: [phr(0, 'For the greatest Hegemon in history—', '敬天下第一霸主——'), phr(3.6, 'my finest glazed roast!', '小人特制御膳！'), phr(6.85, 'Even your dented gold buckle outshines the sun tonight, my lord!', '今夜连君上您那块带钩，都比太阳还耀眼！')],
     zh: '敬天下第一霸主——小人特制御膳！今夜连君上您那块带钩，都比太阳还耀眼！' },
-  { id: 'ha-first', who: 'haldor', face: 'haldor', start: E.VOICE_H, en: 'Ha! Hear that, Prime Minister Galen? Nine assemblies, one realm—I am the first! The first Hegemon of the age!',
-    parts: [phr(.2, 'Ha! Hear that, Prime Minister Galen?', '哈！听见没，国相？'), phr(2.6, 'Nine assemblies, one realm—I am the first!', '九合诸侯，一匡天下——寡人是第一个！'), phr(7.6, 'The first Hegemon of the age!', '这个时代的第一个霸主！')],
-    zh: '哈！听见没，国相？九合诸侯，一匡天下——寡人是第一个！这个时代的第一个霸主！' },
+  { id: 'ha-first', who: 'haldor', face: 'haldor', start: E.VOICE_H, en: 'Ha! Hear that, Prime Minister Galen? All the lords, one alliance—I am the first! The first Hegemon of the age!',
+    parts: [phr(.2, 'Ha! Hear that, Prime Minister Galen?', '哈！听见没，国相？'), phr(3.13, 'All the lords, one alliance—I am the first!', '诸侯会盟，天下一家——寡人是第一个！'), phr(7.81, 'The first Hegemon of the age!', '这个时代的第一个霸主！')],
+    zh: '哈！听见没，国相？诸侯会盟，天下一家——寡人是第一个！这个时代的第一个霸主！' },
   { id: 'ga-last', who: 'galen', face: 'galen', start: E.VOICE_G, en: 'You are, my lord. Just remember what made you first. It was never flattery—and it was never the crown.',
     parts: [phr(.25, 'You are, my lord.', '您是，君上。'), phr(2.95, 'Just remember what made you first.', '请记住是什么让您成为第一。'), phr(6.55, 'It was never flattery—', '从来不是阿谀奉承——'), phr(8.8, 'and it was never the crown.', '也不是那顶冠。')],
     zh: '您是，君上。请记住是什么让您成为第一。从来不是阿谀奉承——也不是那顶冠。' },

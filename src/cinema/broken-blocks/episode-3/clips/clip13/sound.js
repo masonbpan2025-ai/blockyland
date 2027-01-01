@@ -1,7 +1,7 @@
 import { E, END, S, STRIKES } from './timeline.js';
 
 // banners snapping on the ridge, soul lanterns and oars on the river, the dragon wading (steps in the water, then the roar on the order), Chu's men forming on the levee
-// (clip13/sfxTakes.mjs: new takes sfx-e3m-*, a prompt each, nothing else sent), the staff set down, the swords brandished. The voices are ga-reed-2 and vi-scoff-2 (voices.js).
+// (clip13/sfxTakes.mjs: new takes sfx-e3m-*, a prompt each, nothing else sent), the staff set down, the swords brandished. The voices are ga-reed-3 and vi-scoff-3 (voices.js).
 // Never more than 3 s without a meaningful sound (the ambience is not counted); no fade at a seam; no cue runs past the end.
 const room = (at, len) => Math.min(len, +(END - at - .03).toFixed(2));
 const fx = (at, take, len, gain, what, extra = {}) => ({ kind: 'SFX', recipe: 'takeTone', at, take, len: room(at, len), gain, what, meaningful: true, ...extra });

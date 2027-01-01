@@ -29,6 +29,8 @@ import { seatSword, boardMan } from './clip21/boards.js';
 import { makeSets, bannerGroup, makeStandard, STANDARD } from './clip21/sets.js';
 import { E, END, FPS, FRAMES, LINES, PH, S, SHOTS } from './clip21/timeline.js';
 import { MIX, makeSound } from './clip21/sound.js';
+import { makeFleet } from './reedHammer/fleet.js';
+import { fleet21, seatAt, FLASH_SHOTS, ROWERS } from './clip21/fleet21.js';
 export { END, E, FPS, FRAMES, LINES, S, SHOTS, MIX };
 
 // Clip 21 (III.6, "The Covenant of Reedford"; PLAN row 17; R41), the speed process, 2026-12-17: Reedford's bank after the battle. Clip 14's field (imported, never edited) with Stonehill raised in the same world: the five banners on the levee,
@@ -91,6 +93,11 @@ const upOf = (f, i) => { const s = SF.armed(f, A.POSES.restStand, { toward: [.08
 const boat = new T.Group(); boat.name = 'viraBoat'; scene.add(boat);
 const bm = createBoatModel('mangrove_boat'); bm.group.scale.set(1, 1, 1.9); for (const o of [bm.leftOar, bm.rightOar]) o.position.z = .15; boat.add(bm.group); bm.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 const debris = new T.Group(); debris.name = 'broken boards'; scene.add(debris);
+// the Heron's fleet (B-28, 2026-12-21: clip 20 ends with 23 of Chu's boats on the river, so the first wide cannot show it empty): reedHammer/fleet.js `last21` through clip21/fleet21.js (four boats short of the far shore with two Chu men standing in each, five drawn up at it, four empties adrift),
+// drawn in every shot but the flashes. The group sits at the field's origin: the fleet's marks are the field's own x, z.
+const FLG = new T.Group(); FLG.name = 'the fleet'; { const [fx, , fz] = at(0, 0, 0); FLG.position.set(fx, 0, fz); } scene.add(FLG);
+const FL = makeFleet({ parent: FLG, n: 16 });
+const CREW = ROWERS.map(i => [chus[2 * i], chus[2 * i + 1]]);
 { const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })(), oak = new T.MeshLambertMaterial({ color: 0x9a7a4a }), dark = new T.MeshLambertMaterial({ color: 0x5a3a22 }), red = new T.MeshLambertMaterial({ color: 0x8a2a20 }), rim = new T.MeshLambertMaterial({ color: 0xc8a248 });
   for (let i = 0; i < 26; i++) { const len = .5 + 1.4 * rnd(), m = new T.Mesh(new T.BoxGeometry(len, .07, .2 + .1 * rnd()), i % 3 ? oak : dark); m.position.set(...at(63.2 + 5.8 * rnd(), 3.98 + .02 * rnd(), -7 + 12 * rnd())); m.rotation.set(.12 * (rnd() - .5), rnd() * PI, .12 * (rnd() - .5)); m.castShadow = true; debris.add(m); }
   for (let i = 0; i < 4; i++) { const sh = new T.Group(); const face = new T.Mesh(new T.BoxGeometry(.9, .9, .06), red), edge = new T.Mesh(new T.BoxGeometry(.94, .94, .04), rim); edge.position.z = -.04; sh.add(face, edge); sh.position.set(...at(63.8 + 4.4 * rnd(), 4.1, -6 + 9 * rnd())); sh.rotation.set(-1.2 + .4 * rnd(), rnd() * PI, .3 * rnd()); sh.traverse(o => { o.castShadow = true; }); debris.add(sh); }
@@ -211,6 +218,11 @@ function housesAt(t) { houses.forEach((h, i) => h.set(HK[i][0], 0))      /* B-17
 // ================================================================== bodies, shot by shot
 const VIS = { banners: ['bank'], river: ['boat'], vira1: ['boat'], cliffs: [], vira2: ['boat'], galenA: ['bank'], point: ['bank'], flashC: ['chu'], boards: ['bank'], flashP: ['leap'], boards2: ['bank'], pair: ['bank'], galenB: ['bank'], flashM: ['houses'], galenC: ['bank'],
   water: ['boat'], laugh: ['boat', 'bank'], throw: ['bank', 'boat'], pick: ['bank', 'boat'], sh: ['bank'], viraC: ['boat'], held: ['bank'], endw: ['bank', 'boat'] };
+const idleCrew = chus.map((f, i) => live(130 + i, REST, .02));
+function fleetAt(t) {
+  const L = fleet21(t, 4.0); FL.draw(L, t);
+  for (const i of ROWERS) { const b = L[i]; CREW[i].forEach((f, k) => { const sA = seatAt(b, k), [wx, , wz] = at(sA.x, 0, sA.z); f.visible = true; act(f, { x: wx, z: wz, yaw: sA.yaw, y: sA.y }, t, { ...REST, ...idleCrew[2 * i + k](t), y: sA.y }); }); }
+}
 const shotAt = t => SHOTS.findLast(s => t >= s.at - 1e-6) ?? SHOTS[0];
 function pose(name, t) {
   tNow = t;
@@ -223,6 +235,7 @@ function pose(name, t) {
   if (v.has('houses')) housesAt(t); else BLKm.visible = false;
   if (v.has('leap')) LEAP.at(t); else LEAP.off();
   standard.visible = v.has('bank') || v.has('boat');
+  if (FLASH_SHOTS.has(name)) FL.hide(); else fleetAt(t);   // the river's fleet in every shot that is on the Heron's bank or boat
 }
 
 // ================================================================== faces (FACIAL_ACTING S2 Vira's cocked brow and dry laugh; S3a-S3e the exchange across the water; S6 Haldor and Galen)
@@ -240,7 +253,7 @@ const face = faceScript({ cast: actors, duration: END, cuts: SHOTS.slice(1).map(
     { who: 'haldor', t: .1, emotion: 'calm', amount: .5, look: BOAT_LOOK }, { who: 'haldor', t: S.pair, emotion: 'doubt', amount: .3, look: BOAT_LOOK }, { who: 'haldor', t: S.sh, emotion: 'joy', amount: .45, look: BANK_LOOK },
     { who: 'att1', t: .1, emotion: 'fear', amount: .4, look: GAL_EYE }, { who: 'att2', t: .1, emotion: 'fear', amount: .4, look: GAL_EYE },
   ],
-  lines: [{ ...LINES.find(l => l.id === 'vi-wall-2'), to: 'galen', emotion: 'contempt', amount: .75, after: 'contempt' }, { ...LINES.find(l => l.id === 'ga-wall-2'), to: 'vira', emotion: 'calm', amount: .55, after: 'calm' }, { ...LINES.find(l => l.id === 'vi-laugh'), to: 'galen', emotion: 'smile', amount: .8, after: 'smile' }, { ...LINES.find(l => l.id === 'vi-yield-2'), to: 'galen', emotion: 'resolve', amount: .6, after: 'resolve' }] });
+  lines: [{ ...LINES.find(l => l.id === 'vi-wall-2'), to: 'galen', emotion: 'contempt', amount: .75, after: 'contempt' }, { ...LINES.find(l => l.id === 'ga-wall-3'), to: 'vira', emotion: 'calm', amount: .55, after: 'calm' }, { ...LINES.find(l => l.id === 'vi-laugh'), to: 'galen', emotion: 'smile', amount: .8, after: 'smile' }, { ...LINES.find(l => l.id === 'vi-yield-3'), to: 'galen', emotion: 'resolve', amount: .6, after: 'resolve' }] });
 const FACES = { vira1: ['vira'], vira2: ['vira'], galenA: ['galen'], point: ['galen'], boards: [], boards2: [], pair: ['haldor', 'galen'], galenB: ['galen'], galenC: ['galen'], water: ['vira'], laugh: ['vira'], throw: ['vira', 'galen'], pick: ['galen', 'vira'], sh: ['galen', 'haldor'], viraC: ['vira'], held: ['galen', 'haldor'], endw: ['galen'], river: ['vira'], banners: [] };
 const ROLL_MAX = 10 * PI / 180, _hr = V(0, 0, 0), _hq = new T.Quaternion();
 const eyeRoll = h => { _hr.set(1, 0, 0).applyQuaternion(h.getWorldQuaternion(_hq)); return Math.asin(Math.max(-1, Math.min(1, _hr.y))); };
@@ -260,7 +273,7 @@ const onBoat = (shot, [dx, dy, dz], [ly = 1.6, lx = 0], fov, rate = .012) => pus
 const CAMS = {
   // banners: the five banners on the bank, from the river (CROWD S1 `standArc` along the bank: the line of the host, wide)
   banners: (() => { const w = (x, z) => { const a = at(x, 0, z); return [a[0], a[2]]; }, hp = (x, h, z) => { const a = w(x, z); return [a[0], h, a[1]]; };      // CROWD_SHOTS S1 `passAndRise` (the test's pass along the standing host's nearest rank, out and up over the whole host): along the line of the bearers from the river side, then up and back over the bank
-    return CS.passAndRise({ at: S.banners, rank: [w(54.4, -10), w(54.4, 10)], out: [1, 0], ground: LV, centre: w(57, 0), wide: [hp(66, 5.5, 13), hp(71, 7.5, 9), hp(77, 9, 5)], len: 5.0, lookUp: 1.6, fov: [46, 42], clear: 7 }); })(),
+    const c = CS.passAndRise({ at: S.banners, rank: [w(54.4, -10), w(54.4, 10)], out: [1, 0], ground: LV, centre: w(57, 0), wide: [hp(66, 5.5, 13), hp(71, 7.5, 9), hp(77, 9, 5)], len: 5.0, lookUp: 1.6, fov: [46, 42], clear: 7 }); return Object.assign((t, k) => ({ ...c(t, k), lens: { fstop: 8, focus: 9 } }), c); })(),      // (2026-12-30: a set distance, stopped down: focused on the bearers, the lens went soft on the whole bank as it passed the last of them)
   // river: Vira's boat mid-river, from the bank (a long lens across the water)
   river: fixed('river', P(61.5, LV + 1.4, -5), P(88, 5.4, 1.3), 22, .006),
   // vira1, vira2, viraC: her face from the bank's side of the boat, close (FACE S3a-S3e: the shot and the answer across the water)

@@ -14,6 +14,7 @@ import * as CS from '../../../cineCrowdShots.js';
 import * as EC from '../../episode-2/cast.js';
 import { groundY as testGround } from '../../../skillTests/allianceRushPlan.js';
 import * as K from './common.js';
+import { keepFaceSteps } from './faceSteps.js';
 import { mixClip } from './sound.js';
 import { makeVariant as MKV } from './variants.js';
 import { createAllyWorld } from './reedBattle/allyWorld.js';
@@ -22,7 +23,11 @@ import { dressHaldor, dressBors } from './reedBattle/kit.js';
 import { REED_HAZE, REED_HAZE_HIGH } from './reedBattle/haze.js';
 import * as Kit from './westmarchBattle/kit.js';
 import { CUT, E, END, FPS, FRAMES, LINES, S, S_FIGHT } from './clip19/timeline.js';
+import { makeShy } from './clip19/shy.js';
+import { EXPRESSIONS } from '../../../claudeFace.js';
 import { MIX, makeSound } from './clip19/sound.js';
+// (the crowd's fear as clip 18 draws it, clip18.js: the brows' inner ends high, eyes wide, the mouth open; set before the armies are made)
+Object.assign(EXPRESSIONS.dread, { browTilt: -1.9, browY: -2.2, eyeOpen: 1.35, mouthOpen: 1.0, round: .15, teeth: 1, smile: -.85 });
 export { END, E, FPS, FRAMES, LINES, S, MIX };
 export const SHOTS = CUT;
 
@@ -164,14 +169,10 @@ const ALT = {
   pour: routAlter({ sR: S0.bowl + 2.4, ctr: [-2, 38], rad: 40, speed: [4.8, 6.2] }),
   runin: routAlter({ sR: S0.bowl + 2.4, ctr: [-2, 38], rad: 40, speed: [4.8, 6.2], fan: .03 }),
 };
-// `through` (round 01, F5): Chu's centre is mostly down by now, so a dozen of the men still on their feet run past the lens, each across it at his own distance and moment (near ones between the lens and the lead, far ones beyond him): a cut-first-frame placement, then each runs on without a break
-const throughRout = (() => { const sMid = S0.bowl + 2.5;
-  return (st, s) => { if (st.side !== 'chu' || st.kind === 'horse' || (st.dead ?? 0) > 0 || hash(st.idx, 31) > .2) return null;
-    const p0 = B.state(st.idx, S0.bowl + 1.0); if (p0.dead > 0 || p0.hidden) return null;
-    const Lc = throughRaw(S.through + 1.2).pos, vx = STOP[0] - Lc.x, vz = STOP[1] - Lc.z, vn = hypot(vx, vz) || 1, ux = vx / vn, uz = vz / vn, lx = -uz, lz = ux, h1 = hash(st.idx, 32), h2 = hash(st.idx, 33), h3 = hash(st.idx, 34);
-    const near = h1 < .5, dist = near ? 5.2 + 1.2 * h2 : vn + 3.2 + 6 * h2, sg = hash(st.idx, 35) < .5 ? 1 : -1, sp = lerp(4.6, 5.8, h3), tt = s - sMid + (h2 - .5) * 3.0;
-    const x = Lc.x + ux * dist + lx * sg * sp * tt, z = Lc.z + uz * dist + lz * sg * sp * tt, dir = atan2(-lx * sg, -lz * sg), k = max(0, s - (S0.bowl + 1.0));
-    return { ...p0, x, z, yaw: dir, speed: sp, phase: (p0.phase ?? 0) + PI * 3.1 * k, stride: .9, attack: 0, guard: 0, blowAt: null, fighting: false, lean: .2, expr: 'fear' }; }; })();
+// `through` (round 01, F5): Chu's centre is mostly down by now, so the men still on their feet run past the lens. E, 2026-12-22 (the lead: Haldor pulls up with Chu's men a few metres off and nobody reacts):
+// they shy from him: a runner sees him and swerves wide, a man who stood there turns and runs, each looking back at him afraid; nobody within 4 m of him, nor within the lens's reach (clip19/shy.js)
+const throughS = t => S0.bowl + CUT.find(c => c.id === 'through').off + (t - S.through), onPath = (p, t) => { const q = p.at(clamp(t, p.t0, p.t1 - 1e-3)); return { x: q.x, z: q.z }; };
+const throughRout = makeShy({ B, sAt: throughS, tAt: s => S.through + s - throughS(S.through), him: t => onPath(haldorPath, t), two: troopPaths.map(p => t => onPath(p, t)), lens: t => { const p = throughRaw(t).pos; return { x: p.x, z: p.z }; }, from: S.through, to: S.pour, stop: STOP, solids: [{ x: -11.5, z: 51, r: 7.5 }] });       // (the dragon lies there)
 ALT.through = throughRout;
 const ALTA = { pour: pourAlter({ sR: S0.bowl + 3.0, ctr: [-30, 30], rad: 70 }), runin: pourAlter({ sR: S0.bowl + 3.0, ctr: [-30, 30], rad: 70 }) };
 const both = (...f) => (st, s) => { for (const g of f) { const r = g?.(st, s); if (r) return r; } return null; };
@@ -184,6 +185,7 @@ function clearNamed(pred) { for (const f of W.cast) { if (!f.visible || f === bo
 function hideMine() { for (const f of MINE) f.visible = false; for (const h of horses) h.visible = false; }
 const POSED = { t: -1 };
 const DRAGON_ARROWS = W.W.dragonArrows, FIGHT = ['block', 'lean', 'sweep', 'bash', 'kick', 'up3'], SFLENS = ['block', 'lean', 'sweep', 'up3'];
+const FACED = [...W.cast, ...MINE];
 const directors = { battle: t => { NOW = t; const sh = shotOf(t), { s, ta } = clockOf(sh, t);
   place(false);
   try {
@@ -194,7 +196,7 @@ const directors = { battle: t => { NOW = t; const sh = shotOf(t), { s, ta } = cl
     if (ALT[sh.id]) o.alter = both(ALT[sh.id], ALTA[sh.id]);
     if (sh.kind === 'fight') o.drop = e => hypot(e.x - PS.at[0], e.z - PS.at[1]) < 7;
     if (sh.id === 'into') { const L = intoRaw(t).pos; o.drop = e => hypot(e.x - L.x, e.z - L.z) < 2.3; }                  // (the lens stands among Chu's braced men: none within a stride of it)
-    if (sh.id === 'through') { const L = throughRaw(t).pos; o.drop = e => hypot(e.x - L.x, e.z - L.z) < 4.6 || hypot(e.x - STOP[0], e.z - STOP[1]) < 3.4; }       // (round 01: only the lens's own reach and the horse's, so Chu's men run past in view)
+    if (sh.id === 'through') { const Ls = throughRout.track; o.drop = e => Ls.some(L => hypot(e.x - L.x, e.z - L.z) < 4.6) || hypot(e.x - STOP[0], e.z - STOP[1]) < 3.4; }       // (round 01: only the lens's own reach and the horse's, so Chu's men run past in view; E, 2026-12-22: the lens's whole way, so a man is out for the whole shot or in it for the whole shot)
     if (sh.id === 'runin') { const lx = runRoutes[0](t).x; o.drop = e => e.z > RUNZ - 1.6 && e.z < RUNZ + 6.2 && e.x > lx - 8; }       // (round 01, F1/F9: the lane between the five and the lens and beyond is clear; the foot runs in behind them)
     W.drawAt(sh.pid, s, ta, o);
     if (sh.id === 'into') { const L = intoRaw(t).pos; clearNamed(p => hypot(p.x - L.x, p.z - L.z) < 2.3); }
@@ -210,6 +212,7 @@ const directors = { battle: t => { NOW = t; const sh = shotOf(t), { s, ta } = cl
     if (sh.kind === 'fight') { if (bors.parent !== PAIRG) PAIRG.add(bors); bors.visible = true; bors.updateMatrixWorld(true); face.apply(t, ['Q1'], { headShare: .45 }); }
     for (const f of MINE) if (f.visible) f.updateMatrixWorld(true);
   } finally { place(true); }
+  keepFaceSteps(FACED);   // (2026-12-24: last, after the layers' watch and the faces: a face's pieces before its skin, the hair before the head: faceSteps.js)
   POSED.t = t;
 } };
 const poseAt = t => { if (POSED.t !== t) directors.battle(t); mg.updateMatrixWorld(true); };
@@ -258,12 +261,13 @@ for (const sh of CUT) {
 const rig = createLookRig(stage, { default: 'natural' });
 const shots = rig.shots(CUT.map(sh => ({ at: sh.at, scene: 'battle', name: sh.id, cam: LENS[sh.id], look: LOOK[sh.id] })));
 compactCast([...W.cast, ...W.beasts, ...MINE, ...horses], { rig, skipHidden: true });
+directors.battle = W.steady(directors.battle, CUT, END);      // (nobody of the crowds comes or goes inside a shot: reedBattle/allyWorld.js)
 const physics = createBake({ duration: END, from: 0 });
 
 // ================================================================== the sound
 const soundtrack = (opts = {}) => mixClip({ frames: FRAMES, fps: FPS, lines: LINES, sound: makeSound(), seed: 319, ...MIX, ...opts });
 await D.mount({ shots, directors, reset, light: () => F.light(LIGHT_MORNING), physics, soundtrack, wavBase64, watch: [] });
-Object.assign(window.pilot, { cast: [...W.cast, ...MINE], fps: FPS, sound: makeSound(), solidsAllow: [], compact: compactPilot(), times: { ...S, ...E }, shotsList: CUT, debug: { W, D, mg, stage, F, camW, bors, runners, troop, PS, haldorPath, troopPaths, qc1At, filmT, frT, B },
+Object.assign(window.pilot, { cast: [...W.cast, ...MINE], fps: FPS, sound: makeSound(), solidsAllow: [], compact: compactPilot(), times: { ...S, ...E }, shotsList: CUT, debug: { W, D, mg, stage, F, camW, bors, runners, troop, PS, haldorPath, troopPaths, qc1At, filmT, frT, B, shy: throughRout },
   probe: () => { const r = p => p && [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)], out = { t: NOW, shot: shotOf(NOW).id };
     place(false); try { { const ch = B.men.filter(m => m.side === 'chu' && m.kind !== 'horse'), sel = ch.filter(m => hash(m.idx, 31) <= .075), s5 = S0.bowl + 2.6; out.rout = { chu: ch.length, sel: sel.length, alive: sel.filter(m => !(B.state(m.idx, S0.bowl + 1.0).dead > 0)).length, lens: r(throughRaw(S.through + 1.2).pos), stop: STOP, at: sel.slice(0, 6).map(m => { const q = throughRout(B.state(m.idx, s5), s5); return q ? [+q.x.toFixed(1), +q.z.toFixed(1)] : null; }), keys: Object.keys(B.state(sel[0].idx, s5)).join(',') }; } poseAt(NOW); out.bors = r(bors.getWorldPosition(V(0, 0, 0))); out.hal = r(HAL.getWorldPosition(V(0, 0, 0))); out.q1 = r(Q1.getWorldPosition(V(0, 0, 0))); out.cl2 = r(CL2.getWorldPosition(V(0, 0, 0))); out.drag = r(W.dragon.getWorldPosition(V(0, 0, 0))); out.dragVis = W.dragon.visible; out.ls1 = r(P.LS1.getWorldPosition(V(0, 0, 0))); out.run0 = r(RUNNERS[0].getWorldPosition(V(0, 0, 0))); out.near = [...W.cast, ...MINE].filter(f => f.visible).map(f => [f.name, f.getWorldPosition(V(0, 0, 0))]).filter(([, p]) => hypot(p.x - PS.at[0], p.z - PS.at[1]) < 9).map(([n, p]) => n + ' ' + r(p)); out.ST3 = ST3; out.pairAt = PS.at; } finally { place(true); }
     return out; } });

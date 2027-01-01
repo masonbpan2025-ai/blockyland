@@ -15,12 +15,15 @@ import * as IF from '../../../ironFigure.js';
 import * as SF from '../../../cineFigureSurface.js';
 import { route } from '../../../cineGait.js';
 import { fire } from '../../../brokenSetsGemini4.js';
+import { torchTip, torchTipAt, FLAME_SCALE } from './torchFlame.js';
 import { impactCam, frameFor, travelCam } from '../../../cineCamera.js';
 import * as CS from '../../../cineCrowdShots.js';
 import { modelCrowd } from '../../../cineCrowd.js';
 import { createTerrainScars } from '../../../cineBattleFx.js';
 import { groundFallen } from '../../../skillTests/groundFallen.js';
 import { watchLayers } from '../../../../outfitLayers.js';
+import { keepFaceSteps } from './faceSteps.js';
+let FACED_ALL = null;
 import * as E3 from '../cast.js';
 import * as K from './common.js';
 import { mixClip } from './sound.js';
@@ -29,6 +32,7 @@ import { makeField, GYT, LIFT, SUN, LIGHT_PM, LIGHT_SMOKE, GATE_X, GATE_Z0, GATE
 import * as Kit from './westmarchBattle/kit.js';
 import { createWestmarchFights } from './westmarchBattle/fights.js';
 import { createHorde } from './westmarchBattle/horde.js';
+import ASIDE from './clip09/sidestep.json';
 import { FOLK_P0, folkKeys, folkCap } from './westmarchBattle/folk.js';
 import { auditHorde } from './westmarchBattle/crowd.js';
 import { CUT, E, END, FPS, FRAMES, LINES, S, T0 } from './clip09/timeline.js';
@@ -58,7 +62,7 @@ await Promise.all([Kit.arm(qc, 'R', 'iron_sword', 1.05), Kit.arm(qs, 'R', 'iron_
   Kit.arm(tq, 'R', 'iron_sword', 1.05), Kit.arm(tr, 'L', 'iron_axe', 1.1)]);
 Kit.board(qc, Kit.GUARD_BOARD); Kit.board(tq, Kit.GUARD_BOARD); Kit.board(rs, Kit.HORDE_BOARD);
 for (const f of [...FIGHT, ...PUPPETS]) { SF.surfaceFigure?.(f, { skin: f.userData.skin }); IF.shoulderCaps?.(f); }   // (round 04, Gemini F-01: the shoulder caps on every fighter; the puppets' surface as the fighters')
-const leader = await Kit.made('direRaider0', () => E3.direRaider(2), 'leader'); Kit.emptyHands(leader); leader.baseScale = 1.12; leader.scale.setScalar(1.12);
+const leader = await Kit.made('direRaider0', () => E3.direRaider(E3.HORDE_LEADER), 'leader'); Kit.emptyHands(leader); leader.baseScale = 1.12; leader.scale.setScalar(1.12);
 await Kit.arm(leader, 'R', 'iron_axe', 1.0);
 const crew = await Promise.all([0, 1, 2, 3, 4, 5].map(k => Kit.raider(5 + k, 'crew' + k)));
 const torchman = await Kit.torchman(3, 'torchman');
@@ -103,7 +107,7 @@ const LEADER_AT = { x: -44.3, z: -6.8, yaw: EAST };
 const HC = [6, .5];                                                  // (the huddle's ground: the ring closes round it; the families run to it)
 const MARKS = [...crew.map((c, i) => ({ x: gateStand(i)[0], z: gateStand(i)[1], lane: [.95, 1.45, 1.2][i % 3], delay: .05 * (i % 3) })), { x: LEADER_AT.x, z: LEADER_AT.z, v: 4.4, lane: 1.2, delay: 3.0 }];
 // (round 02, B-11: every man's route is laid out from the set's footprints: westmarchBattle/crowd.js; the crew and the leader are men of the same stream, full figures)
-const horde = createHorde({ scene, OX, OZ, groundY: G0, tBurst: E.BURST, closeAt: E.CLOSE, end: END, axe: tplAxe, torch: tplTorch, gate: [GATE_X - 1, .5], hc: HC, blocked: F.blockedAt, order: E.LEADER_DOWN, extras: MARKS, chase: { tFlee: E.BREAK, tArr0: 48.0, tArr1: 58.0, xStreet: 29, xGate: 37.5, xEnd: 150, lane0: .5, laneW: 10, v0: 6.0, dv: .6, heels: true, lag: .9, cap: folkCap },
+const horde = createHorde({ aside: ASIDE, scene, OX, OZ, groundY: G0, tBurst: E.BURST, closeAt: E.CLOSE, end: END, axe: tplAxe, torch: tplTorch, gate: [GATE_X - 1, .5], hc: HC, blocked: F.blockedAt, order: E.LEADER_DOWN, extras: MARKS, chase: { tFlee: E.BREAK, tArr0: 48.0, tArr1: 58.0, xStreet: 29, xGate: 37.5, xEnd: 150, lane0: .5, laneW: 10, v0: 6.0, dv: .6, heels: true, lag: .9, cap: folkCap },
   slots: { slotStep: .28, slotPair: .14 }, brandish: .9, stir: true, stirTo: E.BREAK, exprs: ['fierce', 'angry', 'shout', 'laugh'] });   // (round 04, F1/F2: the pursuers start .2-.8 s after the break, run faster than the families and never through one; the gateway slots .28 s apart)
 const RAM_X = -43.85, TIP = RAM_X + 3.425;
 const trunkDz = t => { // the trunk drawn back 1.35 m over .95 s before each blow, driven .22 s, held .12 s, run back
@@ -189,7 +193,8 @@ const TM_AT = { ...TM0, yaw: Math.atan2(-(TARGET_SITE.x - TM0.x), -(TARGET_SITE.
 const tmPerf = perf(torchman); G.hold(tmPerf, S.burn - .5, 'R', { arm: CARRY });
 const THROW = tmPerf.add(E.RAIDER_LINE + .35, G.throwOver(torchman, { side: 'R', at: TARGET, from: { arm: CARRY } }));
 const T_HIT = THROW.release + .55;
-const torchFire = (() => { const g = fire(scene, [0, 0, 0], { size: 1.0, light: 0 }); for (const ch of [...g.children]) if (ch.isLight) g.remove(ch); g.visible = false; return g; })();
+const torchFire = (() => { const g = fire(scene, [0, 0, 0], { size: 1.0, light: 0 }); for (const ch of [...g.children]) if (ch.isLight) g.remove(ch); g.visible = false; g.scale.setScalar(FLAME_SCALE); return g; })();      // (2026-12-24: the flame's base sits ON the torch's own tip, torchFlame.js)
+torchTip(torchman.props.torch);
 const flyTorch = torchman.props.torch.clone(true); flyTorch.visible = false; scene.add(flyTorch);
 const TMF = { x: -Math.sin(TM_AT.yaw), z: -Math.cos(TM_AT.yaw) }, TMR = { x: Math.cos(TM_AT.yaw), z: -Math.sin(TM_AT.yaw) };   // (his forward and right in the place)
 let FLY = null, TORCH_AT = null;
@@ -202,11 +207,11 @@ function flyInit() {
 const QX = new T.Quaternion(), AXX = V(1, 0, 0);
 function torchProp(t) {
   const tp = torchman.props.torch, rel = THROW.release;
-  if (t < rel) { tp.visible = true; flyTorch.visible = false; torchman.updateMatrixWorld(true); TORCH_AT = tp.localToWorld(V(0, .62, 0)); return; }
+  if (t < rel) { tp.visible = true; flyTorch.visible = false; torchman.updateMatrixWorld(true); TORCH_AT = torchTipAt(tp, TORCH_AT ?? V(0, 0, 0)); return; }
   const F0 = flyInit(), k = t - rel; stand(torchman, TM_AT, tmBase(), t); tp.visible = false; flyTorch.visible = true; flyTorch.scale.copy(F0.s);
   if (k < F0.fl.time) { F0.fl.at(k, flyTorch.position); flyTorch.quaternion.copy(F0.q).multiply(QX.setFromAxisAngle(AXX, -k * 12)); }
   else { flyTorch.position.copy(TARGET).add(V(0, .1, 0)); flyTorch.quaternion.setFromEuler(new T.Euler(0, TM_AT.yaw, 1.4)); }
-  flyTorch.updateMatrixWorld(true); TORCH_AT = flyTorch.localToWorld(V(0, .62, 0));
+  flyTorch.updateMatrixWorld(true); TORCH_AT = torchTipAt(flyTorch, TORCH_AT ?? V(0, 0, 0));
 }
 
 // ================================================================== faces: the fights' beats from their own contacts, the village's from the story
@@ -296,6 +301,7 @@ const directors = { battle: t => { NOW = t; const id = shotAt(t);
   roofs.roofsAt(t, ignite, t >= E.IGNITE0 - .2);
   { const on = torchman.visible && !!TORCH_AT; torchFire.visible = on; if (on) { torchFire.position.copy(TORCH_AT); torchFire.userData.update(t, 1); } }
   if (FACES[id]?.length) applyFaces(t, FACES[id], id === 'burn' || id === 'raider' ? .5 : .6);
+  keepFaceSteps(FACED_ALL ??= [...new Set([...Object.values(faceCast), ...FIGHT])]);   // (2026-12-24: the layers' watch can put a face's whites, pupils and mouth behind the skin: faceSteps.js; last in the frame)
 } };
 
 // ================================================================== the light: the afternoon until the roofs catch, the smoke-warm after
@@ -326,7 +332,7 @@ const clearSide = s => [[1.5, 6.8], [1.5, 4.5], [1.5, 2.5]].every(([a, b]) => !F
 // the arm-acting test's own lens on the throw (G12/G13), medium: his face and the torch from his front-right, the look following the torch to the roof that catches beyond
 const BURN_P = (() => { const side = [1, -1].find(s => [[1, 6.6], [1, 3.5], [1, 1.2]].every(([a, b]) => !F.blockedAt(TM_AT.x + TMF.x * a + TMR.x * s * b, TM_AT.z + TMF.z * a + TMR.z * s * b))) ?? 1; return [TM_AT.x + TMF.x * 1 + TMR.x * side * 6.6, TM_AT.z + TMF.z * 1 + TMR.z * side * 6.6]; })();
 LENS.burn = t => { const k = t - S.burn, head = V(TM_AT.x + OX + TMF.x * 1.2, G0 + 2.0, TM_AT.z + OZ + TMF.z * 1.2), w = sm(THROW.release - .3, T_HIT + .5, t), look = head.clone().lerp(TARGET, w * .5),
-    c = { pos: L(BURN_P[0], G0 + 2.0 + .05 * k, BURN_P[1]), look, fov: 40 + 6 * w, roll: 0 }; return CS.fewLens(c, TM_HEAD, { behind: 12 }); };
+    c = { pos: L(BURN_P[0], G0 + 2.0 + .05 * k, BURN_P[1]), look, fov: 40 + 6 * w, roll: 0 }; return CS.fewLens(c, TM_HEAD, { behind: 12, min: .22 + 5.8 * sm(THROW.release - .3, THROW.release + .2, t) }); };   // (stopped down as the lens leaves him for the roof: his raiders, shouting, were a blur)
 LENS.raider = t => { const k = t - S.raider, c = { pos: L(TM_AT.x + TMF.x * 3.4 - TMR.x * 1.4, G0 + 1.95, TM_AT.z + TMF.z * 3.4 - TMR.z * 1.4), look: L(TM_AT.x - TMR.x * .08 * k, G0 + 1.86, TM_AT.z - TMR.z * .08 * k), fov: 30 - .6 * k, roll: .02 }; return CS.fewLens(c, TM_HEAD, { behind: 10 }); };
 const headAt = (name, t) => { const g = RT[name](t); return V(g.x, G0 + 1.55, g.z); };
 // round 03: the lens runs AHEAD of the mother, backwards, at her pace, to the clip's last frame: the families come at it, the Horde behind them

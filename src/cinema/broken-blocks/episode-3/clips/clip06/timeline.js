@@ -13,11 +13,12 @@ const T_FRAMES = [['archersOrder', 840, 888], ['volley2Lands', 888, 948], ['foot
   ['f1b', 1051, 1067], ['f2a', 1067, 1087], ['f2b', 1087, 1105], ['f2c', 1105, 1119], ['f2d', 1119, 1135], ['f2e', 1135, 1159], ['f3a', 1159, 1176], ['f3b', 1176, 1184], ['f3c', 1184, 1212]];
 export const parts = T_FRAMES.map(([name, a, b]) => [name, (b - a) / FPS, a / FPS, 1]);
 export const SHOTS = sequence(0, T_FRAMES.map(([name, a, b]) => ({ name, scene: 'battle', frames: b - a })), { fps: FPS });
+for (const s of SHOTS) s.at = Math.round(s.at * FPS) / FPS;   // (the exact frame: rounded up, a cut came one frame after the battle's clock had moved on, and the men in front were gone for that frame)
 export const CUT = SHOTS.map((s, i) => ({ ...s, id: s.name, win: parts[i][2], rate: parts[i][3] }));
 export const END = SHOTS.end, FRAMES = Math.round(END * FPS);
 export const S = Object.fromEntries(SHOTS.map(shot => [shot.name, shot.at]));
 /** The test's second for the clip's second t (+1e-5 s: clip 5's fix; the test draws a set piece from `at - 1e-6`). */
-export const mOf = t => { const s = CUT.findLast(c => t >= c.at - 1e-6) ?? CUT[0]; return s.win + Math.max(0, t - s.at) * s.rate + 1e-5; };
+export const mOf = t => { const s = CUT.findLast(c => t >= c.at - 1e-6) ?? CUT[0]; return s.win + Math.max(0, t - s.at) * s.rate + 5e-5; };
 /** Every shot is the test's own (the plan's T ids, S24-S38). */
 export const T_SHOT = Object.fromEntries(T_FRAMES.map(([name]) => [name, name]));
 /** The clip second of test frame n. */

@@ -1,5 +1,6 @@
 import '../../../cineCanvas.js';
 import * as T from 'three';
+import { carriedBanner } from './banner.js';
 import { createDirector } from '../../../claudeDirector.js';
 import { wavBase64 } from '../../../claudeSound.js';
 import { compactCast, compactPilot } from '../../../cineCompact.js';
@@ -15,6 +16,7 @@ import * as EC from '../../episode-2/cast.js';
 import { leafAngle } from '../../episode-1/clips/clip16/gate.js';
 import { CAST, buildEntry } from '../castIndex.js';
 import * as K from './common.js';
+import { keepFaceSteps } from './faceSteps.js';
 import { mixClip } from './sound.js';
 import { createYanBattle } from './yanBattle/world.js';
 import { createKit, emptyHands } from './yanBattle/kit.js';
@@ -57,9 +59,7 @@ const guards = [g0, g1, g2], crew = [c0, c1, c2, c3], GATE_PARTY = [raider, raid
 const kits = guards.map(g => SW.swordKit(g, { hand: 'R', shield: true }));
 // the two bearers behind Haldor: Qi's anchor banner (azure) and the Emperor's crimson standard, upright in the right fist (clip 3's, clip 8's grip: INVENTIONS I-11)
 for (const f of BEARERS) emptyHands(f);
-const banner = (hand, cloth, trim) => { const g = new T.Group(); g.name = 'banner'; g.userData.hold = 'upright'; g.position.y = -.25; g.rotation.y = PI / 4; hand.add(g);
-  const part = (sz, p, c) => { const m = new T.Mesh(new T.BoxGeometry(...sz), new T.MeshLambertMaterial({ color: c, side: T.DoubleSide })); m.position.set(...p); m.castShadow = true; g.add(m); return m; };
-  part([.06, 4.3, .06], [0, 1.35, 0], 0x6b4a2a); part([.07, .1, .07], [0, 3.58, 0], 0xd8b040); part([.06, .06, .96], [0, 3.38, 0], 0x6b4a2a); part([.03, 1.5, .9], [0, 2.6, 0], cloth); part([.035, .34, .9], [0, 2.7, 0], trim); };
+const banner = (hand, cloth, trim) => carriedBanner(hand, cloth, trim, { turn: PI / 4 });      // (the shared banner.js: bar and cloth beside the pole, B-27)
 banner(bear1.handR, 0x1e5fbf, 0xd8b040); banner(bear2.handR, 0xb02020, 0xd8b040);
 const ARMK = ['armR', 'elbowR', 'wristR'];
 const upOf = (f, i) => { const s = SW.armed(f, A.POSES.restStand, { toward: [.08 + .02 * (i % 3), 1, .12], extend: .98, blade: [0, 1, 0], side: 'R' }); return Object.fromEntries(ARMK.filter(n => s[n] !== undefined).map(n => [n, s[n]])); };
@@ -76,7 +76,7 @@ stage.groundAt = () => GY;   // (the director's ground is the test's, in the gro
 const kit = createKit();
 // Bors stands at the joust's start before the test's champOut in his own shot (the world's `early('joust')`, as clip 4's roar); nobody's arm moves but the test's
 const EARLY = { haldor: false, chief: false, joust: false, rdCharge: false };
-const W = await createYanBattle({ kit, stage: F.stage2, group: mg, root: scene, early: who => EARLY[who], makeDirector: async cast => { D = await createDirector({ story, stage, cast: [...cast, ...MINE, ...BEARERS], audioDir: K.AUDIO_DIR }); return D; } });
+const W = await createYanBattle({ keepAll: true, testLens: () => T_SHOT[CUT.findLast(s => NOW >= s.at - 1e-6)?.id] ?? null, kit, stage: F.stage2, group: mg, root: scene, early: who => EARLY[who], makeDirector: async cast => { D = await createDirector({ story, stage, cast: [...cast, ...MINE, ...BEARERS], audioDir: K.AUDIO_DIR }); return D; } });
 stage.groundAt = yanGround;
 for (const a of [...W.ALL_FIGS, ...BEARERS]) mg.add(a);
 place(true);
@@ -146,10 +146,12 @@ const FACES = { borsReady: ['bors'], rcOut: ['rc'], rdCharge: RX.map((f, k) => `
 function applyFaces(t, names, share) { const on = names.filter(n => actors[n]?.visible); for (const n of on) actors[n].updateMatrixWorld(true); face.apply(t, on, { headShare: share }); }
 
 // ================================================================== the directors: the test's at the test's second (mOf); the gate party as clip 4 leaves it
+const FACED = [...W.ALL_FIGS, ...MINE, ...BEARERS];
 const directors = { battle: t => { NOW = t; const u = mOf(t), sid = CUT.findLast(s => t >= s.at - 1e-6)?.id; EARLY.joust = sid === 'borsReady'; EARLY.rdCharge = sid === 'rdCharge';
   place(false); try { W.directors.battle(u); groupAt(t, u); } finally { place(true); }
   gateAt(t);
   if (FACES[sid]) applyFaces(t, FACES[sid], .4);
+  keepFaceSteps(FACED);   // (2026-12-24: last, after the layers' watch and the faces: a face's pieces before its skin, the hair before the head: faceSteps.js)
 } };
 const reset = t => { NOW = t; place(false); try { W.reset(mOf(t)); } finally { place(true); } };
 const poseAt = t => { directors.battle(t); mg.updateMatrixWorld(true); };
@@ -195,6 +197,8 @@ const physics = { sims: [], run() { W.PHYSICS.run(() => {}); for (const s of W.P
 const SOUND = makeSound();
 const soundtrack = (opts = {}) => mixClip({ frames: FRAMES, fps: FPS, lines: LINES, sound: SOUND, seed: 404, ...MIX, ...opts });
 await D.mount({ shots, directors, reset, light, physics, soundtrack, wavBase64, watch: [] });
+// the high wide of the two troops of horse: the distance 60 m further off than the game's own, which cut Yan's castle in half (as clip 3's high view; 2026-12-23)
+{ const before = scene.onBeforeRender; scene.onBeforeRender = (...a) => { before?.(...a); if (scene.fog && CUT.findLast(s => NOW >= s.at - 1e-6)?.id === 'cavClose') { scene.fog.far = Math.max(scene.fog.far, 250); scene.fog.near = 218; } }; }
 Object.assign(window.pilot, { cast: [...W.ALL_FIGS, ...MINE, ...BEARERS], fps: FPS, sound: SOUND, solidsAllow: [], compact: compactPilot(), times: { ...S, ...E }, shotsList: CUT,
   debug: { W, D, mg, stage, sets, camW, F, field: window.__yanField, yanGround } });
 // the builder's probe: the lens of the frame, the champions (seen? where?), the raider horse's centre

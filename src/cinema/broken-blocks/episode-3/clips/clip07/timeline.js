@@ -24,11 +24,12 @@ export const parts = [
   T_('rout', 1407, 1470), T_('lastOfRout', 1470, 1542), T_('haldorEnd', 1542, 1620),
 ];
 export const SHOTS = sequence(0, parts.map(([name, len]) => ({ name, scene: 'battle', frames: fr(len) })), { fps: FPS });
+for (const s of SHOTS) s.at = Math.round(s.at * FPS) / FPS;   // (the exact frame: rounded up, a cut came one frame after the battle's clock had moved on, and the men in front were gone for that frame)
 export const CUT = SHOTS.map((s, i) => ({ ...s, id: s.name, win: parts[i][2], rate: parts[i][3] }));
 export const END = SHOTS.end, FRAMES = fr(END);
 export const S = Object.fromEntries(SHOTS.map(shot => [shot.name, shot.at]));
 /** The test's second for the clip's second t (+1e-5 s: clip 5's fix; the test draws a set piece from `at - 1e-6`). */
-export const mOf = t => { const s = CUT.findLast(c => t >= c.at - 1e-6) ?? CUT[0]; return s.win + Math.max(0, t - s.at) * s.rate + 1e-5; };
+export const mOf = t => { const s = CUT.findLast(c => t >= c.at - 1e-6) ?? CUT[0]; return s.win + Math.max(0, t - s.at) * s.rate + 5e-5; };
 /** The test shot each clip shot copies (the plan's T ids, S39-S46); the clip's own shots name theirs in ANNOTATED_STORY.md. */
 export const T_SHOT = { turner: 'turner', wheel: 'wheel', saddleCut: 'saddleCut', bowl: 'bowl', pullUp: 'pullUp', rout: 'rout', lastOfRout: 'lastOfRout', haldorEnd: 'haldorEnd' };
 /** The clip's own shots at the gate (Yan's own ground) and among the riders (the test's group). */

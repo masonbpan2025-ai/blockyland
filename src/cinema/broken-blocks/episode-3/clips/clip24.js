@@ -16,6 +16,8 @@ import { createMinecraftSword } from '../../../minecraftWeapons.js';
 import { wristFists } from '../../../ironFigure.js';
 import * as EC from '../../episode-2/cast.js';
 import * as K from './common.js';
+import { createSuncrownHost } from './suncrownHost.js';
+import { makeBowKit, HOLD } from './bowKit.js';
 import { mixClip } from './sound.js';
 import { makeSets } from './clip22/sets.js';
 import { flashPockets, raiseReedford } from '../pockets.js';
@@ -24,6 +26,7 @@ import * as E3 from '../cast.js';
 import { CAST, buildEntry } from '../castIndex.js';
 import { placeAt3 } from '../sets.js';
 import { E, END, FPS, FRAMES, LINES, S, SHOTS } from './clip24/timeline.js';
+import { SEATS as SEATS20 } from './clip20/rout.js';
 import { MIX, makeSound } from './clip24/sound.js';
 export { END, E, FPS, FRAMES, LINES, S, SHOTS, MIX };
 
@@ -53,7 +56,10 @@ const GUARD_IDS = ['qiSwordsman0', 'luShield0', 'yanScout1', 'westmarchGuard0', 
 const guards = await all(Array.from({ length: 12 }, (_, i) => mk(GUARD_IDS[i % 6], 'g' + i)));
 const hide = (f, ks) => { for (const k of ks) if (f.props?.[k]) f.props[k].visible = false; };
 const LORDS_ALL = [lucian, corin, aaron, duke, sorin, george, tusker], SWORD_LORDS = [lucian, corin, aaron, duke, sorin];
-const cast = [haldor, galen, bors, ...LORDS_ALL, ...guards];
+// (round 5, 2026-12-24: the Heron flash's boats are manned, as clip 22's flashC: a rower at the oars of each boat the lens sees and one or two Chu men seated; 6 rowers and 8 seated, set on the boats the lens's cone holds)
+const ROWH = await all(Array.from({ length: 6 }, (_, k) => mk('chuSwordsman0', 'rowH' + k))), RIDH = await all(Array.from({ length: 8 }, (_, k) => mk('chuSwordsman0', 'rideH' + k)));
+for (const f of [...ROWH, ...RIDH]) for (const key of Object.keys(f.props ?? {})) if (f.props[key]) f.props[key].visible = false;
+const cast = [haldor, galen, bors, ...LORDS_ALL, ...guards, ...ROWH, ...RIDH];
 const byName = Object.fromEntries(cast.map(f => [f.name, f]));
 for (const f of guards) hide(f, ['spear', 'bow', 'axe', 'arrow', 'quiver']);
 for (const f of [haldor, galen, bors]) hide(f, ['sword', 'weapon', 'spear', 'shield', 'bow', 'crop', 'arrow', 'quiver', 'axe']);
@@ -112,7 +118,10 @@ for (const f of LORDS_ALL) POSE[f.name] = (g, t) => {
   const w = W(LINE_X[f.name], LINE_Z), b0 = idle[f.name](t), base = f === tusker ? A.addPose(b0, tuskerHold) : f === george ? A.addPose(b0, georgeHold) : A.addPose(b0, HIPK[f.name]);
   const sw = swordOf(f); if (SWORD_LORDS.includes(f) && sw) sw.visible = t >= S.oathA - .05;
   figAt(g, { x: w.x, z: w.z, yaw: NORTH, y: PY }, PF[f.name], lift(f, base, t), t); };
-for (const f of [haldor, bors]) POSE[f.name] = (g, t) => stand(g, altarMark(f.name), idle[f.name](t), t);
+POSE.bors = (g, t) => stand(g, altarMark('bors'), idle.bors(t), t);
+// (2026-12-22: where the red bow went between clips 23 and 25: it stays in Haldor's right fist, the arm hanging, the bow held at his side with its dragon heads up and out, glowing; no arm move the story does not name)
+POSE.haldor = (g, t) => stand(g, altarMark('haldor'), idle.haldor(t), t);
+const kit = makeBowKit({ scene });
 guards.forEach((g, i) => { POSE[g.name] = (f, t) => { const k = sm(E.SWORDS + DELAY[f.name] - .1, E.SWORDS + DELAY[f.name] + .4, t), b = A.addPose(A.addPose(idle[f.name](t), kitOf[f.name].takes.braced), HIPK[f.name]);
     const base = k < .01 ? b : A.blendPose(b, A.addPose(idle[f.name](t), HIPK[f.name]), k, f);      // (the ring stands straight up to the salute: the blade is one line with the arm only on an upright body)
     stand(f, ringMark(i), lift(f, base, t), t); };
@@ -167,6 +176,16 @@ const [OXr, , OZr] = placeAt3('reedford', [0, 0, 0]);
 // (re-pointed 2026-12-20 to the new clip 13's `boats` shot: its long boats with soul lanterns closing in through the river mist, its lens over the water, its dawn sun and `HAZE_RIVER` mist as the look's haze, not mist sheets)
 const HB = createHeronBoats(scene, [OXr, OZr]), D2Rh = Math.PI / 180, lerpH = (a, b, k) => a + (b - a) * k;
 const heronS = t => -20.5 + .95 * (t - S.flashH);
+const ROWSIT = A.addPose(REST, { hips: [0, -.03, .42], headPitch: .1 }), CROUCH = A.addPose(REST, { lean: .17, spine: .1, headPitch: .16, hips: [0, -.02, .46] });
+let HSEL = null;      // the boats the flash's lens holds, nearest first: [{ b, near, rower, seated: [seat index] }]
+function pickBoats() { const tm = S.flashH + .15, c = CAMS.flashH(tm); HB.closing(heronS(tm)); const ax = c.look.clone().sub(c.pos); ax.y = 0; ax.normalize();
+  const all = [...HB.boats, ...HB.far.filter(b => b.bm)].map(b => { const d = b.g.position.clone().sub(c.pos); d.y = 0; const dist = d.length(); return { b, dist, ang: Math.acos(Math.min(1, Math.max(-1, d.normalize().dot(ax)))) }; });
+  HSEL = all.filter(o => o.ang < .62 && o.dist < 75).sort((p, q) => p.dist - q.dist).slice(0, 6).map((o, k) => ({ b: o.b, rower: ROWH[k], seated: k < 2 ? [0, 2] : [1], rid: k < 2 ? [2 * k, 2 * k + 1] : [4 + (k - 2)] })); HB.hide(); }
+function manH(t) { if (!HSEL) pickBoats(); HB.closing(heronS(t)); const s = heronS(t);
+  HSEL.forEach(({ b, rower, seated, rid }, k) => { const main = HB.boats.indexOf(b), st = main >= 0 && s < -13 ? s * 2.2 + main : null, wv = st === null ? 0 : Math.sin(st), g = b.g;
+    rower.visible = true; if (rower.parent !== g) g.add(rower);
+    act(rower, { x: .52, z: 0, yaw: -PI / 2, y: .3 }, t, { ...A.addPose(ROWSIT, { lean: .07 + .1 * wv, spine: .03 * wv, headPitch: -.08 - .16 * wv }), armR: .95 - .3 * wv, armL: .95 - .3 * wv, elbowR: .45 + .4 * Math.max(0, wv), elbowL: .45 + .4 * Math.max(0, wv), y: .3 });
+    seated.forEach((si, j) => { const f = RIDH[rid[j]], [x, z, yaw] = SEATS20[si]; f.visible = true; if (f.parent !== g) g.add(f); act(f, { x, z, yaw, y: .3 }, t, { ...CROUCH, headYaw: .35 * Math.sin(t * .5 + k * 2.1 + j), y: .3 }); }); }); }
 const FP = flashPockets({ stage, shots: SHOTS, byShot: { flashH: 'heron', flashG: 'houses' } });
 FP.hold('houses', ...beasts, ...leaders); FP.hold('heron', ...HB.boats.map(b => b.g), ...HB.far.map(b => b.g));
 
@@ -178,9 +197,11 @@ function bodiesAt(t) {
   const nm = shotAt(t).name, vis = new Set(VIS[nm] ?? []);
   for (const f of cast) f.visible = false; for (const b of beasts) b.visible = false; for (const f of leaders) f.visible = false;
   sets.bannersAt(t);
+  kit.hide();
   if (nm === 'flashG') { flashG(t); return; }
-  HB.hide(); if (nm === 'flashH') { HB.closing(heronS(t)); return; }
+  HB.hide(); if (nm === 'flashH') { HB.closing(heronS(t)); manH(t); return; }
   for (const n of vis) { const f = byName[n]; if (f) POSE[n]?.(f, t); }
+  if (vis.has('haldor')) { kit.hold(haldor, HOLD.carry); kit.bow.update(t); }
   if (!vis.has('galen')) { malletAt(t); mallet.visible = true; mallet.updateMatrixWorld(true); }
 }
 
@@ -198,8 +219,11 @@ function applyFaces(t, names) { const on = names.filter(n => actors[n]?.visible)
 const fixed = (pos, look, fov, rate = .012, from = 0) => pushIn(() => ({ pos, look, fov }), { from, rate });
 const D = { x: -1.6, z: 1.4 }, GMl = { x: GM.x - OXs, z: GM.z - OZs };      // (the drum and Galen in the bluff's own coordinates)
 const lineCam = (from, len, xa, xb, y = 1.72, fov = 30) => t => { const k = sm(from, from + len, t), x = lerp(xa, xb, k); return { pos: P(x, PY + y, LINE_Z - 3.5), look: P(x, PY + y - .06, LINE_Z), fov, roll: 0 }; };      // (FACIAL S5 `lineCam`: 3.5 m off the line, chest height 1.72, fov 30, a dolly along it)
-const lordsLow = (from, len, xa, xb) => t => { const k = sm(from, from + len, t), x = lerp(xa, xb, k); return { pos: P(x, PY + .7, 4.6), look: P(x + .3, PY + 1.95, LINE_Z), fov: 52, roll: 0 }; };
-const threeCam = t => { const k = clamp((t - S.oathB) / 5.0), a = RING_A[4], gx = cos(a) * RING_R, gz = sin(a) * RING_R, tx = lerp(-.8, .8, k); return { pos: P(gx + tx, PY + .6, gz + 6.5), look: P(gx + tx * .4, PY + 1.8, gz), fov: 40 + 3 * k, roll: 0 }; };      // (CROWD S3 `standThree`: the three from the knee, the whole raised sword inside, a small move across them and in)
+const lordsLow = (from, len, xa, xb, cut = null) => t => { const xo = tt => lerp(xa, xb, sm(from, from + len, tt));
+  // (`cut` = [t, hold, to]: round 2026-12-22 (4): the sweep from the first group to the second crossed half a second of empty sky as "HAIL THE LEADER OF ALL LORDS!" began; now the lens holds on the first group's faces until the first word and CUTS to the second group as framed at `to`, then goes on slowly)
+  let x = xo(t); if (cut) x = t < cut[0] ? Math.min(xo(t), xo(cut[1])) : xo(cut[2] + (t - cut[0]) * .5);
+  const z = lerp(4.6, 6.9, sm(3.4, 1.6, Math.abs(x))); return { pos: P(x, PY + .7, z), look: P(x + .3, PY + 1.95, LINE_Z), fov: 52, roll: 0 }; };      // (2026-12-22: at 31.8-32.8 s the lens, level with the altar's stairs, went through their treads (x -1..1, z 3..6): it now steps round them, 0.9 m clear)
+const threeCam = t => { const k = clamp((t - S.oathB) / 3.0), a = RING_A[4], gx = cos(a) * RING_R, gz = sin(a) * RING_R, tx = lerp(-.8, .8, k); return { pos: P(gx + tx, PY + .6, gz + 6.5), look: P(gx + tx * .4, PY + 1.8, gz), fov: 40 + 3 * k, roll: 0 }; };      // (CROWD S3 `standThree`: the three from the knee, the whole raised sword inside, a small move across them and in)
 const GHEAD = (() => { bodiesAt(S.galenF + 1.2); galen.updateMatrixWorld(true); return eyePoint(galen, V(0, 0, 0)); })();      // (Galen's head as the drum's stance holds it: the face lenses aim at it; the test's own 2.0 m was above this Galen's face)
 const faceLens = (dx, dz, from) => { const p = P(D.x + dx, 0, D.z + dz); p.y = GHEAD.y - .02; return pushIn(() => ({ pos: p, look: GHEAD, fov: 25, roll: 0 }), { from, rate: .05 }); };
 const CAMS = {
@@ -218,9 +242,9 @@ const CAMS = {
   galenF: faceLens(1.2, 1.0, S.galenF),               // (DRUM S13's warden's face, from the side he looks to)
   drumF: fixed(P(D.x - .6, ALT + 1.2, D.z + 2.4), P(D.x, ALT + 1.45, D.z - .6), 38, .03, S.drumF),
   galenS: faceLens(1.2, 1.0, S.galenS),      // (DRUM S13's face lens again, from the other side)
-  oathA: lordsLow(S.oathA, 4.0, -5.2, 7.4), oathB: threeCam,
+  oathA: lordsLow(S.oathA, 6.0, -5.2, 7.4, [E.VOICE_S + 2.36, S.oathA + 1.9, 33.0]), oathB: threeCam,
   oathC: truck(framedShot({ pose: bodiesAt, subject: [lucian, corin, aaron], keys: [{ t: S.oathC + 1.5, size: .95, height: 'shin', side: 'back', tilt: 7, fov: 40, weapon: 1 }] }), { from: S.oathC + .4, across: .9 }),      // (CAM S5 `answer`: the men from the shin, from behind, tilted 7 degrees, a dolly across them: the altar beyond)
-  end: truck(fixed(P(0, PY + 6.8, 26), P(0, PY + 2.4, 0), 46, 0, S.end), { from: S.end, up: .45, along: .2, pan: 0 }),      // (CAM S3 `crowd`: from above the heads, a crane that keeps looking at the same place)
+  end: truck(fixed(P(0, PY + 6.8, 26), P(0, PY + .9, 1.5), 46, 0, S.end), { from: S.end, up: .45, along: .2, pan: 0 }),      // (CAM S3 `crowd`: from above the heads, a crane that keeps looking at the same place)
 };
 const NEAR = {};
 const shots = SHOTS.map(shot => ({ ...shot, cam: (t, k) => { const nn = NEAR[shot.name] ?? .3; if (stage.camera.near !== nn) { stage.camera.near = nn; stage.camera.updateProjectionMatrix(); } return CAMS[shot.name](t, k); } }));
@@ -228,10 +252,13 @@ const SUBJ = { open: [galen], drumA: [galen], flashH: [], drumB: [galen], lordsB
 const CLOSE = ['drumA', 'drumB', 'lordsB', 'lordsC', 'drumC', 'sorin', 'drumD', 'lordsD', 'drumE', 'galenF', 'drumF', 'galenS', 'oathA'];
 const SUN_GOLD = { dir: [-.5, .36, .6], color: '#ffc884', intensity: 1.9, shadow: .9, soft: .05 };
 const EXPO = { open: 1.1, oathB: 1.15, end: 1.1 };
+const NOVEIL = new Set(['oathA', 'oathB']), VEIL = { air: { strength: 0 }, bloom: { strength: .1, radius: .5, threshold: 1.35 } };      // (round 5, 2026-12-24: the sun's veil over the oath shots (bloom and the lit air toward the key) washed out the lord at the right edge: lowered for those two shots only)
 const rig = createLookRig(stage, { default: 'natural' });
-const litShots = rig.shots(shots.map(sh => ({ ...sh, look: sh.name === 'flashH' || sh.name === 'flashG' ? { ...FP.look(sh.name), ...(sh.name === 'flashH' ? { time: 'dusk', haze: { color: '#d2ddd8', from: 3, reach: 34 }, air: { strength: .32 } } : {}), subject: SUBJ[sh.name], close: false } : { name: 'natural', time: 'day', sun: SUN_GOLD, subject: SUBJ[sh.name], sources: sets.lightSources, close: CLOSE.includes(sh.name), exposure: EXPO[sh.name] ?? 1.2 } })));
+const litShots = rig.shots(shots.map(sh => ({ ...sh, look: sh.name === 'flashH' || sh.name === 'flashG' ? { ...FP.look(sh.name), ...(sh.name === 'flashH' ? { time: 'dusk', haze: { color: '#d2ddd8', from: 3, reach: 34 }, air: { strength: .32 } } : {}), subject: SUBJ[sh.name], close: false } : { name: 'natural', time: 'day', sun: SUN_GOLD, subject: SUBJ[sh.name], ...(NOVEIL.has(sh.name) ? VEIL : {}), sources: sets.lightSources, close: CLOSE.includes(sh.name), exposure: EXPO[sh.name] ?? 1.2 } })));
 console.log('clip24 windows', JSON.stringify(FP.windowCheck([...SHOTS.map(x => x.at), SHOTS.end])));
-const directors = { suncrown: t => { FP.sync(t); bodiesAt(t); applyFaces(t, FACES[shotAt(t).name] ?? []); if (!FP.pk.pocketAt(t)) sets.light(); } };
+// the six realms' hosts round the bluff (B-32, 2026-12-21: suncrownHost.js, one module for clips 1 and 22-25: the same army stands there all day)
+const host = await createSuncrownHost({ stage, scene, sets, makeFigure: mk });
+const directors = { suncrown: t => { FP.sync(t); bodiesAt(t); applyFaces(t, FACES[shotAt(t).name] ?? []); if (!FP.pk.pocketAt(t)) sets.light(); host.at(t, { raise: E.SWORDS + .15, pump: [[E.VOICE_S + 3.4, END + 5]] }); } };
 
 compactCast(cast, { skipHidden: true });
 const SOUND = makeSound();

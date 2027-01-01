@@ -23,6 +23,7 @@ import { pushIn } from '../../../cineCamera.js';
 import * as CS from '../../../cineCrowdShots.js';
 import { groundY as testGround } from '../../../skillTests/allianceRushPlan.js';
 import * as K from './common.js';
+import { keepFaceSteps } from './faceSteps.js';
 import { mixClip } from './sound.js';
 import { makeVariant as MKV } from './variants.js';
 import { createAllyWorld } from './reedBattle/allyWorld.js';
@@ -64,6 +65,7 @@ async function arm(f, item, length = 1.0) { f.props.weapon = await createMinecra
 // the shield line's four men (the magic-vfx test's S4: four before a file of the archers): Bors, the man beside him who is struck, two more
 const [bors, guardA, guardB, guardC] = await all([mk('bors', 'bors'), MKV('westmarchGuard', 1, 'guardA'), MKV('westmarchGuard', 2, 'guardB'), MKV('westmarchGuard', 3, 'guardC')]);
 const MEN = [guardA, bors, guardB, guardC], MZ = [-3.6, -1.2, 1.2, 3.6], MX = -48.6;      // z of each in the line; x is the shield line's front
+for (const f of MEN) f.userData.handOver = true;      // (B-30: a board raised from the side carry turns over the frames of the raise, not in one; ironFigure.js carryHeld)
 // Chu's shamans: two of the test's, two of the magic-vfx test's, and the one who goes out to throw the fire
 const shamanC = RC.chuShaman(0), shamanD = RC.chuShaman(1), shamanE = RC.chuShaman(2), shamanF = RC.chuShaman(3), thrower = RC.chuShaman(5);
 shamanC.name = 'shamanC'; shamanD.name = 'shamanD'; shamanE.name = 'shamanE'; shamanF.name = 'shamanF'; thrower.name = 'thrower';
@@ -208,6 +210,7 @@ function world(t) {
 }
 const POSED = { t: -1 };
 const camGroup = (sh, t) => { const q = ATK.shots.find(q => q.id === sh.id); return q ? A2W(ATK.camAt(t).pos) : OWN[sh.id](t).pos; };
+const FACED = [...W.cast, ...MINE];
 const directors = { battle: t => { NOW = t; const sh = CUT.findLast(c => t >= c.at - 1e-6) ?? CUT[0];
   place(false);
   try {
@@ -216,11 +219,13 @@ const directors = { battle: t => { NOW = t; const sh = CUT.findLast(c => t >= c.
     P.SH1.visible = P.SH2.visible = false;       // (the test's assassin and archer are Vira's in clip 13; Chu's shamans here are the four masked)
     menAt(t); VOLLEY.at(t);
     const cg = camGroup(sh, t); attackAt(t, V(-cg.x, cg.y, -cg.z)); fxA.update(t, { position: cg });
+    if (t < S.throw - 1e-6) thrower.visible = false;   // (B-23: the thrower is first seen in his own shot, as he takes his mark: before it he ran in the levee, at the meadow height, so he is not drawn; no one seen appears or vanishes in a shot)
     if (sh.id === 'staff') for (const f of [...SM, thrower]) f.visible = false;   // (MV 5 / CAMERA S19: the act's lens sees her alone)
     const ids = { bors: ['bors', 'guardA', 'guardB', 'guardC'], glowhit: ['bors', 'guardA', 'guardB', 'guardC'], loose: ['bors', 'guardA', 'guardB', 'guardC'], arc: ['bors', 'guardA', 'guardB', 'guardC'], behind: ['bors', 'guardA', 'guardB', 'guardC'], staff: ['vira'] }[sh.id];
     if (ids) { for (const n of ids) actors[n].updateMatrixWorld(true); face.apply(t, ids.filter(n => actors[n].visible), { headShare: .4 }); }
     ATK_FACES(t);
   } finally { place(true); }
+  keepFaceSteps(FACED);   // (2026-12-24: last, after the layers' watch and the faces: a face's pieces before its skin, the hair before the head: faceSteps.js)
   POSED.t = t;
 } };
 // ================================================================== faces: Bors's line, Vira's look, and the attack act's own beats (the magic-vfx film's)
@@ -279,6 +284,7 @@ for (const sh of CUT) {
 const rig = createLookRig(stage, { default: 'natural' });
 const shots = rig.shots(CUT.map(sh => { const q = ATK.shots.find(x => x.id === sh.id); return { at: sh.at, scene: 'battle', name: sh.id, cam: LENS[sh.id], look: LOOK[sh.id], ...(q?.smear ? { smear: q.smear } : {}) }; }));
 compactCast([...W.cast, ...W.beasts, ...MINE], { rig, skipHidden: true });
+directors.battle = W.steady(directors.battle, CUT, END);      // (nobody of the crowds comes or goes inside a shot: reedBattle/allyWorld.js)
 const physics = createBake({ duration: END, from: 0 });
 
 // ================================================================== the sound

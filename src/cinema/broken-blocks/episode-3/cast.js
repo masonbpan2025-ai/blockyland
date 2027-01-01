@@ -16,6 +16,7 @@ import { replacePaintedFace, auditFaceDesign, faceFor, faceSignature, faceDistan
 import { surfaceFigure, hairOnBox, helmet, pauldrons, cuffs, breastplate, belt as surfaceBelt, hood as surfaceHood, plate } from '../../cineFigureSurface.js';
 import { carryAsDesigned, canAct, episodeFace, irisFor, lumaOf, FACE_SETUPS } from '../episode-1/brokenDressGemini4.js';
 import * as E2 from '../episode-2/cast.js';
+import * as W from '../../cineWardrobe.js';
 
 const K = C.CAST_KIT, { person, cape, compose } = K, S = K.SKIN;
 
@@ -88,8 +89,7 @@ function ceremonialCap(f) {
   return cap;
 }
 /** The Dire Horde's wolf hood (STORY II.1 "wolf-helmed"): the surface kit's hood in grey wolf fur, two ears on top. */
-function wolfHood(f, k = 0) {
-  const fur = nth(k, ['#7a7672', '#6a625a', '#84807a']);
+function wolfHood(f, k = 0, fur = '#7a7672') {
   surfaceHood(f, fur, { edge: shade(fur, .7), seed: 71 + k });
   const [hw, hh] = f.spec.head.size;
   for (const s of [-1, 1]) { const e = part(f.head, [.1, .13, .07], [s * (hw / 2 - .07), hh + .1, .04], { all: shade(fur, .86), front: shade(fur, .6) }); e.name = 'wolf ear'; e.userData.worn = true; }
@@ -166,7 +166,7 @@ export function royalEnvoy() {
     front: compose(flat(CR), lapels(GD, '#f0e4c8'), band(GD, .62, .07)), side: flat(CR), back: compose(flat(CR), band(GD, .62, .07)),
     skirt: [CR, .3, compose(flat(CR), hem(GD, .14))], legs: DK, boot: '#2a1810', sleeve: CR, cuff: GD,
     face: { iris: '#3a2a14', brow: '#cfcac0', goatee: '#dcd8d0', moustache: '#dcd8d0' },
-    extras: f => { ceremonialCap(f); mantle(f, flat(GD), { h: .1 }); },
+    extras: f => { ceremonialCap(f); mantle(f, flat(GD), { h: .1 }); W.longBeard(f, '#dcd8d0', { len: .2 }); },   // (2026-12-28: the Zhou court's long white beard)
   });
 }
 /** A lord of a realm at Reedford and on Suncrown Bluff: his realm's robe, a fur mantle, a circlet cap; no weapon (they
@@ -191,32 +191,33 @@ const LORD_LOOK = {
 export function westmarchDuke() {
   const R = WESTMARCH;
   return person({
-    name: 'westmarchDuke', skin: '#c4926e', hair: '#4a3020', robe: R.main, tall: 1.03, wide: .54,
+    name: 'westmarchDuke', skin: '#c4926e', hair: null, robe: R.main, tall: 1.03, wide: .54,
     front: compose(flat(R.main), tabard(R.deep, R.trim)), side: flat(R.main), back: flat(R.main),
     skirt: [R.main, .3, compose(flat(R.main), hem(R.trim, .12))], legs: '#3a2e22', boot: '#3a2618', sleeve: R.deep, cuff: R.trim,
-    face: { iris: '#3a5a2a', brow: '#4a3020', beard: '#4a3020' },
-    extras: f => { breastplate(f, { glow: null, seed: 81 }); pauldrons(f, { glow: null, seed: 83 }); cuffs(f, { seed: 85 }); clothCap(f, R.deep, '#e0b838'); capeOver(f, R.deep, { len: 1.08, trim: R.trim }); },
+    face: { iris: '#3a5a2a', brow: '#1e1814', beard: '#1e1814' },
+    extras: f => { breastplate(f, { glow: null, seed: 81 }); pauldrons(f, { glow: null, seed: 83 }); cuffs(f, { seed: 85 }); W.longBeard(f, '#1e1814', { len: .19, w: .34 }); capeOver(f, R.deep, { len: 1.08, trim: R.trim }); },   // (2026-12-28: a bald head and a great black beard; he and Sorin had one cap)
   });
 }
 /** Sorin of Sorrel (宋襄公), young: Sorrel's rust and cream (episode 2's SORREL), a cap; he leads Sorrel in episode 4. */
 export function sorin() {
   const R = E2.SORREL;
   return person({
-    name: 'sorin', skin: '#d0a07e', hair: '#3a2416', robe: R.rust, tall: 1.0, wide: .48,
+    name: 'sorin', skin: '#e6c4ac', hair: '#a8702c', robe: R.rust, tall: 1.0, wide: .48,
     front: compose(flat(R.rust), lapels(R.cream, R.deep), band(R.cream, .62, .06)), side: flat(R.rust), back: flat(R.rust),
     skirt: [R.rust, .3, compose(flat(R.rust), hem(R.cream, .12))], legs: R.deep, boot: '#3a2618', sleeve: R.rust, cuff: R.cream,
-    face: { iris: '#4a3a1a', brow: '#3a2416' },
-    extras: f => { clothCap(f, R.deep, '#e0b838'); cape(f, R.deep, { len: 1.05, ragged: false, trim: R.cream }); },
+    face: { iris: '#4a3a1a', brow: '#7a4c1c' },
+    extras: f => { W.hat(f, 'tall', R.cream, { trim: '#e0b838' }); W.sash(f, R.cream, { jade: '#5fc48e' }); cape(f, R.deep, { len: 1.05, ragged: false, trim: R.cream }); },   // (2026-12-28: long fair hair under a hat a size too grand for him)
   });
 }
 /** The Westmarch elder (CROWD II.3): an old farmer in a brown robe, a white beard. */
 export function westmarchElder() {
   const BR = '#7a5a3a';
   return person({
-    name: 'westmarchElder', skin: '#b88462', hair: '#dedad2', robe: BR, tall: .97, wide: .48,
+    name: 'westmarchElder', skin: '#b88462', hair: '#dedad2', robe: BR, tall: .93, wide: .48,
     front: compose(flat(BR), band('#5a4028', .62, .06)), side: flat(BR), back: flat(BR),
     skirt: [BR, .3, compose(flat(BR), hem('#5a4028', .1))], legs: '#4a3a2a', boot: '#3a2a1a', sleeve: BR,
     face: { iris: '#4a3a1a', brow: '#d8d4cc', beard: '#e2ded6' },
+    extras: f => { W.hat(f, 'soft', '#5e6a3a', { trim: '#4a5230' }); mantle(f, flat('#5e6a3a'), { h: .16 }); },   // (2026-12-28: a moss-green cap and shawl)
   });
 }
 /** A palace maid (CROWD VI.3): a cream dress and apron, a cloth cap. */
@@ -247,51 +248,101 @@ export function realmGuard(realm, k = 0) {
     },
   });
 }
-/** A villager of Westmarch (II.1-II.3): a man in an ochre tunic (k even), a woman in a long brown dress and a headscarf
- *  (k odd). */
+/** Westmarch's people (the user, 2026-12-28: "Create a guideline for cast emphasizing diversity and use the rule to improve the cast for episode 3"): each man, woman and child his or her own hair, hat, beard and dress; something
+ *  ochre on every one of them is what makes them one town (film/guides/CAST_DIVERSITY.md). `face` is the grooming (cineWardrobe.js groomed). */
+const OCHRE = WESTMARCH.main;
+const MEN = [
+  { robe: '#b8902e', skin: '#c48a66', hair: '#4a3020', face: { fringe: 'straight', beard: 'chops' }, wear: f => W.hat(f, 'straw', '#d8bc6a', { trim: '#7a5418' }) },                                   // the farmer
+  { robe: '#6e6a66', skin: S.dark, hair: null, brow: '#141014', beard: '#141014', apron: '#5a3a22', face: { fringe: 'bald', beard: 'full' }, wear: f => W.sash(f, OCHRE, { ends: false }) },               // the smith
+  { robe: '#a9b4bc', skin: S.light, hair: '#8a8680', face: { fringe: 'receding', moustache: true, weathered: 1 }, wear: f => { W.hat(f, 'round', OCHRE, { trim: '#7a5418' }); W.wristWraps(f, '#7a5418'); } },  // the miller, floury pale
+  { robe: '#d8ccb0', skin: '#dcae96', hair: '#a8401c', face: { fringe: 'tufts' }, locks: 'messy', wear: f => W.headband(f, OCHRE) },                                                                                      // the red-haired lad
+  { robe: '#5a4636', skin: S.olive, hair: '#1e1816', face: { fringe: 'swept', goatee: true, moustache: true }, locks: 'swept', wear: f => { W.ponytail(f, '#1e1816', { tie: OCHRE }); W.sash(f, OCHRE); } },               // the drover
+];
+const WOMEN = [
+  { robe: '#8a5a3a', skin: S.villager, hair: '#1e1816', apron: '#e8dcc4', face: { fringe: 'longPart' }, wear: f => clothCap(f, '#e2d4b4', '#b8a07a') },                                                   // the mother: her headscarf
+  { robe: '#4e6a86', skin: S.dark, hair: '#141014', face: { fringe: 'highPeak' }, wear: f => { W.topknot(f, '#141014', { pin: null, band: null, size: 1.15 }); W.headband(f, OCHRE, { tails: false, h: .05 }); W.sash(f, OCHRE); } }, // blue, her hair in a bun
+  { robe: '#7a2f3a', skin: '#e2b8a0', hair: '#a8481c', apron: OCHRE, face: { fringe: 'long' }, locks: 'long', wear: f => W.ponytail(f, '#a8481c', { tie: '#e8dcc4', len: .48 }) },                                        // wine red, long red hair
+  { robe: '#6a7048', skin: '#d2a48c', hair: '#b8b2a8', face: { fringe: 'partL', weathered: 1 }, wear: f => { mantle(f, flat(OCHRE), { h: .17 }); W.topknot(f, '#b8b2a8', { pin: '#5a3a22' }); } },          // the grandmother: a shawl
+];
+const KIDS = [
+  { robe: '#a8803a', skin: '#c48a66', hair: '#7a3a1c', face: { fringe: 'tufts' }, locks: 'curly', wear: () => {} },
+  { robe: '#6e8446', skin: S.dark, hair: '#141014', face: { fringe: 'long' }, wear: f => W.ponytail(f, '#141014', { tie: OCHRE, len: .3 }) },
+  { robe: '#4e6a86', skin: '#e6c4ac', hair: '#a8702c', face: { fringe: 'bangs' }, wear: f => W.hat(f, 'round', OCHRE, { trim: '#7a5418' }) },
+  { robe: '#8a3f34', skin: '#dcae96', hair: '#3a2414', face: { fringe: 'longPart' }, locks: 'long', wear: f => W.headband(f, OCHRE) },
+];
+const villagerOf = k => (k % 2 ? nth(k >> 1, WOMEN) : nth(k >> 1, MEN));
+/** A villager of Westmarch (II.1-II.3): a man (k even) in a tunic, a woman (k odd) in a long dress. */
 export function westmarchVillager(k = 0) {
-  const woman = k % 2 === 1, C0 = woman ? nth(k, ['#8a5a3a', '#6a4a3a', '#9a6a4a']) : nth(k, ['#b8902e', '#8a6a2a', '#a8803a']);
+  const woman = k % 2 === 1, m = villagerOf(k), C0 = m.robe, facial = m.beard ?? m.hair;
   return person({
-    name: `westmarchVillager${k}`, skin: nth(k, SKINS), hair: nth(k + 1, HAIRS), robe: C0, tall: woman ? .93 : nth(k, [1, .98, 1.02]), wide: woman ? .44 : .5,
-    front: compose(flat(C0), woman ? apron('#e8dcc4') : band('#5a4028', .62, .06)), side: flat(C0), back: flat(C0),
+    name: `westmarchVillager${k}`, skin: m.skin, hair: m.hair, robe: C0, tall: woman ? .93 : nth(k, [1, .98, 1.02]), wide: woman ? .44 : .5,
+    front: compose(flat(C0), m.apron ? apron(m.apron) : band('#5a4028', .62, .06)), side: flat(C0), back: flat(C0),
     skirt: [C0, .3, compose(flat(C0), hem(shade(C0, .78), .1))], legs: woman ? C0 : '#4a3a2a', boot: '#3a2a1a', sleeve: C0,
-    face: { iris: nth(k, ['#3a5a2a', '#4a3a1a', '#2a4a6a']), brow: nth(k + 1, HAIRS) },
-    extras: f => { if (woman) clothCap(f, '#e2d4b4', '#b8a07a'); },
+    face: { iris: nth(k, ['#3a5a2a', '#4a3a1a', '#2a4a6a']), brow: m.brow ?? m.hair, ...(m.face.beard ? { beard: facial } : {}), ...(m.face.goatee ? { goatee: facial } : {}), ...(m.face.moustache ? { moustache: facial } : {}) },
+    extras: f => { m.wear(f); },
   });
 }
-/** A child of Westmarch (II.1: "children chasing a pig"): small, in a plain tunic. */
+/** A child of Westmarch (II.1: "children chasing a pig"): small, in a plain tunic; k even a boy, k odd a girl. */
 export function westmarchChild(k = 0) {
-  const C0 = nth(k, ['#a8803a', '#7a8a4a', '#8a5a3a']);
+  const m = nth(k, KIDS), C0 = m.robe;
   return person({
-    name: `westmarchChild${k}`, skin: nth(k + 2, SKINS), hair: nth(k + 3, HAIRS), robe: C0, tall: .72, wide: .42,
+    name: `westmarchChild${k}`, skin: m.skin, hair: m.hair, robe: C0, tall: .72, wide: .42,
     front: compose(flat(C0), band('#5a4028', .62, .06)), side: flat(C0), back: flat(C0),
     skirt: [C0, .3, flat(C0)], legs: '#5a4a3a', boot: '#3a2a1a', sleeve: C0,
-    face: { iris: nth(k, ['#3a5a7a', '#4a3a1a']), brow: nth(k + 3, HAIRS) },
+    face: { iris: nth(k, ['#3a5a7a', '#4a3a1a']), brow: m.hair },
+    extras: f => { m.wear(f); },
   });
 }
+/** The Horde's men by pairs of k (an axe-bearer and a torch-bearer of each): fur and leather on all of them, the wolf hood on two of five, the others bare-headed. Their bodies are one size a k
+ *  as before: the fights are solved on them. */
+const HORDE = [
+  { hair: '#2a1a12', beard: '#2a1a12', fur: '#7a7672', leather: '#5a3e28', face: { beard: 'jaw' } },
+  { hood: false, hair: '#8a4a24', beard: '#8a4a24', fur: '#6a5a48', leather: '#7a5a34', face: { fringe: 'tufts', beard: 'full', scar: 'L' }, locks: 'messy' },
+  { hood: false, hair: null, beard: '#141014', fur: '#4e4640', leather: '#6a3a2a', face: { fringe: 'bald', moustache: true, beard: 'chin', scar: 'R' } },
+  { hood: false, hair: '#141014', beard: '#141014', fur: '#8a7a5a', leather: '#4a3422', face: { fringe: 'long', beard: 'full' }, locks: 'long', wear: f => { W.ponytail(f, '#141014', { tie: '#8a2a1a' }); W.headband(f, '#8a2a1a', { tails: false }); } },
+  { hair: '#b0a89c', beard: '#b0a89c', fur: '#4a4644', leather: '#54483c', face: { beard: 'chops', weathered: 1 } },
+];
+/** The leader (clip 9): the white wolf's hood, a long red beard. A number of his own, so no other raider is ever his double; his body is the size he had as k 2. */
+export const HORDE_LEADER = 22;
+const LEADER = { hair: '#9a3a1a', beard: '#9a3a1a', fur: '#cfcac0', leather: '#3e2e2a', face: { beard: 'full', scar: 'L' }, wear: f => W.longBeard(f, '#9a3a1a', { len: .17 }) };
+const hordeOf = k => (k === HORDE_LEADER ? LEADER : nth(k >> 1, HORDE));
 /** A raider of the Dire Horde (狄, II.1-II.2): leather and fur, the wolf hood, the game's iron axe (the kit's axe, made
  *  the game's by gameItems); copies with odd k carry the game's torch instead (castIndex.js). */
 export function direRaider(k = 0) {
-  const L = nth(k, ['#5a3e28', '#4a3422', '#6a4a30']), F = nth(k, ['#8a8478', '#6e665c']);
+  const m = hordeOf(k), L = m.leather, F = m.fur;
   return person({
-    name: `direRaider${k}`, skin: nth(k, ['#b07a58', '#9a6a4a', '#c08a66']), hair: nth(k, ['#2a1a12', '#3a2414']), robe: L, tall: nth(k, [1.04, 1.0, 1.07]), wide: .56,
+    name: `direRaider${k}`, skin: nth(k === HORDE_LEADER ? 2 : k, ['#b07a58', '#9a6a4a', '#c08a66']), hair: m.hair, robe: L, tall: nth(k === HORDE_LEADER ? 2 : k, [1.04, 1.0, 1.07]), wide: .56,
     front: compose(flat(L), band('#2a1a10', .6, .07)), side: flat(L), back: flat(L),
     skirt: [L, .3, compose(furPaint(F), hem('#3a2a1a', .1))], legs: '#3a2a1e', boot: '#2a1e14', bootBand: .4, sleeve: F,
-    face: { iris: nth(k, ['#5a4a1a', '#3a3a2a']), brow: '#2a1a12', beard: '#2a1a12' },
-    extras: f => { mantle(f, furPaint(F), { h: .15 }); wolfHood(f, k); if (k % 2 === 0) f.props.axe = C.axe(f.handR); },
+    face: { iris: nth(k, ['#5a4a1a', '#3a3a2a']), brow: m.beard, beard: m.beard, ...(m.face.moustache ? { moustache: m.beard } : {}) },
+    extras: f => { mantle(f, furPaint(F), { h: .15 }); if (m.hood !== false) wolfHood(f, k, F); m.wear?.(f); if (k % 2 === 0) f.props.axe = C.axe(f.handR); },
   });
 }
-/** A mason of Qi (II.3): an undyed tunic under a leather apron, a cloth cap; what he carries is the clip's (blocks). */
+/** Qi's masons: a leather apron and something azure on each. */
+const MASONS = [
+  { robe: '#cfc4ae', skin: '#c48a66', hair: '#141414', face: { fringe: 'straight' }, wear: f => clothCap(f, E2.QI.azure, E2.QI.deep) },                                                  // the young one: the azure cap
+  { robe: '#8a6a52', skin: S.dark, hair: null, beard: '#141014', face: { fringe: 'bald', moustache: true, beard: 'chin' }, wear: f => W.headband(f, E2.QI.azure) },                       // bald, a black chin beard
+  { robe: '#7e8a92', skin: S.light, hair: '#b0aaa0', face: { fringe: 'receding', beard: 'full', weathered: 1 }, locks: 'open', wear: f => W.sash(f, E2.QI.azure) },                                     // the grey master
+  { robe: '#b8a24e', skin: '#dcae96', hair: '#a8481c', face: { fringe: 'tufts', beard: 'chops' }, wear: f => { W.hat(f, 'soft', E2.QI.azure, { trim: E2.QI.deep }); W.wristWraps(f, '#5a3a22', { kind: 'leather' }); } }, // red whiskers
+];
+/** A mason of Qi (II.3): a tunic under a leather apron; what he carries is the clip's (blocks). */
 export function qiMason(k = 0) {
-  const W = nth(k, ['#cfc4ae', '#b8ab92', '#d8ccb4']), A = '#6a4a30';
+  const m = nth(k, MASONS), C0 = m.robe, A = '#6a4a30', facial = m.beard ?? m.hair;
   return person({
-    name: `qiMason${k}`, skin: nth(k + 2, SKINS), hair: nth(k + 2, HAIRS), robe: W, tall: nth(k, [1, 1.03, .97]), wide: .54,
-    front: compose(flat(W), apron(A, '#4a3220')), side: flat(W), back: compose(flat(W), band(A, .42, .04)),
-    skirt: [W, .3, compose(flat(W), hem(A, .1))], legs: '#4a4a52', boot: '#3a2a1a', sleeve: W,
-    face: { iris: nth(k, ['#3a5a7a', '#4a3a1a', '#2e6a4a']), brow: nth(k + 2, HAIRS) },
-    extras: f => { clothCap(f, E2.QI.azure, E2.QI.deep); },
+    name: `qiMason${k}`, skin: m.skin, hair: m.hair, robe: C0, tall: nth(k, [1, 1.03, .97]), wide: .54,
+    front: compose(flat(C0), apron(A, '#4a3220')), side: flat(C0), back: compose(flat(C0), band(A, .42, .04)),
+    skirt: [C0, .3, compose(flat(C0), hem(A, .1))], legs: '#4a4a52', boot: '#3a2a1a', sleeve: C0,
+    face: { iris: nth(k, ['#3a5a7a', '#4a3a1a', '#2e6a4a']), brow: facial, ...(m.face.beard ? { beard: facial } : {}), ...(m.face.moustache ? { moustache: facial } : {}) },
+    extras: f => { m.wear(f); },
   });
 }
+
+/** Whose hair has thickness (`locks` in the tables above: a style of cineWardrobe.js layeredHair). */
+const ROW = { westmarchVillager: k => villagerOf(k), westmarchChild: k => nth(k, KIDS), direRaider: k => hordeOf(k), qiMason: k => nth(k, MASONS) };
+const locksOf = name => { const key = keyOf(name); return (key && ROW[key.base]?.(key.k).locks) ?? E2.hairOf(name); };
+/** The grooming of each figure above, put on its designed face (after the faces are chosen apart). */
+const GROOM = { westmarchDuke: () => ({ fringe: 'bald', beard: 'full' }), sorin: () => ({ fringe: 'long' }), westmarchElder: () => ({ fringe: 'receding', beard: 'full', weathered: .8 }),
+  westmarchVillager: k => villagerOf(k).face, westmarchChild: k => nth(k, KIDS).face, direRaider: k => hordeOf(k).face, qiMason: k => nth(k, MASONS).face };
 
 // ------------------------------------------------------------------ faces (FACIAL_ACTING.md section 2b; episode 2's way)
 const HEAD = [.5, .625];
@@ -430,7 +481,10 @@ function colourLook(a, shape) {
   return look;
 }
 /** A figure's acting face: its designed face in the figure's own colours. */
-export function ep3Look(a) { const shape = ep3Face(a.name); return shape ? colourLook(a, shape) : null; }
+export function ep3Look(a) {
+  const shape = ep3Face(a.name); if (!shape) return null;
+  const key = keyOf(a.name), g = GROOM[key.base]?.(key.k); return colourLook(a, g ? W.groomed(shape, g) : shape);
+}
 /** Put an acting look on a figure: the face, its audit, the hair painted on its one head, then its surfaces. */
 function wearLook(a, look, { surface = true } = {}) {
   let problems = [];
@@ -443,6 +497,7 @@ function wearLook(a, look, { surface = true } = {}) {
     if (kit.hair) hairOnBox(a, kit.hair, { len: Math.max(look.fringe?.[0] ?? 0, look.fringe?.[7] ?? 0) / rows, skin: skinToneOf(look), seed: 4 });
   } else problems = [`no face designed for "${a.name}"`];
   if (surface && a.userData.kit) surfaceFigure(a, { skin: a.userData.kit.skin });
+  const locks = locksOf(a.name); if (locks && a.userData.kit?.hair) W.layeredHair(a, a.userData.kit.hair, { style: locks });
   return problems;
 }
 /** Dress one of the episode's new figures as the film will: how it carries what it holds (episode 1's), its acting face,

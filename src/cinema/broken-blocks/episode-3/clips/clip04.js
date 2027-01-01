@@ -1,5 +1,6 @@
 import '../../../cineCanvas.js';
 import * as T from 'three';
+import { carriedBanner } from './banner.js';
 import { createDirector } from '../../../claudeDirector.js';
 import { wavBase64 } from '../../../claudeSound.js';
 import { compactCast, compactPilot } from '../../../cineCompact.js';
@@ -20,6 +21,8 @@ import { createYanBattle } from './yanBattle/world.js';
 import { createKit, emptyHands } from './yanBattle/kit.js';
 import { makeField, LIGHT_BLIZZARD, LIGHT_DAWN, SUN, GY } from './yanBattle/field.js';
 import { GATE, RAM_HIT } from './clip02/sets.js';
+import { DAWN, gateLampBlocks, hangGateLamps } from './clip02/lamps.js';
+import { keepFaceSteps } from './faceSteps.js';
 import { E as E2, S as S2 } from './clip02/timeline.js';
 import { CUT, E, END, FPS, FRAMES, LINES, S, mOf, T_SHOT } from './clip04/timeline.js';
 import { MIX, makeSound } from './clip04/sound.js';
@@ -31,7 +34,7 @@ export const SHOTS = CUT;
 // sun turned with it). Haldor speaks before his centre (`ha-loose`) and the hammer roars while the test stands at 7.39 (its S04's end: nobody on its field moves
 // yet); a 9-frame flash under "They laughed at the Emperor's name!" copies clip 2's `wide2` (the Chief and his raiders laughing in the breach, in the blizzard);
 // then the test's S05-S11 run with their own lenses at their own seconds. Every shot is marked (clip04/ANNOTATED_STORY.md, `Mark` column).
-const F = await makeField();
+const F = await makeField({ also: gateLampBlocks });   // (2026-12-24: clip 2's lamps at the gate; clip02/lamps.js)
 const { sets, stage, scene, mg, place, camW } = F;
 const { PI, sin, min, max } = Math;
 const V = (x, y, z) => new T.Vector3(x, y, z);
@@ -42,6 +45,8 @@ const gy0 = sets.groundY;
 const GW = {};
 const gyW = (x, z) => GW[`${x},${z}`] ??= gy0(x, z);
 const inFlash = t => t >= S.flash - 1e-6 && t < S.haldorB - 1e-6;
+// clip 2's lamps: low in the day (DAWN), no light of theirs on a face, but in the flash the gate's outer lantern lights the Chief as it does in clip 2
+const LAMPS = hangGateLamps(sets, [], { level: DAWN, people: ['outerE'], strength: t => (inFlash(t) ? 1 : 0) });
 const C2_FLASH = S2.wide2 + 2.4;   // (the second of clip 2 the flash copies: wide2, "nobody under heaven is coming!", the raiders laughing)
 
 // ================================================================== clip 2's breach (clip 3's marks): seen only in the flash; posed every frame where clip 3 left them
@@ -60,9 +65,7 @@ const guards = [g0, g1, g2], crew = [c0, c1, c2, c3], GATE_PARTY = [raider, raid
 const kits = guards.map(g => SW.swordKit(g, { hand: 'R', shield: true }));
 // the two bearers behind Haldor: Qi's anchor banner (azure) and the Emperor's crimson standard, upright in the right fist (clip 3's, clip 8's grip: INVENTIONS I-11)
 for (const f of BEARERS) emptyHands(f);
-const banner = (hand, cloth, trim) => { const g = new T.Group(); g.name = 'banner'; g.userData.hold = 'upright'; g.position.y = -.25; g.rotation.y = PI / 4; hand.add(g);
-  const part = (sz, p, c) => { const m = new T.Mesh(new T.BoxGeometry(...sz), new T.MeshLambertMaterial({ color: c, side: T.DoubleSide })); m.position.set(...p); m.castShadow = true; g.add(m); return m; };
-  part([.06, 4.3, .06], [0, 1.35, 0], 0x6b4a2a); part([.07, .1, .07], [0, 3.58, 0], 0xd8b040); part([.06, .06, .96], [0, 3.38, 0], 0x6b4a2a); part([.03, 1.5, .9], [0, 2.6, 0], cloth); part([.035, .34, .9], [0, 2.7, 0], trim); };
+const banner = (hand, cloth, trim) => carriedBanner(hand, cloth, trim, { turn: PI / 4 });      // (the shared banner.js: bar and cloth beside the pole, B-27)
 banner(bear1.handR, 0x1e5fbf, 0xd8b040); banner(bear2.handR, 0xb02020, 0xd8b040);
 const ARMK = ['armR', 'elbowR', 'wristR'];
 const upOf = (f, i) => { const s = SW.armed(f, A.POSES.restStand, { toward: [.08 + .02 * (i % 3), 1, .12], extend: .98, blade: [0, 1, 0], side: 'R' }); return Object.fromEntries(ARMK.filter(n => s[n] !== undefined).map(n => [n, s[n]])); };
@@ -91,7 +94,7 @@ const riderCue = (e, m, t, side) => { if (!ROAR_ON || side !== 'qiRiders') retur
 // down and level on "CHARGE!" (the line's 5.5, 7.45 and 7.8))
 const ARM_KEYS = [[0, 3.0], [5.68, 3.93], [6.12, 4.3], [7.6, 4.73], [8.12, 5.3], [9.4, 5.9]];
 const armAt = t => { const k = ARM_KEYS.findIndex(q => q[0] > t); if (k < 0) return ARM_KEYS.at(-1)[1]; if (k === 0) return ARM_KEYS[0][1]; const [a, x] = ARM_KEYS[k - 1], [b, y] = ARM_KEYS[k]; return x + (y - x) * (t - a) / (b - a); };
-const W = await createYanBattle({ kit, stage: F.stage2, group: mg, root: scene, early: who => EARLY[who], haldorArm: () => ARM ?? undefined, rider: (e, m, t, side) => riderCue(e, m, t, side), makeDirector: async cast => { D = await createDirector({ story, stage, cast: [...cast, ...MINE, ...BEARERS], audioDir: K.AUDIO_DIR }); return D; } });
+const W = await createYanBattle({ keepAll: true, testLens: () => T_SHOT[CUT.findLast(s => NOW >= s.at - 1e-6)?.id] ?? null, kit, stage: F.stage2, group: mg, root: scene, early: who => EARLY[who], haldorArm: () => ARM ?? undefined, rider: (e, m, t, side) => riderCue(e, m, t, side), makeDirector: async cast => { D = await createDirector({ story, stage, cast: [...cast, ...MINE, ...BEARERS], audioDir: K.AUDIO_DIR }); return D; } });
 stage.groundAt = yanGround;
 for (const a of [...W.ALL_FIGS, ...BEARERS]) mg.add(a);
 place(true);
@@ -130,7 +133,7 @@ function gateAt(t) {
   sets.ram.frame.position.set(...F.sets.at(GATE.x, gyW(GATE.x, RAM_Z), RAM_Z)); sets.ram.trunk.position.z = 0;
   sets.gate.userData.leaves[0].rotation.y = leafAngle(c2, E2.BLOWS, -1); sets.gate.userData.leaves[1].rotation.y = -leafAngle(c2, E2.BLOWS, 1);
   sets.banner.rotation.z = .03 * sin(t * 1.3) + .02 * sin(t * 3.1);
-  sets.burstAt(c2); sets.flurryAt(c2);
+  sets.burstAt(c2); sets.flurryAt(c2); LAMPS.at(t);
 }
 // ---- inside the group (the test's coordinates): the bearers behind Haldor; in the flash the Chief stands in the breach as clip 2 has him (his axe carried)
 const CHIEF_T = F.inTest(...CHIEF_AT), TEST_NORTH = NORTH - PI / 2;
@@ -175,20 +178,26 @@ const FACES = { haldorA: ['haldor'], haldorB: ['haldor'], haldorClose: ['haldor'
 function applyFaces(t, names, share) { const on = names.filter(n => actors[n]?.visible); for (const n of on) actors[n].updateMatrixWorld(true); face.apply(t, on, { headShare: share }); }
 
 // ================================================================== the directors: the test's at the test's second; the clip's people after it
+const FACED = [...W.ALL_FIGS, ...MINE, ...BEARERS];
 const directors = { battle: t => { NOW = t; const u = mOf(t), sid = CUT.findLast(s => t >= s.at - 1e-6)?.id; EARLY.haldor = SPEECH_SHOTS.has(sid); EARLY.joust = sid === 'roar'; ROAR_ON = sid === 'roar'; ARM = SPEECH_SHOTS.has(sid) ? armAt(t) : null;
   place(false); try { W.directors.battle(u); groupAt(t, u); } finally { place(true); }
   gateAt(t);
   const id = CUT.findLast(s => t >= s.at - 1e-6)?.id; if (FACES[id]) applyFaces(t, FACES[id], .4);
+  keepFaceSteps(FACED);   // (2026-12-24: the layers' watch puts a face's pieces behind its skin: faceSteps.js)
 } };
 const reset = t => { NOW = t; place(false); try { W.reset(mOf(t)); } finally { place(true); } };
 const poseAt = t => { directors.battle(t); mg.updateMatrixWorld(true); };
 
 // ================================================================== the light: the test's low sun (turned with the field, bearing 78, 22 degrees up); the flash in clip 2's blizzard
 let lastK = null;
-const light = (site, t) => { const k = inFlash(t) ? 'storm' : 'dawn'; if (k === lastK) return; lastK = k; stage.groundPlane?.material.color.set(0xe8eef4); K.applyLight(stage, k === 'storm' ? LIGHT_BLIZZARD : LIGHT_DAWN, 'e3Yan'); };
-const STORM_SUN = { dir: [.82, .2, .36], color: '#c4d0e6', intensity: 1.2, shadow: .7, soft: .1 };   // (clip 2's)
-const HAZE0 = { start: 2, reach: 55 }, HAZE1 = { start: 3.5, reach: 180 };
-const storm = subject => ({ name: 'natural', time: 'day', sun: STORM_SUN, subject, exposure: 1.3, haze: HAZE0, air: { strength: .22 } });
+const light = (site, t) => { const k = inFlash(t) ? 'storm' : 'dawn'; if (k === lastK) return; lastK = k; stage.groundPlane?.material.color.set(0xe8eef4); K.applyLight(stage, k === 'storm' ? LIGHT_BLIZZARD : LIGHT_DAWN, 'e3Yan'); if (k === 'storm') stage.lightSun = PREDAWN_SKY_SUN; };
+// (2026-12-24: clip 2 has been the dark before dawn since its round 02, and the flash still had its old daylight, the Chief black against a pale sky. Its light is now
+// clip 2's own of this moment, copied from clip02.js (`tauntB`: PREDAWN, STORM_SUN, the fog), with the look on the Chief, and the gate's lantern on him)
+const PREDAWN_SKY_SUN = [.82, -.16, .36];
+const STORM_SUN = { dir: [.82, .2, .36], color: '#aebcdc', intensity: 1.3, shadow: .6, soft: .12 };
+const PREDAWN = { sky: { zenith: '#141b2b', mid: '#212b40', horizon: '#3b475f', glow: '#4b5771', anti: '#1f293c', glowWide: .25, clouds: .8, cloud: '#2d374e', disc: 0 }, ambient: { sky: '#66739a', ground: '#4c5466', intensity: 1.35 } };
+const HAZE1 = { start: 3.5, reach: 180 };
+const storm = subject => ({ name: 'natural', time: 'night', sun: STORM_SUN, sources: sets.lightSources, subject, exposure: 1.3, ...PREDAWN, fill: { intensity: .45 }, haze: { color: '#4d5b75', start: 6, reach: 70 }, air: { strength: .1 }, side: 'face' });
 // the test's own look for each of its shots (hammerAnvilFilm.js LOOK: its HOODED faces exposed, its big views without the face's side), with its sun turned as the field is
 const HOODED = new Set(['haldorA', 'haldorB', 'haldorClose', 'haldorHero', 'roar', 'archersReady', 'firstVolley', 'volleyLands', 'peek']);
 const BIG = new Set(['volleySky']);
@@ -254,7 +263,7 @@ const LENS = {
 };
 for (const id of Object.keys(T_SHOT)) LENS[id] = testLens(T_SHOT[id]);
 const SUBJ = { haldorA: [haldor], haldorB: [haldor], haldorClose: [haldor], haldorHero: [haldor], flash: [chief, aaron], roar: [BORS], ...Object.fromEntries(Object.keys(T_SHOT).map(id => [id, W.SUBJECT[T_SHOT[id]] ?? null])) };
-const lookOf = id => id === 'flash' ? storm(SUBJ.flash) : day(SUBJ[id] ?? null, id);
+const lookOf = id => id === 'flash' ? storm([chief]) : day(SUBJ[id] ?? null, id);
 const rig = createLookRig(stage, { default: 'natural' });
 const shots = rig.shots(CUT.map(sh => ({ at: sh.at, scene: 'battle', name: sh.id, cam: LENS[sh.id], look: lookOf(sh.id) })));
 compactCast([...W.ALL_FIGS, ...W.ALL_HORSES, ...MINE, ...BEARERS], { rig, skipHidden: true });
@@ -264,8 +273,10 @@ const physics = createBake({ duration: END, from: 0 });
 const SOUND = makeSound();
 const soundtrack = (opts = {}) => mixClip({ frames: FRAMES, fps: FPS, lines: LINES, sound: SOUND, seed: 404, ...MIX, ...opts });
 await D.mount({ shots, directors, reset, light, physics, soundtrack, wavBase64, watch: [] });
+// (the flash's snowy dark: clip 2's fog of `tauntB`)
+{ const before = scene.onBeforeRender; scene.onBeforeRender = (...a) => { before?.(...a); if (scene.fog && inFlash(NOW)) { scene.fog.near = 22; scene.fog.far = 95; } }; }
 Object.assign(window.pilot, { cast: [...W.ALL_FIGS, ...MINE, ...BEARERS], fps: FPS, sound: SOUND, solidsAllow: [], compact: compactPilot(), times: { ...S, ...E }, shotsList: CUT,
-  debug: { W, D, mg, stage, sets, camW, F, field: window.__yanField, yanGround } });
+  debug: { W, D, mg, stage, sets, camW, F, field: window.__yanField, yanGround, LAMPS } });
 // the builder's probe: the lens of the frame, Haldor (seen? where?), his sword hand, the faces
 window.pilot.probe = () => { const w = o => { o.updateMatrixWorld(true); return o.getWorldPosition(V(0, 0, 0)).toArray().map(v => +v.toFixed(2)); }, r2 = v => v && v.toArray().map(x => +x.toFixed(2));
   const id = CUT.findLast(s => NOW >= s.at - 1e-6)?.id, c = LENS[id]?.(NOW), fh = face.tracks?.haldor?.(NOW);

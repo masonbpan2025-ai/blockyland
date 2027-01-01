@@ -16,7 +16,7 @@ Row 17 of PLAN (R41). Clip 14's Reedford (the alliance-rush test's field; `clip1
 | 32.6-32.9 `flashP` | FLASH: the board in planks, close. | CAMERA S12 flash | copy of CAMERA_SHOTS S12 on the clip's own debris (open: not clip 14's own call) |
 | 32.9-34.7 `boards2` | "...what five united realms can do." the boards, the water. | CAMERA S1 | lens of CAMERA_SHOTS S1 |
 | 34.7-38.0 `pair` | "Stay south of the Heron, stop mocking the Emperor": Haldor beside him, the banners behind. | FACE S6 (Haldor and Galen, FACE:147) | copy of FACIAL_ACTING S6 (the two in one frame, a fixed two-shot with `pushIn`) |
-| 38.0-41.6 `galenB` | "...and resume the sacred tribute reeds." | FACE S3, CAMERA S22 | copy of CAMERA_SHOTS S22 |
+| 38.0-41.6 `galenB` | "...and resume the sacred tribute potions." | FACE S3, CAMERA S22 | copy of CAMERA_SHOTS S22 |
 | 41.6-41.9 `flashM` | FLASH (under "rafts tonight"): Stonehill's houses going up (Qi's masons with timber: clip 11/12). | CAMERA S12 flash; clip 12's `walls` | copy of CAMERA_SHOTS S12 and clip 22's flash of the houses (`raiseHouses`, clip 12's `walls` lens): the houses stand part built, no block rises in the 9 frames; a mason is carrying his block to the wall (B-17, 2026-12-20) |
 | 41.9-44.2 `galenC` | "...or we build rafts tonight." | FACE S3 | copy of CAMERA_SHOTS S22 |
 | 44.2-46.6 `water` | Silence: the hulls slapping, the boat coming in; Vira looks at the wall of steel. | CAMERA S1; SOUND (`vi-yield-sfx`) | lens of CAMERA_SHOTS S1 (a low lens following the boat) |

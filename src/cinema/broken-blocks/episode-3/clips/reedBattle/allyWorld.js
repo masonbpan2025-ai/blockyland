@@ -147,6 +147,19 @@ export async function createAllyWorld(env) {
   function faces(t) { for (const a of cast) if (a.visible) a.updateMatrixWorld(true); script.apply(t, undefined, { headShare: .5 }); pigFaces(t); }
   function settle() { for (const a of cast) if (a.visible) { a.updateMatrixWorld(true); watchLayers(a); } }
   
+  // (2026-12-30, the user: "a few soldiers suddenly showing up and disappear"): who gives way to a fight behind, to the lens or to a clip's cleared strip was read
+  // frame by frame, so men came and went in view. steady(draw, shots, end): the clip's director, run once through every shot; whoever is left out at any moment of a shot
+  // is out for all of it, and a fight behind is there for all of a shot or none
+  let KEY = null, COLLECT = false; const LEFT = new Map(), FROM = new Map();
+  function steady(draw, shots, end) {
+    const at = t => { const i = shots.findLastIndex(c => t >= c.at - 1e-6); return i < 0 ? 0 : i; };
+    shots.forEach((sh, i) => { KEY = i; LEFT.set(i, new Set()); const to = shots[i + 1]?.at ?? end; COLLECT = true;
+      try { for (let t = sh.at; t < to - 1e-6; t += 2 * F) draw(t); draw(Math.max(sh.at, to - F)); } finally { COLLECT = false; KEY = null; } });
+    return t => { KEY = at(t); try { return draw(t); } finally { KEY = null; } };
+  }
+  function slotsAt(s) { if (KEY === null) return null; if (!FROM.has(KEY)) FROM.set(KEY, s); const s0 = FROM.get(KEY), was = back.slots.map(sl => [sl.from, sl.to]);
+    for (const sl of back.slots) { const on = s0 >= sl.from && s0 < sl.to; sl.from = on ? -Infinity : Infinity; sl.to = Infinity; } return () => back.slots.forEach((sl, i) => { [sl.from, sl.to] = was[i]; }); }
+  const leaves = frame => (e, st) => { const now = !!frame(e, st); if (KEY === null) return now; const set = LEFT.get(KEY); if (COLLECT) { if (now) set.add(st.id); return now; } return set.has(st.id); };
   let HIDE_NOW = new Set();
   function drawAt(id, s, t = TT[id] + (s - S0[id]), o = {}) {
     const pid = o.pose ?? id, pc = pieces[pid]; ctx.now = t; HIDE_NOW = o.hide ?? HIDE[pid];
@@ -154,13 +167,15 @@ export async function createAllyWorld(env) {
     for (const p of ctx.pairs ?? []) { p.dropHide?.(); for (const sw of p.sweeps ?? []) sw.hide(); for (const f of [p.q, p.r]) if (f.props.shield) f.props.shield.visible = !f.userData.noBoard; } for (const d of ctx.drops) d?.hide?.();
     for (const tick of ctx.ticks) tick(t, s);
     pc.pose(s, t);
+    const slotsBack = slotsAt(s);
     if (s >= S0.clashB - 1e-6 && !o.noCrowd) back.draw(s); else back.hide();
-    if (!o.noCrowd) crowds.draw(s, { hide: id => HIDE_NOW.has(id) || goneAt(id, t), mod: pc.crowd?.mod, alter: o.alter ? (st, s2) => o.alter(st, s2) ?? alter(st, s2) : alter, drop: (e, st) => o.drop?.(e, st, s) || env.drop?.(e, st, s) || back.near(e.x, e.z, s) }); else crowds.hideAll();
+    if (!o.noCrowd) crowds.draw(s, { hide: id => HIDE_NOW.has(id) || goneAt(id, t), mod: pc.crowd?.mod, alter: o.alter ? (st, s2) => o.alter(st, s2) ?? alter(st, s2) : alter, drop: leaves((e, st) => o.drop?.(e, st, s) || env.drop?.(e, st, s) || back.near(e.x, e.z, s)) }); else crowds.hideAll();
+    slotsBack?.();
     arrows.show([...(W.dragonArrows ? W.dragonArrows(s) : []), ...stuckArrows(s)]);   // (E, 2026-12-19: and the second volley's, below)
     dust.update(s); clods.update(s);
     faces(t); settle();
   }
   const directors = Object.fromEntries(CUT.map(sh => [sh.id, t => drawAt(sh.id, sOf(sh, t), t)]));
   function reset() { for (const h of beasts) h.visible = false; }
-  return { stage, scene, B, P, H, G, TPL, W, ctx, cast, horses, hogs, beasts, dragon, DP, breath, crowds, back, arrows, dust, clods, pieces, HIDE, GONE, goneAt, BURNT, alter, WARP, sOf, shotAt, CUT, S0, END_OF, TT, DT, PT, GY, groundY, FPS, story, D, drawAt, directors, reset, faces, settle, script, HIDE_REPORT };
+  return { stage, scene, B, P, H, G, TPL, W, ctx, cast, horses, hogs, beasts, dragon, DP, breath, crowds, back, arrows, dust, clods, pieces, HIDE, GONE, goneAt, BURNT, alter, WARP, sOf, shotAt, CUT, S0, END_OF, TT, DT, PT, GY, groundY, FPS, story, D, drawAt, steady, directors, reset, faces, settle, script, HIDE_REPORT };
 }

@@ -35,16 +35,21 @@ export async function makeSets({ also = null, places = [] } = {}) {      // (opt
   const hang = (realm, w, h, pos, yaw, name) => { const [c1, c2] = REALM_CLOTH[realm], g = new T.Group(); g.name = name; g.position.set(...pos); g.rotation.y = yaw; scene.add(g);
     box(g, [w + .24, .07, .07], [0, 0, 0], 0x5a3a1e); const strips = [], n = 4, sh = h / n;
     for (let i = 0; i < n; i++) { const piv = new T.Group(); piv.position.set(0, -.04 - i * sh, .05); g.add(piv); box(piv, [w, sh, .03], [0, -sh / 2, 0], i === n - 1 ? c2 : c1); if (i === 1) box(piv, [w * .5, sh * .5, .035], [0, -sh / 2, 0], c2); strips.push(piv); }
-    banners.push({ g, strips, k: banners.length }); return g; };
-  for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + Math.PI / 8, px = Math.round(Math.cos(a) * 13) + .5, pz = Math.round(Math.sin(a) * 13) + .5, d = [-Math.cos(a), -Math.sin(a)];
-    hang(PILLAR_REALMS[k], 1.0, 2.6, ST(px + d[0] * .56, PLAZA_Y + 5.7, pz + d[1] * .56), Math.atan2(-d[0], -d[1]) + Math.PI, 'pillarBanner' + k); }
+    banners.push({ g, strips, k: banners.length, sh, top: [.05, -.04] }); return g; };
+  for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + Math.PI / 8, px = Math.round(Math.cos(a) * 13) + .5, pz = Math.round(Math.sin(a) * 13) + .5,
+      d = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a)) ? [-Math.sign(Math.cos(a)), 0] : [0, -Math.sign(Math.sin(a))];      // (B-27, 2026-12-21: flat on the square pillar's own inner face; it was turned to the altar, 22.5 degrees off the face, and its edges stood in the stone)
+    hang(PILLAR_REALMS[k], .84, 2.6, ST(px + d[0] * .56, PLAZA_Y + 5.7, pz + d[1] * .56), Math.atan2(-d[0], -d[1]) + Math.PI, 'pillarBanner' + k); }
   const standard = (realm, x, z) => { const g = new T.Group(); g.name = 'standard-' + realm; g.position.set(...ST(x, PLAZA_Y + 2, z)); scene.add(g);
     box(g, [.1, 6.6, .1], [0, 3.3, 0], 0x6b4a2a); box(g, [.14, .14, .14], [0, 6.7, 0], 0xd8b040); const [c1, c2] = REALM_CLOTH[realm];
-    box(g, [.07, .07, 1.5], [0, 6.2, 0], 0x6b4a2a); const strips = []; for (let i = 0; i < 4; i++) { const piv = new T.Group(); piv.position.set(0, 6.16 - i * .62, 0); g.add(piv); box(piv, [.03, .62, 1.3], [0, -.31, 0], i === 3 ? c2 : c1); strips.push(piv); }
-    banners.push({ g, strips, k: banners.length, standard: true }); return g; };
+    const side = x < 0 ? 1 : -1;      // (B-27: the crossbar and the cloth hang before the pole, on the altar's side, not through it)
+    box(g, [.07, .07, 1.5], [side * .085, 6.2, 0], 0x6b4a2a); const strips = []; for (let i = 0; i < 4; i++) { const piv = new T.Group(); piv.position.set(side * .1, 6.16 - i * .62, 0); g.add(piv); box(piv, [.03, .62, 1.3], [0, -.31, 0], i === 3 ? c2 : c1); strips.push(piv); }
+    banners.push({ g, strips, k: banners.length, standard: true, side, sh: .62, top: [side * .1, 6.16] }); return g; };
   standard('emperor', -5.2, -3.2); standard('qi', 5.2, -3.2);
-  const bannersAt = t => { for (const b of banners) for (let i = 0; i < b.strips.length; i++) { const w = Math.sin(t * 3.1 + b.k * 1.7 + i * .9) * (.1 + .05 * i) + Math.sin(t * 5.3 + b.k + i * 1.3) * .035 * i + .12 * i;
-    if (b.standard) b.strips[i].rotation.z = w * .0 + Math.sin(t * 2.7 + b.k + i * .8) * (.08 + .05 * i); else b.strips[i].rotation.x = w; if (b.standard) b.strips[i].rotation.y = Math.sin(t * 3.4 + b.k * .9 + i * 1.1) * (.07 + .09 * i) + .1 * i; } };
+  // (B-27) the wind only lifts a cloth AWAY from its pillar or pole, and each strip hangs from the foot of the one above, so the cloth is one piece
+  const bannersAt = t => { for (const b of banners) { let [o, y] = b.top;
+    b.strips.forEach((s, i) => { const lift = .03 + .035 * i + (.03 + .03 * i) * (1 + Math.sin(t * 3.1 + b.k * 1.7 - i * .9)) + .012 * i * (1 + Math.sin(t * 5.3 + b.k - i * 1.3)), sg = b.standard ? b.side : 1;
+      if (b.standard) { s.position.set(o, y, 0); s.rotation.set(0, 0, sg * lift); } else { s.position.set(0, y, o); s.rotation.set(-lift, 0, 0); }
+      o += sg * Math.sin(lift) * b.sh; y -= Math.cos(lift) * b.sh; }); } };
 
   // ---- the silver tray (episode 1's, I-10) with the game's cooked porkchop, a red bow and the written book (the decree); its puddle and its sliver of ice are clip 3's of episode 1: hidden
   const TRAY = await K.silverTray(scene, blockTex, { water: stage.filmWater }); TRAY.group.visible = false;

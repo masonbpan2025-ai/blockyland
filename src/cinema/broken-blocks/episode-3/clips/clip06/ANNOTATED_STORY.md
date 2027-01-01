@@ -27,6 +27,9 @@ takes as T places them (SWORD S2-S10).
 | 11.2-11.47 `f3b` | the cut across the chest | T S37 (SWORD S10 `cut5`) | copy of ARMY_RUSH_BATTLE hammer-and-anvil S37 |
 | 11.47-12.4 `f3c` | slow: his sword leaves his hand; he goes down where he stands | T S38 (SWORD S10 `slow5`; CAMERA slow motion) | copy of ARMY_RUSH_BATTLE hammer-and-anvil S38 |
 
+**The gate's lamps** (2026-12-24): clip 2's own lamps (`../clip02/lamps.js`) still burn, low (`DAWN`), at the gate and on the ram, both in view from above in
+`footCharge` (3.6-5.1). They give no light to a face.
+
 ## The lines
 
 No line: I.4's first part is the battle's own sound.

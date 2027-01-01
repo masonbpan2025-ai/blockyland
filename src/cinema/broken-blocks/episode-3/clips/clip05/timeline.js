@@ -20,13 +20,14 @@ export const parts = [
   ['cavClash', 1.5, 22.90, 1], ['raiderBreak', .8, 24.40, 1], ['chaseDraw', .9, 25.20, 1], ['chaseHit', .8, 26.10, 1], ['chaseDown', 1.1, 26.90, 1],
 ];
 export const SHOTS = sequence(0, parts.map(([name, len]) => ({ name, scene: 'battle', frames: fr(len) })), { fps: FPS });
+for (const s of SHOTS) s.at = Math.round(s.at * FPS) / FPS;   // (the exact frame: rounded up, a cut came one frame after the battle's clock had moved on, and the men in front were gone for that frame)
 export const CUT = SHOTS.map((s, i) => ({ ...s, id: s.name, win: parts[i][2], rate: parts[i][3] }));
 export const END = SHOTS.end, FRAMES = fr(END);
 export const S = Object.fromEntries(SHOTS.map(shot => [shot.name, shot.at]));
 /** The test's second for the clip's second t. */
 // (+1e-5 s: the test's clash unseats a rider from `at` and draws him from `at - 1e-6`, so a test second a hair under `at` (the float of win + clip time) found
 // no fall and stopped the page at 11.2 s; a test second a hundred-thousandth late is the same frame)
-export const mOf = t => { const s = CUT.findLast(c => t >= c.at - 1e-6) ?? CUT[0]; return s.win + Math.max(0, t - s.at) * s.rate + 1e-5; };
+export const mOf = t => { const s = CUT.findLast(c => t >= c.at - 1e-6) ?? CUT[0]; return s.win + Math.max(0, t - s.at) * s.rate + 5e-5; };
 /** The test shot each clip shot copies (the plan's T ids, S12-S23); the clip's own shots name theirs in ANNOTATED_STORY.md. */
 export const T_SHOT = { champOut: 'champOut', champsClose: 'champsClose', champFace: 'champFace', champPass: 'champPass', champFall: 'champFall', hammerCharge: 'hammerCharge',
   cavClose: 'cavClose', cavClash: 'cavClash', raiderBreak: 'raiderBreak', chaseDraw: 'chaseDraw', chaseHit: 'chaseHit', chaseDown: 'chaseDown' };

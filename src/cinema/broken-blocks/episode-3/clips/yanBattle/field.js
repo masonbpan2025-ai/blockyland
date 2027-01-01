@@ -7,12 +7,13 @@ import * as T from 'three';
 import { BLOCKS as B } from '../../../../../blocks.js';
 import * as K from '../common.js';
 import { makeSets, LIGHT_BLIZZARD } from '../clip02/sets.js';
+import { CASTLE } from '../../../episode-2/yanCastle.js';
 
 export const X0 = 96.5, Z0 = -26, LIFT = 1, GY = 3;
 export const TURN = Math.PI / 2;
 /** The flattened snow (Yan's coordinates): the battle, its runs and its lenses; a bank of `slope` round it, `bank` m wide; the keep is never touched. */
 export const FIELD = { x: [46, 206], z: [-57, 48], bank: 34, slope: .55 };
-export const KEEP_BOX = { x: [83, 109], z: [-92, -57.5] };
+export const KEEP_BOX = { x: CASTLE.x, z: [CASTLE.z[0], -57.5] };   // (2026-12-22: Yan's castle, episode 2's yanCastle.js; the keep alone was x 83..109, z -92)
 export const toYan = (x, z) => [X0 + z, Z0 - x];
 export const toTest = (X, Z) => [Z0 - Z, X - X0];
 export const yawToTest = yaw => yaw - TURN;

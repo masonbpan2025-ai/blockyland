@@ -7,7 +7,9 @@ Prime Minister Galen steps up to the coalition's great war-drum on the altar, ta
 > 刻石立誓！葵丘五命：毋曲防，毋遏籴，毋易树子，毋以妾为妻，毋擅罚大夫。诸侯立誓！
 
 > CROWD · six-swear · thunderous unison, fists and swords raised, as the shields ring (4.44 s)
-> WE SWEAR! HAIL THE FIRST HEGEMON!
-> 我等立誓！拜见第一霸主！
+> WE SWEAR! HAIL THE LEADER OF ALL LORDS!
+> 我等立誓！拜见诸侯之长！
 
 > SFX · the great drum's five strokes; the rolling wave of swords on shields; the deafening six-realm cheer · `ku-meat-sfx` (clip 23's take, reused)
+
+*(2026-12-21, B-31, B-32: the six lords' oath is a new take, `six-swear-b`: "WE SWEAR! HAIL THE LEADER OF ALL LORDS!" / 我等立誓！拜见诸侯之长！ (5.97 s; the old `six-swear` kept); `oathB` is 2 s later (35.5), the lords' swords up at 6.0 s, the roar after the line (E.VOICE_S + 3.4). The fields round the bluff are filled with the six realms' hosts (`suncrownHost.js`): thousands in ranks into the haze, every man's sword up on the oath each at his own moment, then the cheer.)*

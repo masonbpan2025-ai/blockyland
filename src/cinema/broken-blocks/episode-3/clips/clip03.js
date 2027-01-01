@@ -1,5 +1,6 @@
 import '../../../cineCanvas.js';
 import * as T from 'three';
+import { carriedBanner } from './banner.js';
 import { createDirector } from '../../../claudeDirector.js';
 import { wavBase64 } from '../../../claudeSound.js';
 import { compactCast, compactPilot } from '../../../cineCompact.js';
@@ -21,6 +22,8 @@ import { createYanBattle } from './yanBattle/world.js';
 import { createKit, emptyHands } from './yanBattle/kit.js';
 import { makeField, mixLight, LIGHT_BLIZZARD, LIGHT_DAWN, SUN, GY } from './yanBattle/field.js';
 import { GATE, RAM_HIT } from './clip02/sets.js';
+import { DAWN, gateLampBlocks, hangGateLamps } from './clip02/lamps.js';
+import { keepFaceSteps } from './faceSteps.js';
 import { E as E2, END as END2, sOf as sOf2 } from './clip02/timeline.js';
 import { createMoves } from './clip02/archery.js';
 import { BOARD_BACK, OXA, OZA, WALL_LIFT, toA, yawA, archeryMarks, RANK_DX, closeRaider, twelveArchers, boardUp, armChampion, makeScroll } from './clip02/carry.js';
@@ -35,7 +38,8 @@ export const SHOTS = CUT;
 // test's four shots (S01 plan, S02 haldorFace, S03 order, S04 chief) are its own lenses at its own seconds; the clip's own shots (the freeze at the breach, the
 // host turning about, the dawn, Aaron, Haldor low, the PING, the Chief, the axe-wall) stand in the test's standing seconds (clip03/timeline.js `win`, `rate`).
 // Every shot is marked (clip03/ANNOTATED_STORY.md, `Mark` column).
-const F = await makeField();
+const F = await makeField({ also: gateLampBlocks });   // (2026-12-24: clip 2's lamps at the gate, as it leaves them; clip02/lamps.js)
+let LAMPS = null;   // (hung after the lenses are solved: the ram's lantern is a part of its frame, which the freeze's lens is tested against)
 const { sets, stage, scene, OX, OZ, mg, place, camW } = F;
 const { PI, sin, min, max } = Math;
 const V = (x, y, z) => new T.Vector3(x, y, z);
@@ -65,9 +69,7 @@ const guards = [g0, g1, g2], crew = [c0, c1, c2, c3], GATE_PARTY = [raider, raid
 const kits = guards.map(g => SW.swordKit(g, { hand: 'R', shield: true }));
 // the two bearers behind Haldor: Qi's anchor banner (azure) and the Emperor's crimson standard, held upright in the right fist (clip 8's banners, its grip: INVENTIONS I-11)
 for (const f of BEARERS) emptyHands(f);
-const banner = (hand, cloth, trim) => { const g = new T.Group(); g.name = 'banner'; g.userData.hold = 'upright'; g.position.y = -.25; g.rotation.y = PI / 4; hand.add(g);   // (turned an eighth about the pole: the cloth shows from the front (heroLow) and the side (order))
-  const part = (sz, p, c) => { const m = new T.Mesh(new T.BoxGeometry(...sz), new T.MeshLambertMaterial({ color: c, side: T.DoubleSide })); m.position.set(...p); m.castShadow = true; g.add(m); return m; };
-  part([.06, 4.3, .06], [0, 1.35, 0], 0x6b4a2a); part([.07, .1, .07], [0, 3.58, 0], 0xd8b040); part([.06, .06, .96], [0, 3.38, 0], 0x6b4a2a); part([.03, 1.5, .9], [0, 2.6, 0], cloth); part([.035, .34, .9], [0, 2.7, 0], trim); };
+const banner = (hand, cloth, trim) => carriedBanner(hand, cloth, trim, { turn: PI / 4 });      // (the shared banner.js: bar and cloth beside the pole, B-27)
 banner(bear1.handR, 0x1e5fbf, 0xd8b040); banner(bear2.handR, 0xb02020, 0xd8b040);
 const ARMK = ['armR', 'elbowR', 'wristR'];
 const upOf = (f, i) => { const s = SW.armed(f, A.POSES.restStand, { toward: [.08 + .02 * (i % 3), 1, .12], extend: .98, blade: [0, 1, 0], side: 'R' }); return Object.fromEntries(ARMK.filter(n => s[n] !== undefined).map(n => [n, s[n]])); };
@@ -104,7 +106,7 @@ const copy = (f, s, u, t, row, col, h1) => {
 const kit = createKit();
 // round 02 (Gemini F-07): the shots that show Haldor or the Chief before the test's own shot of him have his four standing by him (the world's env.early)
 const EARLY = { haldor: false, chief: false };
-const W = await createYanBattle({ kit, stage: F.stage2, group: mg, root: scene, copy, early: who => EARLY[who], makeDirector: async cast => { D = await createDirector({ story, stage, cast: [...cast, ...MINE, ...BEARERS, ...CARRY], audioDir: K.AUDIO_DIR }); return D; } });
+const W = await createYanBattle({ testLens: () => null, kit, stage: F.stage2, group: mg, root: scene, copy, early: who => EARLY[who], makeDirector: async cast => { D = await createDirector({ story, stage, cast: [...cast, ...MINE, ...BEARERS, ...CARRY], audioDir: K.AUDIO_DIR }); return D; } });
 // (clip 2's archery test laid on the gate as clip 2 lays it: test (x, z) -> Yan (OXA - z, OZA + x), its rank lifted onto the wall-walk)
 const ag = new T.Group(); ag.name = 'clip 2\'s archery test, as it ends'; scene.add(ag);
 for (const f of CARRY) ag.add(f);
@@ -178,7 +180,7 @@ function gateAt(t) {
   sets.ram.frame.position.set(...F.sets.at(GATE.x, gyW(GATE.x, RAM_Z), RAM_Z)); sets.ram.trunk.position.z = 0;
   sets.gate.userData.leaves[0].rotation.y = leafAngle(END2, E2.BLOWS, -1); sets.gate.userData.leaves[1].rotation.y = -leafAngle(END2, E2.BLOWS, 1);
   sets.banner.rotation.z = .03 * sin(t * 1.3) + .02 * sin(t * 3.1);
-  sets.burstAt(END2 + t); sets.flurryAt(END2 + t);
+  sets.burstAt(END2 + t); sets.flurryAt(END2 + t); LAMPS?.at(t);
 }
 // ---- inside the group (the test's coordinates): the bearers behind Haldor; the Chief at the breach in the first two shots (clip 2 left him there), hidden while he runs to his block (the dawn)
 const CHIEF_T = F.inTest(...CHIEF_AT), TEST_NORTH = NORTH - PI / 2;
@@ -240,11 +242,13 @@ const PTS = scene.children.filter(o => o.isPoints && [900, 70].includes(o.geomet
 let LENS_REF = null;
 function clearNearLens(t, id) { const c = LENS_REF?.[id]?.(t); if (!c?.pos) return; const q = c.pos;
   for (const o of PTS) { const a = o.geometry.attributes.position, p = a.array; for (let i = 0; i < a.count; i++) { const dx = p[3 * i] - q.x, dy = p[3 * i + 1] - q.y, dz = p[3 * i + 2] - q.z; if (dx * dx + dy * dy + dz * dz < 5.8) p[3 * i + 1] = -500; } a.needsUpdate = true; } }
+const FACED = [...W.ALL_FIGS, ...MINE, ...BEARERS, ...CARRY];
 const directors = { battle: t => { NOW = t; const u = mOf(t), id = CUT.findLast(s => t >= s.at - 1e-6)?.id;
   EARLY.haldor = id === 'heroLow'; EARLY.chief = id === 'chiefShock';
   place(false); try { W.directors.battle(u); groupAt(t, u); } finally { place(true); }
   gateAt(t); carryAt(t); pingAt(t); clearNearLens(t, id);
   if (FACES[id]) applyFaces(t, FACES[id], id === 'freeze' || id === 'turn' ? .75 : .4);
+  keepFaceSteps(FACED);   // (2026-12-24: the layers' watch puts a face's pieces behind its skin: faceSteps.js)
 } };
 const poseAt = t => { directors.battle(t); mg.updateMatrixWorld(true); };
 const reset = t => { NOW = t; place(false); try { W.reset(mOf(t)); } finally { place(true); } };
@@ -362,6 +366,8 @@ const LENS = {
 };
 for (const id of Object.keys(T_SHOT)) LENS[id] = testLens(T_SHOT[id]);
 LENS_REF = LENS;
+// clip 2's lamps, still burning as the day comes: turned low (DAWN), and no light of theirs on a face; the ram's lantern hangs still
+LAMPS = hangGateLamps(sets, [], { level: DAWN, people: [] });
 const SUBJ = { freeze: [chief, raider], aaronShade: [aaron], aaronFace: [aaron], heroLow: [haldor], ping: [haldor], chiefShock: [chief], haldorFace: W.SUBJECT.haldorFace, order: W.SUBJECT.order, chief: W.SUBJECT.chief };
 const BIG = new Set(['turn', 'dawn', 'plan', 'axeWall']);
 // round 02 (B-08): Aaron's two shots in the field's dawn, not night-blue: the same sun (its bearing, colour and strength), its shade in the breach filled by the
@@ -383,10 +389,10 @@ await D.mount({ shots, directors, reset, light, physics, soundtrack, wavBase64, 
 // round 02 (Opus F-01, Gemini F-04): in the blizzard the field beyond about 45 m is lost in the snow (the game's fog drawn in to 14-58 m), and it lifts with the light
 // (E.DAWN0-DAWN1) to the game's own; the high view of both hosts without the white wash
 const FOG0 = { near: 14, far: 58 };
-{ const before = scene.onBeforeRender; scene.onBeforeRender = (...a) => { before?.(...a); if (!scene.fog) return; if (CUT.findLast(s => NOW >= s.at - 1e-6)?.id === 'plan') scene.fog.near = Math.max(scene.fog.near, scene.fog.far * .9);
+{ const before = scene.onBeforeRender; scene.onBeforeRender = (...a) => { before?.(...a); if (!scene.fog) return; if (CUT.findLast(s => NOW >= s.at - 1e-6)?.id === 'plan') { scene.fog.far = Math.max(scene.fog.far, 250); scene.fog.near = 218; }   // (2026-12-23: 60 m further than the game's own, which cut Yan's castle in half)
   if (NOW < E.DAWN1) { const k = sm(E.DAWN0, E.DAWN1, NOW); scene.fog.near = lerp(FOG0.near, scene.fog.near, k); scene.fog.far = lerp(FOG0.far, scene.fog.far, k); } }; }
 Object.assign(window.pilot, { cast: [...W.ALL_FIGS, ...MINE, ...BEARERS, ...CARRY], fps: FPS, sound: SOUND, solidsAllow: [], compact: compactPilot(), times: { ...S, ...E }, shotsList: CUT,
-  debug: { W, D, mg, stage, sets, camW, F, field: window.__yanField, yanGround } });
+  debug: { W, D, mg, stage, sets, camW, F, field: window.__yanField, yanGround, LAMPS } });
 // the builder's probe (round 02): the lens of the frame (where it is, whether it is in a block), the sides the solved lenses took, the heads and the banners (to set the
 // bearers' marks), the faces' state
 window.pilot.probe = () => { const w = o => { o.updateMatrixWorld(true); return o.getWorldPosition(V(0, 0, 0)).toArray().map(v => +v.toFixed(2)); }, r2 = v => v && v.toArray().map(x => +x.toFixed(2));

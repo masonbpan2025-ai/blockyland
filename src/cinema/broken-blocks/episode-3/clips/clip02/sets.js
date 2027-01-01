@@ -2,6 +2,7 @@ import * as T from 'three';
 import { blockTex, blockMaterial, texBox } from '../../../../claudeStage.js';
 import { gateLeaves } from '../../../../brokenSetsGemini4.js';
 import { buildWatchtower } from '../../../episode-2/sets.js';
+import { inCastle } from '../../../episode-2/yanCastle.js';
 import * as K from '../common.js';
 import { BLOCKS as B } from '../../../../../blocks.js';
 import { E } from './timeline.js';
@@ -35,12 +36,13 @@ async function buildRam(scene) {
   return { frame, trunk, wheels };
 }
 
-export async function makeSets({ xMax = 116, zMin = -56, ridge = false, terrace = null, ramp = null, also = null } = {}) {   // (also: a function of the stage, called in the same edit: clip 22 builds Suncrown Bluff and Kestrel into this world for its flashes of Yan's gate and the ridge)   // (clip 4: terrace { x: [a, b], z: [c, d] } levels the stepped crest there to its highest top, for the archers and the rank to stand on)   // (clip 3 clears the eastern ridge too: ridge: true, xMax 156, zMin -90, and snows its top)
+export async function makeSets({ xMax = 116, zMin = -56, ridge = false, terrace = null, ramp = null, also = null, castle = true } = {}) {   // (castle: false: the keep without the castle of 2026-12-22, for clip 8, whose valley is this land's west, x 22..44, a day's march from Yan in the story)   // (also: a function of the stage, called in the same edit: clip 22 builds Suncrown Bluff and Kestrel into this world for its flashes of Yan's gate and the ridge)   // (clip 4: terrace { x: [a, b], z: [c, d] } levels the stepped crest there to its highest top, for the archers and the rank to stand on)   // (clip 3 clears the eastern ridge too: ridge: true, xMax 156, zMin -90, and snows its top)
   const [fox, , foz] = K.placeAt('yan', [0, 0, 0]);
   const edit = st => {
-    buildWatchtower(st);
+    buildWatchtower(st, { castle });
     const ch = (x, z) => st.world.getChunk(Math.floor(x / 16), Math.floor(z / 16)), vox = (x, y, z) => ch(x, z)?.getVoxel((x % 16 + 16) % 16, y, (z % 16 + 16) % 16);
     for (let x = 58; x <= xMax; x++) for (let z = zMin; z <= 62; z++) {
+      if (castle && inCastle(x, z)) continue;   // (2026-12-22: Yan's castle: its ice, its spruce and its snow are built, not land)
       const wx = x + fox, wz = z + foz, top = vox(wx, 3, wz);
       if (top === undefined || top === B.AIR) continue;
       for (let y = 4; y <= 34; y++) { const id = vox(wx, y, wz); if (id && /LEAVES|LOG|SNOW|ICE|FERN|GRASS|BUSH|MOSS/.test(Object.keys(B).find(k => B[k] === id) ?? '')) st.put(wx, y, wz, B.AIR); }

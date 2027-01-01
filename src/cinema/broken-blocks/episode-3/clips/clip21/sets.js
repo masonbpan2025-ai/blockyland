@@ -25,10 +25,11 @@ export async function makeSets() {
 // ---- the Emperor's crimson standard (Haldor sets it upright in the mud beside Vira's lead boat in clip 20; it stands there in clip 21): ONE placement for both clips, in the field's own coordinates (x east, z south), on the mud at the foot of the levee's east face
 export const STANDARD = { x: 61.7, z: 3.6 };
 /** A banner: a pole (the hand's fist is at y = 0 of the group, as clip 13's bearers carry it), a gold finial, a cross-bar and the cloth in two colours; the cloth's face is local +-z: a bearer facing east shows it to the river. */
+export const BANNER_SIDE = .065;   // the bar's, the cloth's and the trim's centre off the pole's axis (the pole's face is at .03; the bar is .06 thick, the cloth .03, the trim .035)
 export function bannerGroup(cloth, trim, tall = 1) {
   const g = new T.Group(); g.name = 'banner'; g.userData.hold = 'upright';
   const part = (sz, p, c) => { const m = new T.Mesh(new T.BoxGeometry(...sz), new T.MeshLambertMaterial({ color: c, side: T.DoubleSide })); m.position.set(...p); m.castShadow = true; g.add(m); return m; };
-  part([.06, 4.3, .06], [0, 1.35, 0], 0x6b4a2a); part([.07, .1, .07], [0, 3.68, 0], 0xd8b040); part([.96, .06, .06], [0, 3.38, 0], 0x6b4a2a); const c = part([.9, 1.5, .03], [0, 2.6, 0], cloth); part([.9, .34, .035], [0, 2.7, 0], trim); g.userData.cloth = c;
+  part([.06, 4.3, .06], [0, 1.35, 0], 0x6b4a2a); part([.07, .1, .07], [0, 3.68, 0], 0xd8b040); part([.96, .06, .06], [0, 3.38, BANNER_SIDE], 0x6b4a2a); const c = part([.9, 1.5, .03], [0, 2.6, BANNER_SIDE], cloth); part([.9, .34, .035], [0, 2.7, BANNER_SIDE], trim); g.userData.cloth = c;   // B-27 (2026-12-21, "the flags are stuck inside the poles"): the bar, cloth and trim hang BANNER_SIDE beside the pole (clips/banner.js's carriedBanner shift, in this banner's own axis: its cloth faces local +-z), the bar touching the pole's face, never through it
   if (tall !== 1) g.scale.setScalar(tall);
   return g;
 }

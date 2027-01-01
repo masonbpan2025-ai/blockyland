@@ -17,9 +17,11 @@ Golden late-afternoon sunlight bathes Suncrown Bluff (葵丘), three terraces of
 > 门口连把刀都没有？那烤肉谁看着？
 
 > AARON · ep3-ku-aaron · leaning toward Duke Lucian in hushed awe as the fanfare fades (12.19 s)
-> Six realms standing on one cliff without drawing a single sword... ten years ago I would have called this a fairy tale.
-> 六国诸侯同立一崖，竟未动一兵一卒……十年前，我绝不敢信天下真有今日。
+> All the realms standing on one cliff without drawing a single sword... ten years ago I would have called this a fairy tale.
+> 天下诸侯同立一崖，竟未动一兵一卒……十年前，我绝不敢信天下真有今日。
 
 > LUCIAN · ep3-ku-lucian · warm, settled, answering as the four flashes go by (13.69 s)
 > He kept his word at Kestrel, saved Yan from the snow, rebuilt Westmarch from ash, and threw Chu back across the Heron. Today the realms do not gather out of fear of Qi, but because they are won.
 > 柯地守信、雪中救燕、灰中复卫、召陵破楚。今日诸侯齐聚，不是畏惧齐国——是心服口服。
+
+*(2026-12-21, the user's notes B-27, B-32: the banners carried up the steps have their bar, cloth and trim beside the pole (`banner.js`, `carriedBanner`), no longer through it. The six realms' hosts stand round the bluff on the terraces and the grass from the first frame (`suncrownHost.js`, one module for clips 1 and 22-25), arriving men and all: the same army all day, ranks of each realm's colours with its banners and officers, the steps and road left clear.)*

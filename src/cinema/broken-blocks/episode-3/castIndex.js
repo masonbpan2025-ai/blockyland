@@ -10,6 +10,7 @@ import * as C from '../../brokenCastGemini4.js';
 import { createMinecraftSword } from '../../minecraftWeapons.js';
 import { dressFigure, gameItems } from '../episode-1/brokenDressGemini4.js';
 import * as E2 from '../episode-2/cast.js';
+import * as W from '../../cineWardrobe.js';
 import { CAST as CAST2, buildEntry as buildEntry2 } from '../episode-2/castIndex.js';
 import * as E from './cast.js';
 // what the Reedford tests bring (B-03, PLAN.md 5), each built as its test builds it: Chu's masked shaman (reedfordCast.js chuShaman, the magic-vfx test), Jin's piglin axeman and the hoglin and Chu's dragon (the alliance-rush test:
@@ -18,6 +19,7 @@ import * as RC from '../../reedfordCast.js';
 import { createFilmDragon, dragonReady, stride } from '../../cineDragon.js';
 import { createArcher } from '../../cineArchery.js';
 import { poseFigure, wristFists } from '../../ironFigure.js';
+import { makeRedBow, holdRedBow } from './redBow.js';
 
 // The realms' shields stand .17 from the fist in this episode (episode 2 keeps the kit's .125): set before any figure is built.
 E2.setShieldGripGap(.17);
@@ -25,7 +27,7 @@ E2.setShieldGripGap(.17);
 export const FILM = { title: 'The Age of Broken Blocks', episode: 'Episode 3 · The First Hegemon', page: 'theater_mode_clips/cast.html' };
 
 /** The rulers and lords (the page marks them). */
-const LORDS = new Set(['haldorArmour', 'haldor', 'haldorOld', 'lucian', 'aaron', 'aaronBarefoot', 'westmarchDuke', 'sorin',
+const LORDS = new Set(['haldorArmour', 'haldor', 'haldorRedBow', 'haldorOld', 'lucian', 'aaron', 'aaronBarefoot', 'westmarchDuke', 'sorin',
   'royalEnvoy', 'george']);
 const P = (id, name, group, make, note = '') => ({ id, name, group, make, note, lord: LORDS.has(id) });
 /** A figure of episode 1, built and dressed by episode 1's calls (its face, hair and colours as on episode 1's page). */
@@ -60,6 +62,11 @@ function archerOf(fig, { ...o } = {}) {
   fig.userData.archer = arch; fig.userData.castPose = q => arch.carry({ ...q }, { tilt: .35 + .3 * (q.run ?? 0) });
   return arch;
 }
+/** The red bow of command raised to the sky in his right fist, as at his investiture (IV.1; NOTES B-29): it glows and sparkles as in the film. */
+function raiseRedBow(fig) {
+  const bow = makeRedBow(); fig.props.redBow = bow.group; fig.userData.redBow = bow;
+  fig.userData.castPose = q => { poseFigure(fig, { ...q, armR: [2.72, .5], elbowR: .12, keepIn: true }); holdRedBow(bow, fig, { along: [-.7, .71, .05] }); bow.update(performance.now() / 1000); };
+}
 /** The game's golden axe in a fist, held as the alliance-rush test's arm() holds it (allianceRushCast.js): under the guard, the fists at the wrist, its tip marked. */
 async function axeIn(f, { length = 1.0, hand = 'R' } = {}) {
   const w = await createMinecraftSword(f['hand' + hand], 'golden_axe', { length, depth: .09, hand, metalness: .26, roughness: .62 });
@@ -78,6 +85,7 @@ export const CAST = [
   // ---- Qi (CONTINUITY.md 1.1, 1.2)
   FROM2('haldorArmour', QI, 'I-III: Yan, Westmarch, Reedford; the golden sword (episode 2\'s B-10), the dented buckle'),
   { ...P('haldor', 'Haldor in his state robes', QI, () => E.dentBuckle(E2.haldor()), 'IV.1-IV.2, V.1: episode 2\'s azure robes and cape; the buckle dented by the arrow of episode 2 (its R3), as it is from then on'), ep2dress: true },
+  { ...P('haldorRedBow', 'Haldor with the red bow of command', QI, () => E.dentBuckle(E2.haldor()), 'IV.1, his investiture at Suncrown Bluff: the Emperor\'s red bow raised to the sky: dragon heads at both ends, a jade grip with rubies, a glowing string'), ep2dress: true, after: raiseRedBow, cardRight: true },
   AGED('haldorOld', 'Haldor, old', COURT, () => E.dentBuckle(E2.haldor()), { hair: '#cdc8c0', beard: '#dedad2', beardStyle: 'full', moustache: '#dedad2', age: 3 },
     'V-VI and the cold open (643 BC, about sixty): episode 2\'s robes and face, white-bearded, the hair grey, the lines of his years; the dented buckle'),
   FROM2('galen', QI, 'I and III: on the ridge at Yan, the great drum at Reedford'),
@@ -91,6 +99,7 @@ export const CAST = [
   FROM2('qiArcher0', QI, 'Galen\'s archers on the ridge at Yan'),
   FROM2('jasper', QI, 'V.1: only in the 9-frame flash under ep3-joke, away on his donkey with his tea chests, as episode 2 left him (PLAN.md 4.1, clip 22; STORY.md R45)'),
   FROM2('qiNoble0', COURT, 'the honest minister of VI.1, who blinks at Haldor\'s joke'),
+  ...[1, 2, 3].map(k => { const e = P(`qiMason${k}`, `A mason of Qi (${k + 1})`, WEST, () => E.qiMason(k), 'II.3 and the flashes: a leather apron and something azure, each his own head'); return k === 1 ? bald(e, 'one of the four masons, told apart by their heads (2026-12-28)') : e; }),
   P('qiMason0', 'A mason of Qi', WEST, () => E.qiMason(0), 'II.3: an undyed tunic, a leather apron, an azure cap; carries the game\'s blocks and sets them down in the clip (arm-acting G6-G7)'),
   // ---- the court of Goldport (CONTINUITY.md 1.2)
   P('yorick', 'Yorick', COURT, E.yorick, 'the chef (易牙): plump, a tall white toque, a crimson-trimmed apron; the silver tray and the stone bricks are his in the clips'),
@@ -112,10 +121,13 @@ export const CAST = [
   { ...FROM2('raiderVindicator0', RAID, 'I.2-I.4: a close raider of the battle of Yan, his face acting'), id: 'raiderVindicatorAct', make: () => E2.gameMob('vindicator', { name: 'raiderVindicatorAct', tall: .9, acts: true, extras: f => { f.props.axe = C.axe(f.handR); } }) },
   // ---- Westmarch and the Dire Horde
   P('westmarchElder', 'The Westmarch elder', WEST, E.westmarchElder, 'II.3: takes the key of his new house from Galen'),
-  P('westmarchVillager0', 'A villager of Westmarch', WEST, () => E.westmarchVillager(0), 'II.1-II.3: the men in ochre tunics'),
+  P('westmarchVillager0', 'A villager of Westmarch', WEST, () => E.westmarchVillager(0), 'II.1-II.3: the farmer, a straw hat'),
+  ...[2, 3, 4, 5, 6, 7, 8].map(k => { const e = P(`westmarchVillager${k}`, `A ${k % 2 ? 'woman' : 'man'} of Westmarch (${(k >> 1) + 1})`, WEST, () => E.westmarchVillager(k), 'II.1-II.3: something ochre on each, each a head of their own'); return k === 2 ? bald(e, 'the smith, bald and black-bearded (2026-12-28)') : e; }),
   P('westmarchVillager1', 'A woman of Westmarch', WEST, () => E.westmarchVillager(1), 'II.1-II.3: a long brown dress, an apron, a headscarf'),
   P('westmarchChild0', 'A child of Westmarch', WEST, () => E.westmarchChild(0), 'II.1: chases the pig down the lane'),
+  ...[1, 2, 3].map(k => P(`westmarchChild${k}`, `A child of Westmarch (${k + 1})`, WEST, () => E.westmarchChild(k), 'II.1-II.3')),
   P('direRaider0', 'A raider of the Dire Horde', DIRE, () => E.direRaider(0), 'II.1-II.2: leather and fur, the wolf hood, the game\'s iron axe'),
+  ...[2, 4, 6, 8, E.HORDE_LEADER].map(k => { const e = P(`direRaider${k}`, k === E.HORDE_LEADER ? 'The leader of the Dire Horde' : `A raider of the Dire Horde (${(k >> 1) + 1})`, DIRE, () => E.direRaider(k), k === E.HORDE_LEADER ? 'II.1: the white wolf\'s hood, a long red beard' : 'II.1-II.2'); return k === 4 ? bald(e, 'one of the Horde\'s bare-headed men (2026-12-28)') : e; }),
   { ...P('direRaider1', 'A Dire Horde torch-bearer', DIRE, () => E.direRaider(1), 'II.1-II.2: the game\'s torch, carried upright; its flame is the clip\'s'), items: f => hold(f, `${import.meta.env?.BASE_URL ?? '/'}assets/blocks/torch.png`, { length: .62, name: 'torch', upright: true, metal: false }) },
   // ---- the realms
   FROM2('lucian', LU, 'III.3 and IV.1'),
@@ -123,7 +135,7 @@ export const CAST = [
   FROM2('luShield0', LU, 'Luvale\'s shield wall at Reedford'),
   FROM2('sorrelSoldier0', REALM, 'Sorrel\'s men at Reedford and on the bluff'),
   P('sorin', 'Sorin of Sorrel', REALM, E.sorin, 'IV.1: young, among the lords (宋襄公; he leads Sorrel in episode 4)'),
-  P('westmarchDuke', 'The Duke of Westmarch', REALM, E.westmarchDuke, 'III and IV.1: "crisp new armour forged in his rebuilt capital"; ochre and cream'),
+  bald(P('westmarchDuke', 'The Duke of Westmarch', REALM, E.westmarchDuke, 'III and IV.1: "crisp new armour forged in his rebuilt capital"; ochre and cream, a great black beard'), 'a bald head and a great black beard: the lords on the bluff are told apart by their heads (2026-12-28)'),
   P('westmarchGuard0', 'A guard of Westmarch', REALM, () => E.realmGuard('westmarch', 0), 'Westmarch\'s shield wall at Reedford (III.2), its guards on the bluff'),
   // ---- Jin (episode 1's)
   R('george', 'George of Jin', JIN, C.george, 'episode 1\'s: white hair and beard, purple robe under gold-checker armour, red cape, his staff (III.1, IV.1)'),
@@ -133,7 +145,7 @@ export const CAST = [
   R('vira', 'Spymaster Vira of Chu', CHU, () => strip(C.vira(), ['potion']), 'episode 1\'s: the deep-green robe with its teal stripe, her painted face, her staff (III.1-III.5)'),
   { ...R('chuSwordsman0', 'A swordsman of Chu', CHU, () => strip(C.bogBoatman(0), KIT_PROPS), 'episode 1\'s bog boatman re-armed as the alliance-rush test arms him: the game\'s iron sword, Chu\'s teal board (review R13)'),
     items: async f => { await hold(f, 'iron_sword', { length: 1, name: 'sword' }); E2.realmShield(f, E.CHU_BOARD); } },
-  { ...R('chuThrower0', 'A thrower of Chu', CHU, () => strip(C.bogAssassin(), KIT_PROPS), 'episode 1\'s bog assassin with the game\'s lingering potion of poison, thrown overarm in III.2 (review R13)'),
+  { ...R('chuThrower0', 'A thrower of Chu', CHU, () => { const f = strip(C.bogAssassin(), KIT_PROPS); W.sash(f, '#2a8a86'); W.wristWraps(f, '#2a8a86'); return f; }, 'episode 1\'s bog assassin with the game\'s lingering potion of poison, thrown overarm in III.2 (review R13)'),
     items: f => hold(f, 'lingering_potion_of_poison', { length: .32, name: 'potion', metal: false }) },
   { ...P('chuShaman0', 'A masked shaman of Chu', CHU, () => RC.chuShaman(0), 'the magic-vfx test\'s shaman along the levee\'s crest (III.1-III.2): a hooded plum robe with a vermilion edge, a bone mask, eyes that glow; an archer of the archery kit, the game\'s bow'), own: true, archer: { quiver: false, fists: false } },
   R('chuAssassin0', 'Vira\'s bog assassin', CHU, C.bogAssassin, 'her attendant in the alliance-rush test\'s order (III.1, III.3): episode 1\'s bog assassin, the visor and the game\'s dagger'),
@@ -157,6 +169,11 @@ export const CAST = [
  *  its raiderVindicator0 and qiCavalry0 are their kind's look. */
 const VIND_FACE = l => ({ browThick: .5, browW: Math.max(l.browW ?? 2, 3.8), eyeDX: 2, eyeW: 2, eyeY: .63, nose: false, mouthY: .86, mouthScale: 2.3 });
 const LAID = new WeakSet();
+// ---- THE PAGE'S LIST (2026-12-21: the episode ends at Suncrown Bluff, clips 0-25): clips 26-33 (the soft court, Galen's deathbed, the war rooms) are cut and kept only as the source of episode 4's flashes, but episode 4 still
+// builds some of these cards by their ids (haldorOld in its clip 43, yorick and slythe in its hall), so the entries stay in CAST; the page shows only what a clip of this episode still has.
+export const PAGE_OUT = new Set(['yorick', 'slythe', 'kaelen', 'kaelenPumpkin', 'palaceMaid', 'qiNoble0', 'jasper', 'galenOld', 'haldorOld', 'borsOld']);
+export const PAGE_CAST = CAST.filter(e => !PAGE_OUT.has(e.id));
+
 export async function buildClose(id, k) {
   const base = CAST.find(e => e.id === id); if (!base) throw new Error(`buildClose: no cast entry ${id}`);
   if (id === 'raiderVindicatorAct') {

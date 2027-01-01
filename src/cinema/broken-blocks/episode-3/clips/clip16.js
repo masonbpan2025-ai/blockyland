@@ -13,12 +13,15 @@ import { camAxes, impactCam } from '../../../cineCamera.js';
 import * as CS from '../../../cineCrowdShots.js';
 import { groundY as testGround } from '../../../skillTests/allianceRushPlan.js';
 import * as K from './common.js';
+import { keepFaceSteps } from './faceSteps.js';
 import { mixClip } from './sound.js';
 import { createAllyWorld } from './reedBattle/allyWorld.js';
 import { makeField, LIGHT_DAWN } from './reedBattle/field.js';
 import { dressHaldor, dressBors } from './reedBattle/kit.js';
 import { REED_HAZE } from './reedBattle/haze.js';
 import { emptyHands } from './yanBattle/kit.js';
+import { makeVariant as MKV } from './variants.js';
+import * as SW from '../../../cineSwordFight.js';
 import { createMinecraftSword } from '../../../minecraftWeapons.js';
 import * as IF from '../../../ironFigure.js';
 import { CUT, E, END, FPS, FRAMES, LINES, S } from './clip16/timeline.js';
@@ -53,10 +56,13 @@ async function tuskerRight() { const f = await K.makeFigure('tusker', { name: 'P
   f.props.weapon = await createMinecraftSword(f.handR, 'golden_axe', { length: 1.1, depth: .09, hand: 'R', metalness: .26, roughness: .62 }); const tip = new T.Object3D(); tip.position.y = 1.1; f.props.weapon.add(tip); f.props.tip = tip;
   IF.wristFists?.(f); f.userData.hand = 'R'; f.userData.raiderHand = 'R'; f.userData.carryArms = false; f.userData.kitName = 'tusker'; return f; }
 const dress = async env => { await dressHaldor(env); await dressBors(env); env.P.PG1 = await tuskerRight(); };
+// (E, 2026-12-22, the lead: Vira stood close behind the fighting with an emptied strip in front of her) her guard: three men of Chu, their boards up, between her and the fight, on her left hand's side of the lens
+const GUARDS = await Promise.all([4, 5, 6].map((k, i) => MKV('chuSwordsman', k, 'guard' + i)));
 const W = await createAllyWorld({ stage: stage2, group: mg, root: scene, only: [...new Set(CUT.map(s => s.tid).filter(Boolean))], dress, quiet: true,
-  makeDirector: async cast => { D = await createDirector({ story, stage, cast, audioDir: K.AUDIO_DIR }); return D; } });
+  makeDirector: async cast => { D = await createDirector({ story, stage, cast: [...cast, ...GUARDS], audioDir: K.AUDIO_DIR }); return D; } });
 stage.groundAt = was; place(true);
-for (const a of [...W.cast, ...W.beasts, W.dragon]) if (!/^pair /.test(a.parent?.name ?? '')) mg.add(a);   // (the two of a duel are children of their pair's group, whose own frame their poses are solved in)
+for (const a of [...W.cast, ...W.beasts, W.dragon]) if (!/^pair /.test(a.parent?.name ?? '')) mg.add(a);
+for (const f of GUARDS) { mg.add(f); f.visible = false; }   // (the two of a duel are children of their pair's group, whose own frame their poses are solved in)
 const { P, GY } = W, WIT = P.WITCH, SH1 = P.SH1, SH2 = P.SH2, CMD = W.W.CMD, TUSK = P.TUSK, PG1 = P.PG1;   // (PG1 is Tusker, from the dress hook; TUSK is the test's rider on his hoglin, who is in no shot of this clip)
 for (const c of CUT) c.s0 = W.S0[c.tid] + c.off;                         // the battle second of each shot's first frame
 const act = (f, w, t, q = {}) => D.act(f, { phase: 0, stride: 0, ...w }, t, w.y !== undefined && q.y === undefined ? { ...q, y: w.y } : q);
@@ -98,30 +104,43 @@ function viraBody(t) {
     act(fig, r, t, kq); });
 }
 
+// her guard (E, 2026-12-22): [m west of her, m south of her, the way he looks off west]: clear of her staff's reach (levelled west in `viraB`) and of her captain; each braced behind his board, alive, never two alike
+const GUARD_AT = [[1.4, 1.65, .10], [.2, 2.95, -.06], [-1.0, 3.5, .16]];      // (a rank from before her round her left side: in the lens at the right, one behind the other, each face and board seen)
+const GBRACE = { ...A.POSES.shieldBrace, twist: -.3, headYaw: .2, lean: .12, headRoll: 0 };
+const GB = GUARDS.map((f, i) => SW.grip(f, A.addPose(GBRACE, { lean: [0, .05, -.03][i], headPitch: [0, .04, -.02][i] }), { side: 'R', blade: [0, 1, -.06], flat: [1, 0, 0] })), GI = GB.map((base, i) => A.idle(61 + 9 * i, { base, energy: .12, kinds: ['glance'], carry: { L: 'board' } }));
+const guardAt = i => { const v = STAND[0], [w, z, y] = GUARD_AT[i]; return { x: v.x - w, z: v.z + z, yaw: YAW + y, y: GY }; };
+function guardPose(t) { GUARDS.forEach((f, i) => { const w = guardAt(i), r = A.resolve(f, w, { ...GB[i], ...upper(GI[i](t)), y: GY }); act(f, r, t, r.q); }); }
+// Qi's horse riding round Chu's south (the test's flank ride) came out of the levee behind her, as if Qi were at her back: not drawn in her three shots (they are in the cuts before and after)
+const QI_HORSE = new Set(W.B.men.filter(m => m.unit === 'qiCav').map(m => m.id));
+
 // ================================================================== the directors: the test's piece at its battle second; Vira and her two over it in the two shots of the order
 // in her two shots the strip between the lens and her is cleared of the test's copies and named men (a fallen man's sword lay in the lens's foreground); the cut before and the cut after show them
 const clearZone = (x, z) => x > 2.5 && x < 10.8 && Math.abs(z) < 5;
 function world(sh, s, t) { const pid = sh.tid, run = W.TT[pid] + max(0, s - W.S0[pid]), vz = isVira(sh.id);
-  W.drawAt(pid, s, run, vz ? { drop: e => clearZone(e.x, e.z) } : undefined);
+  W.drawAt(pid, s, run, vz ? { drop: e => clearZone(e.x, e.z), hide: new Set([...(W.HIDE[pid] ?? []), ...QI_HORSE]) } : undefined);
+  for (const f of GUARDS) f.visible = vz;
+  if (vz) for (const n of ['HALDOR', 'QC1', 'QC2', 'QC3']) { if (W.H[n]) W.H[n].visible = false; if (P[n]) P[n].visible = false; }
   TUSK.visible = false;
   if (vz) for (const a of [...W.cast, ...W.beasts]) if (![WIT, SH1, SH2].includes(a) && a.visible && clearZone(a.position.x, a.position.z)) a.visible = false;
   if (!isVira(sh.id) && s >= 9.5) for (const f of [WIT, SH1, SH2]) f.visible = false; }       // (the test draws the three only to 9.5 s: past it they are in no shot but Vira's)
-const actors = { vira: WIT, sh1: SH1, sh2: SH2, tusk: PG1 };
-const face = faceScript({ cast: actors, duration: END, cuts: CUT.slice(1).map(s => s.at), opening: { vira: 'smile', sh1: 'fury', sh2: 'fury', tusk: 'fury' },
+const actors = { vira: WIT, sh1: SH1, sh2: SH2, tusk: PG1, guard0: GUARDS[0], guard1: GUARDS[1], guard2: GUARDS[2] };
+const face = faceScript({ cast: actors, duration: END, cuts: CUT.slice(1).map(s => s.at), opening: { vira: 'smile', sh1: 'fury', sh2: 'fury', tusk: 'fury', guard0: 'resolve', guard1: 'fury', guard2: 'alarm' },
   beats: [{ who: 'tusk', t: S.leap, emotion: 'fury', amount: 1, blink: false }, { who: 'tusk', t: S.leap + .33, emotion: 'shout', amount: 1, blink: false }, { who: 'tusk', t: S.leap + 1.75, emotion: 'fury', amount: 1, blink: false }, { who: 'tusk', t: S.leap + 2.2, emotion: 'shout', amount: 1, blink: false },
     { who: 'vira', t: S.viraA, emotion: 'smile', amount: .9, look: null }, { who: 'vira', t: E.FIST + .15, emotion: 'shout', amount: .9, blink: false }, { who: 'vira', t: E.DOUBLE + .2, emotion: 'smile', amount: 1 },
     { who: 'vira', t: S.viraB, emotion: 'fury', amount: .8, blink: false }, { who: 'sh1', t: E.FIST + .33, emotion: 'shout', amount: .8 }, { who: 'sh2', t: E.FIST + .51, emotion: 'shout', amount: .8 },
     { who: 'sh1', t: S.viraB + .3, emotion: 'shout', amount: .9 }, { who: 'sh2', t: S.viraB + .5, emotion: 'fury', amount: .9 }],
   lines: [{ ...LINES[0], emotion: 'shout', amount: .85, after: 'fury', look: () => V(-30, GY + 1.8, 0) }] });
 const POSED = { t: -1 };
+const FACED = [...W.cast, ...GUARDS];
 const directors = { battle: t => { NOW = t; const sh = CUT.findLast(c => t >= c.at - 1e-6) ?? CUT[0], s = sOf(sh, t);
   place(false);
   try {
     measure();
     world(sh, s, t);
     if (sh.id === 'leap' || sh.id === 'onBack') face.apply(t, ['tusk'], { headShare: .4 });
-    if (isVira(sh.id)) { for (const f of [WIT, SH1, SH2]) f.visible = true; viraBody(t); for (const n of ['vira', 'sh1', 'sh2']) actors[n].updateMatrixWorld(true); face.apply(t, ['vira', 'sh1', 'sh2'], { headShare: .4 }); }
+    if (isVira(sh.id)) { for (const f of [WIT, SH1, SH2]) f.visible = true; viraBody(t); guardPose(t); const NM = ['vira', 'sh1', 'sh2', 'guard0', 'guard1', 'guard2']; for (const n of NM) actors[n].updateMatrixWorld(true); face.apply(t, NM, { headShare: .4 }); }
   } finally { place(true); }
+  keepFaceSteps(FACED);   // (2026-12-24: last, after the layers' watch and the faces: a face's pieces before its skin, the hair before the head: faceSteps.js)
   POSED.t = t;
 } };
 const poseAt = t => { if (POSED.t !== t) directors.battle(t); mg.updateMatrixWorld(true); };
@@ -169,16 +188,17 @@ const rig = createLookRig(stage, { default: 'natural' });
 LENS.leap = t => { if (!LEAPSHAKE) buildLeap(); poseAt(t); let c; place(false); try { c = LEAPSHAKE(t); } finally { place(true); } return camW(c); };
 LENS.onBack = t => { if (!ONBACK) { buildOnBack(); POSED.t = -1; } poseAt(t); let c; place(false); try { c = few(ONBACK(t), [PG1, P.C3], 6); } finally { place(true); } return camW(c); };
 const shots = rig.shots(CUT.map(sh => ({ at: sh.at, scene: 'battle', name: sh.id, cam: LENS[sh.id], look: LOOK[sh.id] })));
-compactCast([...W.cast, ...W.beasts], { rig, skipHidden: true });
+compactCast([...W.cast, ...W.beasts, ...GUARDS], { rig, skipHidden: true });
 // sparks where steel meets steel or a board, the wood of the board that breaks: the test's own (W.ctx.sparks, on its film clock), moved to this clip's seconds by the shot each falls in, baked from the meeting on (as allianceRushFilm.js does)
 const sparks = [];
 for (const e of W.ctx.sparks) for (const [i, sh] of CUT.entries()) { if (!sh.tid || sh.id === 'bend') continue; const f0 = W.TT[sh.tid] + sh.off, len = ((CUT[i + 1]?.at ?? END) - sh.at) * sh.rate;
   if (e.t >= f0 && e.t < f0 + len) { sparks.push({ ...e, t: sh.at + (e.t - f0) / sh.rate, at: [e.at[0] + OX, e.at[1] + LIFT, e.at[2] + OZ] }); break; } }
+directors.battle = W.steady(directors.battle, CUT, END);      // (nobody of the crowds comes or goes inside a shot: reedBattle/allyWorld.js)
 const physics = createBake({ duration: END, from: S.meet - .1 });
 if (sparks.length) physics.debris({ ground: () => GY + LIFT, events: sparks });
 
 // ================================================================== the sound
 const soundtrack = (opts = {}) => mixClip({ frames: FRAMES, fps: FPS, lines: LINES, sound: makeSound(), seed: 316, ...MIX, ...opts });
 await D.mount({ shots, directors, reset, light, physics, soundtrack, wavBase64, watch: [] });
-Object.assign(window.pilot, { cast: [...W.cast], fps: FPS, sound: makeSound(), solidsAllow: [], compact: compactPilot(), times: { ...S, ...E }, shotsList: CUT, debug: { W, D, mg, stage, F, camW },
+Object.assign(window.pilot, { cast: [...W.cast, ...GUARDS], fps: FPS, sound: makeSound(), solidsAllow: [], compact: compactPilot(), times: { ...S, ...E }, shotsList: CUT, debug: { W, D, mg, stage, F, camW },
   probe: () => { measure(); const board = []; for (let k = 0; k <= 30; k++) { const t = 12.3 + k / 30; poseAt(t); board.push([+t.toFixed(3), P.C3.props.shield.visible]); } return { board, S0: W.S0, STAND: STAND.map(q => [q.x, q.z]), STAFFP: Object.keys(STAFFP), sparks: sparks.length, plant: W.W.staffPlant ?? null }; } });

@@ -79,7 +79,7 @@ export function createBorsFights(cast, { GY = 3, pose, t0, tOrder, tWall, runIn 
     loose.push({ fig, from: -Infinity, to: tPair, walk: t => walk(Math.max(t, tR - .01)), keys: w => runKeys(fig, w), arrive: s.t1, start: tR });
   }
   const melee = M.createMelee({ cuts: [T2, tPair], pairs: [...three.pairs, wall1, wall2], gait: (fig, w, t, keys) => pose(fig, w, t, keys), loose });
-  const startOf = new Map(loose.map(l => [l.fig, l.start]));
+  const startOf = new Map(loose.map(l => [l.fig, l.fig === r5 ? Math.min(l.start, f2(51)) : l.start]));   // (the third raider stands there from the start of cut1: he appeared in the middle of it as his run began)
   const visible = (t, tEnd) => HEROES.filter(f => f === bors ? t >= tOrder - .05 && t < tEnd : (startOf.get(f) ?? t0) <= t && t < tEnd);
   let TEND = 1e9;
   function direct(t) {

@@ -13,6 +13,7 @@ import * as SF from '../../../cineFigureSurface.js';
 import * as SW from '../../../cineSwordFight.js';
 import { route } from '../../../cineGait.js';
 import { fire } from '../../../brokenSetsGemini4.js';
+import { torchTip, torchTipAt, FLAME_SCALE } from './torchFlame.js';
 import { impactCam, travelCam, frameFor } from '../../../cineCamera.js';
 import * as CS from '../../../cineCrowdShots.js';
 import * as M from '../../../cineMelee.js';
@@ -24,6 +25,8 @@ import { FOLK_P0, FOLK_LANE, folkKeys, folkCap } from './westmarchBattle/folk.js
 import { groundFallen } from '../../../skillTests/groundFallen.js';
 import { cutPoses, cutAt } from '../../../skillTests/armyRushBattleJoust.js';
 import { watchLayers } from '../../../../outfitLayers.js';
+import { keepFaceSteps } from './faceSteps.js';
+let FACED_ALL = null;
 import * as E3 from '../cast.js';
 import { buildClose } from '../castIndex.js';
 import * as K from './common.js';
@@ -32,6 +35,7 @@ import { createKit as createYanKit, QI_BOARD } from './yanBattle/kit.js';
 import { makeField, GYT, LIFT, SUN, LIGHT_PM } from './westmarchBattle/field.js';
 import * as Kit from './westmarchBattle/kit.js';
 import { createHorde } from './westmarchBattle/horde.js';
+import ASIDE from './clip10/sidestep.json';
 import { planHorde } from './westmarchBattle/crowd.js';
 import { planPursuit } from './westmarchBattle/pursuit.js';
 import { createBorsFights, WALL_PZ, WALL_X } from './westmarchBattle/bors.js';
@@ -192,7 +196,7 @@ const MARKS = [0, 1, 2, 3, 4, 5].map(i => ({ x: -45.4 + 1.6 * (i % 3), z: i < 3 
 const base = planHorde({ tBurst: E9.BURST, closeAt: E9.CLOSE, hc: [6, .5], gate: [GATE_X - 1, .5], blocked: F.blockedAt, extras: MARKS, chase: { tFlee: E9.BREAK, tArr0: 48.0, tArr1: 58.0, xStreet: 29, xGate: 37.5, xEnd: 150, lane0: .5, laneW: 10, v0: 6.0, dv: .6, heels: true, lag: .9, cap: folkCap }, slotStep: .28, slotPair: .14 });   // (clip 9's own call, so the Horde is where clip 9 left it)
 const RESERVE = [[86.6, -3.0, 1.6], [86.6, 5.2, 2.3], [86.3, -7.2, 1.6], [87.6, -11.0, 1.2], [87.6, 6.4, 1.2], [90.3, 13.0, 1.6], [84.5, 8.5, 2.3], [84.5, -9.0, 2.3]];   // (the last two: the baked pairs that fight at the Horde's front, bors.js)
 const plan = planPursuit({ base, off: OFF, reserve: RESERVE, tBreak: E.BREAK, startles: [{ t: E.CUT, at: [87.4, -3.2], r: 10 }, { t: E.BOWL, at: [87.4, 4.6], r: 10 }, { t: S.order + .2, at: [90, 0], r: 40 }, { t: E.KNOCK, at: [90, 12], r: 9 }] });
-const horde = createHorde({ scene, OX, OZ, groundY: G0, tBurst: -10, closeAt: 10.5, end: END, axe: tplAxe, torch: tplTorch, plan, exprs: ['fierce', 'angry', 'shout', 'laugh'], brandish: .9, stir: true, stirTo: E.BREAK, watch: [{ t: E.CUT, at: [87.6, -3.2], r: 15 }, { t: E.BOWL, at: [87.6, 4.6], r: 15 }] });   // (round 04, the lead: each man answers the rider in his own way)
+const horde = createHorde({ aside: ASIDE, scene, OX, OZ, groundY: G0, tBurst: -10, closeAt: 10.5, end: END, axe: tplAxe, torch: tplTorch, plan, blocked: F.blockedAt, exprs: ['fierce', 'angry', 'shout', 'laugh'], brandish: .9, stir: true, stirTo: E.BREAK, watch: [{ t: E.CUT, at: [87.6, -3.2], r: 15 }, { t: E.BOWL, at: [87.6, 4.6], r: 15 }] });   // (round 04, the lead: each man answers the rider in his own way)
 const lefty = fig => fig.props.weapon?.parent === fig.handL;
 const runKeys = (fig, w, carry = 'weapon') => { const k = A.runStyle(w, { carry }); return lefty(fig) ? A.mirrorPose(k) : k; };
 const FULL = horde.full.map(m => { const fig = head[m.extra - 100], K2 = m.keys.map(([t, x, z], i, a) => i === 0 ? [t, x + OX, z + OZ, { yaw: EAST }] : i === a.length - 1 ? [t, x + OX, z + OZ, { yaw: WEST }] : [t, x + OX, z + OZ]);
@@ -289,16 +293,17 @@ const TORCH_ACT = A.act(torchman, { base: A.idle(21, { base: PT.heroStand, kinds
   { name: 'the torch up', at: 3.5, wind: torchLow, hit: torchUp, anticipation: 8, top: 2, strike: 3, hold: Math.round((E.KNOCK - 3.5) * 30) - 14, settle: 6, then: torchUp, show: false, give: .15 },
   { name: 'the torch knocked out of his hand', at: E.KNOCK - .02, wind: torchUp, hit: torchDown, anticipation: 0, top: 0, strike: 4, hold: 30, settle: 12, then: torchDown, show: false, give: .15 }] });
 const torchTwin = torchman.props.torch.clone(); scene.add(torchTwin); torchTwin.visible = false;
-const torchFire = (() => { const g = fire(scene, [0, 0, 0], { size: 1.0, light: 0 }); for (const ch of [...g.children]) if (ch.isLight) g.remove(ch); g.visible = false; return g; })();
+const torchFire = (() => { const g = fire(scene, [0, 0, 0], { size: 1.0, light: 0 }); for (const ch of [...g.children]) if (ch.isLight) g.remove(ch); g.visible = false; g.scale.setScalar(FLAME_SCALE); return g; })();      // (2026-12-24: the flame's base sits ON the torch's own tip, torchFlame.js, not at a typed height)
+torchTip(torchman.props.torch);
 const FLY = (() => { torchman.updateMatrixWorld(true); const r = A.resolve(torchman, { x: TM.x + OX, z: TM.z + OZ, yaw: TM.yaw, y: G0 }, torchUp); poseW(torchman, r, E.KNOCK, r.q); torchman.updateMatrixWorld(true);
   return { p0: torchman.props.torch.getWorldPosition(V(0, 0, 0)), q0: torchman.props.torch.getWorldQuaternion(new T.Quaternion()), s0: torchman.props.torch.getWorldScale(V(0, 0, 0)) }; })();
 const T_FALL = 13, T_LAND = E.KNOCK + T_FALL / FPS;                          // (round 03: A.dropPath, the torch out of the hand into the water: no lerp)
 const TORCH_DROP = (() => { const dx = CAULD[0] - FLY.p0.x, dz = CAULD[2] - FLY.p0.z; return A.dropPath({ from: { pos: FLY.p0.clone(), quat: FLY.q0.clone() }, at: E.KNOCK, ground: CAULD[1] - .06, dir: [dx, dz], frames: T_FALL, far: Math.hypot(dx, dz) }); })();
 function torchOn(t) {
   const held = t < E.KNOCK; torchman.props.torch.visible = held;
-  if (held || t > T_LAND + .5) { torchTwin.visible = false; torchFire.visible = held && torchman.visible; if (torchFire.visible) { torchman.updateMatrixWorld(true); torchFire.position.copy(torchman.props.torch.localToWorld(V(0, .72, 0))); torchFire.userData.update(t, 1); } return; }
+  if (held || t > T_LAND + .5) { torchTwin.visible = false; torchFire.visible = held && torchman.visible; if (torchFire.visible) { torchman.updateMatrixWorld(true); torchTipAt(torchman.props.torch, torchFire.position); torchFire.userData.update(t, 1); } return; }
   const r = TORCH_DROP(t); torchTwin.visible = t < T_LAND; if (r) { torchTwin.position.copy(r.pos); torchTwin.quaternion.copy(r.quat); } torchTwin.scale.copy(FLY.s0);
-  torchFire.visible = t < T_LAND; if (torchFire.visible) { torchFire.position.copy(torchTwin.localToWorld(V(0, .72, 0))); torchFire.userData.update(t, 1); }
+  torchFire.visible = t < T_LAND; if (torchFire.visible) { torchTwin.updateMatrixWorld(true); torchTipAt(torchTwin, torchFire.position); torchFire.userData.update(t, 1); }
 }
 
 // ================================================================== the wall: Qi's swordsmen in the street's coordinates (the first two are the test's, bors.js), boards up, facing the Horde (west)
@@ -357,10 +362,11 @@ const directors = { battle: t => { NOW = t; const id = shotAt(t);
   roofs.roofsAt(t, () => -99, true); QIB.visible = t >= S.charge - .2 && t < S.break;
   for (const name of Object.keys(FOLK)) { if (t < S.safe) folkAt(name, t); }
   if (t >= S.safe) { for (const name of Object.keys(FOLK)) folkAt(name, t); safeAt(t, id); }
-  horde.draw(t, true, id === 'torch' ? (x, z) => Math.hypot(x - (HS.x - 5.0), z - (HS.z + 4.9)) < 3.6 : null); horde.flames(t, true);
   headAt(t); raidersAt(t); torchmanPose(t); torchOn(t); ridersAt(t, id); wallAt(t);
+  horde.draw(t, true, id === 'torch' ? (x, z) => Math.hypot(x - (HS.x - 5.0), z - (HS.z + 4.9)) < 3.6 : null); horde.flames(t, true);
   if (t >= S.hand) { bors.visible = false; for (const f of FIGHT) f.visible = false; }
   applyFaces(t, FACES[id] ?? [], id === 'order' ? .5 : .55);
+  keepFaceSteps(FACED_ALL ??= [...new Set([...Object.values(faceCast), ...FIGHT])]);   // (2026-12-24: the layers' watch can put a face's whites, pupils and mouth behind the skin: faceSteps.js; last in the frame)
 } };
 function settle() { for (const a of FIGHT) if (a.visible) { a.updateMatrixWorld(true); watchLayers(a); } }
 

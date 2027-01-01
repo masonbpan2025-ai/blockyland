@@ -46,6 +46,9 @@ board high on his rein arm (as in clip 5). The garrison carry their swords and b
 | the axe thrown aside | SWORD S4 | `standCut` on the blade, `parry: 'low'` |
 | the bash, the fall, the scramble | SWORD S7, S8 | `standFor` with the board; `throwDown` with `rise` |
 
+**The gate's lamps** (2026-12-24): clip 2's own lamps (`../clip02/lamps.js`) still burn, low (`DAWN`), at the gate Aaron sallies from (1.2-11.4) and on the
+abandoned ram. They give no light to a face.
+
 ## The lines
 
 `ep3-sally` (Aaron, 2.95), `ep3-yan-charge` (Bors, 16.90), `ep3-buckle-win` (Haldor, 25.65), `ep3-retreat` (the Chief, 31.90), each on the face that says it.
