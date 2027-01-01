@@ -2,7 +2,12 @@
   "name": "minecraft_in_browser",
   "version": "1.0.0",
   "license": "MIT",
-  "description": "",
+  "description": "Free browser voxel sandbox built for AI agents, MCP control (blockyland-mcp), zero-server WebRTC multiplayer, SkyWars/Bed Wars bots, Building Studio (.schem), and block-animated films.",
+  "homepage": "https://blockyland.online",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/masonbpan2025-ai/blockyland.git"
+  },
   "main": "index.js",
   "scripts": {
     "test": "node --test --test-isolation=none tests/*.test.js",

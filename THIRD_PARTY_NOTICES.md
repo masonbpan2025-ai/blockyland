@@ -3,9 +3,10 @@
 Blockyland is an independent fan project. It is not affiliated with, endorsed by or associated with Mojang Studios
 or Microsoft. Minecraft is a trademark of Mojang Synergies AB.
 
-Blockyland's own code is under the MIT license (`LICENSE`). This page lists what Blockyland uses that it didn't
-make, which keeps its own terms. `public/assets/PROVENANCE.json` says file by file where
-each shipped asset came from, and `scripts/checkPublicTree.mjs` keeps that list complete.
+Blockyland's own code and content are under the MIT license (`LICENSE`). That license does not cover the third-party
+material listed below, which keeps its own terms — in particular, Mojang's textures and data in this repository, and
+the files made from them, belong to Mojang and are not licensed under MIT. `public/assets/PROVENANCE.json` says file
+by file where each shipped asset came from, and `scripts/checkPublicTree.mjs` keeps that list complete.
 
 ## Art shipped in `public/assets/`
 

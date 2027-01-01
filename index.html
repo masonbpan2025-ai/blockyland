@@ -3,8 +3,46 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BlockyLand</title>
-  <meta name="description" content="Blockyland is a free voxel sandbox game that runs in your browser: explore generated worlds, mine, craft and build, meet villagers and fend off monsters, and share your world with friends. Nothing to install.">
+  <title>Blockyland — Free Browser Voxel Sandbox with AI Agents, MCP &amp; Multiplayer</title>
+  <meta name="description" content="Play a free voxel sandbox in your browser with no install. Build with AI via Agent Terminal or MCP (Claude Code, Gemini CLI, Codex), share worlds peer-to-peer with a link, play SkyWars and Bed Wars against AI-coded bots, export .schem builds, and watch block-animated films.">
+  <link rel="canonical" href="https://blockyland.online/">
+  <meta name="theme-color" content="#2b1f14">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Blockyland">
+  <meta property="og:title" content="Blockyland — Free Browser Voxel Sandbox with AI Agents, MCP &amp; Multiplayer">
+  <meta property="og:description" content="Build with AI via Agent Terminal or MCP, share worlds peer-to-peer with a link, play SkyWars and Bed Wars against AI-coded bots, and export WorldEdit .schem builds. Nothing to install.">
+  <meta property="og:url" content="https://blockyland.online/">
+  <meta property="og:image" content="https://blockyland.online/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Blockyland voxel castle built with AI in Building Studio">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Blockyland — Free Browser Voxel Sandbox with AI Agents, MCP &amp; Multiplayer">
+  <meta name="twitter:description" content="Build with AI via Agent Terminal or MCP, share worlds peer-to-peer with a link, play SkyWars &amp; Bed Wars vs AI-coded bots, and export .schem builds. No install.">
+  <meta name="twitter:image" content="https://blockyland.online/og-image.jpg">
+  <meta name="twitter:image:alt" content="Blockyland voxel castle built with AI in Building Studio">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoGame",
+    "name": "Blockyland",
+    "url": "https://blockyland.online/",
+    "image": "https://blockyland.online/og-image.jpg",
+    "description": "Free browser voxel sandbox game with AI Agent Terminal, MCP integration, zero-server WebRTC multiplayer, SkyWars and Bed Wars with AI-coded bots, Building Studio (.schem export), and block-animated storytelling.",
+    "genre": ["Sandbox", "Voxel", "Multiplayer"],
+    "playMode": ["SinglePlayer", "MultiPlayer"],
+    "applicationCategory": "Game",
+    "operatingSystem": "Any (Web Browser)",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "sameAs": [
+      "https://github.com/masonbpan2025-ai/blockyland"
+    ]
+  }
+  </script>
   <link rel="stylesheet" href="/src/style.css">
   <link rel="stylesheet" href="/src/modsArcade.css">
   <link rel="icon" type="image/png" href="/assets/blocks/grass_block_side.png">
@@ -87,7 +125,7 @@
     <div id="dbg-light">Light: 15 (15 sky, 0 block)</div>
   </div>
   <div id="debug-screen-right">
-    <div>Antigravity High-Performance Voxel Engine</div>
+    <div>Blockyland WebGL2 Voxel Engine</div>
     <div id="dbg-mem">Draw Calls: 2 | Chunks: 0</div>
     <div id="dbg-entities">Entities: 0</div>
     <div id="dbg-mode">Mode: Creative</div>
@@ -1205,6 +1243,7 @@
   <!-- Start Overlay -->
   <div id="start-overlay">
     <div class="mc-logo">BLOCKYLAND</div>
+    <p class="start-tagline">Free browser voxel sandbox · Build with AI &amp; MCP · No-server multiplayer · SkyWars &amp; Bed Wars</p>
     <div class="start-actions-row">
       <button class="mc-btn mc-btn-large" id="btn-start-new-world">Generate New World</button>
       <button class="mc-btn mc-btn-large mc-btn-designed" id="btn-start-designed-world">Load Mod</button>
