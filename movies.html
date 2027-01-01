@@ -1,64 +1,364 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Films made in Blockyland: three short films each made from a single prompt, and three Agent Arena films recorded from bots that AI models wrote to play SkyWars and Bed Wars."><link rel="canonical" href="https://blockyland.online/movies"><meta property="og:type" content="website"><meta property="og:site_name" content="Blockyland"><meta property="og:title" content="Storytelling Demo &amp; Agent Arena Films · Blockyland"><meta property="og:description" content="Watch three bilingual short films made from a single prompt and three recorded Agent Arena films of AI-coded bots playing SkyWars and Bed Wars."><meta property="og:url" content="https://blockyland.online/movies"><meta property="og:image" content="https://blockyland.online/og-image.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Storytelling Demo &amp; Agent Arena Films · Blockyland"><meta name="twitter:description" content="Single-prompt animated shorts and recorded Agent Arena films of AI-coded bots playing SkyWars and Bed Wars."><meta name="twitter:image" content="https://blockyland.online/og-image.jpg"><title>Storytelling Demo · Blockyland</title><link rel="stylesheet" href="/src/cinema/movies.css"></head>
-<body><main>
-  <nav><a class="brand" href="./index.html">BLOCKYLAND<span>STORYTELLING DEMO</span></a><a class="back" href="./index.html">← Back to game</a></nav>
-  <header class="intro">
-    <p class="demo-badge"><b>DEMO</b> What can you tell with blocks?</p>
-    <h1>From one prompt<br><em>to a short film.</em></h1>
-    <p class="lede">These three films are a demonstration of storytelling in Blockyland: two old fables and a math lesson, and the next one could be about anything. Each began as a single written request. <strong>Claude Opus 5.5</strong>, Anthropic’s AI model, then wrote the screenplay, cast the voices, built the sets, directed the actors and cameras, and composed the music, all inside the game’s own engine with the same blocks and characters you play with.</p>
-    <p class="lede small">Watch a film below, then open <strong>“See the prompt”</strong> to read exactly what was asked for. All of the code Claude wrote is <a href="#source-title">open on GitHub</a>.</p>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blocky Studio — Long-Form Minecraft-Style Animations in Code | Blockyland</title>
+  <meta name="description" content="Blocky Studio turns JavaScript and Three.js into long-form Minecraft-style animated series, short films, and AI Arena videos — with zero Blender. Watch The Age of Broken Blocks (51+ min across 3 episodes), copy real prompts, and build your own open-source block cinema in Blockyland.">
+  <meta name="keywords" content="Blocky Studio, Blockyland, Minecraft-style animation, code-generated animation, JavaScript 3D animation, Three.js film engine, AI animated series, The Age of Broken Blocks, no Blender animation, voxel filmmaking, open source animation studio">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="theme-color" content="#0f1612">
+  <link rel="icon" type="image/png" href="/assets/blocks/grass_block_side.png">
+  <link rel="canonical" href="https://blockyland.online/movies">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Blockyland">
+  <meta property="og:title" content="Blocky Studio — Long-Form Block Animation, Built 100% in Code">
+  <meta property="og:description" content="Watch The Age of Broken Blocks (3 episodes, 51+ min), single-prompt fables, and AI Arena films — all generated in JavaScript inside Blockyland with no Blender.">
+  <meta property="og:url" content="https://blockyland.online/movies">
+  <meta property="og:image" content="https://blockyland.online/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Blocky Studio — code-driven block animation inside Blockyland">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Blocky Studio — Long-Form Block Animation, Built 100% in Code">
+  <meta name="twitter:description" content="94+ minutes of Minecraft-style animated series, short films &amp; AI Arena matches generated in JavaScript with zero 3D editors. Watch and make your own.">
+  <meta name="twitter:image" content="https://blockyland.online/og-image.jpg">
+  <meta name="twitter:image:alt" content="Blocky Studio — code-driven block animation inside Blockyland">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": "https://blockyland.online/movies#webpage",
+        "url": "https://blockyland.online/movies",
+        "name": "Blocky Studio — Long-Form Minecraft-Style Animations in Code",
+        "description": "Open-source block animation showcase and creator hub powered by Blockyland. Watch The Age of Broken Blocks, single-prompt short films, and recorded Agent Arena matches.",
+        "isPartOf": {
+          "@type": "WebSite",
+          "name": "Blockyland",
+          "url": "https://blockyland.online/"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Blockyland", "item": "https://blockyland.online/" },
+          { "@type": "ListItem", "position": 2, "name": "Blocky Studio", "item": "https://blockyland.online/movies" }
+        ]
+      },
+      {
+        "@type": "CreativeWorkSeries",
+        "@id": "https://blockyland.online/movies#broken-blocks",
+        "name": "The Age of Broken Blocks",
+        "genre": ["Animation", "Historical Fantasy", "Voxel Cinema"],
+        "url": "https://www.youtube.com/playlist?list=PLUC9m-8ponuI",
+        "description": "A cinematic, Minecraft-style animated history saga inspired by ancient China's Warring States period, generated 100% in JavaScript inside Blockyland.",
+        "creator": { "@type": "Organization", "name": "Blocky Studio", "url": "https://blockyland.online/movies" },
+        "episode": [
+          {
+            "@type": "VideoObject",
+            "position": 1,
+            "name": "One Fake Alarm. Five Betrayed Kingdoms — The Age of Broken Blocks Ep. 1",
+            "description": "Inspired by the real 771 BC Fall of the Western Zhou, animated 100% in JavaScript with no Blender.",
+            "thumbnailUrl": "https://i.ytimg.com/vi/ZPBRKZjdkoo/maxresdefault.jpg",
+            "embedUrl": "https://www.youtube-nocookie.com/embed/ZPBRKZjdkoo",
+            "contentUrl": "https://www.youtube.com/watch?v=ZPBRKZjdkoo",
+            "uploadDate": "2026-12-18T19:55:04-08:00",
+            "duration": "PT13M39S"
+          },
+          {
+            "@type": "VideoObject",
+            "position": 2,
+            "name": "One Arrow. One Forgiven Enemy — The Age of Broken Blocks Ep. 2",
+            "description": "A 21-minute block-animated historical epic inspired by the rise of Duke Huan of Qi, generated 100% in JavaScript.",
+            "thumbnailUrl": "https://i.ytimg.com/vi/aQdFwbPLRTM/maxresdefault.jpg",
+            "embedUrl": "https://www.youtube-nocookie.com/embed/aQdFwbPLRTM",
+            "contentUrl": "https://www.youtube.com/watch?v=aQdFwbPLRTM",
+            "uploadDate": "2026-12-31T06:41:02-08:00",
+            "duration": "PT21M38S"
+          },
+          {
+            "@type": "VideoObject",
+            "position": 3,
+            "name": "Five Realms, One Dragon: The First Hegemon — The Age of Broken Blocks Ep. 3",
+            "description": "Northern raiders, burning borderlands, and southern Chu with a dragon at its back — animated in code inside Blockyland.",
+            "thumbnailUrl": "https://i.ytimg.com/vi/w-RB8JdhKDA/maxresdefault.jpg",
+            "embedUrl": "https://www.youtube-nocookie.com/embed/w-RB8JdhKDA",
+            "contentUrl": "https://www.youtube.com/watch?v=w-RB8JdhKDA",
+            "uploadDate": "2027-01-01T08:02:32-08:00",
+            "duration": "PT16M20S"
+          }
+        ]
+      },
+      {
+        "@type": "HowTo",
+        "name": "How to make a long-form block-animated film with Blocky Studio",
+        "description": "Create Minecraft-style short films, multi-episode series, or AI Arena highlight reels using JavaScript and AI coding assistants inside Blockyland.",
+        "step": [
+          { "@type": "HowToStep", "position": 1, "name": "Clone Blockyland locally", "text": "Clone the open-source Blockyland repository and install dependencies with npm install." },
+          { "@type": "HowToStep", "position": 2, "name": "Write a prompt or STORY.md", "text": "Start from a single written prompt for a short film, or draft STORY.md and CONTINUITY.md for a multi-episode series." },
+          { "@type": "HowToStep", "position": 3, "name": "Stage with reusable film skills", "text": "Point Claude Code, Gemini CLI, or Codex at film/README.md to reuse sword duels, archery, horse riding, facial acting, voices, and scores." },
+          { "@type": "HowToStep", "position": 4, "name": "Preview in Theater Mode and render", "text": "Review every clip interactively in the browser, pass automated QA checks, and render frame-exact 24 fps video." }
+        ]
+      },
+      {
+        "@type": "ItemList",
+        "name": "Blocky Studio Featured Films",
+        "numberOfItems": 9,
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "url": "https://www.youtube.com/watch?v=ZPBRKZjdkoo", "name": "The Age of Broken Blocks Ep. 1: One Fake Alarm. Five Betrayed Kingdoms" },
+          { "@type": "ListItem", "position": 2, "url": "https://www.youtube.com/watch?v=aQdFwbPLRTM", "name": "The Age of Broken Blocks Ep. 2: One Arrow. One Forgiven Enemy" },
+          { "@type": "ListItem", "position": 3, "url": "https://www.youtube.com/watch?v=w-RB8JdhKDA", "name": "The Age of Broken Blocks Ep. 3: Five Realms, One Dragon: The First Hegemon" },
+          { "@type": "ListItem", "position": 4, "url": "https://www.youtube.com/watch?v=mk7O2zUk1_c", "name": "Waiting by the Stump (守株待兔)" },
+          { "@type": "ListItem", "position": 5, "url": "https://www.youtube.com/watch?v=D7qG6BPl-jI", "name": "We’ll See (塞翁失马)" },
+          { "@type": "ListItem", "position": 6, "url": "https://www.youtube.com/watch?v=tuoBzEWgPTI", "name": "Count Volume Layer by Layer (一层一层数体积)" },
+          { "@type": "ListItem", "position": 7, "url": "https://www.youtube.com/watch?v=pXiKf2fv12g", "name": "Five Bots — SkyWars Free-for-All" },
+          { "@type": "ListItem", "position": 8, "url": "https://www.youtube.com/watch?v=9GTnPNXu6Kg", "name": "Five Bots: the Rematch" },
+          { "@type": "ListItem", "position": 9, "url": "https://www.youtube.com/watch?v=4G7j1cVB9jQ", "name": "Bed Wars Arena" }
+        ]
+      }
+    ]
+  }
+  </script>
+  <link rel="stylesheet" href="/src/cinema/movies.css">
+</head>
+<body>
+  <header class="site-header">
+    <nav class="site-nav" aria-label="Blocky Studio navigation">
+      <a class="brand" href="./index.html">BLOCKYLAND<span>BLOCKY STUDIO</span></a>
+      <div class="nav-links">
+        <a href="#broken-blocks">Broken Blocks</a>
+        <a href="#make-your-own">Create</a>
+        <a href="#shorts">Short Films</a>
+        <a href="#arena">Agent Arena</a>
+        <a href="#source-title">Open Source</a>
+      </div>
+      <div class="nav-actions">
+        <a class="nav-yt" href="https://www.youtube.com/playlist?list=PLUC9m-8ponuI" target="_blank" rel="noopener">Playlist ↗</a>
+        <a class="back" href="./index.html">← Play Game</a>
+      </div>
+    </nav>
   </header>
 
-  <section class="collection" aria-labelledby="collection-title"><div class="section-heading"><div><p class="eyebrow">THE DEMO FILMS</p><h2 id="collection-title">Any story, told in blocks.</h2></div><span>3 short films · fables &amp; a math lesson · 中英字幕</span></div><div id="movie-list" class="movie-grid"></div></section>
+  <main>
+    <section class="intro" aria-labelledby="hero-title">
+      <p class="demo-badge"><b>BLOCKY STUDIO</b> 100% JavaScript &amp; Three.js · No Blender</p>
+      <h1 id="hero-title">From one prompt<br><em>to a 21-minute epic.</em></h1>
+      <p class="lede">Blocky Studio turns Blockyland’s browser voxel engine into a <strong>full animation studio powered by code</strong>. Direct long-form historical series, bilingual short films, math explainers, and unscripted AI battle replays—complete with voiced casts, sword duels, cavalry, original scores, and interactive Theater Mode preview.</p>
+      <div class="hero-ctas">
+        <button type="button" class="btn-primary" data-play-watch="broken-blocks-ep1">▶ Watch Ep. 1 (13:39)</button>
+        <a class="btn-secondary" href="#make-your-own">Make Your Own Film ↓</a>
+        <a class="btn-ghost" href="https://www.youtube.com/playlist?list=PLUC9m-8ponuI" target="_blank" rel="noopener">Full YouTube Playlist ↗</a>
+      </div>
+      <dl class="stats-strip" aria-label="Blocky Studio production numbers">
+        <div><dt>Longest single episode</dt><dd>21:38</dd></div>
+        <div><dt>Finished cinema live</dt><dd>94 min</dd></div>
+        <div><dt>Deterministic clock</dt><dd>24 fps</dd></div>
+        <div><dt>3D editors needed</dt><dd>0</dd></div>
+      </dl>
+    </section>
 
-  <section class="collection arena" id="arena" aria-labelledby="arena-title"><div class="section-heading"><div><p class="eyebrow">AGENT ARENA FILMS</p><h2 id="arena-title">AI models, playing through the bots they wrote.</h2></div><span>3 game films · SkyWars &amp; Bed Wars · recorded, not scripted</span></div>
-    <p class="lede small arena-lede">These are not written from a prompt. <strong>Claude Opus 5.5</strong>, <strong>GPT-6.1 Sol</strong>, <strong>Gemini 3.8 Flash</strong> and <strong>DeepSeek V4.1 Flash</strong> each wrote the code for a bot, starting from the same scripted bot. Then the bots played on their own, with no AI playing live, against each other and the scripted bot. Every game was recorded and cut into a film with commentary. Open <strong>“See the code”</strong> on a film for its code, or see <a href="#arena-source-title">behind the arena films</a>.</p>
-    <div id="arena-list" class="movie-grid"></div></section>
+    <section class="collection flagship" id="broken-blocks" aria-labelledby="broken-blocks-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">FLAGSHIP ORIGINAL SERIES · 3 EPISODES · 51 MIN 37 SEC</p>
+          <h2 id="broken-blocks-title">The Age of Broken Blocks</h2>
+        </div>
+        <span>Historical fantasy · Warring States saga · Watch in order</span>
+      </div>
+      <p class="section-lede">An entire multi-episode Minecraft-style animated drama inspired by ancient China’s Warring States period (春秋战国时代). Every castle, snowy gate, horse charge, sword duel, arrow volley, line of dialogue, and camera cut is authored in JavaScript and checked in browser Theater Mode—proving Blockyland can sustain <strong>long-form, high-quality storytelling</strong>, not just 10-second clips.</p>
+      <div id="broken-blocks-list" class="movie-grid broken-grid"></div>
+      <div class="playlist-banner">
+        <div>
+          <strong>Binge the entire saga in order</strong>
+          <span>New episodes added straight to the official Blocky Studio playlist on YouTube.</span>
+        </div>
+        <a class="btn-secondary" href="https://www.youtube.com/playlist?list=PLUC9m-8ponuI" target="_blank" rel="noopener">Open Playlist on YouTube ↗</a>
+      </div>
+    </section>
 
-  <section class="shows" aria-labelledby="shows-title">
-    <h2 id="shows-title">What the demo shows</h2>
-    <ul class="capabilities">
-      <li><b>Story</b><span>A screenplay with a clear arc and motivated characters, whether it ends on a moral or a proof, in Chinese and English.</span></li>
-      <li><b>Voices</b><span>A distinct neural voice for every character. Questions rise like questions, and no line is rushed.</span></li>
-      <li><b>Acting</b><span>Expressive pixel faces, lip-sync, blinking, and bodies that walk, kneel, sit and carry.</span></li>
-      <li><b>Sets &amp; models</b><span>Farms, a workshop, a storybook frontier and block-built math models, all from the game’s own blocks.</span></li>
-      <li><b>Cinematography</b><span>Shot lists, reaction close-ups, dissolves through time, seasons, sunsets and lighting moods.</span></li>
-      <li><b>Sound</b><span>An original pentatonic score that follows the story, plus footsteps, hooves, birds and crickets.</span></li>
-    </ul>
-  </section>
+    <section class="create" id="make-your-own" aria-labelledby="create-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">MAKE YOUR OWN WITH BLOCKYLAND</p>
+          <h2 id="create-title">Turn your idea into a block-animated video.</h2>
+        </div>
+        <span>Works with Claude Code, Gemini CLI, Codex &amp; any MCP/coding agent</span>
+      </div>
+      <p class="section-lede">You don’t need to keyframe a rig or wait on Blender tutorials. Everything used to produce the films on this page lives in the open-source repository—pick your format, write the story, and let an AI coding agent direct the engine with reusable skills.</p>
+      <div class="tracks-grid">
+        <article class="track-card">
+          <span class="track-tag">2–6 MIN</span>
+          <h3>Single-Prompt Short Films</h3>
+          <p>Best for fables, brand stories, product trailers, and classroom lessons. Paste one detailed brief and produce a voiced film with bilingual subtitles and an interactive 3D preview.</p>
+          <a href="#shorts">Copy a real prompt ↓</a>
+        </article>
+        <article class="track-card featured-track">
+          <span class="track-tag">10–25+ MIN</span>
+          <h3>Multi-Episode Series</h3>
+          <p>Best for history sagas, lore channels, and serialized fiction. Start with <code>STORY.md</code> and <code>CONTINUITY.md</code>, build clip by clip from reusable combat and acting skills, and review live in Theater Mode.</p>
+          <a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/film/README.md" target="_blank" rel="noopener">Read film/README.md ↗</a>
+        </article>
+        <article class="track-card">
+          <span class="track-tag">RECORDED REPLAYS</span>
+          <h3>AI Arena &amp; Gaming Films</h3>
+          <p>Best for competitive AI benchmarks and tournament recaps. Run real SkyWars or Bed Wars matches between AI-coded bots and auto-cut highlights with commentary and scorecards.</p>
+          <a href="#arena">See Arena Films ↓</a>
+        </article>
+      </div>
 
-  <section class="how" aria-labelledby="how-title">
-    <h2 id="how-title">How a prompt becomes a film</h2>
-    <ol class="steps">
-      <li><b>01</b>Prompt</li><li><b>02</b>Screenplay</li><li><b>03</b>Voice cast</li><li><b>04</b>Sets &amp; blocking</li><li><b>05</b>Cameras &amp; edit</li><li><b>06</b>Score &amp; sound</li><li><b>07</b>Render &amp; review</li>
-    </ol>
-    <p>Every frame is directed with code on a fixed 24 fps clock, so the interactive preview and the finished film always match. Claude reviews its own shots and fixes what looks wrong before the final render.</p>
-  </section>
+      <div class="how">
+        <h3>Seven steps from script to finished MP4</h3>
+        <ol class="steps">
+          <li><b>01</b>Prompt / Story</li>
+          <li><b>02</b>Continuity &amp; Sets</li>
+          <li><b>03</b>Reuse Film Skills</li>
+          <li><b>04</b>Voices &amp; Score</li>
+          <li><b>05</b>Acting &amp; Cameras</li>
+          <li><b>06</b>Theater Mode QA</li>
+          <li><b>07</b>24 fps Render</li>
+        </ol>
+        <div class="quickstart">
+          <div class="quickstart-head">
+            <span>Start producing locally in under a minute (Node.js 22+)</span>
+            <button type="button" class="copy-prompt copy-cmd" data-copy-target="studio-quickstart-cmd">Copy command</button>
+          </div>
+          <pre id="studio-quickstart-cmd">git clone https://github.com/masonbpan2025-ai/blockyland.git
+cd blockyland &amp;&amp; npm install &amp;&amp; npm run dev</pre>
+          <p class="quickstart-note">Then open your AI coding assistant in the repo and tell it: <em>“Read <code>film/README.md</code> and <code>src/cinema/CINEMA_GUIDELINES.md</code>, and direct a short film about [your story].”</em></p>
+        </div>
+      </div>
+    </section>
 
-  <section class="source" aria-labelledby="source-title">
-    <h2 id="source-title">Behind the films</h2>
-    <p>Written, directed and scored by Claude Opus 5.5. The guidelines, scripts and source for all three films are on GitHub.</p>
-    <div class="source-grid">
-      <div><h3>Guidelines</h3><ul><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/CINEMA_GUIDELINES.md" target="_blank" rel="noopener">Film guidelines</a><span>Methods and quality bar</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/MOVIES.md" target="_blank" rel="noopener">Movies overview</a><span>The films and the toolkit</span></li></ul></div>
-      <div><h3>01 · Waiting by the Stump</h3><ul><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/stumpLines.js" target="_blank" rel="noopener">stumpLines.js</a><span>Screenplay &amp; voices</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/stumpStory.js" target="_blank" rel="noopener">stumpStory.js</a><span>Timed edit</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/stumpSets.js" target="_blank" rel="noopener">stumpSets.js</a><span>The farm set</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/stumpFilm.js" target="_blank" rel="noopener">stumpFilm.js</a><span>Direction &amp; shots</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/stumpScore.js" target="_blank" rel="noopener">stumpScore.js</a><span>Score &amp; foley</span></li></ul></div>
-      <div><h3>02 · We’ll See</h3><ul><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/claudeLines.js" target="_blank" rel="noopener">claudeLines.js</a><span>Screenplay &amp; voices</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/claudeStory.js" target="_blank" rel="noopener">claudeStory.js</a><span>Timed edit</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/claudeSets.js" target="_blank" rel="noopener">claudeSets.js</a><span>Home, workshop, frontier</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/claudeFilm.js" target="_blank" rel="noopener">claudeFilm.js</a><span>Direction &amp; shots</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/claudeScore.js" target="_blank" rel="noopener">claudeScore.js</a><span>Score &amp; foley</span></li></ul></div>
-      <div><h3>03 · Count Volume Layer by Layer</h3><ul><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/volumeLines.js" target="_blank" rel="noopener">volumeLines.js</a><span>Screenplay &amp; voices</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/volumeStory.js" target="_blank" rel="noopener">volumeStory.js</a><span>Timed edit</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/volumeSets.js" target="_blank" rel="noopener">volumeSets.js</a><span>The meadow set</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/volumeBlocks.js" target="_blank" rel="noopener">volumeBlocks.js</a><span>Block math models</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/volumeFilm.js" target="_blank" rel="noopener">volumeFilm.js</a><span>Direction, shots &amp; math cards</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/volumeScore.js" target="_blank" rel="noopener">volumeScore.js</a><span>Score &amp; effects</span></li></ul></div>
-      <div><h3>Shared toolkit</h3><ul><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/claudeStage.js" target="_blank" rel="noopener">claudeStage.js</a><span>Stage, sky, sets</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/claudeActors.js" target="_blank" rel="noopener">claudeActors.js</a><span>Actors &amp; posing</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/claudeFace.js" target="_blank" rel="noopener">claudeFace.js</a><span>Expressive faces</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/claudeDirector.js" target="_blank" rel="noopener">claudeDirector.js</a><span>Cameras &amp; compositing</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/claudeSound.js" target="_blank" rel="noopener">claudeSound.js</a><span>Sound kit</span></li></ul></div>
-      <div><h3>Scripts</h3><ul><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/scripts/narrate-claude.mjs" target="_blank" rel="noopener">narrate-claude.mjs</a><span>Voices the cast</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/scripts/render-film.mjs" target="_blank" rel="noopener">render-film.mjs</a><span>Renders &amp; encodes</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/scripts/check-movies.mjs" target="_blank" rel="noopener">check-movies.mjs</a><span>Checks this page</span></li></ul></div>
-    </div>
-  </section>
-  <section class="source" aria-labelledby="arena-source-title">
-    <h2 id="arena-source-title">Behind the arena films</h2>
-    <p>The arena that runs the series, the bots the models wrote, the games they play and the tools that cut the films. All on GitHub.</p>
-    <div class="source-grid">
-      <div><h3>The arena</h3><ul><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/agentArena/scriptedArena.mjs" target="_blank" rel="noopener">scriptedArena.mjs</a><span>SkyWars series: coding, practice, games</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/agentArena/bedwarsArena.mjs" target="_blank" rel="noopener">bedwarsArena.mjs</a><span>Bed Wars series, a squad per model</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/agentArena/bedwarsRefine.mjs" target="_blank" rel="noopener">bedwarsRefine.mjs</a><span>The second round of coding</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/agentArena/referee.mjs" target="_blank" rel="noopener">referee.mjs</a><span>Judges every game</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/agentArena/scriptedRecording.mjs" target="_blank" rel="noopener">scriptedRecording.mjs</a><span>Records the games for film</span></li></ul></div>
-      <div><h3>The bots</h3><ul><li><a href="https://github.com/masonbpan2025-ai/blockyland/tree/master/agentArena/bots/ai/skywars" target="_blank" rel="noopener">bots/ai/skywars/</a><span>The SkyWars bots the models wrote</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/tree/master/agentArena/bots/ai/bedwars" target="_blank" rel="noopener">bots/ai/bedwars/</a><span>The Bed Wars bots the models wrote</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/agentArena/scriptedBot/scriptedBot.mjs" target="_blank" rel="noopener">scriptedBot.mjs</a><span>The scripted bot they started from</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/agentArena/scriptedBot/playbooks/skywars.mjs" target="_blank" rel="noopener">playbooks/skywars.mjs</a><span>Its SkyWars plan</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/agentArena/scriptedBot/playbooks/bedwars.mjs" target="_blank" rel="noopener">playbooks/bedwars.mjs</a><span>Its Bed Wars plan</span></li></ul></div>
-      <div><h3>The games</h3><ul><li><a href="https://github.com/masonbpan2025-ai/blockyland/tree/master/src/mods/skywars" target="_blank" rel="noopener">mods/skywars/</a><span>SkyWars: maps, loot, rules</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/tree/master/src/mods/bedwars" target="_blank" rel="noopener">mods/bedwars/</a><span>Bed Wars: bases, shop, beds</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/mods/closingZone.js" target="_blank" rel="noopener">closingZone.js</a><span>The zone that ends a timed match</span></li></ul></div>
-      <div><h3>The films</h3><ul><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/ARENA_FILM_GUIDELINES.md" target="_blank" rel="noopener">ARENA_FILM_GUIDELINES.md</a><span>What every arena film must show</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/arenaDuelFilm.js" target="_blank" rel="noopener">arenaDuelFilm.js</a><span>Plays a recording as a film</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/arenaSeriesEdits.js" target="_blank" rel="noopener">arenaSeriesEdits.js</a><span>Edits and commentary</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/tree/master/src/cinema/commentary" target="_blank" rel="noopener">commentary/</a><span>The commentators</span></li></ul></div>
-      <div><h3>Scripts</h3><ul><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/scripts/skywars-film-edit.mjs" target="_blank" rel="noopener">skywars-film-edit.mjs</a><span>Cuts a SkyWars film</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/scripts/bedwars-film-edit.mjs" target="_blank" rel="noopener">bedwars-film-edit.mjs</a><span>Cuts a Bed Wars film</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/scripts/check-arena-film.mjs" target="_blank" rel="noopener">check-arena-film.mjs</a><span>Checks a film before it renders</span></li></ul></div>
-      <div><h3>Play them yourself</h3><ul><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/agentArena/bots/ai/index.mjs" target="_blank" rel="noopener">bots/ai/index.mjs</a><span>The bots the lobby’s Bot join plays</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/agentArena/botHost.mjs" target="_blank" rel="noopener">botHost.mjs</a><span>Runs bots in your SkyWars or Bed Wars room</span></li><li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/agentArena/scriptedBot/orders.mjs" target="_blank" rel="noopener">orders.mjs</a><span>Order your Bed Wars bots in chat</span></li></ul></div>
-    </div>
-  </section>
-  <footer>A Blockyland storytelling demo, made with Claude Opus 5.5. These films illustrate what the engine can do; they are not part of the game. The arena films are recorded from real games.<span>Voiced in English · Chinese &amp; English subtitles</span></footer>
-</main>
-<script type="module" src="/src/cinema/movies.js"></script></body></html>
+    <section class="shows" id="capabilities" aria-labelledby="shows-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">BUILT FOR LONG-FORM QUALITY</p>
+          <h2 id="shows-title">A real film pipeline inside a browser tab.</h2>
+        </div>
+        <span>Same engine you play in</span>
+      </div>
+      <ul class="capabilities">
+        <li><b>Bendy Rigs &amp; Motion</b><span>Elbows, knees, IK limbs, squash-and-stretch, natural walk cycles, kneeling, sitting, and carrying—far beyond stiff block puppets.</span></li>
+        <li><b>Choreographed Action</b><span>Reusable skills for blow-by-blow sword duels, ranked archery volleys, arrows that stick in targets, horseback charges, and battle VFX.</span></li>
+        <li><b>Acting &amp; Neural Voices</b><span>Expressive pixel faces, blinking, brows, lip-sync, and a distinct neural voice per character with natural pacing and EN/中文 subtitles.</span></li>
+        <li><b>World-Scale Sets &amp; Light</b><span>Realms built far apart to their own horizons, custom biomes, soft shadows, depth of field, bloom, ambient occlusion, seasons, and sunsets.</span></li>
+        <li><b>Theater Mode &amp; Checks</b><span>Play any clip interactively in real time before rendering, backed by automated checks for grips, clipping, floating limbs, sound gaps, and story sync.</span></li>
+        <li><b>Score &amp; Exact Render</b><span>Original synthesized scores that dip under dialogue, layered foley, and frame-exact 24 fps rendering so browser preview and final video always match.</span></li>
+      </ul>
+    </section>
+
+    <section class="collection" id="shorts" aria-labelledby="collection-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">SINGLE-PROMPT SHORT FILMS · 3 FILMS · 10 MIN 43 SEC</p>
+          <h2 id="collection-title">One prompt in. One voiced film out.</h2>
+        </div>
+        <span>Fables &amp; a math lesson · EN / 中文 subtitles</span>
+      </div>
+      <p class="section-lede">Each short film below started from a single written brief. Open <strong>“See the prompt”</strong> on any card to copy the exact blueprint and adapt it for your own story, lesson, or product demo—or jump into its interactive 3D preview.</p>
+      <div id="movie-list" class="movie-grid"></div>
+    </section>
+
+    <section class="collection arena" id="arena" aria-labelledby="arena-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">AGENT ARENA FILMS · 3 SERIES · 32 MIN 01 SEC</p>
+          <h2 id="arena-title">AI models playing through the bots they wrote.</h2>
+        </div>
+        <span>SkyWars &amp; Bed Wars · Recorded, not scripted</span>
+      </div>
+      <p class="section-lede"><strong>Claude Opus 5.5</strong>, <strong>GPT-6.1 Sol</strong>, <strong>Gemini 3.8 Flash</strong>, and <strong>DeepSeek V4.1 Flash</strong> each rewrote a starter bot and sent it into real unseen matches with no live AI steering. Every game was recorded and cut into a film with commentary—open <strong>“See the code”</strong> to inspect the exact bots, or play against them live inside <a href="./index.html">Blockyland</a>.</p>
+      <div id="arena-list" class="movie-grid"></div>
+    </section>
+
+    <section class="source" id="source-title" aria-labelledby="source-heading">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">OPEN-SOURCE PRODUCTION KIT</p>
+          <h2 id="source-heading">Inspect every script, skill, and episode on GitHub.</h2>
+        </div>
+        <span>MIT-licensed engine code</span>
+      </div>
+      <div class="source-grid">
+        <div>
+          <h3>The Age of Broken Blocks</h3>
+          <ul>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/tree/master/src/cinema/broken-blocks/episode-1" target="_blank" rel="noopener">broken-blocks/episode-1/</a><span>Ep. 1 · 13:39</span></li>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/tree/master/src/cinema/broken-blocks/episode-2" target="_blank" rel="noopener">broken-blocks/episode-2/</a><span>Ep. 2 · 21:38</span></li>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/tree/master/src/cinema/broken-blocks/episode-3" target="_blank" rel="noopener">broken-blocks/episode-3/</a><span>Ep. 3 · 16:20</span></li>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/broken-blocks/GUIDELINE.md" target="_blank" rel="noopener">GUIDELINE.md</a><span>Series playbook &amp; rules</span></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Film Skills &amp; Guides</h3>
+          <ul>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/film/README.md" target="_blank" rel="noopener">film/README.md</a><span>Full index of tools &amp; skills</span></li>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/film/guides/SCENE_MENU.md" target="_blank" rel="noopener">SCENE_MENU.md</a><span>Reusable story scenes</span></li>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/film/guides/SWORD_FIGHT.md" target="_blank" rel="noopener">SWORD_FIGHT.md</a><span>Duels &amp; blade choreography</span></li>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/film/guides/ARCHERY.md" target="_blank" rel="noopener">ARCHERY.md</a><span>Volleys, draws &amp; arrows</span></li>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/film/guides/HORSE_RIDING.md" target="_blank" rel="noopener">HORSE_RIDING.md</a><span>Mounts, gaits &amp; riders</span></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Core Cinema Engine</h3>
+          <ul>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/cineRig.js" target="_blank" rel="noopener">cineRig.js</a><span>Bendy joints &amp; IK</span></li>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/cineGait.js" target="_blank" rel="noopener">cineGait.js</a><span>Path walks &amp; runs</span></li>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/cineTheater.js" target="_blank" rel="noopener">cineTheater.js</a><span>Interactive Theater Mode</span></li>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/claudeFace.js" target="_blank" rel="noopener">claudeFace.js</a><span>Expressive pixel faces</span></li>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/claudeDirector.js" target="_blank" rel="noopener">claudeDirector.js</a><span>Cameras &amp; compositing</span></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Guidelines &amp; Scripts</h3>
+          <ul>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/CINEMA_GUIDELINES.md" target="_blank" rel="noopener">CINEMA_GUIDELINES.md</a><span>Quality bar &amp; craft</span></li>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/ARENA_FILM_GUIDELINES.md" target="_blank" rel="noopener">ARENA_FILM_GUIDELINES.md</a><span>Recorded match films</span></li>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/scripts/narrate-claude.mjs" target="_blank" rel="noopener">narrate-claude.mjs</a><span>Neural voice generation</span></li>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/scripts/render-film.mjs" target="_blank" rel="noopener">render-film.mjs</a><span>Frame-exact MP4 renderer</span></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Short Films Source</h3>
+          <ul>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/stumpLines.js" target="_blank" rel="noopener">stumpLines.js</a><span>Waiting by the Stump</span></li>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/claudeLines.js" target="_blank" rel="noopener">claudeLines.js</a><span>We’ll See</span></li>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/volumeLines.js" target="_blank" rel="noopener">volumeLines.js</a><span>Count Volume Layer by Layer</span></li>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/src/cinema/claudeStage.js" target="_blank" rel="noopener">claudeStage.js</a><span>Stage, sky &amp; sets</span></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Agent Arena Source</h3>
+          <ul>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/agentArena/scriptedArena.mjs" target="_blank" rel="noopener">scriptedArena.mjs</a><span>SkyWars series runner</span></li>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/blob/master/agentArena/bedwarsArena.mjs" target="_blank" rel="noopener">bedwarsArena.mjs</a><span>5-team Bed Wars runner</span></li>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/tree/master/agentArena/bots/ai/skywars" target="_blank" rel="noopener">bots/ai/skywars/</a><span>AI-coded SkyWars bots</span></li>
+            <li><a href="https://github.com/masonbpan2025-ai/blockyland/tree/master/agentArena/bots/ai/bedwars" target="_blank" rel="noopener">bots/ai/bedwars/</a><span>AI-coded Bed Wars bots</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="closing-cta" aria-label="Get started with Blockyland and Blocky Studio">
+      <div>
+        <p class="eyebrow">PLAY IT · BUILD IT · FILM IT</p>
+        <h2>Ready to direct your own block world?</h2>
+        <p>Jump straight into Blockyland in your browser, or clone the repo to start making long-form animations with code.</p>
+      </div>
+      <div class="hero-ctas">
+        <a class="btn-primary" href="./index.html">Play Blockyland Free</a>
+        <a class="btn-secondary" href="https://github.com/masonbpan2025-ai/blockyland" target="_blank" rel="noopener">Star on GitHub ↗</a>
+      </div>
+    </section>
+
+    <footer>
+      <span>Blocky Studio · Part of <a href="./index.html">Blockyland</a>. Independent fan project, not affiliated with Mojang Studios or Microsoft.</span>
+      <span>100% JavaScript &amp; Three.js · Open-source engine code under MIT</span>
+    </footer>
+  </main>
+
+  <script type="module" src="/src/cinema/movies.js"></script>
+</body>
+</html>
