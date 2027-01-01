@@ -5,7 +5,7 @@
 // other breed if there is a bed nearby that no villager has claimed; each parent uses up its food and cannot breed again
 // for 5 minutes, and the baby grows up in 20 minutes. Found by the wiki-tutorial play-test (Creating a village: "Repeat
 // this process every 5 minutes for efficient breeding"): villagers had no breeding at all.
-import * as THREE from 'three';
+import { LOVE } from './pets.js';
 import { childVillagerType, BABY_SCALE } from './villagerAppearance.js';
 
 export const VILLAGER_FOOD = { bread: 4, carrot: 1, potato: 1, beetroot: 1 };
@@ -87,16 +87,20 @@ export function updateVillagerBreeding(manager, mob, dt) {
     drops.splice(i, 1);
   }
   mob.willing = mob.breedCooldown <= 0 && (mob.foodPoints ?? 0) >= WILLING_FOOD;
-  if (!mob.willing) return;
+  if (!mob.willing) { mob.courting = 0; return; }
   const partner = (manager.mobs ?? []).find((m) => m !== mob && m.type === 'villager' && m.willing && !m.isBaby && m.health > 0 && m.mesh.position.distanceTo(mob.mesh.position) < 8);
-  if (!partner) return;
-  if (freeBedsNear(manager, mob.mesh.position) <= 0) return;
+  if (!partner || freeBedsNear(manager, mob.mesh.position) <= 0) { mob.courting = 0; return; }
+  // The two stand together for two and a half seconds, with hearts above their heads, and then the baby is there.
+  mob.courting = (mob.courting ?? 0) + dt;
+  mob.heartTimer = (mob.heartTimer ?? 0) - dt;
+  if (mob.heartTimer <= 0) { mob.heartTimer = LOVE.hearts; manager.animalBehaviors?.spawnHeartParticles?.(mob, 2); }
+  if (mob.courting < LOVE.together) return;
   const at = mob.mesh.position.clone().lerp(partner.mesh.position, 0.5);
   const baby = manager.spawnVillager?.(at.x, at.y, at.z);
   if (baby) {
     baby.isBaby = true; baby.growUpTimer = BABY_GROWTH; baby.mesh?.scale?.setScalar?.(BABY_SCALE);
     baby.villagerType = childVillagerType(mob.villagerType, partner.villagerType, manager.world?.getBiome?.(Math.floor(at.x), Math.floor(at.z)), manager.random ?? Math.random);
   }
-  for (const parent of [mob, partner]) { eatForBirth(parent); parent.willing = false; parent.breedCooldown = BREED_COOLDOWN; }
-  manager.spawnHeartParticles?.(at.clone().add(new THREE.Vector3(0, 1.5, 0)));
+  for (const parent of [mob, partner]) { eatForBirth(parent); parent.willing = false; parent.courting = 0; parent.breedCooldown = BREED_COOLDOWN; }
+  manager.animalBehaviors?.spawnHeartParticles?.(mob); manager.animalBehaviors?.spawnHeartParticles?.(partner);
 }

@@ -226,15 +226,14 @@ test('the four trial-chamber effects each leave something behind on death', () =
 
 // --- what is still not modelled ------------------------------------------------------
 
-test('known deviation: the ominous and fishing effects are named but inert', () => {
-  // Bad Omen, Trial Omen, Raid Omen and Hero of the Village are in the table with the wiki's category and
-  // potency flag, and nothing reads them: this game has no raid, no trial spawner and no village-hero
-  // discount. Luck and Bad Luck are likewise named, since fishing loot quality is not modelled.
+test('known deviation: the ominous and fishing effects carry no numbers of their own', () => {
+  // Their rules live where they act (omens.js, trialSpawner.js, the villagers' prices, fishing); the table has only the
+  // wiki's category and potency flag.
   for (const key of ['bad_omen', 'trial_omen', 'raid_omen', 'hero_of_the_village', 'luck', 'unluck']) {
     assert.equal(isKnownEffect(key), true, `${key} is a known effect`);
     const def = EFFECTS[key];
     const hasRule = Object.keys(def).some((f) => !['name', 'category', 'scalesWithPotency'].includes(f));
-    assert.equal(hasRule, false, `${key} is expected to carry no rule yet`);
+    assert.equal(hasRule, false, `${key} is expected to carry no rule in the table`);
   }
 });
 

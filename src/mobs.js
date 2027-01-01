@@ -12,6 +12,7 @@ import { createWitherSkeletonModel } from './witherSkeletonModel.js';
 import { exposedToRain } from './weatherRules.js';
 import { initializeWitherSkeleton, updateWitherSkeleton, hurtWitherSkeleton, dropWitherSkeletonLoot, updateWitherSkeletonSpawning, updateWolfWitherHunt } from './witherSkeleton.js';
 import { updateMobWither } from './witherEffect.js';
+import { gearDamageTaken, gearMeleeBonus, gearShot } from './ominousTrial.js';
 import { installMobEffects, updateMobEffects, mobMeleeDamage, mobDamageTaken, scaleMobMotion, onMobHurt, onMobDeath } from './mobEffects.js';
 import { isSquid, spawnSquid, updateSquid, hurtSquid, dropSquidLoot, updateSquidSpawning, updateSquidPredator } from './squidBehavior.js';
 import {createZombifiedPiglinModel} from './zombifiedPiglinModel.js';
@@ -59,7 +60,13 @@ import { sheepApplyWool, SHEEP_COLOR_HEX, isJebSheep, rollNaturalSheepColor } fr
 import { applyMooshroomVariant, MOOSHROOM_COLORS } from './mooshroomBehavior.js';
 import { updateWaterAnimalAirSupply } from './waterAnimalAirSupply.js';
 import { updateCreeper, CREEPER_FOLLOW_RANGE } from './creeperBehavior.js';
-import { angerWolf, updateAngryWolf } from './wolfCombat.js';
+import { angerWolf, updateWolfFight } from './wolfCombat.js';
+import { cactusHurtsMobs } from './cactus.js';
+import { beforeRiderMoves, seatRiders, spiderRider, takeSeat } from './jockeys.js';
+import { startNest, updateNests } from './turtleNests.js';
+import { chickenFor, foxEats, ocelotHunts } from './hunting.js';
+import { catFollows, itemNameOf, ocelotFlees, updateTrustingFox, wearCatCoat } from './pets.js';
+import { dressWolf, poseWolf, wolfCollar } from './wolfLook.js';
 import { updateFrogspawn, updatePregnantFrog } from './frogspawn.js';
 import { meleeCanReach, holdsTemptFood, onAxolotlHurt, updateAxolotlPlayDead, updateDrowning, updateWaterSensitivity, updateSheepGrazing, rollKillXp, meleeDamage, knockbackFactor, applyUnconsumedKnockback, SUN_BURNING_TYPES, canSeeSky } from './mobEnvironment.js';
 import { breachedArmourFraction } from './maceSmash.js';
@@ -455,10 +462,10 @@ function wolfFaces(u, v, w, h, d) {
  *   - Head: 6x6x4 at (0, 10.5, 7) hinged at neck (0, 10.5, 7)
  *   - Ears: 2x2x1 at (16, 14), offsets (-2, 2, -1) and (2, 2, -1) relative to head
  *   - Snout: 3x3x4 at (0, 10), offset (0, -1.5, 4) relative to head
- *   - Body: 6x9x6 at (18, 14), placed at (0, 10, -2) rotated PI/2 about X
+ *   - Body: 6x9x6 at (18, 14), hinged 2.5 from its middle at (0, 10, -2), rotated PI/2 about X, so it ends at z -9
  *   - Upper Body / Mane: 8x6x7 at (21, 0), placed at (0, 10, 3) rotated PI/2 about X
  *   - Legs: 2x8x2 at (0, 18), front legs at (+-1.5, 8, 4), hind legs at (+-1.5, 8, -7)
- *   - Tail: 2x8x2 at (9, 18), placed at (0, 12, -8) rotated -PI/5 about X
+ *   - Tail: 2x8x2 at (9, 18), placed at (0, 12, -8) rotated PI/5 about X: out behind
  */
 const WOLF_MODEL = {
   texture: WOLF_SKIN_PATH,
@@ -478,16 +485,16 @@ const WOLF_MODEL = {
     // Snout: 3x3x4 at (0, 10) on head, facing forward (+Z), flush with face.
     { name: 'snout', parent: 'head', box: [3, 3, 4], uv: { faces: wolfFaces(0, 10, 3, 3, 4) }, at: [0, -1.5, 3] },
     // Body: 6x9x6 at (18, 14), rotated 90 degrees on X.
-    { name: 'body', box: [6, 9, 6], uv: { faces: wolfFaces(18, 14, 6, 9, 6) }, at: [0, 10, -2], rotate: [Math.PI / 2, 0, 0] },
+    { name: 'body', box: [6, 9, 6], uv: { faces: wolfFaces(18, 14, 6, 9, 6) }, pivot: [0, 2.5, 0], at: [0, 10, -2], rotate: [Math.PI / 2, 0, 0] },
     // Upper body (mane): 8x6x7 at (21, 0), rotated 90 degrees on X.
-    { name: 'upperBody', box: [8, 6, 7], uv: { faces: wolfFaces(21, 0, 8, 6, 7) }, at: [0, 10, 3], rotate: [Math.PI / 2, 0, 0] },
+    { name: 'upperBody', box: [8, 6, 7], uv: { faces: wolfFaces(21, 0, 8, 6, 7) }, pivot: [0, 0, 0.5], at: [0, 10, 3], rotate: [Math.PI / 2, 0, 0] },
     // Legs: 2x8x2 at (0, 18), each pivoting at its hip/shoulder joint (top of the leg).
     { name: 'legRightFront', box: [2, 8, 2], uv: { faces: wolfFaces(0, 18, 2, 8, 2) }, pivot: [0, 4, 0], at: [-1.5, 8, 4] },
     { name: 'legLeftFront', box: [2, 8, 2], uv: { faces: wolfFaces(0, 18, 2, 8, 2) }, pivot: [0, 4, 0], at: [1.5, 8, 4] },
     { name: 'legRightHind', box: [2, 8, 2], uv: { faces: wolfFaces(0, 18, 2, 8, 2) }, pivot: [0, 4, 0], at: [-1.5, 8, -7] },
     { name: 'legLeftHind', box: [2, 8, 2], uv: { faces: wolfFaces(0, 18, 2, 8, 2) }, pivot: [0, 4, 0], at: [1.5, 8, -7] },
     // Tail: 2x8x2 at (9, 18), hinged at the top base of the tail.
-    { name: 'tail', box: [2, 8, 2], uv: { faces: wolfFaces(9, 18, 2, 8, 2) }, pivot: [0, 4, 0], at: [0, 12, -8], rotate: [-Math.PI / 5, 0, 0] }
+    { name: 'tail', box: [2, 8, 2], uv: { faces: wolfFaces(9, 18, 2, 8, 2) }, pivot: [0, 4, 0], at: [0, 12, -8], rotate: [Math.PI / 5, 0, 0] }
   ]
 };
 /** The rabbit's coat sheets, keyed by the coat name the mob rolled. */
@@ -955,6 +962,7 @@ export class MobManager {
     // A rider must not be left pointing at a mob that no longer exists.
     if (mob.rider) {
       mob.rider.vehicle = null;
+      if (mob.rider.jockeyMount === mob) mob.rider.jockeyMount = null;
       mob.rider = null;
     }
     if (mob.vehicle?.rider === mob) mob.vehicle.rider = null;
@@ -1176,9 +1184,14 @@ export class MobManager {
     const roll = typeof this.random === 'function' ? this.random : Math.random;
     if (!(options.isJockey || roll() < 0.01)) return spider;
     const p = spider.mesh.position;
-    const rider = this.spawnMob('skeleton', p.x, p.y + (spider.height ?? 0.9), p.z, { noJockey: true });
-    if (rider) { rider.vehicle = spider; spider.rider = rider; spider.isJockey = true; rider.persistent = spider.persistent; }
+    const rider = this.spawnMob(options.rider ?? spiderRider(roll), p.x, p.y + (spider.height ?? 0.9), p.z, { noJockey: true });
+    if (rider) { takeSeat(rider, spider); rider.persistent = spider.persistent; }
     return spider;
+  }
+
+  /** Any zombie that spawns by itself may be a baby, and a baby may come on a chicken (chickenJockey.js). `baby: false`: it has rolled for being one itself. */
+  withChickenJockeyRoll(zombie, options = {}, baby = true) {
+    return options.natural ? applyNaturalZombieSpawn(zombie, { chickens: this.mobs, spawnChicken: (cx, cy, cz) => this.spawnChicken(cx, cy, cz), baby }) : zombie;
   }
 
   spawnMob(type, x, y, z, options = {}) {
@@ -1206,10 +1219,10 @@ export class MobManager {
       case 'zombie': {
         // A natural zombie may spawn with an iron sword, spear or shovel (mobSpear.js); `options.weapon` gives one.
         const zombie = armZombie(this, this.spawnZombie(x, y, z), options);
-        return options.natural ? applyNaturalZombieSpawn(zombie, { chickens: this.mobs, spawnChicken: (cx, cy, cz) => this.spawnChicken(cx, cy, cz) }) : zombie;
+        return this.withChickenJockeyRoll(zombie, options);
       }
       case 'giant': return this.spawnGiant(x, y, z, options);
-      case 'zombie_villager': return this.spawnZombieVillager(x, y, z, options);
+      case 'zombie_villager': return this.withChickenJockeyRoll(this.spawnZombieVillager(x, y, z, options), options);
       case 'skeleton': return this.spawnSkeleton(x, y, z, options);
       case 'creeper': return this.spawnCreeper(x, y, z);
       case 'spider': return this.withSpiderJockeyRoll(this.spawnSpider(x, y, z, options), options);
@@ -1261,7 +1274,7 @@ export class MobManager {
       case 'skeleton_horse': return this.spawnUndeadHorse(x, y, z, 'skeleton_horse', options);
       case 'zombie_horse': return this.spawnUndeadHorse(x, y, z, 'zombie_horse', options);
       // Wiki: husk, stray and bogged are zombie and skeleton variants, so they reuse those models.
-      case 'husk': return armZombie(this, this.spawnZombieVariant(x, y, z, 'husk', options), options);
+      case 'husk': return this.withChickenJockeyRoll(armZombie(this, this.spawnZombieVariant(x, y, z, 'husk', options), options), options);
       case 'stray': return this.spawnSkeletonVariant(x, y, z, 'stray', options);
       case 'bogged': return this.spawnSkeletonVariant(x, y, z, 'bogged', options);
       case 'parched': return this.spawnSkeletonVariant(x, y, z, 'parched', options);
@@ -1291,7 +1304,7 @@ export class MobManager {
       case 'strider': return this.spawnStrider(x, y, z, options);
       case 'guardian': return this.spawnGuardian(x, y, z, false, options);
       case 'elder_guardian': return this.spawnGuardian(x, y, z, true, options);
-      case 'drowned': return this.spawnDrowned(x, y, z, options);
+      case 'drowned': return this.withChickenJockeyRoll(this.spawnDrowned(x, y, z, options), options, false);
       case 'glow_squid': return this.spawnGlowSquid(x, y, z);
       case 'phantom': return this.spawnPhantom(x, y, z);
       case 'vindicator': return this.spawnVindicator(x, y, z);
@@ -3905,6 +3918,7 @@ export class MobManager {
       name: 'Zombie',
       mesh: group,
       head: head,
+      gearArms: [leftArm, rightArm], // its own right one first (it faces +Z): what it holds is in that (ominousTrial.js)
       leftLeg: leftLeg,
       rightLeg: rightLeg,
       mat: mat,
@@ -4425,14 +4439,12 @@ export class MobManager {
     if (!mob?.mouth) return null;
     if (mob.heldItemMesh) {
       mob.mouth.remove(mob.heldItemMesh);
-      mob.heldItemMesh.geometry?.dispose?.();
-      mob.heldItemMesh.material?.dispose?.();
+      mob.heldItemMesh.traverse((part) => part.geometry?.dispose?.()); // the material is shared with the dropped items
       mob.heldItemMesh = null;
     }
     if (!mob.heldItem) return null;
-    // A small stand-in marker: the inspector logs loot rather than rendering it, so the mouth
-    // mesh only has to read as "this fox is carrying something".
-    const mesh = new THREE.Mesh(
+    // The item itself, as it looks on the ground; without those pictures, a small marker.
+    const mesh = this.entities?.itemVisuals?.create?.(mob.heldItem, false, 0.26) ?? new THREE.Mesh(
       new THREE.BoxGeometry(0.12, 0.12, 0.12),
       new THREE.MeshLambertMaterial({ color: 0xfacc15 })
     );
@@ -4440,6 +4452,12 @@ export class MobManager {
     mob.mouth.add(mesh);
     mob.heldItemMesh = mesh;
     return mesh;
+  }
+
+  /** What the fox carries from now on, or null. */
+  setFoxHeldItem(fox, id) {
+    fox.heldItem = id;
+    this.attachFoxHeldItem(fox);
   }
 
   /**
@@ -4848,7 +4866,7 @@ export class MobManager {
     const existing = this.turtleEggs.get(key);
     // Wiki: an existing cluster merges up to the four-egg cap rather than replacing.
     const total = Math.min(TURTLE_EGG.maxCluster, (existing?.count ?? 0) + size);
-    this.turtleEggs.set(key, { x, y, z, count: total, cracks: existing?.cracks ?? 0 });
+    this.turtleEggs.set(key, startNest(this, { x, y, z, count: total, cracks: existing?.cracks ?? 0, left: existing?.left }));
     return total;
   }
 
@@ -7260,20 +7278,10 @@ export class MobManager {
     const [fl, fr, bl, br] = legs;
     const tail = built.parts.tail;
 
-    // The collar, which changes colour when the wolf is tamed. `collarColor` is a dye NAME ('red', 'lime'), so it
-    // resolves through the shared palette rather than being used as a number.
+    // The collar, on the mane; hidden until the wolf is tamed (wolfLook.js). `collarColor` is a dye NAME ('red', 'lime').
     const requestedCollar = options.collarColor ?? WOLF_DEFAULT_COLLAR;
-    const collarMat = new THREE.MeshLambertMaterial({
-      color: SHEEP_COLOR_HEX[requestedCollar] ?? SHEEP_COLOR_HEX[WOLF_DEFAULT_COLLAR],
-      transparent: true,
-      opacity: 0.9
-    });
-    // Collar sits around the neck/upper body at z=3, y=10.
-    const collar = new THREE.Mesh(new THREE.BoxGeometry(8.5 / 16, 2 / 16, 6.5 / 16), collarMat);
-    collar.position.set(0, 10 / 16, 3 / 16);
-    // Hidden until the wolf is tamed; the taming path reveals it.
-    collar.visible = false;
-    group.add(collar);
+    const collar = wolfCollar(this, built.parts['upperBody:mesh'], SHEEP_COLOR_HEX[requestedCollar] ?? SHEEP_COLOR_HEX[WOLF_DEFAULT_COLLAR]);
+    built.parts.upperBody.add(collar);
 
     // The hitbox, which differs between an adult and a baby, and the baby's half scale.
     const wolfDims = options.isBaby ? WOLF_DIMENSIONS.baby : WOLF_DIMENSIONS.adult;
@@ -7292,6 +7300,8 @@ export class MobManager {
       head: head,
       collarMesh: collar,
       tailMesh: tail,
+      wolfParts: { body, upperBody: built.parts.upperBody, tail },
+      coatMaterial: built.materials.default,
       legs: [fl, fr, bl, br],
       // Wiki: a wild wolf has 8 HP. The 20 previously here is neither the wild value nor
       // the tamed value, and taming did not change it.
@@ -7311,6 +7321,7 @@ export class MobManager {
       hitCooldown: 0
     };
     this.mobs.push(mob);
+    poseWolf(mob);
     return mob;
   }
 
@@ -9731,6 +9742,7 @@ export class MobManager {
     if (mob.health <= 0 || mob.dying) return false;
     // Resistance takes 20% a level off the hit, and an Infested mob may shed silverfish when hurt (mobEffects.js).
     if (mob.effects?.size) { amount *= mobDamageTaken(mob); if (amount > 0) onMobHurt(this, mob); }
+    if (mob.trialGear && !bypassArmor) amount *= gearDamageTaken(mob); // an ominous trial's armour
     if (!isPunch && mob.hitCooldown > 0) return false;
     // A wolf's armour takes the hit while it lasts (wolfBehavior.js): the damage reaching the wolf is zero, and the
     // rest of this path still runs, so it "still turns red" as the wiki says.
@@ -10045,7 +10057,7 @@ export class MobManager {
       salmon: [[burned ? 'cooked_salmon' : 'salmon', false, 1, 1]],
       cod: [[burned ? 'cooked_cod' : 'cod', false, 1, 1]],
       // Wiki: 0-1 ender pearl.
-      enderman: [['ender_pearl', false, 0, 1]],
+      enderman: [['ender_pearl', false, 1, 1]], // this game's own rule: always one, in every dimension (the wiki: 0 or 1)
       // Wiki: 0-1 raw cod (cooked cod if burning), not salmon.
       dolphin: [[burned ? 'cooked_cod' : 'cod', false, 0, 1]],
       octopus: [['ink_sac', false, 1, 3]],
@@ -10668,6 +10680,8 @@ export class MobManager {
     // them, which is what makes the deflection happen on the frame of contact.
     this.updateSnifferEggs(dt);
     updateFrogspawn(this, dt);
+    updateNests(this, dt);
+    if (player?.hurtBy) player.hurtBy.left -= dt; // who hurt the player, for the foxes that guard them (pets.js)
     this.deflectBreezeProjectiles();
     this.updateWindCharges(dt);
     updateSnowballs(this, dt);
@@ -10704,15 +10718,8 @@ export class MobManager {
         // Studio sets this so a mob stands still while you look at it, and the debug
         // inspector sets it so a model can be examined without it wandering off.
         if (mob.vehicle?.type === 'chicken') dismountIfChickenDead(mob);
-        // A spider jockey's skeleton sits on the spider and goes where it goes; it falls off when the spider dies.
-        if (mob.vehicle && (mob.vehicle.type === 'spider' || mob.vehicle.type === 'cave_spider')) {
-          if (mob.vehicle.health <= 0) { mob.vehicle.rider = null; mob.vehicle = null; }
-          else { mob.mesh.position.copy(mob.vehicle.mesh.position); mob.mesh.position.y += (mob.vehicle.height ?? 0.9) * 0.85; mob.velocity?.set?.(0, 0, 0); }
-        }
-        // A chicken jockey's chicken goes where its baby zombie rider takes it, and the rider sits on it.
-        if (mob.type === 'chicken' && mob.rider?.vehicle === mob && mob.rider.health > 0 && mob.health > 0 && mob.rider.mesh && mob.mesh) {
-          mob.mesh.position.copy(mob.rider.mesh.position);
-        }
+        // The skeleton on a spider and the baby zombie on a chicken keep their seats (jockeys.js).
+        beforeRiderMoves(mob);
         if (mob.vehicle?.type === 'strider') {
           if(mob.vehicle.health<=0){mob.vehicle.rider=null;mob.vehicle=null;}
           else if(mob.health<=0){mob.vehicle.rider=null;mob.vehicle=null;this.updateDeath(mob,dt);continue;}
@@ -10868,6 +10875,7 @@ export class MobManager {
     // Apply mob-to-mob soft collision separation so mobs never squeeze/collapse into one position
     this.applyMobCollisions(dt);
     separatePlayerFromMobs(this, player, dt);
+    seatRiders(this); cactusHurtsMobs(this, dt);
     for (const mob of this.mobs) if (mob.type === 'shulker' && mob.health > 0) holdShulker(mob);
     // Wiki: endermen attack endermites in line of sight within 64 blocks, and endermites
     // fight back. This pairs them once per frame rather than per mob.
@@ -10876,7 +10884,7 @@ export class MobManager {
     if (!this.llamaSpits) this.llamaSpits = [];
     updateLlamaSpit(this, dt, player);
 
-    for(const mob of this.mobs){if(!mob.jockeyMount)continue;const mount=mob.jockeyMount;if(mob.health<=0||mount.health<=0){mount.rider=null;mob.jockeyMount=null;continue;}mob.mesh.position.copy(mount.mesh.position).y+=mount.type==='chicken'?.55:1.4;mob.velocity.set(0,0,0);}
+    for(const mob of this.mobs){if(!mob.jockeyMount)continue;const mount=mob.jockeyMount;if(mob.health<=0||mount.health<=0){mount.rider=null;mob.jockeyMount=null;continue;}if(mount.type!=='chicken')mob.mesh.position.copy(mount.mesh.position).y+=1.4;/* on a chicken: jockeys.js */mob.velocity.set(0,0,0);}
     // Apply the final mount pose after the mob and separation passes. Animal
     // Behaviors sets the rider before locomotion, so syncing at the end avoids
     // a one-frame lag that looked like jitter behind a moving horse.
@@ -11018,7 +11026,7 @@ export class MobManager {
       mob.velocity.x=Math.sin(mob.yaw)*speed;mob.velocity.z=Math.cos(mob.yaw)*speed;
       this.updateMobAnimation(mob,dt,mob.velocity.x,mob.velocity.z);moveGroundMob(this,mob,dt);return true;
     }
-    if(mob.type==='wolf'&&updateAngryWolf(this,mob,dt,player)){this.updateMobAnimation(mob,dt,mob.velocity.x,mob.velocity.z);moveGroundMob(this,mob,dt);return true;}
+    if(mob.type==='wolf'){const fights=updateWolfFight(this,mob,dt,player);dressWolf(this,mob);if(fights){poseWolf(mob,dt);moveGroundMob(this,mob,dt);return true;}}
     if(mob.type==='wither_skeleton'){updateWitherSkeleton(this,mob,dt,player);return true;}
     // Both new illager AIs only set a velocity; the handler has to apply it, exactly as the panic branch
     // above does. Without the mover they stood at their spawn point however busy their AI was.
@@ -12737,10 +12745,33 @@ export class MobManager {
       mob.attackCooldown = Math.max(0, (mob.attackCooldown || 0) - dt);
       mob.hitCooldown = Math.max(0, (mob.hitCooldown || 0) - dt);
 
+      // 0. In love: it walks to its mate (animalBehaviors.js) and does nothing else. With a player it trusts: it fights
+      // for them and follows them (pets.js).
+      const busy = mob.inLove > 0 ? 'loving' : updateTrustingFox(this, mob, dt, player, foxDamageFor(this.game?.difficulty));
+      if (busy) {
+        mob.isSleeping = false;
+        mob.pouncePhase = null;
+        if (mob.head) mob.head.rotation.x = 0;
+        moveGroundMob(this, mob, dt);
+        mob.foxPhase = (mob.foxPhase || 0) + dt * 9;
+        poseFoxLegs(mob, mob.foxPhase, Math.hypot(mob.velocity.x, mob.velocity.z) > 0.1);
+        return true;
+      }
+
+      // A chicken it sees, or raw chicken on the ground, comes before sleep (hunting.js). It finishes its bite first.
+      if (!mob.pouncePhase && foxEats(this, mob, dt)) {
+        mob.isSleeping = false;
+        moveGroundMob(this, mob, dt);
+        mob.foxPhase = (mob.foxPhase || 0) + dt * 9;
+        poseFoxLegs(mob, mob.foxPhase, !mob.meal);
+        return true;
+      }
+      const chicken = chickenFor(this, mob, dt);
+
       // 1. Sleeping. Wiki: daytime, no thunderstorm, sky light 14 or less.
       const isDaytime = (this.game?.worldTime ?? 6000) % 24000 < 12000;
       const thundering = this.game?.weather?.weatherType === 'thunder';
-      const canSleep = foxCanSleep(this, mob, isDaytime, thundering);
+      const canSleep = !chicken && foxCanSleep(this, mob, isDaytime, thundering);
       if (canSleep) {
         mob.isSleeping = true;
         mob.velocity.set(0, 0, 0);
@@ -12748,9 +12779,9 @@ export class MobManager {
         mob.sleepingHeadTimer = (mob.sleepingHeadTimer || 0) + dt;
         if (mob.head) mob.head.rotation.x = Math.sin(mob.sleepingHeadTimer * 1.5) * 0.12;
         // Wiki: it wakes if a player or mob approaches.
-        const near = this.mobs.some(m => m !== mob && m.health > 0
+        const near = this.mobs.some(m => m !== mob && m.health > 0 && m.type !== 'fox'
           && m.mesh.position.distanceTo(mob.mesh.position) < 3);
-        const playerNear = player?.position && mob.mesh.position.distanceTo(player.position) < 4;
+        const playerNear = player?.position && !foxTrusts(mob, player) && mob.mesh.position.distanceTo(player.position) < 4;
         if (!near && !playerNear) return true;
         mob.isSleeping = false;
       } else {
@@ -12767,9 +12798,10 @@ export class MobManager {
       }
 
       // 3. Choose a target: prey first, as the wiki says a fox prefers attacking over looting.
-      let target = null;
+      // A chicken once seen is hunted until it is dead.
+      let target = chicken;
       let bestDist = 16;
-      for (const other of this.mobs) {
+      for (const other of chicken ? [] : this.mobs) {
         if (other === mob || other.health <= 0) continue;
         if (!FOX_PREY.includes(other.type)) continue;
         if (other.isBaby && other.type !== 'chicken' && other.type !== 'rabbit') continue;
@@ -12789,10 +12821,7 @@ export class MobManager {
         if (dist < FOX_POUNCE.reach && mob.onGround && !mob.pouncePhase) {
           startFoxPounce(mob);
           mob.pounceTarget = target;
-        } else {
-          mob.velocity.x = dir.x * 2.6;
-          mob.velocity.z = dir.z * 2.6;
-        }
+        } else steerGround(this, mob, target.mesh.position, dt, 3.2); // round what is in the way
         // Bite when close enough.
         if (dist < 1.2 && mob.attackCooldown <= 0) {
           this.damageMob(target, foxDamageFor(this.game?.difficulty), mob.mesh.position, false, mob);
@@ -12973,9 +13002,14 @@ export class MobManager {
           mob.mesh.position.addScaledVector(mob.velocity, dt);
           mob.mesh.rotation.y = mob.yaw;
         } else {
-          moveGroundMob(this, mob, dt, 1.8);
-          if (mob.leftLeg) mob.leftLeg.rotation.x = Math.sin((mob.timer || 0) * 5.0) * 0.6;
-          if (mob.rightLeg) mob.rightLeg.rotation.x = -Math.sin((mob.timer || 0) * 5.0) * 0.6;
+          // On land it walks up to a player it can hurt. (It only turned to them, and stood where it was.)
+          const after = player.gamemode !== 'creative' && player.gamemode !== 'spectator' && !player.isDead && Math.hypot(dir.x, dir.z) > 1;
+          if (after) steerGround(this, mob, player.position, dt, 1.8);
+          else { mob.velocity.x *= 0.5; mob.velocity.z *= 0.5; }
+          moveGroundMob(this, mob, dt);
+          const stride = after ? Math.sin(mob.swimCycle * 4.0) * 0.6 : 0;
+          if (mob.leftLeg) mob.leftLeg.rotation.x = stride;
+          if (mob.rightLeg) mob.rightLeg.rotation.x = -stride;
         }
 
         // A drowned holding a trident stabs with it, from further away and harder than a bare hand.
@@ -13216,7 +13250,7 @@ export class MobManager {
             // A sword or shovel adds its attack modifier to the zombie's 3 (the item's attack less the fist's 1).
             const weaponBonus = typeof mob.weapon === 'string' && ITEMS[mob.weapon]?.attack ? ITEMS[mob.weapon].attack - 1 : 0;
             const hit = weaponBonus > 0 ? scaleForDifficulty(meleeDamage(mob.type, 'normal', 3) + weaponBonus, this.game?.difficulty ?? 'normal') : meleeDamage(mob.type, this.game?.difficulty, 3);
-            player.takeDamage(mobMeleeDamage(mob, hit), mob.mesh.position, mob.type, null, { weapon: mobWeapon(mob) });
+            player.takeDamage(mobMeleeDamage(mob, hit + gearMeleeBonus(mob)), mob.mesh.position, mob.type, null, { weapon: mobWeapon(mob) });
           }
           mob.attackCooldown = 1.0;
         }
@@ -13253,6 +13287,20 @@ export class MobManager {
       if (mob.inLove > 0) {
         isFollowing = true;
         mob.wanderGoal = null;
+      }
+
+      if (mob.type === 'cat' && mob.collarMesh) {
+        if (mob.breed !== (mob.coatShown ??= mob.breed)) wearCatCoat(this, mob, mob.breed); // loaded from a save
+        mob.collarMesh.visible = !!mob.isTamed;
+        if (mob.isTamed) mob.collarMesh.material.color.setHex(SHEEP_COLOR_HEX[mob.collarColor] ?? SHEEP_COLOR_HEX.red);
+        if (catFollows(this, mob, dt)) isFollowing = true;
+      }
+      if (!(mob.fleeTime > 0) && ocelotHunts(this, mob, dt)) { // after a chicken it minds nobody (hunting.js)
+        isFollowing = true;
+        mob.wanderGoal = null;
+      } else if (ocelotFlees(mob, player, player?.inventory?.getActiveItem?.())) {
+        mob.fleeTime = Math.max(mob.fleeTime || 0, 0.3);
+        mob.fleeFrom = player.position.clone();
       }
 
       // Untamed wolf reaction to nearby llamas:
@@ -13301,12 +13349,12 @@ export class MobManager {
           }
         }
 
-        // Untamed wolf naturally attacks sheep, rabbits and foxes
+        // Untamed wolf naturally attacks sheep and rabbits; and foxes, with its pack (wolfCombat.js)
         if (!isFollowing && !mob.target) {
           let nearestPrey = null;
           let bestPreyDist = 12;
           for (const other of this.mobs) {
-            if (other !== mob && other.health > 0 && (other.type === 'sheep' || other.type === 'rabbit' || other.type === 'fox')) {
+            if (other !== mob && other.health > 0 && (other.type === 'sheep' || other.type === 'rabbit')) {
               const d = mob.mesh.position.distanceTo(other.mesh.position);
               if (d < bestPreyDist) {
                 bestPreyDist = d;
@@ -13338,9 +13386,9 @@ export class MobManager {
       }
 
       // Chicken / Animal following player holding seeds or breeding food (main hand or offhand)
-      if (!mob.rider && player && player.inventory) {
+      if (!mob.rider && !mob.isSitting && player && player.inventory) {
         const heldItem = player.inventory.getActiveItem() || player.inventory.getOffhandItem?.();
-        const cleanId = heldItem ? (typeof heldItem.id === 'string' ? heldItem.id : heldItem?.id?.id || '').toLowerCase().trim() : '';
+        const cleanId = heldItem ? itemNameOf(heldItem.id) : '';
         const isTempting = heldItem && (!mob.inLove || mob.inLove <= 0) && (
           this.animalBehaviors?.isBreedingFood(mob.type, cleanId) ||
           (isPackEquine(mob) && ['golden_carrot','golden_apple','enchanted_golden_apple'].includes(cleanId)) ||
@@ -13586,42 +13634,13 @@ export class MobManager {
 
       // Wolf animations: leg swing & sitting & tail wag
       if (mob.type === 'wolf') {
-        const speedXZ = Math.hypot(mob.velocity.x, mob.velocity.z);
-        if (mob.legs && mob.legs.length === 4) {
-          const [fl, fr, bl, br] = mob.legs;
-          if (mob.isSitting) {
-            if (fl) fl.rotation.x = 0;
-            if (fr) fr.rotation.x = 0;
-            if (bl) bl.rotation.x = -Math.PI / 2;
-            if (br) br.rotation.x = -Math.PI / 2;
-            if (mob.tailMesh) mob.tailMesh.rotation.x = 0.2;
-          } else {
-            if (speedXZ > 0.1) {
-              mob.walkCycle = (mob.walkCycle || 0) + dt * 10.0;
-              const swing = Math.sin(mob.walkCycle) * 0.4;
-              if (fl) fl.rotation.x = swing;
-              if (fr) fr.rotation.x = -swing;
-              if (bl) bl.rotation.x = -swing;
-              if (br) br.rotation.x = swing;
-            } else {
-              if (fl) fl.rotation.x = 0;
-              if (fr) fr.rotation.x = 0;
-              if (bl) bl.rotation.x = 0;
-              if (br) br.rotation.x = 0;
-            }
-            if (mob.tailMesh) {
-              mob.tailCycle = (mob.tailCycle || 0) + dt * 4.0;
-              mob.tailMesh.rotation.x = -Math.PI / 4;
-              mob.tailMesh.rotation.y = (mob.isTamed ? Math.sin(mob.tailCycle) * 0.25 : 0);
-            }
-          }
-        }
+        poseWolf(mob, dt);
       }
     } else if (mob.type === 'creeper') {
       if (mob._pauseAI) return false;
       // Wiki: a creeper chases within 16 blocks, swells for a 1.5 s fuse once inside 3 (cancelled beyond 7), then explodes.
       if (updateCreeper(this, mob, dt, player, distToPlayer)) return true;
-      if (!(distToPlayer < CREEPER_FOLLOW_RANGE && player?.gamemode !== 'creative' && player?.gamemode !== 'spectator')) wanderMob(this, mob, dt, 0.8);
+      if (!mob.isFleeing && !(distToPlayer < CREEPER_FOLLOW_RANGE && player?.gamemode !== 'creative' && player?.gamemode !== 'spectator')) wanderMob(this, mob, dt, 0.8);
     } else if (mob.type === 'skeleton' || mob.type === 'stray' || mob.type === 'bogged' || mob.type === 'parched') {
       mob.aiming = distToPlayer < 18;
       if (mob.aiming) {
@@ -13649,7 +13668,7 @@ export class MobManager {
           : 2.5;
           const shootOrigin = mob.mesh.position.clone().add(new THREE.Vector3(0, 1.4, 0));
           const shootDir = player.position.clone().add(new THREE.Vector3(0, 0.8, 0)).sub(shootOrigin).normalize();
-          this.spawnArrow(shootOrigin, shootDir, mob);
+          this.spawnArrow(shootOrigin, shootDir, mob, gearShot(mob));
         // Wiki: a stray's arrow carries Slowness for 30 s and a bogged's Poison for 4 s. The effect is
         // applied here because it is the only reason the variant exists rather than being a recolour.
         const effect = variantAttackEffect(mob.type, { unarmed: true });
@@ -13941,7 +13960,8 @@ export class MobManager {
           }
         }
 
-        // 3. Steer towards targetPos
+        // 3. Steer towards targetPos; one in love swims to its mate instead (animalBehaviors.js).
+        if (mob.inLove > 0) mob.targetPos = null;
         if (mob.targetPos) {
           const dir = scratch.direction.copy(mob.targetPos).sub(mob.mesh.position);
           const dist = dir.length();

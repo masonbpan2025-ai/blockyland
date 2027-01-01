@@ -28,7 +28,7 @@ button.on{background:#2f5f8f;border-color:#6aa7e0}
 #replay{position:absolute;right:18px;bottom:96px;font-size:16px;padding:10px 18px;background:#2f5f8f;border-color:#6aa7e0}
 canvas{touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
 #badge .seen{color:#8fb3d9;font-size:12px}#badge .said{color:#ffe08a;font-weight:600}
-#effect-buttons{grid-template-columns:repeat(2,1fr)}#effect-buttons .idle{opacity:.55}#effect-note{white-space:pre-wrap;color:#9fc6ea;font-size:12px;margin-top:8px}
+#effect-buttons{grid-template-columns:repeat(2,1fr)}#effect-buttons button{display:flex;align-items:center;gap:7px;text-align:left}#effect-buttons img{width:18px;height:18px;flex:none;image-rendering:pixelated}#bar-sliders[hidden]{display:none}#effect-buttons .idle{opacity:.55}#effect-note{white-space:pre-wrap;color:#9fc6ea;font-size:12px;margin-top:8px}
 #view-buttons{grid-template-columns:repeat(2,1fr)}#showcase-results li.group button{float:right;padding:2px 8px;font-size:11px;text-transform:none;letter-spacing:0}
 #crosshair{display:none;position:absolute;left:50%;top:50%;width:16px;height:16px;transform:translate(-50%,-50%);pointer-events:none;mix-blend-mode:difference;background:linear-gradient(#fff,#fff) center/2px 16px no-repeat,linear-gradient(#fff,#fff) center/16px 2px no-repeat}
 .fire-overlay{left:340px!important}
@@ -45,10 +45,10 @@ canvas{touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
 <div class="row"><label class="inline"><input id="trim" type="checkbox"> Coast trim in gold</label><label class="inline"><input id="follow" type="checkbox" checked> Camera follows</label></div>
 <label for="pitch">Looking up or down</label><input id="pitch" type="range" min="-1.2" max="1.2" step="0.05" value="0" style="width:100%">
 <label>View <small>· click one, or press P for the next</small></label><div class="grid" id="view-buttons"></div>
-<label>Effects <small>· up to three can be in use: a new one puts out the top one</small></label><div class="grid" id="effect-buttons"></div>
+<label>Effects <small>· one at a time: a new one takes the place of the last; click it again to switch it off</small></label><div class="grid" id="effect-buttons"></div>
 <div class="row"><select id="effect-level" aria-label="Effect level"><option value="1">Level I</option><option value="2">Level II</option><option value="3">Level III</option><option value="4">Level IV</option></select><button id="effect-clear">Clear effects</button></div>
 <div id="effect-note" aria-live="polite"></div>
-<div class="row"><div><label for="health">Health</label><input id="health" type="range" min="0" max="20" step="1" value="20" style="width:100%"></div><div><label for="hunger">Hunger</label><input id="hunger" type="range" min="0" max="20" step="1" value="20" style="width:100%"></div></div>
+<div class="row" id="bar-sliders"><div><label for="health">Health</label><input id="health" type="range" min="0" max="20" step="1" value="20" style="width:100%"></div><div><label for="hunger">Hunger</label><input id="hunger" type="range" min="0" max="20" step="1" value="20" style="width:100%"></div></div>
 <div id="status" aria-live="polite"></div>
 <label>Now</label><div id="summary"></div>
 <label>Showcase</label>

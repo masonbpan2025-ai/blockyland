@@ -5,7 +5,7 @@
 // DOM-free, so the cases that use it (shieldScenarios.js, playerEffectScenarios.js, firstPersonScenarios.js) run the
 // same in Node and on the page.
 import * as THREE from 'three';
-import { BLOCKS } from './blocks.js';
+import { BLOCKS, BLOCK_DEFS } from './blocks.js';
 import { showcasePlayer, stageView, armourSet, PATH_RADIUS } from './playerShowcase.js';
 import { spawnArrow, updateArrows, removeArrow } from './arrows.js';
 import { effectLabel } from './effectHud.js';
@@ -27,6 +27,13 @@ import { attackCharge, scaleBaseDamage } from './attackCooldown.js';
 import { classifyAttack } from './pvpCombat.js';
 import { MobManager } from './mobs.js';
 import { RaidManager } from './raids.js';
+import { omenInVillage, omenExpired } from './omens.js';
+import { TrialSpawners, trialValues } from './trialSpawner.js';
+import { OminousDrops, launchDown } from './ominousTrial.js';
+import { LingeringClouds } from './lingeringPotion.js';
+import { WindChargeSystem } from './windCharge.js';
+import { cactusBreaks } from './cactus.js';
+import { placementCell, isSolid } from './replaceBlocks.js';
 import { bindPlayerEffects } from './mobEffects.js';
 import { HERO_GIFTS } from './villagerLife.js';
 
@@ -50,6 +57,8 @@ export const MEASURES = {
   items: ['Potions left', (s) => String(s.player.inventory.getActiveItem()?.id.startsWith('potion') ? s.player.inventory.getActiveItem().count : 0)],
   drops: ['Items dropped', (s) => String(s.drops.length)],
   arrows: ['Arrows left', (s) => String(s.crossbow?.game.inventory.hotbar[0]?.count ?? 0)],
+  omen: ['The raid', (s) => (s.raid ? `here: ${s.raid.raidMobs.length} pillagers, ${s.raid.maxWaves} waves` : s.player.hasStatusEffect('raid_omen') ? `in ${Math.ceil(s.player.statusEffects.get('raid_omen').duration)} s` : s.player.hasStatusEffect('bad_omen') ? 'not yet' : 'called off')],
+  trial: ['The trial', (s) => { const t = s.trialState(); return t ? `${t.ominous ? 'ominous' : 'ordinary'}: ${t.made} of ${trialValues(s.live.trial.mob, 'normal', t.ominous).total} mobs so far` : 'not begun'; }],
   mode: ['Game mode', (s) => `${s.live.hardcore && s.player.gamemode === 'survival' ? 'hardcore' : s.player.gamemode}`],
 };
 const DT = 1 / 60;
@@ -81,7 +90,10 @@ const WALK_UP = 1.2; // seconds a visitor takes to come, and to go
  *   start     [x, z] where the player starts, when not in the middle
  *   blocks    [[x, y, z, id], ...] on the stage
  *   gift      the second at which the villager there throws a present
- *   raid      the second at which the player comes near the village
+ *   village   the omens work as in the game: a villager near turns Bad Omen into Raid Omen, and that into a raid
+ *   milk      the second at which the player drinks milk, which ends every effect
+ *   trial     { mob, at: [x, y, z] }: a trial spawner of that mob, at work; its mobs stand still
+ *   place     { at: second, on: [x, y, z] }: what is in the hand is placed on the top of that block
  *   oneShot   a shulker's first hit is its last: the rest is what that one does
  *   lucky     every chance comes true (Infested's one in ten)
  * With `once` set, a stage stops at the end (`done`) instead of starting again.
@@ -107,6 +119,7 @@ export class LiveStage {
     this.player.world = this.world;
     this.player.game = { entities: { itemVisuals: null, droppedItems: [], spawnDeathParticles() {}, spawnEndermanParticles() {}, spawnFireParticles() {}, spawnFireworkRocket() {}, burstFirework() {}, spawnXpOrbs() {}, spawnXpOrb() {}, spawnParticles() {}, spawnDroppedItem: (position, id, isBlock, count = 1) => { this.drops.push({ id, isBlock, count }); return null; } }, settings: {}, difficulty: 'normal' };
     this.player.setGameMode('survival');
+    this.player.onEffectExpired = (effect, data) => this.expired(effect, data);
     bindPlayerEffects(this.player, () => (['infested', 'oozing', 'weaving', 'wind_charged'].some((id) => this.player.statusEffects.has(id)) ? this.mobs() : null), () => (this.live?.lucky ? 0.05 : Math.random()));
     // What a player's death leaves behind, told and, for the gust of wind, shown.
     const atDeath = this.player.onEffectDeath;
@@ -158,6 +171,7 @@ export class LiveStage {
     this.mined = this.dealt = this.eaten = this.travelled = 0;
     this.drops.length = 0;
     this.target = this.raid = null;
+    this.placed = false;
     this.bursts = 0;
     this.shot = false;
     this.gust.visible = false;
@@ -167,6 +181,7 @@ export class LiveStage {
     const p = this.player, { live } = this;
     this.world.water = live.water ?? 0;
     this.blocks.clear();
+    this.setTrial(live.trial);
     for (const [x, y, z, id] of live.blocks ?? []) this.world.setVoxel(x, y, z, id);
     if (p.ridingMob) this.mobManager?.animalBehaviors.dismount(p);
     p.ridingMob = null;
@@ -268,7 +283,7 @@ export class LiveStage {
     }
     archer.model.visible = Boolean(live.arrows);
     if (archer.model.visible) {
-      stageView(archer, { main: 'bow' });
+      stageView(archer, { main: live.arrows.pierce ? 'crossbow' : 'bow' });
       const next = live.arrows.at.find((at) => at >= t);
       archer.bowDraw = next === undefined ? 0 : Math.max(0, 1 - (next - t)); // a second's draw before each shot
       archer.position.set(-0.6, 0, -4.4);
@@ -374,7 +389,7 @@ export class LiveStage {
     }
     if (live.arrows?.at.some(now)) {
       const bow = new THREE.Vector3(0, 1.5, -4);
-      spawnArrow(this.arrows, bow, new THREE.Vector3(0, 0, 1), null, { damage: live.arrows.damage ?? 3, speed: 22 });
+      spawnArrow(this.arrows, bow, new THREE.Vector3(0, 0, 1), null, { damage: live.arrows.damage ?? 3, speed: 22, pierce: live.arrows.pierce });
     }
     if (this.arrows.arrows.length) {
       const flying = this.arrows.arrows.length, had = p.health + p.absorption;
@@ -387,6 +402,8 @@ export class LiveStage {
     }
     this.poseOthers(dt);
     this.village(now);
+    this.place(now);
+    this.runTrial(dt);
     if (this.mobManager?.mobs.length && !p.ridingMob) this.updateMobs(dt);
     this.tell(saidBefore);
   }
@@ -457,13 +474,80 @@ export class LiveStage {
         this.said = `The ${villager.profession} gives a present: ${ITEMS[present]?.name ?? present}`;
       } else this.said = 'No present for a stranger';
     }
-    if (live.raid !== undefined && now(live.raid) && p.hasStatusEffect('bad_omen')) {
-      this.raid = new RaidManager(this.mobs(), this.world, this.silent, null);
-      this.raid.startRaid(p, new THREE.Vector3(0, 0, 0));
-      // They come from 28 blocks off; the stage has them arrive.
-      this.raid.raidMobs.forEach((mob, i) => { mob.frozen = true; mob.mesh.position.set(i * 1.5 - 2.25, 0, -6); mob.yaw = 0; mob.mesh.rotation.y = 0; });
-      this.said = `A raid begins: ${this.raid.raidMobs.length} pillagers. Bad Omen is used up`;
+    if (live.milk !== undefined && now(live.milk)) { for (const id of [...p.statusEffects.keys()]) p.clearStatusEffect(id); this.said = 'Drank milk: the omen is gone, and no raid comes'; }
+    if (live.village && omenInVillage(p, this.mobs().mobs, { raids: this.raid })) this.said = 'In a village, Bad Omen turns into Raid Omen';
+  }
+
+  /** The player's Raid Omen has run out: the game's own raid. */
+  expired(effect, data) {
+    if (!this.live?.village) return;
+    const raid = new RaidManager(this.mobs(), this.world, this.silent, null);
+    if (!omenExpired(effect, data, { player: this.player, mobs: this.mobs().mobs, raids: raid })) return;
+    this.raid = raid;
+    // They come from 28 blocks off; the stage has them arrive.
+    raid.raidMobs.forEach((mob, i) => { mob.frozen = true; mob.stands = null; mob.mesh.position.set(i * 1.5 - 2.25, 0, -6); mob.yaw = 0; mob.mesh.rotation.y = 0; });
+    this.said = `Raid Omen has run out: the raid begins, ${raid.raidMobs.length} pillagers and ${raid.maxWaves} waves`;
+  }
+
+  /** Place what is held, as the game would (main.js placeBlockOnFace). */
+  place(now) {
+    const plan = this.live.place;
+    if (!plan || !now(plan.at)) return;
+    const { player: p, world } = this, held = p.inventory.getActiveItem()?.id, [x, y, z] = plan.on, was = world.getVoxel(x, y, z);
+    p.punchCooldown = 0; p.controlsDisabled = false; p.triggerPunch(); p.controlsDisabled = true;
+    const cell = placementCell(world, { x, y, z, normal: { x: 0, y: 1, z: 0 } }, held), name = (id) => BLOCK_DEFS[id]?.name ?? id;
+    if (!isSolid(held)) { this.said = `The ${name(held)} does not replace the ${name(was)}`; return; }
+    world.setVoxel(...cell, held);
+    p.inventory.hotbar[0] = null;
+    this.placed = true;
+    this.said = cell[1] === y ? `The ${name(was)} is replaced by ${name(held)}` : `The ${name(held)} goes on the ${name(was)}, which stays`;
+    const broken = held === BLOCKS.CACTUS ? cactusBreaks(world, ...cell) : [];
+    for (const [bx, by, bz] of broken) { world.setVoxel(bx, by, bz, BLOCKS.AIR); this.drops.push({ id: 'cactus', count: 1 }); }
+    if (broken.length) this.said = `The towers touch: ${broken.length} cactus ${broken.length === 1 ? 'block breaks' : 'blocks break'}`;
+  }
+
+  /** The view's trial spawner, run by the game's own rules (trialSpawner.js), or none. */
+  setTrial(plan) {
+    this.trial?.drops.clear();
+    this.trialGame?.lingeringClouds.clear();
+    for (const c of this.trialGame?.windCharges.charges.splice(0) ?? []) c.mesh?.removeFromParent();
+    this.trial = null;
+    this.world.trialStates = new Map();
+    if (!plan) return;
+    const [x, y, z] = plan.at;
+    this.world.setVoxel(x, y, z, BLOCKS.TRIAL_SPAWNER);
+    this.world.trialSpawners = () => [{ x, y, z, mob: plan.mob, kind: 'normal' }];
+    const visuals = () => this.player.game.entities.itemVisuals;
+    if (!this.trialGame) {
+      const game = this.trialGame = { player: this.player, world: this.world, mobs: this.mobs(), scene: this.group, sounds: this.silent, entities: this.player.game.entities };
+      game.lingeringClouds = new LingeringClouds(game);
+      game.windCharges = new WindChargeSystem(game);
     }
+    const game = this.trialGame;
+    this.trial = new TrialSpawners({ world: this.world, mobs: this.mobs(), visuals, drop: (at, stack) => { this.drops.push(stack); this.said = `The trial is won: it gives ${ITEMS[stack.id]?.name ?? stack.id}`; },
+      drops: new OminousDrops({ scene: this.group, visuals, launch: (item, at) => { launchDown({ mobs: () => game.mobs, clouds: () => game.lingeringClouds, windCharges: () => game.windCharges })(item, at); this.fell = (this.fell ?? 0) + 1; this.said = `From above falls: ${item.replaceAll('_', ' ')}`; } }) });
+    this.trial.elbowRoom = 1.6; // its mobs stand still, so each has room to be seen
+    this.trialClock = 0;
+    this.fell = 0;
+  }
+
+  trialState() { return this.trial ? [...this.trial.state.values()][0] ?? null : null; }
+
+  runTrial(dt) {
+    const { trial, trialGame: game, player: p } = this;
+    if (!trial) return;
+    this.trialClock += dt * 20;
+    for (; this.trialClock >= 1; this.trialClock--) {
+      const was = this.trialState()?.ominous, had = p.hasStatusEffect('bad_omen');
+      trial.tick([{ id: 'player', position: p.position, gamemode: p.gamemode, body: p }]);
+      const st = this.trialState();
+      if (!was && st?.ominous) this.said = `${had ? 'Bad Omen turns into Trial Omen, and the' : 'The'} trial spawner turns ominous`;
+      for (const mob of st?.spawned ?? []) if (!mob.stands) { mob.frozen = true; mob.stands = mob.mesh.position.clone(); mob.yaw = mob.standsYaw = mob.mesh.rotation.y = Math.atan2(p.position.x - mob.stands.x, p.position.z - mob.stands.z); }
+      if (this.live.trial.beat !== undefined && this.t > this.live.trial.beat) for (const mob of [...(st?.spawned ?? [])]) { mob.health = 0; this.mobManager.removeMob(mob, 'beaten'); }
+    }
+    trial.drops.update(dt);
+    game.lingeringClouds.update(dt);
+    game.windCharges.update(dt);
   }
 
   /** Say what was lost or gained, when nothing else was said. */

@@ -6,6 +6,8 @@ import { seatedAt } from './ridingSeat.js';
 import { modeRules, isSurvivalLike, takesDamage } from './gameModeRules.js';
 import { tickWither } from './witherEffect.js';
 import { EFFECTS, LEVITATION_SPEED, MAX_PLAYER_EFFECTS, damageTakenMultiplier, attackDamageBonus, tickEffect, speedMultiplier, fallDamage, hasSlowFalling, FALL_DAMAGE, absorptionShield, jumpVelocityMultiplier, immuneToEffect } from './statusEffects.js';
+import { cactusHurtsPlayer } from './cactus.js';
+import { stalagmiteDamage } from './stalagmite.js';
 import { thornsReflect, depthStriderMultiplier, protectionPoints } from './enchantmentEffects.js';
 import { spendDurability } from './durability.js';
 import { shieldWear } from './toolWear.js';
@@ -32,6 +34,7 @@ import { FireOverlay, fireView } from './fireOverlay.js';
 import { lyingInBed } from './bed.js';
 import { calculateThirdPersonCamera, getPlayerSightline } from './thirdPersonCamera.js';
 import { showBodyEffects } from './effectView.js';
+import { rememberHurt } from './pets.js';
 
 /**
  * How much of a fall the block landed on absorbs.
@@ -552,6 +555,7 @@ export class Player {
 
     // Suffocation in solid opaque blocks (https://minecraft.wiki/w/Damage#Suffocation)
     this.tickSuffocation(dt);
+    cactusHurtsPlayer(this, dt);
 
     // Update active status effects (poison, wither, slowness, dolphins_grace, etc.)
     for (const [effect, data] of this.statusEffects.entries()) {
@@ -591,6 +595,7 @@ export class Player {
       }
       if (data.duration <= 0) {
         this.statusEffects.delete(effect);
+        this.onEffectExpired?.(effect, data); // Raid Omen's end begins the raid (omens.js)
       }
     }
     this.updateHealthBoost();
@@ -1422,10 +1427,12 @@ export class Player {
     // this checked only the fall-absorbing blocks (hay, slime, honey), so water took full damage.
     const landed = this.world?.getVoxel(Math.floor(this.position.x), blockY, Math.floor(this.position.z));
     if (this.inWater || landed === BLOCKS.WATER) return 0;
-    let damage = fallDamage(fallDistance, this.statusEffects);
+    // Onto a stalagmite, its damage takes the place of the fall's (stalagmite.js).
+    const spike = hasSlowFalling(this.statusEffects) ? null : stalagmiteDamage(this.world, this.position.x, blockY + 1, this.position.z, fallDistance);
+    let damage = spike ?? fallDamage(fallDistance, this.statusEffects);
     if (damage <= 0) return 0;
     const factor = FALL_ABSORBING_BLOCKS.get(landed);
-    if (factor !== undefined) damage *= factor;
+    if (factor !== undefined && spike === null) damage *= factor;
     damage = Math.floor(damage);
     if (damage <= 0) return 0;
     const before = this.health;
@@ -1464,7 +1471,7 @@ export class Player {
     if (this.hasStatusEffect('fire_resistance') && ['fire', 'lava', 'burn', 'in_fire', 'on_fire'].includes(damageType)) return;
 
     // The shield (shieldRules.js). `options.from` is where a hit came from when its source position is not that.
-    if (shieldStops(this, { from: options.from ?? sourcePos, type: damageType, hitY: options.hitY ?? null })) {
+    if (shieldStops(this, { from: options.from ?? sourcePos, type: damageType, hitY: options.hitY ?? null, piercing: options.piercing === true })) {
       this.sounds?.playShieldBlock?.();
       if (options.projectile || ['arrow', 'projectile', 'trident', 'fireball', 'snowball', 'egg', 'wind_charge'].includes(damageType)) advancementEvent('deflect');
       this.invulnerableTimer = 0.2;
@@ -1540,7 +1547,7 @@ export class Player {
     // spends it before the health bar, which is why a golden apple can save a player from a hit that
     // would otherwise be fatal without putting any health back.
     // The body turns red for half a second at every loss (poseBody), one that golden hearts take included.
-    if (amount > 0) this.hurtTime = HURT_OVERLAY_SECONDS;
+    if (amount > 0) { this.hurtTime = HURT_OVERLAY_SECONDS; rememberHurt(this, attacker, sourcePos, damageType); }
     if (this.absorption > 0 && amount > 0) {
       const absorbed = Math.min(this.absorption, amount);
       this.absorption -= absorbed;

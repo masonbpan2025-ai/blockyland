@@ -7,6 +7,8 @@ import * as THREE from 'three';
 const ART = {
   crit: ['...#....', '...#....', '...#....', '###+###.', '...#....', '...#....', '...#....', '........'],
   heart: ['........', '.##.##..', '#++#++#.', '#+++++#.', '.#+++#..', '..#+#...', '...#....', '........'],
+  // A full, bright heart, drawn for this game: lit on the upper left, rounder than the HUD's.
+  love: ['.##..##.', '####+##+', '###++++#', '#++++++#', '.++++++.', '..++++..', '...++...', '........'],
   sweep: ['........', '..####..', '.#....#.', '#......#', '+......+', '........', '........', '........'],
 };
 
@@ -15,6 +17,7 @@ export const PARTICLE_STYLE = Object.freeze({
   crit: { art: 'crit', color: 0xf0e6c8, size: 0.12, life: [0.25, 0.5], drag: 7, gravity: 10, speed: 4 },
   enchanted_hit: { art: 'crit', color: 0x5fd7ff, size: 0.12, life: [0.25, 0.5], drag: 7, gravity: 10, speed: 4 },
   damage_indicator: { art: 'heart', color: 0x5a0d0d, size: 0.2, life: [0.8, 1.0], drag: 3, gravity: 1.5, speed: 1.2, rise: 4 },
+  love: { art: 'love', color: 0xff3b4e, size: 0.34, life: [0.9, 1.4], drag: 1.5, gravity: -0.5, speed: 0.25, rise: 0.5 },
   sweep_attack: { art: 'sweep', color: 0xf4f4f4, size: 1.0, life: [0.2, 0.2], drag: 0, gravity: 0, speed: 0 },
 });
 
@@ -80,6 +83,15 @@ export class CombatParticles {
         if (style.rise) v.y += style.rise;
         this.spawnOne(kind, at, v);
       }
+    }
+  }
+
+  /** Hearts above and around a head (animalBehaviors.js): `at` is the top of the body, `width` how wide it is. */
+  spawnLove(at, width = 0.6, count = 3) {
+    const style = PARTICLE_STYLE.love, r = this.random;
+    for (let i = 0; i < count; i++) {
+      this.spawnOne('love', new THREE.Vector3(at.x + (r() - 0.5) * (width + 0.5), at.y + 0.1 + r() * 0.5, at.z + (r() - 0.5) * (width + 0.5)),
+        new THREE.Vector3((r() - 0.5) * style.speed, style.rise * (0.6 + r() * 0.8), (r() - 0.5) * style.speed));
     }
   }
 

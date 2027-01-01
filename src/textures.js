@@ -1,5 +1,6 @@
 import { netherPortalFrames, PORTAL_FRAMES, PORTAL_FRAME_SECONDS } from './portalTexture.js';
 import * as THREE from 'three';
+import './trialLooks.js';
 import { enableBlockEmission } from './blockGeometry.js';
 import { BLOCKS, BLOCK_DEFS } from './blocks.js';
 import { parseColouredName, shadedHex } from './colourPalette.js';
@@ -57,6 +58,7 @@ export class TextureManager {
       for (const face in def.textures) {
         textureNames.add(def.textures[face]);
       }
+      for (const name of def.stateTextures ?? []) textureNames.add(name); // what it looks like at work (trialLooks.js)
     }
 
     // 2. Load all textures and paint into atlas

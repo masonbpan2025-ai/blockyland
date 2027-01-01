@@ -10,6 +10,7 @@
 // The sources are cited per assertion. See docs/research/mob-spawning-1.21.4.md for the full set.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { HOSTILE_MOBS } from '../src/advancements.js';
 
 import { JavaRandom } from '../src/spawning/spawnRandom.js';
 import {
@@ -1031,6 +1032,12 @@ test('PEACEFUL removes hostiles but leaves hoglins, piglins and shulkers', () =>
   const mk = (type) => ({ type, health: 20, persistent: false, noActionTime: 0, mesh: { position: { x: 5, y: 40, z: 0 } } });
   const players = [{ x: 0, y: 40, z: 0 }];
   assert.equal(despawner.checkDespawn(mk('zombie'), players, { peaceful: true, random: new JavaRandom(1) }), 'peaceful');
+  for (const type of ['cow', 'sheep', 'horse', 'villager', 'cat', 'wolf', 'bat', 'cod', 'iron_golem', 'ender_dragon']) {
+    assert.equal(despawner.checkDespawn(mk(type), players, { peaceful: true, random: new JavaRandom(1) }), null, `${type} stays in Peaceful`);
+  }
+  for (const type of HOSTILE_MOBS.filter(t => !['hoglin', 'zoglin', 'piglin', 'shulker', 'ender_dragon'].includes(t))) {
+    assert.equal(despawner.checkDespawn(mk(type), players, { peaceful: true, random: new JavaRandom(1) }), 'peaceful', `${type} goes`);
+  }
   assert.equal(despawner.checkDespawn(mk('piglin'), players, { peaceful: true, random: new JavaRandom(1) }), null);
   assert.equal(despawner.checkDespawn(mk('hoglin'), players, { peaceful: true, random: new JavaRandom(1) }), null);
   assert.equal(despawner.checkDespawn(mk('shulker'), players, { peaceful: true, random: new JavaRandom(1) }), null);
@@ -1145,8 +1152,36 @@ test('PEACEFUL spawns no hostile mobs, and animals still spawn', () => {
 
   // Animals still spawn: vanilla's `spawnFriendlies` switch is independent of difficulty.
   const passive = h.spawns.filter(s => categoryOf(s.type) === MobCategory.CREATURE);
+  assert.ok(h.mobs.mobs.some(m => categoryOf(m.type) === MobCategory.CREATURE), 'and they stay');
   assert.ok(passive.length > 0,
     `PEACEFUL must still spawn passive mobs (got ${h.spawns.length} spawns: ${[...new Set(h.spawns.map(s => s.type))].join(', ')})`);
+});
+
+test('a passive pass that runs out of time goes on in the next ticks, until every chunk had its turn', () => {
+  const h = harness({ seed: 5, biome: 'plains', time: 6000, difficulty: 'peaceful', radius: 4 });
+  const spawner = h.manager.naturalSpawner, visited = [];
+  const original = spawner.spawnForChunk;
+  spawner.spawnForChunk = function (category, entry, state) {
+    if (category === MobCategory.CREATURE) visited.push(`${entry.cx},${entry.cz}`);
+    return original.call(this, category, entry, state);
+  };
+  h.mobs.spawnMob = () => null; // nothing fills the cap, so every chunk is due
+  spawner.budgetMs = -1; // the slowest computer there is: one chunk a tick
+  simulate(h.manager, h.game, 20, { fixedTime: 6000 });
+  assert.equal(visited.length, 1, 'the pass begins on tick 400');
+  simulate(h.manager, h.game, 2, { fixedTime: 6000 });
+  assert.equal(visited.length, 41, 'and goes on, one chunk a tick');
+  h.player.position.x += 4000;
+  simulate(h.manager, h.game, 1, { fixedTime: 6000 });
+  assert.equal(visited.length, 41, 'nothing spawns in chunks the player has left');
+  h.player.position.x -= 4000;
+  const from = visited.length;
+  simulate(h.manager, h.game, 17 + 15, /* past tick 800, and not yet 1200 */ { fixedTime: 6000 });
+  const later = visited.slice(from), eligible = spawner.buildState(h.manager.players()).eligibleChunks.length;
+  assert.equal(new Set(visited.slice(0, eligible)).size, eligible, 'the first pass is finished on return, no chunk twice');
+  const pass = later.slice(eligible - 41);
+  assert.equal(new Set(pass).size, pass.length, 'nor in the next one');
+  assert.equal(pass.length, eligible, 'and all of them');
 });
 
 test('no animals spawn at midnight, because they need internal light 9', () => {

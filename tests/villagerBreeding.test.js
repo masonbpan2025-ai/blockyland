@@ -25,16 +25,18 @@ test('"3 bread" makes a villager willing; two willing villagers and a free bed m
   drop('bread', 3, a.mesh.position); drop('carrot', 12, b.mesh.position);
   updateVillagerBreeding(manager, a, 0.1);
   updateVillagerBreeding(manager, b, 0.1);
+  assert.equal(mobs.length, 2, 'they are together for a while first');
+  for (let i = 0; i < 30; i++) for (const v of [a, b]) updateVillagerBreeding(manager, v, 0.1);
   assert.equal(mobs.length, 3);
   assert.equal(mobs[2].isBaby, true);
-  assert.equal(a.breedCooldown, 300, 'five minutes before the next');
+  assert.ok(a.breedCooldown > 299 && a.breedCooldown <= 300, 'five minutes before the next');
   assert.equal(a.foodPoints, 0);
 });
 
 test('no free bed, no baby; too little food, not willing', () => {
   const s1 = setup(2); // two beds, two villagers: none free
   s1.drop('bread', 3, s1.a.mesh.position); s1.drop('bread', 3, s1.b.mesh.position);
-  updateVillagerBreeding(s1.manager, s1.a, 0.1); updateVillagerBreeding(s1.manager, s1.b, 0.1);
+  for (let i = 0; i < 30; i++) { updateVillagerBreeding(s1.manager, s1.a, 0.1); updateVillagerBreeding(s1.manager, s1.b, 0.1); }
   assert.equal(s1.mobs.length, 2);
   const s2 = setup();
   s2.drop('bread', 2, s2.a.mesh.position);

@@ -5,7 +5,7 @@ import { effectList, iconOpacity } from './effectHud.js';
 import { getBrewingResult, potionDataFor } from './brewing.js';
 import { EFFECTS, VANILLA_EFFECT_IDS, MAX_PLAYER_EFFECTS, miningSpeedMultiplier } from './statusEffects.js';
 import { ignitePlayer } from './playerBurning.js';
-import { effectDemo, heroPrices, fishingTable, NOT_YET } from './effectDemos.js';
+import { effectDemo, heroPrices, fishingTable } from './effectDemos.js';
 import { plainOf } from './liveStage.js';
 import { effectSight, applySight, BLINDNESS_SIGHT, DARKNESS_SIGHT, INVISIBLE_OPACITY } from './effectView.js';
 import { underwaterVisibility } from './waterRules.js';
@@ -45,13 +45,15 @@ export const EFFECT_NOTES = {
   wind_charged: 'Bursts in a gust of wind when killed.',
   luck: 'Better luck fishing.',
   hero_of_the_village: 'Villagers trade cheaper and give presents.',
-  bad_omen: 'Starts a raid in a village.',
+  bad_omen: 'Turns into Raid Omen in a village, and into Trial Omen near a trial spawner.',
+  raid_omen: 'A raid begins when it runs out, 30 seconds later. Milk calls it off.',
+  trial_omen: 'Turns trial spawners ominous: armed mobs, things falling from above, a better reward.',
   blindness: 'Sees 5 blocks at most. No critical hits, no sprint-swimming.',
   invisibility: 'The body fades; armour and what is held still show. Other players do not see the body at all.',
 };
 /** The effects that last, as the page offers them: the ones that do something first. */
 export const PLAYER_EFFECTS = VANILLA_EFFECT_IDS.filter((id) => !EFFECTS[id].instant)
-  .map((id) => ({ id, name: EFFECTS[id].name, note: EFFECT_NOTES[id] ?? `Nothing in this game yet: ${NOT_YET[id]?.rows[0][1] ?? 'its rule is not written'}.`, works: Boolean(EFFECT_NOTES[id]) }))
+  .map((id) => ({ id, name: EFFECTS[id].name, note: EFFECT_NOTES[id] ?? 'Nothing in this game yet.', works: Boolean(EFFECT_NOTES[id]) }))
   .sort((a, b) => b.works - a.works);
 
 const verdict = (checks) => ({ ok: checks.every(([ok]) => ok), detail: checks.map(([ok, text]) => `${ok ? '✓' : '✗'} ${text}`).join('\n') });
@@ -73,12 +75,12 @@ export function playerEffectScenarios() {
   const group = 'Effects';
   // The page plays the effect's demonstration (effectDemos.js) for a case about one effect.
   const DEMOS = { speed: ['speed', 2], slowness: ['slowness', 2], jump: ['jump_boost', 2], 'slow-falling': ['slow_falling', 1], poison: ['poison', 1], wither: ['wither', 1], regeneration: ['regeneration', 1], absorption: ['absorption', 2], resistance: ['resistance', 2], 'fire-resistance': ['fire_resistance', 1], hunger: ['hunger', 3], 'water-breathing': ['water_breathing', 1] };
-  const add = (id, title, rule, view, run) => ({ id: `effect-${id}`, group, title, rule, view, steps: DEMOS[id] && effectDemo(...DEMOS[id]).steps, run: () => verdict(run(view)) });
+  const add = (id, title, rule, view, run) => ({ id: `effect-${id}`, group, title, rule, view, effect: DEMOS[id], steps: DEMOS[id] && effectDemo(...DEMOS[id]).steps, run: () => verdict(run(view)) });
   /** A case that is the demonstration of `effect`, checked on each of its steps: `run` gets [with, without] of a step. */
   const demo = (effect, level, title, rule, run) => {
     const { steps } = effectDemo(effect, level);
     const at = (step, seconds) => [playLive(steps[step].view, seconds), playLive(plainOf(steps[step].view), seconds)];
-    return { id: `effect-${effect.replaceAll('_', '-')}`, group, title, rule, view: steps[0].view, steps, run: () => verdict(run(at, steps)) };
+    return { id: `effect-${effect.replaceAll('_', '-')}`, group, title, rule, effect: [effect, level], view: steps[0].view, steps, run: () => verdict(run(at, steps)) };
   };
   /** What the eyes see in a scene at noon, or whatever is given, under the effects of a stage. */
   const seen = (stage, time = 0) => {
@@ -246,9 +248,19 @@ export function playerEffectScenarios() {
       const [, treasure, junk] = fishingTable('unluck', 1).rows.map((r) => r.slice(1).map(parseFloat));
       return [[treasure[1] < treasure[0] && junk[1] > junk[0], `treasure ${treasure[0]}%, with it ${treasure[1]}%`]];
     }),
-    demo('bad_omen', 1, 'Bad Omen: brings a raid', 'Wiki, Raid: a player with Bad Omen who comes into a village sets off a raid.', (at) => {
-      const [before] = at(0, 2), [after] = at(0, 3);
-      return [[before.raid === null, 'at first all is quiet'], [after.raid?.isRaidActive && after.raid.raidMobs.length === 4, `then ${after.raid?.raidMobs.length} pillagers come`], [!after.player.hasStatusEffect('bad_omen'), 'and the omen is used up']];
+    demo('bad_omen', 2, 'Bad Omen: turns into Raid Omen or Trial Omen', 'Wiki, Bad Omen: in a village it becomes Raid Omen of the same level; seen by a trial spawner, Trial Omen for 15 minutes a level.', (at) => {
+      const [before] = at(0, 1), [village] = at(0, 2), [trial] = at(1, 4), raid = village.player.statusEffects.get('raid_omen'), omen = trial.player.statusEffects.get('trial_omen');
+      return [[before.player.statusEffects.size === 0, 'at first nothing'], [raid?.level === 2 && raid.duration > 28 && !village.raid, `in a village: Raid Omen ${raid?.level} for ${Math.round(raid?.duration)} s, no raid yet`],
+        [near(omen?.duration ?? 0, 1800, 2), `by a trial spawner: Trial Omen for ${Math.round((omen?.duration ?? 0) / 60)} minutes`], [!village.player.hasStatusEffect('bad_omen') && !trial.player.hasStatusEffect('bad_omen'), 'and Bad Omen is used up']];
+    }),
+    demo('raid_omen', 1, 'Raid Omen: a raid after 30 seconds', 'Wiki, Raid Omen: a raid begins when it runs out, 30 seconds after the village was entered; milk before that calls it off.', (at) => {
+      const [before] = at(0, 29), [after] = at(0, 31), [, milk] = at(1, 35);
+      return [[!before.raid && before.player.hasStatusEffect('raid_omen'), '29 s: no raid yet'], [after.raid?.isRaidActive && after.raid.raidMobs.length === 4 && after.raid.maxWaves === 3, `31 s: ${after.raid?.raidMobs.length} pillagers, the first of ${after.raid?.maxWaves} waves`], [!milk.raid, 'with milk: no raid']];
+    }),
+    demo('trial_omen', 1, 'Trial Omen: an ominous trial', 'Wiki, Trial Omen: trial spawners that see the player turn ominous: armed mobs, things that fall from above every 8 s, a better reward.', (at) => {
+      const [on, off] = at(0, 6), [falls, calm] = at(1, 23), [won] = at(2, 12), mobs = (s) => s.trialState()?.spawned ?? [];
+      return [[on.trialState()?.ominous && !off.trialState()?.ominous, 'the spawner turns ominous, without it it does not'], [mobs(on).length === 3 && mobs(on).every((m) => /sword/.test(m.trialGear?.weapon.id)) && mobs(off).length === 3 && mobs(off).every((m) => !m.trialGear), `its ${mobs(on).length} zombies have swords`],
+        [falls.fell >= 1 && !calm.fell, `23 s: ${falls.fell} things fell from above, without it ${calm.fell}`], [won.drops.length === 1, `all beaten: it gives ${won.drops[0]?.id}`], [on.player.hasStatusEffect('trial_omen'), 'and the omen goes on']];
     }),
     demo('infested', 1, 'Infested: hurt, it lets silverfish out', 'Wiki, Infested: each time it is hurt, 1 in 10 that one or two silverfish come out.', (at) => {
       const [on, off] = at(0, 2), fish = (s) => (s.mobManager?.mobs ?? []).filter((m) => m.type === 'silverfish').length;

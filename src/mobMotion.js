@@ -1,4 +1,5 @@
 import { trackFall } from './mobEnvironment.js';
+import { stalagmiteDamage } from './stalagmite.js';
 import { isPackEquine } from './packEquineModel.js';
 import { isEquine } from './horseBehavior.js';
 import * as THREE from 'three';
@@ -558,8 +559,9 @@ export function moveGroundMob(manager, mob, dt) {
   if(isEquine(mob) && !mob.dying){
     if(!mob.onGround)mob.horseFallPeak=Math.max(mob.horseFallPeak ?? start.y,pos.y);
     else if(mob.horseFallPeak!==undefined){const fall=mob.horseFallPeak-pos.y;delete mob.horseFallPeak;
-      const damage=(isPackEquine(mob)||mob.type==='zombie_horse'||mob.type==='skeleton_horse')?Math.max(0,Math.ceil((fall-6-.025)*.5)):Math.max(0,Math.floor((fall-7)*.5));
-      if(damage>0){manager.damageMob(mob,damage,null,false,null,true);mob.rider?.takeDamage?.((isPackEquine(mob)||mob.type==='zombie_horse'||mob.type==='skeleton_horse')?damage:Math.floor(fall-3),null,'fall');}}
+      const spike=mob.effects?.has('slow_falling')?null:stalagmiteDamage(manager.world,pos.x,pos.y,pos.z,fall);
+      const damage=spike??((isPackEquine(mob)||mob.type==='zombie_horse'||mob.type==='skeleton_horse')?Math.max(0,Math.ceil((fall-6-.025)*.5)):Math.max(0,Math.floor((fall-7)*.5)));
+      if(damage>0){manager.damageMob(mob,damage,null,false,null,true);mob.rider?.takeDamage?.(spike??(isPackEquine(mob)||mob.type==='zombie_horse'||mob.type==='skeleton_horse')?damage:Math.floor(fall-3),null,'fall');}}
   }
   const turn = Math.atan2(Math.sin(mob.yaw - mob.mesh.rotation.y), Math.cos(mob.yaw - mob.mesh.rotation.y));
   mob.mesh.rotation.y += turn * (1 - Math.exp(-7 * dt));

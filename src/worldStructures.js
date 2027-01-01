@@ -38,7 +38,7 @@ import { PACK_STRUCTURES, packSuppressesStructures, winningStructureIds } from '
  * Dimension and biome gates still apply to every enabled structure.
  */
 export const WORLD_STRUCTURE_IDS = ['village_plains', 'igloo', 'desert_pyramid',
-  'monster_room', 'amethyst_geode', 'mineshaft', 'mineshaft_mesa', 'ancient_city',
+  'monster_room', 'amethyst_geode', 'mineshaft', 'mineshaft_mesa', 'ancient_city', 'trial_chambers',
   'fortress', 'bastion_remnant', 'nether_fossil', 'ruined_portal_nether',
   'end_spike', 'end_podium', 'end_platform', 'end_city'];
 
@@ -463,6 +463,20 @@ export function createWorldStructures({
   }
 
   /**
+   * Is this a dungeon or a geode where a trial chamber is? It is left out: one that broke into the chamber buried its
+   * rooms and trial spawners. The same answer from every chunk it lies in, as it asks for the start's own chunks.
+   */
+  function givesWay(start) {
+    if (start.structureId !== 'monster_room' && start.structureId !== 'amethyst_geode') return false;
+    const a = start.box;
+    for (let cx = Math.floor(a.minX / sizes.x); cx <= Math.floor(a.maxX / sizes.x); cx++) for (let cz = Math.floor(a.minZ / sizes.z); cz <= Math.floor(a.maxZ / sizes.z); cz++) {
+      const near = piecesReaching(cx, cz);
+      if (near.boxes.some((b, i) => near.ids[i] === 'trial_chambers' && b.minX <= a.maxX && b.maxX >= a.minX && b.minY <= a.maxY && b.maxY >= a.minY && b.minZ <= a.maxZ && b.maxZ >= a.minZ)) return true;
+    }
+    return false;
+  }
+
+  /**
    * Write every structure that overlaps this chunk, clipped to it.
    *
    * @returns {object} the running stats, for tests and for a caller that wants to report them
@@ -477,13 +491,18 @@ export function createWorldStructures({
 
     const dimension = dimensionNow();
     const engine = engineFor(dimension);
-    for (let dx = -radiusChunks; dx <= radiusChunks; dx++) {
+    // Trial chambers after the rest: a mineshaft's tunnel then ends at their walls instead of cutting through them.
+    const late = [];
+    for (let dx = -radiusChunks; dx <= radiusChunks + 1; dx++) {
       for (let dz = -radiusChunks; dz <= radiusChunks; dz++) {
-        for (const start of plansAt(chunk.cx + dx, chunk.cz + dz, dimension)) {
+        for (const start of dx > radiusChunks ? late.splice(0) : plansAt(chunk.cx + dx, chunk.cz + dz, dimension)) {
         const box = start.box;
         // Overlap in the horizontal plane only: a structure's Y band can lie entirely outside this world's
         // height, and that is a separate case reported through `outOfWorld` rather than by skipping it here.
         if (box.maxX < baseX || box.minX > maxX || box.maxZ < baseZ || box.minZ > maxZ) continue;
+
+        if (start.structureId === 'trial_chambers' && dx <= radiusChunks) { late.push(start); continue; }
+        if (givesWay(start)) continue;
 
         const key = `${dimension}|${chunk.cx},${chunk.cz}|${startKey(start)}`;
         if (applied.has(key)) continue;
@@ -515,13 +534,14 @@ export function createWorldStructures({
           // A vine's faces are booleans (north/east/south/west/up), not a facing.
           const vineFaces = props && ['north', 'south', 'east', 'west', 'up'].some((f) => String(props[f]) === 'true')
             ? Object.fromEntries(['north', 'south', 'east', 'west', 'up'].map((f) => [f, String(props[f]) === 'true'])) : null;
-          if ((props && (props.facing || props.type === 'top' || props.age !== undefined)) || vineFaces || meta?.spawner || meta?.trialSpawner || meta?.vault || meta?.extraItems) {
+          const litBulb = props?.lit === 'true' && BLOCK_DEFS[id]?.redstoneBulb;
+          if ((props && (props.facing || props.type === 'top' || props.age !== undefined)) || vineFaces || meta?.spawner || meta?.trialSpawner || meta?.vault || meta?.extraItems || litBulb) {
             const request = { x, y, z, id, name: meta.state?.name ?? null, facing: props?.facing ?? null, half: props?.half ?? null,
               ...(vineFaces ? { vineFaces } : {}),
               ...(props?.age!==undefined?{plantAge:Number(props.age)}:{}),
               hinge: props?.hinge ?? null, lootTable: meta.lootTable ?? null, slabType: props?.type === 'top' ? 'top' : null,
               ...(meta?.spawner ? { spawner: meta.spawner } : {}), ...(meta?.extraItems ? { extraItems: meta.extraItems } : {}),
-              ...(meta?.trialSpawner ? { trialSpawner: meta.trialSpawner } : {}), ...(meta?.vault ? { vault: meta.vault } : {}) };
+              ...(meta?.trialSpawner ? { trialSpawner: meta.trialSpawner } : {}), ...(meta?.vault ? { vault: meta.vault } : {}), ...(litBulb ? { lit: true } : {}) };
             orientations.push(request);
             dispatch('orient', request);
           }

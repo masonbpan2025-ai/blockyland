@@ -1,3 +1,4 @@
+import { stalagmiteDamage } from './stalagmite.js';
 import * as THREE from 'three';
 import { BLOCKS } from './blocks.js';
 import { exposedToRain } from './weatherRules.js';
@@ -24,7 +25,7 @@ export function interactStrider(b,m,p,inventory,id){
   const consume=()=>{if(p.gamemode!=='creative')inventory.consumeActiveItem(1);};
   if(isStriderFood(id)){
     if(m.isBaby){if(!m.ageLocked)accelerateBabyGrowth(m);}
-    else{m.inLove=m.inLoveTimer=30;m.matingTimer=0;b.spawnHeartParticles(m.mesh.position);}
+    else{m.inLove=m.inLoveTimer=30;m.matingTimer=0;b.spawnHeartParticles(m);}
     consume();b.sounds?.playEat?.();return true;
   }
   if(id==='golden_dandelion'){m.ageLocked=!m.ageLocked;m.babyGrowthTimer=BABY_GROWTH_SECONDS;m.ageLockCooldown=2;consume();return true;}
@@ -114,7 +115,7 @@ function moveStrider(manager,m,dt){
       if(collision(q)){let free=p.y,solid=q.y;for(let n=0;n<12;n++){const probe=p.clone();probe.y=(free+solid)/2;if(collision(probe))solid=probe.y;else free=probe.y;}p.y=free;m.onGround=m.velocity.y<0;m.velocity.y=0;}
       else p.copy(q);
       if(!m.onGround)m.striderFallPeak=Math.max(m.striderFallPeak??start.y,p.y);
-      else if(m.striderFallPeak!==undefined){const fall=m.striderFallPeak-p.y;if(fall>3)manager.damageMob(m,Math.ceil(fall-3),null,false,null,true);delete m.striderFallPeak;}
+      else if(m.striderFallPeak!==undefined){const fall=m.striderFallPeak-p.y,damage=stalagmiteDamage(manager.world,p.x,p.y,p.z,fall)??Math.ceil(fall-3);if(damage>0)manager.damageMob(m,damage,null,false,null,true);delete m.striderFallPeak;}
     }
   }
   m.knockback?.multiplyScalar(Math.exp(-8*dt));m.mesh.rotation.y=m.yaw;

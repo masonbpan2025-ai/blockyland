@@ -191,7 +191,7 @@ export const SPAWN_SETS = Object.freeze({
 });
 
 /** Structures whose every block lies below this game's 64-block world, so enabling them places nothing visible. */
-export const INVISIBLE_IN_SHORT_WORLD = new Set(['ancient_city', 'trial_chambers']);
+export const INVISIBLE_IN_SHORT_WORLD = new Set(['ancient_city']);
 
 /** The structure sets the presets draw on, all of them validated against what the engine can build. */
 export const STRUCTURE_SETS = Object.freeze({
@@ -202,7 +202,7 @@ export const STRUCTURE_SETS = Object.freeze({
     'village_plains', 'village_desert', 'village_savanna', 'village_snowy', 'village_taiga',
     'pillager_outpost', 'igloo', 'desert_pyramid', 'jungle_pyramid', 'swamp_hut', 'trail_ruins',
     'ruined_portal', 'ruined_portal_desert', 'ruined_portal_jungle', 'ruined_portal_mountain',
-    'ruined_portal_swamp', 'buried_treasure',
+    'ruined_portal_swamp', 'buried_treasure', 'trial_chambers',
   ],
   /** Buried and underground finds, for a world that is about exploring. */
   // A preset's list replaces the default rather than adding to it, so this starts from the default: without it the
@@ -221,9 +221,9 @@ export const STRUCTURE_SETS = Object.freeze({
   /**
    * Almost everything buildable, for the "as much as possible" preset.
    *
-   * Minus the structures that write NOTHING in this game: the world is 64 blocks tall and these sit entirely
-   * below it (ancient city at Y -51, trial chambers at Y -15), so enabling them only spends placement slots on
-   * structures nobody can find and inflates `/locate`'s totals. They return when the world gets taller; the
+   * Minus the structures that write NOTHING in this game: the world is 64 blocks tall and the
+   * ancient city, at Y -51, sits entirely below it, so enabling them only spends placement slots on
+   * something nobody can find and inflates `/locate`'s totals. It returns when the world gets taller; the
    * structure audit plan (docs/STRUCTURE_AUDIT_PLAN.md) tracks that as the world-height blocker.
    */
   everything: [...BUILDABLE].filter(id => !INVISIBLE_IN_SHORT_WORLD.has(id)),

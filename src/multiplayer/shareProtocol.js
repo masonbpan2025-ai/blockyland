@@ -98,6 +98,8 @@ export function sanitizeAttack(raw) {
   }
   // A Flame bow's arrow sets the player alight.
   if (projectile === 'arrow' && raw.flame === true) attack.flame = true;
+  // Shot from a crossbow with Piercing: no shield stops it.
+  if (projectile === 'arrow' && raw.piercing === true) attack.piercing = true;
   if (raw.isCritical) attack.isCritical = true;
   if (raw.isSprint) attack.isSprint = true;
   if (typeof raw.weapon === 'string' && /^[a-z0-9_:-]{1,64}$/i.test(raw.weapon)) attack.weapon = raw.weapon;

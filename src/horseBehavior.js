@@ -33,7 +33,7 @@ export function interactHorse(b,m,player,inventory,id){
   const wasFull=m.health===m.maxHealth;
   const [heal,growth,temper]=horseFood(id);m.health=Math.min(m.maxHealth,m.health+heal);if(!m.isTamed)m.temper=Math.min(100,(m.temper||0)+temper);
   if(m.isBaby&&!m.ageLocked)m.babyGrowthTimer=Math.max(0,(m.babyGrowthTimer??BABY_GROWTH_SECONDS)-growth);
-  else if(m.type!=='mule'&&!m.isBaby&&m.isTamed&&goldenFood(id)&&(!isPackEquine(m)||wasFull)&&!(m.breedingCooldown>0)&&!(m.inLove>0)){m.inLove=m.inLoveTimer=30;m.matingTimer=0;b.spawnHeartParticles(m.mesh.position);}
+  else if(m.type!=='mule'&&!m.isBaby&&m.isTamed&&goldenFood(id)&&(!isPackEquine(m)||wasFull)&&!(m.breedingCooldown>0)&&!(m.inLove>0)){m.inLove=m.inLoveTimer=30;m.matingTimer=0;b.spawnHeartParticles(m);}
   b.sounds?.playEat?.();
  }else if(id==='shears'){
   const removed=m.horseArmor||'saddle';if(m.horseArmor){m.horseArmor=null;m.armor=0;m.armorToughness=0;m.armorMesh.visible=false;}else{m.isSaddled=false;m.saddleMesh.visible=false;}

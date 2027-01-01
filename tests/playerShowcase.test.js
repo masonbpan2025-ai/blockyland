@@ -39,7 +39,7 @@ test('the showcase covers moving, the hands, armour, fire and dying -- walking, 
   const scenarios = playerScenarios();
   const ids = scenarios.map((s) => s.id);
   assert.equal(new Set(ids).size, ids.length, 'ids are unique (the page finds results by id)');
-  assert.deepEqual([...new Set(scenarios.map((s) => s.group))], ['Moving', 'Hands', 'Armour', 'Fire and dying', 'Shield', 'First person', 'Effects', 'How the player works', 'Survival, Hardcore and Creative', 'Pausing', 'Health and hunger bars', 'Saved maps']);
+  assert.deepEqual([...new Set(scenarios.map((s) => s.group))], ['Moving', 'Hands', 'Armour', 'Fire and dying', 'Shield', 'First person', 'Effects', 'How the player works', 'Survival, Hardcore and Creative', 'Placing blocks', 'Pausing', 'Health and hunger bars', 'Saved maps']);
   // What the request named: walk, run, holding a shield, wearing armour.
   for (const id of ['walk', 'sprint', 'shield-carry', 'shield-block', 'armour-sets']) assert.ok(ids.includes(id), id);
   for (const s of scenarios) {

@@ -66,11 +66,11 @@ test('an enderman is neutral, not a boss', () => {
   assert.ok(knock > 2, `a neutral mob should take real knockback, got ${knock}`);
 });
 
-test('endermen drop 0-1 ender pearls', () => {
+test('endermen always drop an ender pearl', () => {
   const { manager } = fixture();
   const enderman = manager.spawnEnderman(0, 1, 0);
-  assert.deepEqual(manager.getMobDeathDrops(enderman, () => 0.99), [['ender_pearl', false, 0, 1]],
-    'wiki: 0-1 ender pearl');
+  assert.deepEqual(manager.getMobDeathDrops(enderman, () => 0.99), [['ender_pearl', false, 1, 1]],
+    'this game\'s own rule; the wiki has 0-1');
 });
 
 test('an enderman carrying a block always drops it, on top of its normal loot', () => {
@@ -78,7 +78,7 @@ test('an enderman carrying a block always drops it, on top of its normal loot', 
   const carrying = manager.spawnEnderman(0, 1, 0, { carriedBlock: BLOCKS.GRASS_BLOCK });
   assert.equal(carrying.carriedBlock, BLOCKS.GRASS_BLOCK);
   const rows = manager.getMobDeathDrops(carrying, () => 0.99);
-  assert.deepEqual(rows[0], ['ender_pearl', false, 0, 1], 'the pearl row is still there');
+  assert.deepEqual(rows[0], ['ender_pearl', false, 1, 1], 'the pearl row is still there');
   assert.deepEqual(rows[rows.length - 1], [BLOCKS.GRASS_BLOCK, true, 1, 1],
     'wiki: 100% chance of dropping the block it is holding');
 

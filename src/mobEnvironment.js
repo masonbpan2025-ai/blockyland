@@ -4,6 +4,7 @@
 // and skeletons did not burn in daylight, even though each is stated on the mob's wiki page and on
 // https://minecraft.wiki/w/Mob. The numbers come from src/mobWikiData.js (generated from the wiki), not from here.
 import { BLOCKS, BLOCK_DEFS } from './blocks.js';
+import { stalagmiteDamage } from './stalagmite.js';
 import { exposedToRain } from './weatherRules.js';
 import { MOB_FALL_RULES, MOB_BREATHES_UNDERWATER, MOB_KILL_XP, MOB_KNOCKBACK_RESISTANCE, MOB_MELEE_DAMAGE } from './mobWikiData.js';
 
@@ -118,9 +119,10 @@ export function trackFall(manager, mob, start, pos) {
   }
   if (mob.fallPeakY === undefined) return;
   // Jump Boost takes its level off the distance, as it does for the player.
-  const distance = mob.fallPeakY - pos.y - (mob.effects?.get('jump_boost')?.level ?? 0);
+  const fell = mob.fallPeakY - pos.y, distance = fell - (mob.effects?.get('jump_boost')?.level ?? 0);
   mob.fallPeakY = undefined;
-  const damage = fallDamageFor(mob.type, distance);
+  const spike = MOB_FALL_RULES[mob.type]?.immune || mob.fallDamageImmune ? null : stalagmiteDamage(manager.world, pos.x, pos.y, pos.z, fell);
+  const damage = spike ?? fallDamageFor(mob.type, distance);
   // Passed as a punch so the hit-cooldown does not swallow it: the ravager and warden reuse that timer for their attacks.
   if (damage > 0) manager.damageMob(mob, damage, null, true, null, true);
 }

@@ -153,6 +153,19 @@ export function universalScenarios(type, SCENARIO_SKIP) {
     }
   }
 
+  // --- a cactus -----------------------------------------------------------------------------------
+  if (!['ender_dragon', 'armor_stand'].includes(type)) {
+    add('cactus', 'A cactus against its side hurts it', 1.2, s => { s.healthBefore = s.mob.health; s.hurts = 0; s.cactus = false; }, s => ({ ok: s.hurts >= 1, detail: `pricked ${s.hurts} times` }), s => {
+      // Put up beside it wherever it goes, so that the one that moves about is touched too.
+      const p = s.mob.mesh.position, half = (s.mob.width ?? s.manager.getMobDimensions(type).width) * (s.mob.isBaby ? .5 : 1) / 2;
+      if (s.cactus) for (let y = 0; y < 3; y++) s.world.setVoxel(s.cactus[0], s.cactus[1] + y, s.cactus[2], BLOCKS.AIR);
+      s.cactus = [Math.floor(p.x + half + .1), Math.floor(p.y), Math.floor(p.z)];
+      for (let y = 0; y < 3; y++) s.world.setVoxel(s.cactus[0], s.cactus[1] + y, s.cactus[2], BLOCKS.CACTUS);
+      if (s.mob.cactusIn > (s.lastPrick ?? 0)) s.hurts++;
+      s.lastPrick = s.mob.cactusIn ?? 0;
+    });
+  }
+
   // --- falling ------------------------------------------------------------------------------------
   // The strider has its own fall rule (it ignores landings in lava), and a creeper's fall adds to its fuse instead:
   // both have their own scenarios.
@@ -164,6 +177,8 @@ export function universalScenarios(type, SCENARIO_SKIP) {
       const expected = fallDamageFor(type, 20);
       add('fall_damage', `Takes ${expected} damage from a 20-block fall`, 4, s => { s.mob.mesh.position.y = 20; s.mob.velocity.y = 0; s.mob.onGround = false; s.healthBefore = s.mob.health; s.healedBefore = s.mob.potionHealed ?? 0; },
         s => { /* a witch drinks Healing when hurt (witchPotions.js): what it drank is added back */ const lost = s.healthBefore - Math.max(0, s.mob.health) + ((s.mob.potionHealed ?? 0) - s.healedBefore); /* llamas regenerate 1 HP at random, which can land during the measurement */ return { ok: lost >= Math.min(expected, s.healthBefore) - 1 && lost <= Math.min(expected, s.healthBefore), detail: `lost ${lost} HP, wiki rule says ${expected}` }; });
+      add('fall_stalagmite', 'Falls 3 blocks onto a stalagmite one block high: 6 damage', 3, s => { for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) s.world.setVoxel(x, 0, z, BLOCKS.POINTED_DRIPSTONE); s.mob.mesh.position.y = 4; s.mob.velocity.y = 0; s.mob.onGround = false; s.mob.hopTimer = 99; /* one landing, no hops */ s.healthBefore = s.mob.health; s.healedBefore = s.mob.potionHealed ?? 0; },
+        s => { const lost = s.healthBefore - Math.max(0, s.mob.health) + ((s.mob.potionHealed ?? 0) - s.healedBefore), due = Math.min(6, s.healthBefore); return { ok: lost >= due - 1 && lost <= due, detail: `lost ${lost} HP of ${s.healthBefore}` }; });
       add('fall_safe', `Takes no damage from a ${rule?.safeBlocks ?? 3}-block fall`, 3, s => { s.mob.mesh.position.y = rule?.safeBlocks ?? 3; s.mob.velocity.y = 0; s.mob.onGround = false; },
         s => ({ ok: s.mob.health === s.mob.maxHealth, detail: `health ${s.mob.health}/${s.mob.maxHealth}` }));
     }
@@ -241,7 +256,7 @@ export function universalScenarios(type, SCENARIO_SKIP) {
   }
   const foods = BREEDING_FOODS[type];
   if (foods?.length && !aquatic) {
-    add('tempt', 'Follows a player holding its breeding food', 8, s => {
+    if (type !== 'fox') add('tempt', 'Follows a player holding its breeding food', 8, s => {
       s.player.gamemode = 'survival'; s.player.position.set(0, 0, 5); // inside every follow range (the frog's is 6)
       s.inventory.active = { id: foods[0], count: 64, isBlock: typeof foods[0] === 'number' };
       s.startDistance = horizontal(s.mob.mesh.position, s.player.position);

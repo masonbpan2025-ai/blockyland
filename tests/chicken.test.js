@@ -124,7 +124,7 @@ test('Chicken breeding matchmaking: Two in-love chickens produce a baby chick an
   c1.inLove = 30.0;
   c2.inLove = 30.0;
 
-  behaviors.checkBreedingPair(c1);
+  behaviors.checkBreedingPair(c1, 2.5);
 
   // Both chickens exited love mode and gained 5-minute cooldown
   assert.equal(c1.inLove, 0);

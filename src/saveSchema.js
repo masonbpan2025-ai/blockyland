@@ -18,6 +18,8 @@
 import { capturePacks, restorePacks, createPackStore } from './dataPackStore.js';
 import { captureEndState, restoreEndState } from './endProgression.js';
 import { captureSpawnPortals, restoreSpawnPortals } from './dimensionSpawns.js';
+import { captureAdvancements, restoreAdvancements } from './advancements.js';
+import { captureNests, restoreNests } from './turtleNests.js';
 import { MAX_PLAYER_EFFECTS } from './statusEffects.js';
 
 /**
@@ -120,6 +122,8 @@ export function capturePlayerState(player) {
       : null,
     // The recipe book's unlocked recipes (recipeBook.js; also what `/recipe` gives and doLimitedCrafting checks).
     knownRecipes: player.knownRecipes instanceof Set ? [...player.knownRecipes] : [],
+    // The advancements made in this world, and how far the long ones are (advancements.js).
+    ...captureAdvancements(player),
   };
 }
 
@@ -157,6 +161,8 @@ export function applyPlayerState(player, saved, helpers = {}) {
         duration: num(effect.duration, 0),
         level: num(effect.level, 1),
         tickTimer: num(effect.tickTimer, 0),
+        // The village a Raid Omen was got in (omens.js).
+        ...(['x', 'y', 'z'].every((k) => Number.isFinite(effect.village?.[k])) ? { village: { x: effect.village.x, y: effect.village.y, z: effect.village.z } } : {}),
       });
     }
   }
@@ -180,6 +186,7 @@ export function applyPlayerState(player, saved, helpers = {}) {
       num(s.spawnPosition.x, 0), num(s.spawnPosition.y, 0), num(s.spawnPosition.z, 0));
   }
   player.knownRecipes = new Set(Array.isArray(s.knownRecipes) ? s.knownRecipes.filter((id) => typeof id === 'string') : []);
+  restoreAdvancements(player, s);
   // What the book has already learned from is per session: the restored inventory is looked at again.
   player.recipeBookSeen = new Set();
   return player;
@@ -243,6 +250,8 @@ export function captureSessionState(game) {
     endState: captureEndState(game.world,game),
     // A Nether world's spawn portal and the Overworld biome it leads to (dimensionSpawns.js).
     spawnPortals: captureSpawnPortals(game.world),
+    // Turtle eggs on their way to hatching (turtleNests.js).
+    turtleNests: captureNests(game.mobs),
     // The loaded data packs. Captured here rather than beside the world, because a pack changes the CONTENT
     // -- biomes, recipes, drops -- and content has to be back in place before the world is regenerated from
     // it. A save that restored the terrain but not the packs would rebuild the world with different rules.
@@ -270,6 +279,7 @@ export function applySessionState(game, saved) {
   if (!game) return null;
   const s = saved && typeof saved === 'object' ? saved : {};
   if(game.world && 'endState' in s)restoreEndState(game.world,s.endState);
+  restoreNests(game.mobs,s.turtleNests);
   if(game.world && 'spawnPortals' in s)restoreSpawnPortals(game.world,s.spawnPortals);
   if (typeof s.difficulty === 'string' && s.difficulty) {
     game.difficulty = s.difficulty;

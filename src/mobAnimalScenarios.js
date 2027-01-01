@@ -9,6 +9,8 @@ import { PROFESSIONS, structureSpawnOptions, tradeUntilLevelUp, addGossip } from
 import { VILLAGER_TYPES } from './villagerAppearance.js';
 import { ringBell } from './villagerLife.js';
 import { putInBag, foodInBag } from './villagerBreeding.js';
+import { applyWolfTamed } from './wolfBehavior.js';
+import { petScenarios } from './petScenarios.js';
 
 const equip = (s, id) => { s.inventory.active = id ? { id, count: 64, isBlock: typeof id === 'number' } : null; };
 const use = (s, id, mob = s.mob) => { equip(s, id); return s.manager.animalBehaviors.interact(mob, s.player, s.inventory); };
@@ -310,9 +312,37 @@ function golemScenarios() {
   }];
 }
 
+/** Whom a wolf fights and how it looks (wolfCombat.js, wolfLook.js). */
+function wolfScenarios() {
+  const cases = [];
+  const add = (id, label, duration, setup, check, update) => cases.push({ id, label, duration, setup, check, ...(update ? { update } : {}) });
+  const bring = (s, type, x, z) => (s.other = s.manager.spawnMob(type, x, 0, z)), hit = (s) => s.manager.damageMob(s.mob, 1, s.player.position, true, s.player);
+  const hurt = (m) => m.health < m.maxHealth;
+  /** Tamed by somebody who stands at the side; the player here is another one, unless `mine`. */
+  const tame = (s, mine = false) => { applyWolfTamed(s.mob); s.mob.owner = mine ? s.player : { position: new THREE.Vector3(2, 0, 0), gamemode: 'survival', takeDamage() { s.ownerHurt = true; } }; };
+
+  add('wolf_angry_face', 'Hit by a player: red eyes, and it bites back', 4, s => { survival(s, 2); hit(s); },
+    s => { s.checkDetail = `face: ${s.mob.skinShown}, player hurt ${s.player.damageEvents} times`; return s.mob.skinShown === 'angry' && s.player.damageEvents > 0; });
+  add('wolf_rampage', 'Then it goes for whoever is near: a cow too, but no wolf', 9, s => { survival(s, 1.5); s.pack = s.manager.spawnMob('wolf', -2, 0, 0); s.pack.frozen = true; bring(s, 'cow', 1.5, -1); s.other.frozen = true; hit(s); s.player.position.z = 6; s.cow = false; },
+    s => { s.checkDetail = `player hurt ${s.player.damageEvents} times, cow hurt: ${s.cow}, wolf hurt: ${hurt(s.pack)}`; return s.player.damageEvents > 0 && s.cow && !hurt(s.pack); }, s => { if (hurt(s.other)) s.cow = true; });
+  add('wolf_tame_look', 'Tamed and told to sit: a friendly face and a red collar', 3, s => { survival(s, 3); tame(s, true); s.mob.isSitting = true; },
+    s => { s.checkDetail = `face: ${s.mob.skinShown}, collar: ${s.mob.collarMesh.visible}`; return s.mob.skinShown === 'tame' && s.mob.collarMesh.visible; });
+  add('wolf_owner_hits', 'Its owner hits it: it does nothing', 4, s => { survival(s, 1.5); tame(s, true); hit(s); },
+    s => { s.checkDetail = `owner hurt ${s.player.damageEvents} times`; return s.player.damageEvents === 0; });
+  add('wolf_stranger_hits', 'Another player hits a tamed wolf: it attacks that player, not its owner', 4, s => { survival(s, 1.5); tame(s); s.ownerHurt = false; hit(s); },
+    s => { s.checkDetail = `that player hurt ${s.player.damageEvents} times, owner: ${s.ownerHurt}`; return s.player.damageEvents > 0 && !s.ownerHurt; });
+  add('wolf_fights_monsters', 'A tamed wolf attacks a zombie nearby', 6, s => { survival(s, 3); tame(s, true); bring(s, 'zombie', 0, -7); },
+    s => { s.checkDetail = `zombie health ${Math.max(0, s.other.health)} of ${s.other.maxHealth}`; return hurt(s.other); });
+  add('wolf_fears_creepers', 'A tamed wolf runs from a creeper', 3, s => { survival(s, 3); s.player.gamemode = 'creative'; tame(s, true); bring(s, 'creeper', 0, -4); s.other.frozen = true; },
+    s => { const d = flat(s.mob.mesh.position, s.other.mesh.position); s.checkDetail = `from 4 blocks away to ${d.toFixed(1)}`; return d > 7 && !hurt(s.other); });
+  add('wolf_wild_sheep', 'A wild wolf hunts a sheep', 5, s => { far(s); bring(s, 'sheep', 0, -4); s.other.frozen = true; }, s => { s.checkDetail = `sheep health ${s.other.health}`; return hurt(s.other); });
+  add('wolf_tamed_sheep', 'A tamed wolf leaves sheep alone', 5, s => { survival(s, 3); tame(s, true); bring(s, 'sheep', 0, -2); s.other.frozen = true; }, s => { s.checkDetail = `sheep health ${s.other.health}`; return !hurt(s.other); });
+  return cases;
+}
+
 function parrotScenarios() {
   return [{
-    id: 'parrot_tamed_by_seeds', label: 'Seeds tame a parrot (1 in 3 per seed)', duration: 1,
+    id: 'parrot_tamed_by_seeds', label: 'Seeds tame a parrot (1 in 10 per seed)', duration: 1,
     // The taming roll uses Math.random, so it is forced to succeed for the length of the call.
     setup(s) { s.player.gamemode = 'survival'; const real = Math.random; Math.random = () => 0; try { for (let n = 0; n < 6 && !s.mob.isTamed; n++) use(s, 'wheat_seeds'); } finally { Math.random = real; } },
     check(s) { s.checkDetail = `tamed=${!!s.mob.isTamed}`; return !!s.mob.isTamed; }
@@ -359,7 +389,7 @@ function giantScenarios() {
 }
 
 export function animalScenarios(type) {
-  const cases = [];
+  const cases = petScenarios(type);
   if (type === 'sheep') cases.push(...sheepScenarios());
   if (type === 'mooshroom') cases.push(...mooshroomScenarios());
   if (type === 'villager') cases.push(...villagerScenarios());
@@ -371,6 +401,7 @@ export function animalScenarios(type) {
   if (['tadpole', 'axolotl', 'pufferfish'].includes(type)) cases.push(...aquaticScenarios(type));
   if (type === 'iron_golem') cases.push(...golemScenarios());
   if (type === 'parrot') cases.push(...parrotScenarios());
+  if (type === 'wolf') cases.push(...wolfScenarios());
   if (type === 'bat') cases.push(...batScenarios());
   if (type === 'giant') cases.push(...giantScenarios());
   if (type === 'ender_dragon') cases.push(...dragonScenarios());

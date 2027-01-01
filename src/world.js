@@ -591,8 +591,11 @@ export class World {
   applyStructureOrientation(request) {
     const key0 = `${request.x},${request.y},${request.z}`;
     // A monster spawner: the mob it spawns lives with the block's other structure data (and is saved with it).
-    if (request.spawner || request.trialSpawner || request.vault || request.plantAge !== undefined || request.anchorCharges !== undefined || request.berries !== undefined || request.verticalDirection !== undefined) {
+    if (request.spawner || request.trialSpawner || request.vault || request.lit || request.plantAge !== undefined || request.anchorCharges !== undefined || request.berries !== undefined || request.verticalDirection !== undefined) {
       this.structureOrientations.set(key0, { ...request });
+      // A copper bulb placed alight: redstone.js reads it when it first sees the bulb, unless it already has.
+      const bulb = request.lit && this.redstone?.state?.([request.x, request.y, request.z]);
+      if (bulb) bulb.on = true;
       return true;
     }
     // A ladder or vine: which wall it hangs on (wallAttached.js).
@@ -686,6 +689,11 @@ export class World {
     return list.slice();
   }
 
+  /** The vaults structures placed: `[{ x, y, z, ominous }]`. */
+  vaults() {
+    return this.#orientationList('vaults', (o) => o.vault ? { x: o.x, y: o.y, z: o.z, ominous: Boolean(o.vault.ominous) } : null);
+  }
+
   /** A vault's data (ominous or not), if a structure placed one here. */
   vaultAt(x, y, z) {
     return this.structureOrientations.get(`${x},${y},${z}`)?.vault ?? null;
@@ -700,7 +708,7 @@ export class World {
     return [...orientations.values()].map((o) => ({
       x: o.x, y: o.y, z: o.z, id: o.id, name: o.name, facing: o.facing, half: o.half, hinge: o.hinge, lootTable: o.lootTable, slabType: o.slabType ?? null,
       ...(o.signText ? { signText: o.signText } : {}), ...(o.rotation !== undefined ? { rotation: o.rotation } : {}),
-      ...(o.spawner ? { spawner: o.spawner } : {}), ...(o.trialSpawner ? { trialSpawner: o.trialSpawner } : {}), ...(o.vault ? { vault: o.vault } : {})
+      ...(o.spawner ? { spawner: o.spawner } : {}), ...(o.trialSpawner ? { trialSpawner: o.trialSpawner } : {}), ...(o.vault ? { vault: o.vault } : {}), ...(o.lit ? { lit: true } : {})
       ,...(o.plantAge!==undefined?{plantAge:o.plantAge}:{}),...(o.anchorCharges!==undefined?{anchorCharges:o.anchorCharges,anchorDimension:o.anchorDimension}:{})
       ,...(o.berries!==undefined?{berries:o.berries}:{}),...(o.verticalDirection?{verticalDirection:o.verticalDirection,thickness:o.thickness}:{})
     }));
@@ -1480,6 +1488,10 @@ export class World {
             if (plantHash < 0.12) chunk.setVoxel(lx, height + 1, lz, BLOCKS.POPPY);
             else if (plantHash < 0.24) chunk.setVoxel(lx, height + 1, lz, BLOCKS.DANDELION);
           } else if (def.floraType === 'cactus' && plantHash < 0.02) {
+            // No two side by side (cactus.js). The neighbours made so far are those at x - 1 and z - 1; across a chunk's
+            // edge they cannot be seen, so none grows on that edge.
+            const beside = (x, z) => [1, 2].some((up) => chunk.getVoxel(x, height + up, z) === BLOCKS.CACTUS);
+            if (lx === 0 || lz === 0 || beside(lx - 1, lz) || beside(lx, lz - 1)) continue;
             chunk.setVoxel(lx, height + 1, lz, BLOCKS.CACTUS);
             chunk.setVoxel(lx, height + 2, lz, BLOCKS.CACTUS);
           } else if (def.floraType === 'lily_pads' && height <= this.seaLevel + 1 && plantHash < 0.15) {

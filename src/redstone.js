@@ -62,7 +62,7 @@ export class Redstone {
       const door = this.game?.doorManager?.getDoor(x,y,z) || this.world?.doorManager?.getDoor(x,y,z);
       const isDoorOrTrap = [B.OAK_DOOR,B.OAK_DOOR_OPEN,B.OAK_DOOR_TOP,B.OAK_DOOR_TOP_OPEN,B.OAK_TRAPDOOR,B.OAK_TRAPDOOR_OPEN].includes(id);
       const manualOpen = door ? (door.manualOpen ?? door.open) : (previous?.manualOpen ?? (isDoorOrTrap ? (id===B.OAK_DOOR_OPEN||id===B.OAK_DOOR_TOP_OPEN||id===B.OAK_TRAPDOOR_OPEN) : false));
-      if(previous?.id!==id){this.states.set(key(p),{p,id,dir:0,on:false,power:0,output:TORCHES.has(id)?15:0,delay:1,inventory:[],extended:false,manualOpen});if(SCULK_SENSORS.has(id))initSensor(this,this.state(p));}
+      if(previous?.id!==id){this.states.set(key(p),{p,id,dir:0,on:false,power:0,output:TORCHES.has(id)?15:0,delay:1,inventory:[],extended:false,manualOpen});if(BULBS.has(id)&&this.world.structureOrientations?.get(key(p))?.lit)this.state(p).on=true;if(SCULK_SENSORS.has(id))initSensor(this,this.state(p));}
     } else this.states.delete(key(p));
     if(!this.moving && previous?.extended && this.id(add(p,DIRECTIONS[previous.dir]))===B.PISTON_HEAD)this.world.setVoxel(...add(p,DIRECTIONS[previous.dir]),B.AIR);
     this.observe(p);

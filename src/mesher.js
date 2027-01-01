@@ -8,6 +8,7 @@ import { WATER_COLORS } from './water.js';
 import { isSnowSurface, snowFaceTint } from './snowShading.js';
 import { occludesWholeFace } from './blockOcclusion.js';
 import { netherWartHeight } from './netherPlants.js';
+import { dressed, hasLook, lookAt, pictureOn } from './trialLooks.js';
 import { vegetationTint } from './vegetationRendering.js';
 
 const AO_CURVE = [0.45, 0.62, 0.82, 1.0];
@@ -641,7 +642,8 @@ export class ChunkMesher {
             if(level)lightSources.push({position:new THREE.Vector3(wx+.5,wy+.8,wz+.5),level,color:0x995cff});
           }
           const caveState=def?.caveVines?world.structureOrientations?.get(`${wx},${wy},${wz}`):undefined;
-          const emittedLight=def?.caveVines?(caveState?.berries?14:0):def?.light;
+          const shining=hasLook(blockId)?lookAt(world,blockId,wx,wy,wz):null; // a trial spawner or vault, by what it is doing
+          const emittedLight=def?.caveVines?(caveState?.berries?14:0):shining?shining.light:def?.light;
           if (emittedLight) {
             // Separate emitters so their distance-shadow material can suppress
             // self-shadowing while retaining shadows from the sun/other lamps.
@@ -649,7 +651,7 @@ export class ChunkMesher {
               return !faceOcclusion[world.getVoxel(wx + dx, wy + dy, wz + dz)];
             });
             if (exposed) {
-              let geometry = this.shapedGeometry(blockId, caveState);
+              let geometry = shining ? createBlockGeometry(blockId, dressed(this.tm, shining), {}) : this.shapedGeometry(blockId, caveState);
               if(blockId===BLOCKS.LAVA){
                 const pos=geometry.attributes.position;
 
@@ -731,6 +733,7 @@ export class ChunkMesher {
           const eastX = (isWater && isGlass4) ? (wx + 0.995) : (wx + 1);
           const westX = (isWater && isGlass5) ? (wx + 0.005) : wx;
 
+          const look = hasLook(blockId) ? lookAt(world, blockId, wx, wy, wz) : null; // a trial spawner's or vault's state
           for (let face = 0; face < 6; face++) {
             const neighborId = neighbors[face];
 
@@ -760,7 +763,7 @@ export class ChunkMesher {
             // definition has no `all` texture -- grass, every log, furnaces, sandstone and the
             // rest of the 40-odd multi-texture blocks -- miss every branch and fall through to
             // the manager's missing-texture fallback, which is why their surfaces rendered black.
-            const uv = this.tm.getFaceUVs(blockId, FACE_NAMES[face]);
+            const uv = look ? this.tm.getFaceUVs(pictureOn(look, FACE_NORMAL[face])) : this.tm.getFaceUVs(blockId, FACE_NAMES[face]);
             const corners = FACE_CORNERS[face];
             const normal = FACE_NORMAL[face];
 

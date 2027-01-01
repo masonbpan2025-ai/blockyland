@@ -45,8 +45,8 @@ test('events: a hostile kill is "Monster Hunter", a passive one only "Adventure"
 test('the game creates the tracker and reports its events', () => {
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(main, /this\.advancements = new AdvancementTracker\(this\);/);
-  assert.match(main, /advancementEvent\('eat'/);
-  for (const [file, event] of [['mobs.js', 'kill'], ['bed.js', 'sleep'], ['villagerEconomy.js', 'trade'], ['enchanting.js', 'enchant'], ['farming.js', 'plant'], ['fishingRod.js', 'fish'], ['animalBehaviors.js', 'breed'], ['brewing.js', 'brew'], ['player.js', 'totem']]) {
+  assert.match(main, /return finishFoodUse\(this, activeItem\);/, 'a meal goes through foodUse.js, which reports it');
+  for (const [file, event] of [['foodUse.js', 'eat'], ['mobs.js', 'kill'], ['bed.js', 'sleep'], ['villagerEconomy.js', 'trade'], ['enchanting.js', 'enchant'], ['farming.js', 'plant'], ['fishingRod.js', 'fish'], ['animalBehaviors.js', 'breed'], ['brewing.js', 'brew'], ['player.js', 'totem']]) {
     assert.ok(readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8').includes(`advancementEvent('${event}'`), file);
   }
 });
@@ -140,4 +140,44 @@ test('the game reports the new triggers from where they happen', () => {
   assert.match(src('villagerEconomy.js'), /advancementEvent\('cure_zombie_villager'\)/);
   assert.match(src('ui.js'), /advancementEvent\('open_loot_chest'/);
   assert.match(src('mobs.js'), /killedByDeflectedFireball\), dimension:/);
+});
+
+// "if a player reenters a saved map or dies on that map, they don't make advancements that they achieved before"
+test('advancements are saved with the map: not made again after loading, nor after dying; a new world has its own', async () => {
+  const { capturePlayerState, applyPlayerState } = await import('../src/saveSchema.js');
+  const { resetSurvivalState } = await import('../src/deathAndRespawn.js');
+  const { teardownWorld } = await import('../src/worldTeardown.js');
+  const g = game(), t = new AdvancementTracker(g), table = { id: BLOCKS.CRAFTING_TABLE, isBlock: true, count: 1 };
+  g.inventory.hotbar[0] = table;
+  t.update(1); advancementEvent('kill', { type: 'zombie' }); advancementEvent('eat', { item: 'bread' });
+  const made = g.chat.length; assert.ok(made >= 4);
+  // dying
+  resetSurvivalState(g.player); g.inventory.hotbar[0] = null; t.update(1);
+  g.inventory.hotbar[0] = table; t.update(1); advancementEvent('kill', { type: 'zombie' });
+  assert.equal(g.chat.length, made, 'nothing is made twice after a death');
+  const saved = JSON.parse(JSON.stringify(capturePlayerState(g.player)));
+  // another world in between: it starts with none
+  teardownWorld(g);
+  assert.ok(!t.has('story/root') && t.progress.killed.size === 0);
+  // a new session, and the same map again
+  const g2 = game(), t2 = new AdvancementTracker(g2);
+  applyPlayerState(g2.player, saved);
+  g2.inventory.hotbar[0] = table; t2.update(1);
+  advancementEvent('kill', { type: 'zombie' }); advancementEvent('eat', { item: 'bread' });
+  assert.deepEqual(g2.chat, []);
+  assert.ok(t2.has('story/root') && t2.progress.killed.has('zombie') && t2.progress.eaten.has('bread'));
+  advancementEvent('sleep');
+  assert.equal(g2.chat.length, 1, 'new ones are still made');
+});
+
+test('a map saved before advancements were: what the player already holds is counted silently, once', async () => {
+  const { applyPlayerState } = await import('../src/saveSchema.js');
+  const g = game(), t = new AdvancementTracker(g);
+  applyPlayerState(g.player, { xp: 3 });
+  g.inventory.hotbar[0] = { id: BLOCKS.CRAFTING_TABLE, isBlock: true, count: 1 };
+  t.update(1);
+  assert.ok(t.has('story/root')); assert.deepEqual(g.chat, []);
+  g.inventory.hotbar[1] = { id: BLOCKS.COBBLESTONE, isBlock: true, count: 1 };
+  t.update(1);
+  assert.match(g.chat.at(-1), /Stone Age/);
 });

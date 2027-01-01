@@ -30,6 +30,7 @@ import {
   ALL_MOB_CATEGORIES,
   CATEGORY_INFO,
   MobCategory,
+  categoryNeedsHostileDifficulty,
   categoryOf,
 } from './mobCategories.js';
 import { NaturalSpawner, maxDistanceForCategory } from './naturalSpawner.js';
@@ -332,9 +333,13 @@ export class MobSpawnManager {
     return mobManager.removeMob(mob, reason);
   }
 
-  /** `Monster.shouldDespawnInPeaceful()`: the per-mob override. */
+  /**
+   * `Mob.shouldDespawnInPeaceful()`: only monsters (and the wither) go. This used to say "no" for every mob that was
+   * not marked, so Peaceful took the cows, the villagers and the player's own pets as well.
+   */
   shouldSurvivePeaceful(mob) {
-    return !!mob?.survivesPeaceful;
+    if (mob?.survivesPeaceful || mob?.isTamed) return true;
+    return mob?.type !== 'wither' && !categoryNeedsHostileDifficulty(mob?.type);
   }
 
   /** Is a block a solid full cube, i.e. the pack centre test's `isRedstoneConductor`? */

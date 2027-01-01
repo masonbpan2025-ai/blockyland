@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { BLOCKS } from './blocks.js';
 import { isDestroyedByExplosion, explosionBlocks } from './blockHarvestData.js';
 import { getBlockDrop } from './itemVisuals.js';
+import { creeperFears, runFrom } from './pets.js';
 
 export const CREEPER_FUSE_SECONDS = 1.5;
 export const CREEPER_IGNITE_RANGE = 3;
@@ -147,6 +148,18 @@ export function detonateCreeper(manager, mob, player) {
 export function updateCreeper(manager, mob, dt, player, distToPlayer) {
   const seen = targetable(player) && distToPlayer < CREEPER_FOLLOW_RANGE;
   mob.fuseTime = mob.fuseTime || 0;
+
+  // A cat or ocelot within 6 blocks: it runs, faster than it hunts. One already about to blow does not, unless the
+  // player has left its blast.
+  const cat = mob.swelling && seen && distToPlayer <= CREEPER_CANCEL_RANGE ? null : creeperFears(manager, mob);
+  mob.isFleeing = !!cat;
+  if (cat) {
+    mob.fuseTime = Math.max(0, mob.fuseTime - dt);
+    mob.swelling = mob.isFlashing = false;
+    setCreeperVisuals(mob, fuseProgress(mob), false);
+    runFrom(manager, mob, cat, dt);
+    return false;
+  }
 
   if (!seen) {
     // Nothing to chase: the fuse winds back down and the creeper wanders (the caller's wander handles movement).

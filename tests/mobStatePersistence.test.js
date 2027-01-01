@@ -65,7 +65,7 @@ test('the persisted field list covers every per-mob state this pass added', () =
   ]) {
     assert.ok(PERSISTED_MOB_FIELDS.includes(field), `${field} must be persisted`);
   }
-  assert.deepEqual(PERSISTED_REFERENCES, ['owner']);
+  assert.deepEqual(PERSISTED_REFERENCES, ['owner', 'trustedPlayer']);
 });
 
 test('serializeMobState records scalars and skips object references', () => {

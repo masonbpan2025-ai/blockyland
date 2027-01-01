@@ -191,7 +191,7 @@ export function lightAt(manager, x, y, z) {
 
 /** True when the fox trusts this player, which is what stops it fleeing. */
 export function foxTrusts(mob, player) {
-  return isFox(mob) && !!mob.trustedPlayer && mob.trustedPlayer === player;
+  return isFox(mob) && !!player && (mob.trustedPlayer === player || mob.alsoTrusts === player);
 }
 
 /**

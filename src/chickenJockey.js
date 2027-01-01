@@ -36,6 +36,7 @@ export function inJockeyBox(pos, chicken) {
 
 /** Make a zombie a baby: half size, faster (a baby zombie moves at 0.35 to an adult's 0.23). */
 export function makeBabyZombie(mob) {
+  if (mob.isBaby && mob.mesh?.scale?.y === 0.5) return mob; // it is one
   mob.isBaby = true;
   if (mob.width) mob.width /= 2;
   if (mob.height) mob.height /= 2;
@@ -62,7 +63,7 @@ export function dismountIfChickenDead(zombie) {
 
 /** The Lava Chicken disc, for a baby zombie killed while riding a chicken by a player or a tamed wolf. */
 export function lavaChickenDrop(mob) {
-  const riding = mob.vehicle?.type === 'chicken' && mob.vehicle.health > 0;
+  const mount = mob.vehicle ?? mob.jockeyMount, riding = mount?.type === 'chicken' && mount.health > 0;
   return riding && mob.isBaby && (mob.playerDamaged || mob.wolfKilled) ? [['music_disc_lava_chicken', false, 1, 1]] : [];
 }
 
@@ -75,9 +76,10 @@ export function tearsDrop(mob) {
  * After a natural zombie spawn: maybe a baby, and a baby maybe a jockey. `spawnChicken(x, y, z)` makes a new
  * chicken; `chickens` are the ones already in the world.
  */
-export function applyNaturalZombieSpawn(mob, { chickens = [], spawnChicken = null, random = Math.random } = {}) {
-  if (!mob || !rollsBaby(random)) return mob;
-  makeBabyZombie(mob);
+/** `baby: false` for a kind that has rolled for that itself. */
+export function applyNaturalZombieSpawn(mob, { chickens = [], spawnChicken = null, random = Math.random, baby = true } = {}) {
+  if (!mob || mob.vehicle || !(baby ? rollsBaby(random) : mob.isBaby)) return mob;
+  if (baby) makeBabyZombie(mob);
   const pos = mob.mesh?.position;
   if (!pos) return mob;
   const near = chickens.filter((c) => c.type === 'chicken' && c.health > 0 && !c.rider && !c.isBaby && inJockeyBox(pos, c));

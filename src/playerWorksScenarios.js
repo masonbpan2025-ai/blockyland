@@ -15,6 +15,8 @@ const round = (n) => Math.round(n * 100) / 100;
 /** The two players of a view, `seconds` in. */
 const both = (view, seconds) => [playLive(view, seconds), playLive(plainOf(view), seconds)];
 
+const STALAGMITE = [0, 1].map((y) => [0, y, 0, BLOCKS.POINTED_DRIPSTONE]); // two blocks high
+
 export function playerWorksScenarios() {
   const add = (group) => (id, title, rule, view, run) => ({ id, group, title, rule, view, run: () => verdict(run(view)) });
   const works = add('How the player works'), modes = add('Survival, Hardcore and Creative');
@@ -54,6 +56,15 @@ export function playerWorksScenarios() {
       const [high, low] = both(view, 2.4);
       return [[high.landed === 5, `8 blocks: ${high.landed} damage`], [low.landed === 0, `3 blocks: ${low.landed}`]];
     }),
+    works('works-stalagmite', 'Falling onto a stalagmite: a higher one hurts more', 'This game\'s own rule: a fall of N blocks onto a stalagmite costs 2 x N health if it is one block high, 3 x N if it is two. Here N is 3.', versus('One block high', { start: [0.5, 0.5], height: 4, hunger: 10, blocks: STALAGMITE.slice(0, 1), loop: 2.5 }, 'Two blocks high', { height: 5, blocks: STALAGMITE }, ['height', 'health']), (view) => {
+      const [one, two] = both(view, 2.4);
+      return [[one.player.health === 14, `3 blocks down onto one block: ${20 - one.player.health} damage`], [two.player.health === 11, `onto two: ${20 - two.player.health}`]];
+    }),
+    ...[['side', 'Walking into the side of a cactus', { start: [0, 0.5], keys: WALK, blocks: [0, 1].map((y) => [0, y, -2, BLOCKS.CACTUS]) }], ['top', 'Standing on top of a cactus', { start: [0.5, 0.5], height: 1, blocks: [[0, 0, 0, BLOCKS.CACTUS]] }]].map(([id, title, live]) =>
+      works(`works-cactus-${id}`, `${title} hurts`, 'Wiki, Cactus: touching it costs 1 health every half second, on any side, its top too.', versus('A cactus', { hunger: 10, loop: 4, ...live }, 'Stone', { blocks: live.blocks.map(([x, y, z]) => [x, y, z, BLOCKS.STONE]) }, ['health']), (view) => {
+        const [cactus, stone] = both(view, 3.5);
+        return [[cactus.player.health <= 17, `cactus: from 20 health to ${cactus.player.health}`], [stone.player.health === 20, `stone: still ${stone.player.health}`]];
+      })),
     works('works-shulker', 'A shulker\'s bullet makes it float up, then fall', 'Wiki, Shulker: its bullet does 4 damage and gives Levitation for 10 s. A block overhead stops the player until it is over; then it falls, and is hurt by the height.', versus('A roof 7 blocks up', { hunger: 10, blocks: ROOF, mobs: [{ type: 'shulker', x: 0, z: -6, frozen: false }], oneShot: true, loop: 15 }, 'Open sky', { blocks: [] }, ['height', 'health'], { apart: 5 }), (view) => {
       const [roof, sky] = both(view, 9), [after, fell] = both(view, 14.8);
       return [[near(roof.player.position.y, 7 - roof.player.height, 0.05), `under the roof: held at ${round(roof.player.position.y)} blocks`], [sky.player.position.y > 6, `open sky: ${round(sky.player.position.y)} blocks up and rising`],
@@ -126,7 +137,7 @@ export function playerWorksScenarios() {
       const [h, s] = both(view, 1), rows = (stage) => new Set(new StatusBars().look(stage.player).hearts.flatMap((i) => i.layers.map(([, v]) => v)));
       return [[[...rows(h)].join() === String(HARDCORE_ROW), 'Hardcore: every heart is one with eyes'], [[...rows(s)].join() === '0', 'Survival: the plain ones']];
     }),
-    modes('mode-death', 'Dying: Survival respawns, Hardcore does not', 'Wiki, Hardcore: the player cannot respawn, only watch in Spectator mode, or delete the world.', versus('Hardcore', { hardcore: true, die: 1.2, respawn: 4, loop: 6.5 }, 'Survival', { hardcore: false }, ['mode', 'health', 'drops'], { main: 'iron_sword', apart: 2.6 }), (view) => {
+    modes('mode-death', 'Dying: Survival respawns, Hardcore does not', 'Wiki, Hardcore: the player cannot respawn, only watch in Spectator mode, or delete the world.', versus('Hardcore', { hardcore: true, die: 1.2, respawn: 4, loop: 6.5 }, 'Survival', { hardcore: false }, ['mode', 'drops'], { main: 'iron_sword', apart: 2.6 }), (view) => {
       const [h, s] = both(view, 5), names = deathButtons(true);
       return [[both(view, 2.5).every((x) => x.player.isDead), 'both die'], [s.player.gamemode === 'survival' && !s.player.isDead && s.player.health === 20, 'Survival: respawned'],
         [h.player.gamemode === 'spectator', 'Hardcore: spectating'], [names.title === 'Delete World' && names.respawn === 'Spectate Game', `its buttons: ${names.title}, ${names.respawn}`]];

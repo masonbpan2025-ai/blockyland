@@ -8,8 +8,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createMobDebugSession, DEBUG_MOBS } from './mobDebugSession.js';
 import { BLOCKS } from './blocks.js';
+import { DEBUG_JOCKEYS, jockeyKind, jockeyName } from './jockeyScenarios.js';
 import { MobShowcase, selectionScenarios } from './mobShowcase.js';
 import { flushPendingSkinBindings } from './mobVisuals/modelBuilder.js';
+import { ItemVisuals } from './itemVisuals.js';
+import { FallenItems, fillDropPanel, sumDrops } from './mobDropView.js';
 import { ModLoader } from './mods/loader.js';
 import { inspectorContent, fillInspectorSource } from './mods/inspectorSelector.js';
 const $=id=>document.getElementById(id);
@@ -27,6 +30,13 @@ const fluidMesh=new THREE.Mesh(new THREE.BoxGeometry(16,3,16),new THREE.MeshBasi
 const events=[];
 function log(message){events.unshift(message);events.length=Math.min(30,events.length);$('events').textContent=events.join('\n');$('events').style.whiteSpace='pre-wrap';}
 const session=createMobDebugSession(scene,log);
+// What it dropped when it died: on the floor, and in the panel at the top right.
+const fallenItems=new FallenItems(scene,new ItemVisuals(session.manager.textures?.lightMaterial?session.manager.textures:null));let dropsKey='';
+function showDrops(dt){
+  const fallen=session.fallen,key=fallen.died?`${fallen.type}|${fallen.xp}|${sumDrops(fallen.drops).map(d=>`${d.id}x${d.count}`)}`:'';
+  if(key!==dropsKey){dropsKey=key;fillDropPanel($('drops'),fallen);if(key)fallenItems.show(fallen.drops,fallen.at);else fallenItems.clear();}
+  fallenItems.update(dt);
+}
 const modLoader = new ModLoader();
 const inspectorGame = { ...session.manager.game, mobs: session.manager, scene, isInspector: true };
 session.manager.game = inspectorGame;
@@ -107,7 +117,7 @@ function onShowcaseReport(report){
 
 let paused=true,selected='blaze',last=performance.now(),accumulator=0,refresh=0;
 function fillMobs(requested = null) {
-  const view = inspectorContent('mob', DEBUG_MOBS.map(id => ({name:id, data:{name:id.replaceAll('_',' ')}})), selectedMod);
+  const view = inspectorContent('mob', [...DEBUG_MOBS, ...DEBUG_JOCKEYS].map(id => ({name:id, data:{name:jockeyName(id) ?? id.replaceAll('_',' ')}})), selectedMod);
   $('mob').replaceChildren(...view.content.map(entry => new Option(entry.data.name, entry.name)));
   const ids = view.content.map(entry => entry.name);
   selected = ids.includes(requested) ? requested : ids[0];
@@ -115,6 +125,8 @@ function fillMobs(requested = null) {
 }
 fillMobs(new URLSearchParams(location.search).get('mob'));
 const checklists={
+  chicken_jockey:['A baby zombie astride a chicken: it sits on the back with its legs in front, and does not bounce.','Combat: it rides up to the player and hits. Hit and Kill act on the zombie.','Kill it on its chicken for the Lava Chicken disc; kill the chicken and it walks on.'],
+  spider_jockey:['A skeleton on a spider: it sits on the back with its legs in front, and does not bounce.','Combat: the spider chases while the skeleton shoots. Hit and Kill act on the skeleton.','Kill the spider and the skeleton goes on alone, and the other way round.'],
   donkey:['Gray coat, long ears, flat mane, pale muzzle and tufted tail.','Taming, saddles, charged jumping and permanent 15-slot chest storage.','Golden foods breed donkeys; horse + donkey produces a sterile mule.','Foals grow in 20 minutes; food speeds growth, golden dandelions pause it.','Ridden animals float; submerged mounts dismount the rider.'],mule:['Brown coat, long ears, visible eyes and paired chests.','Tame adults to equip a saddle and a permanent 15-slot chest.','Sterile: golden foods heal but never enable breeding.','Created by horse + donkey; offspring inherit health, speed and jumping.','Shears remove saddles; death returns equipment and every stored stack.'],
   wither_skeleton:['20 HP; 2.4 blocks tall, skull face, ribs, thin limbs and stone sword.','Java melee: 5/8/12 damage; Wither I for 10 seconds.','Fire and Wither immunity; sinks without drowning.','Hunts players, golems and piglins; flees wolves; ignores villagers.','Rare skull drops, equipment pickup and command-equipped flaming bow.'],squid:['10 HP; eight pulsing tentacles, side eyes and an underside mouth.','Swims freely in 3D; passive and cannot breed, ride or be bucketed.','Ink and escape when hurt; stationary on land and suffocates after 15 seconds.','Babies grow in 20 minutes; golden dandelions lock growth.','Leads and naming work; guardians and axolotls hunt it.'],glow_squid:['10 HP; eight pulsing tentacles, side eyes and an underside mouth.','Swims freely in 3D; passive and cannot breed, ride or be bucketed.','Ink and escape when hurt; stationary on land and suffocates after 15 seconds.','Babies grow in 20 minutes; golden dandelions lock growth.','Leads and naming work; guardians and axolotls hunt it.'].concat(['Emissive aqua pixels and crystalline particles; emits no block light.','Hurt glow squid darkens for five seconds, then recovers.']),zombified_piglin:['Asymmetric exposed skull and ribs, torn ear, one tusk and jointed limbs.','Neutral undead: gold, villagers and ordinary piglins do not provoke it.','Retaliates against its attacker and recruits nearby zombified piglins.','Visible targets freeze anger; lost targets are forgiven after 20–55 seconds.','Babies stay small; retained crossbows are used only in melee.','Equipment upgrades, player-credit loot and save/load use the gameplay code.'],strider:['20 HP; a red cube with pale side bristles and two hip-pivot legs.','Lava warms and floats it; dry ground turns it purple and slows its gait.','Saddle adults; hold fungus stick to steer automatically and boost.','Warped fungus breeds and accelerates 20-minute baby growth.','Shears remove saddles; golden dandelions pause baby growth.'],horse:['Seven coats × five markings; articulated head, mane, tail and hooves.','Temper 0–100; adults must be tamed before equipment or breeding.','Golden foods breed; ordinary foods heal and accelerate 20-minute foal growth.','Saddle required for WASD steering and charged jumping; Shift dismounts.','Horse + donkey produces a sterile mule; offspring inherit stats.'],blaze:['20 HP; a golden cubical head and 12 rods in three rotating rings.','Idle: smoke and slow descent. Flames appear during attacks, not continuously.','Combat: 3-second charge, three fireballs, then a 5-second cooldown.','Water harms it; fire and lava do not. Snowballs deal 3 damage.'],magma_cube:['Eight crust segments expand during jumps around a glowing core.','Sizes 1/2/4: health 1/4/16 and armor 3/6/12.','Hops start on the ground. Even the smallest cube deals contact damage.','Kill a large cube: 2–4 half-size children. Tiny cubes do not split or drop cream.']};
 /**
@@ -133,7 +145,7 @@ function fitCamera(direction){
   // body -- and including them framed the mob with most of the viewport empty, which then read as the model being
   // misplaced. The head and rods are correct; the smoke was inflating the box.
   const box=new THREE.Box3();
-  mob.mesh.traverse(o=>{
+  for(const one of [mob,mob.vehicle])one?.mesh?.traverse(o=>{ // a jockey with what it rides
     if(!o.isMesh)return;                       // skips Sprite, which has no geometry to measure
     box.expandByObject(o);
   });
@@ -173,7 +185,7 @@ const angleView=document.createElement('button');angleView.textContent='3/4 view
 angleView.onclick=()=>{const h=session.mob?.height||session.manager.getMobDimensions(selected).height;fitCamera(new THREE.Vector3(1,Math.min(0.5,h*0.22),1.25));};
 const topView=document.createElement('button');topView.textContent='Top view';angleView.after(topView);
 topView.onclick=()=>{fitCamera(new THREE.Vector3(0.01,2.5,0.4));};
-function reset(){if (!$('mob').value) { paused=true;session.manager.clearMobs();return; }paused=true;$('pause').textContent='Play';selected=$('mob').value;events.length=0;$('error').textContent='';const coatParam=new URLSearchParams(location.search).get('coat');session.reset(coatParam?{type:selected,coat:coatParam}:selected);$('test-case').replaceChildren(new Option('All cases',''),...selectionScenarios(session, selected).map(c=>new Option(c.label,c.id)));$('distance').value=6;$('distance-value').textContent='6';front();log(`Spawned ${selected}`);$('wiki').href=`https://minecraft.wiki/w/${selected.split('_').map(s=>s[0].toUpperCase()+s.slice(1)).join('_')}`;$('checklist').replaceChildren();for(const text of checklists[selected] || ['Inspect every side for missing textures.','Use Combat to observe targeting, movement and attacks.','Hit tests damage feedback; Kill records drops and XP.']){const li=document.createElement('li');li.textContent=text;$('checklist').append(li);}history.replaceState(null,'',(selectedMod ? `?mod=${encodeURIComponent(selectedMod)}&` : '?') + (coatParam?`mob=${encodeURIComponent(selected)}&coat=${coatParam}`:`mob=${encodeURIComponent(selected)}`));updateReadout();}
+function reset(){if (!$('mob').value) { paused=true;session.manager.clearMobs();return; }paused=true;$('pause').textContent='Play';selected=$('mob').value;events.length=0;$('error').textContent='';const coatParam=new URLSearchParams(location.search).get('coat');session.reset(coatParam?{type:selected,coat:coatParam}:selected);$('test-case').replaceChildren(new Option('All cases',''),...selectionScenarios(session, selected).map(c=>new Option(c.label,c.id)));$('distance').value=6;$('distance-value').textContent='6';front();log(`Spawned ${selected}`);$('wiki').href=`https://minecraft.wiki/w/${(jockeyKind(selected) ?? selected).split('_').map(s=>s[0].toUpperCase()+s.slice(1)).join('_')}`;$('checklist').replaceChildren();for(const text of checklists[jockeyKind(selected) ?? selected] || ['Inspect every side for missing textures.','Use Combat to observe targeting, movement and attacks.','Hit tests damage feedback; Kill records drops and XP.']){const li=document.createElement('li');li.textContent=text;$('checklist').append(li);}history.replaceState(null,'',(selectedMod ? `?mod=${encodeURIComponent(selectedMod)}&` : '?') + (coatParam?`mob=${encodeURIComponent(selected)}&coat=${coatParam}`:`mob=${encodeURIComponent(selected)}`));updateReadout();}
 function updateReadout(){const s=session.snapshot();const time=session.manager.game.worldTime;const clock=time===undefined?'':(time%24000<12000?' · ☀ day':' · ☾ night');const fire=session.mob?.isBurning?' · 🔥 burning':'';$('badge').textContent=`${selected.replaceAll('_',' ')} · ${paused?'paused':$('mode').value} · ${s.health?.toFixed(1)} / ${s.maxHealth} HP${clock}${fire}`;$('telemetry').textContent=Object.entries(s).filter(([,v])=>v!==undefined).map(([k,v])=>`${k}: ${Array.isArray(v)?v.join(', '):v}`).join('\n');}
 $('mob').onchange=()=>{stopShowcase();reset();};$('reset').onclick=()=>{stopShowcase();reset();};$('front').onclick=front;
 $('showcase').onclick=runShowcase;$('showcase-stop').onclick=()=>stopShowcase(true);
@@ -213,7 +225,7 @@ installSquidInspector(session,log);
 installWitherSkeletonInspector(session,log);
 installZombifiedInspector(session,log);
 installStriderInspector(session,log);
-renderer.setAnimationLoop(now=>{flushPendingSkinBindings();const dt=Math.min(.1,(now-last)/1000);last=now;try{if(!paused){accumulator+=dt*+$('speed').value;while(accumulator>=1/60){if(showcase?.running)tickShowcase();else if(!paused)tick();accumulator-=1/60;}}else accumulator=0;dummy.position.copy(session.player.position).y+=.9;dummy.visible=session.player.gamemode==='survival';fluidMesh.visible=session.world.fluid!==BLOCKS.AIR;fluidMesh.material.color.set(session.world.fluid===BLOCKS.LAVA?0xff7700:session.world.fluid===BLOCKS.POWDER_SNOW?0xe9efff:0x2786cb);syncArena();syncSky();if(['strider','squid','glow_squid'].includes(selected)&&session.mob?.mesh){const target=session.mob.mesh.position.clone();target.y+=(session.mob.isBaby?.5:1);const delta=target.clone().sub(controls.target);camera.position.add(delta);controls.target.copy(target);}controls.update();renderer.render(scene,camera);refresh+=dt;if(refresh>.1){updateReadout();refresh=0;}}catch(e){fail(e);}});
+renderer.setAnimationLoop(now=>{flushPendingSkinBindings();const dt=Math.min(.1,(now-last)/1000);last=now;try{if(!paused){accumulator+=dt*+$('speed').value;while(accumulator>=1/60){if(showcase?.running)tickShowcase();else if(!paused)tick();accumulator-=1/60;}}else accumulator=0;dummy.position.copy(session.player.position).y+=.9;dummy.visible=session.player.gamemode==='survival';fluidMesh.visible=session.world.fluid!==BLOCKS.AIR;fluidMesh.material.color.set(session.world.fluid===BLOCKS.LAVA?0xff7700:session.world.fluid===BLOCKS.POWDER_SNOW?0xe9efff:0x2786cb);syncArena();syncSky();showDrops(dt);if(['strider','squid','glow_squid'].includes(selected)&&session.mob?.mesh){const target=session.mob.mesh.position.clone();target.y+=(session.mob.isBaby?.5:1);const delta=target.clone().sub(controls.target);camera.position.add(delta);controls.target.copy(target);}controls.update();renderer.render(scene,camera);refresh+=dt;if(refresh>.1){updateReadout();refresh=0;}}catch(e){fail(e);}});
 
 const arenaBlocks=new THREE.Group();scene.add(arenaBlocks);
 const arenaGeometry=new THREE.BoxGeometry(1,1,1),arenaMaterial=new THREE.MeshLambertMaterial({color:0x65738a});let arenaSignature='';
@@ -221,4 +233,6 @@ const arenaGeometry=new THREE.BoxGeometry(1,1,1),arenaMaterial=new THREE.MeshLam
 // a roof) and a night one like night. Without a clock it is the studio backdrop the Lighting choice sets.
 let skyState=null;
 function syncSky(){const time=session.manager.game.worldTime;const state=time===undefined?'studio':(time%24000<12000?'day':'night');if(state===skyState)return;skyState=state;if(state==='studio'){$('lighting').onchange();return;}const day=state==='day';scene.background.set(day?0x8ec5ff:0x0b1020);sun.intensity=day?2.6:.35;ambient.intensity=day?2.2:.7;}
-function syncArena(){const entries=[...session.world.edits].filter(([,id])=>id!==BLOCKS.AIR);const signature=JSON.stringify(entries);if(signature===arenaSignature)return;arenaSignature=signature;arenaBlocks.clear();for(const [key] of entries.slice(0,256)){const block=new THREE.Mesh(arenaGeometry,arenaMaterial);block.position.fromArray(key.split(',').map(n=>+n+.5));arenaBlocks.add(block);}}
+/** The water of a test case, as deep as it is there. */
+function syncFluid(){const {fluid,fluidDepth}=session.world;fluidMesh.visible=fluid!==BLOCKS.AIR;fluidMesh.scale.y=fluidDepth/3;fluidMesh.position.y=fluidDepth/2;if(fluidMesh.visible)fluidMesh.material.color.set(fluid===BLOCKS.LAVA?0xff7700:0x2786cb);}
+function syncArena(){syncFluid();const entries=[...session.world.edits].filter(([,id])=>id!==BLOCKS.AIR);const signature=JSON.stringify(entries);if(signature===arenaSignature)return;arenaSignature=signature;arenaBlocks.clear();for(const [key] of entries.slice(0,256)){const block=new THREE.Mesh(arenaGeometry,arenaMaterial);block.position.fromArray(key.split(',').map(n=>+n+.5));arenaBlocks.add(block);}}

@@ -247,6 +247,9 @@ function countTeleports(s) {
 
 function endermanScenarios() {
   return [
+    ...['overworld', 'nether', 'end'].map((dimension) => ({ id: `enderman_pearl_${dimension}`, label: `Killed in the ${dimension === 'end' ? 'End' : dimension === 'nether' ? 'Nether' : 'Overworld'}, it drops an ender pearl`, duration: 2,
+      setup(s) { s.world.dimension = dimension; s.hit(1000); },
+      check(s) { s.checkDetail = `dropped ${s.entities.drops.map((d) => `${d.count} ${d.id}`).join(', ') || 'nothing'}`; return s.entities.drops.some((d) => d.id === 'ender_pearl' && d.count >= 1); } })),
     {
       id: 'enderman_neutral', label: 'Neutral: ignores an unprovoked player beside it', duration: 5,
       setup(s) { survival(s, 1.5); recordHits(s); },

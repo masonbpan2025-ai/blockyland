@@ -1,3 +1,4 @@
+import { behindShot } from './shieldRules.js';
 import * as THREE from 'three';
 import { adoptWhenReady, applyVanillaBoxUVs } from './mobVisuals/modelBuilder.js';
 import { applyQuadUvs } from './mobVisuals/entityBox.js';
@@ -331,7 +332,7 @@ export function updateLlamaSpit(manager, dt, player = null) {
     }
 
     if (hit) {
-      if (spit.damage > 0) hit.takeDamage?.(spit.damage, next, 'llama');
+      if (spit.damage > 0) hit.takeDamage?.(spit.damage, next, 'llama', null, { from: behindShot(next, spit.velocity), projectile: true });
       // Wiki: "Occasionally, their spit can miss its intended target and accidentally hit another
       // llama, causing them to fight each other."
       if (hit.type === 'llama') {

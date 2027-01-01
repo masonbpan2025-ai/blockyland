@@ -22,6 +22,7 @@ import { HeldItemRenderer } from './heldItem.js';
 import { playerEffectScenarios } from './playerEffectScenarios.js';
 import { firstPersonScenarios } from './firstPersonScenarios.js';
 import { playerWorksScenarios } from './playerWorksScenarios.js';
+import { placeScenarios } from './placeScenarios.js';
 import { usesShield } from './shieldRules.js';
 
 /** The radius of the circle a moving player walks round on the stage, in blocks. */
@@ -539,6 +540,7 @@ export function playerScenarios() {
     // --- Status effects (playerEffectScenarios.js) ---
     ...playerEffectScenarios(),
     ...playerWorksScenarios(),
+    ...placeScenarios(),
 
     // --- Pausing (pauseScenarios.js) ---
     ...pauseScenarios(),

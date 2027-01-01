@@ -138,7 +138,7 @@ test('Cow matchmaking: Two in-love cows mate, spawn calf, drop XP, and enter coo
   cow1.inLove = 30.0;
   cow2.inLove = 30.0;
 
-  behaviors.checkBreedingPair(cow1);
+  behaviors.checkBreedingPair(cow1, 2.5);
 
   // Both cows should leave love mode and enter 5-minute cooldown (300s)
   assert.equal(cow1.inLove, 0);

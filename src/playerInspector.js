@@ -8,16 +8,17 @@ import { loadTextures } from './structureInspectorWorldView.js';
 import { createBlockGeometry } from './blockGeometry.js';
 import { ItemVisuals } from './itemVisuals.js';
 import { BLOCKS } from './blocks.js';
+import { dressed, hasLook, lookAt } from './trialLooks.js';
 import { StatusBars, buildBar, drawBar } from './statusBars.js';
 import { PLATE_WIDTH, drawPlate, plateHeight, playerRoles } from './playerPlate.js';
 import { stageBars } from './statusBarScenarios.js';
-import { LiveStage, MEASURES, PERSPECTIVES, nextPerspective, plainOf } from './liveStage.js';
+import { LiveStage, PERSPECTIVES, nextPerspective, plainOf } from './liveStage.js';
 import { effectDemo } from './effectDemos.js';
 import { RIDES, VEHICLES } from './rides.js';
 import { effectSight, applySight } from './effectView.js';
 import { UNDERWATER_FOG, underwaterFogColor, underwaterVisibility } from './waterRules.js';
-import { drawEffects } from './effectHud.js';
-import { MAX_PLAYER_EFFECTS } from './statusEffects.js';
+import { drawEffects, effectIcon } from './effectHud.js';
+import { hasBars, numberRows, symbolsOf } from './inspectorHud.js';
 import { PLAYER_EFFECTS } from './playerEffectScenarios.js';
 import { HeldItemRenderer } from './heldItem.js';
 import { playerScenarios, runPlayerShowcase, showcasePlayer, stepView, inspectorView, PLAYER_ACTIONS, HAND_ITEMS, ARMOUR_SETS, PATH_RADIUS } from './playerShowcase.js';
@@ -82,11 +83,14 @@ const crack = new WeakMap();
 function drawBlocks(on) {
   if (!drawing) return;
   const drawn = on.drawn ??= new Map();
-  for (const [key, mesh] of drawn) if (on.blocks.get(key) !== mesh.userData.block) { mesh.removeFromParent(); mesh.geometry.dispose(); drawn.delete(key); }
+  // A trial spawner looks by what it is doing (trialLooks.js).
+  const states = on.world.trialStates, sign = (key, id) => (states?.has(key) ? `${id} ${JSON.stringify(states.get(key))}` : id);
+  for (const [key, mesh] of drawn) if (sign(key, on.blocks.get(key)) !== mesh.userData.block) { mesh.removeFromParent(); mesh.geometry.dispose(); drawn.delete(key); }
   for (const [key, id] of on.blocks) {
     if (drawn.has(key)) continue;
-    const mesh = new THREE.Mesh(createBlockGeometry(id, drawing.textures, {}), id === BLOCKS.COBWEB ? drawing.web : drawing.material);
-    mesh.userData.block = id;
+    const textures = states?.has(key) && hasLook(id) ? dressed(drawing.textures, lookAt(on.world, id, ...key.split(',').map(Number))) : drawing.textures;
+    const mesh = new THREE.Mesh(createBlockGeometry(id, textures, {}), id === BLOCKS.COBWEB ? drawing.web : drawing.material);
+    mesh.userData.block = sign(key, id);
     mesh.position.set(...key.split(',').map(Number));
     on.group.add(mesh);
     drawn.set(key, mesh);
@@ -103,7 +107,7 @@ icons.src = '/assets/gui/icons.png';
 function plateOver(on, role, label, dt) {
   if (!role) { if (on.plate) on.plate.sprite.visible = false; return; }
   on.plateBars.advance(dt);
-  const look = on.plateBars.look(on.player), height = plateHeight(look), sheet = icons.complete && icons.naturalWidth ? icons : null;
+  const look = hasBars(on.player) ? on.plateBars.look(on.player) : null, height = plateHeight(look), sheet = icons.complete && icons.naturalWidth ? icons : null;
   if (on.plate?.height !== height) {
     if (on.plate) { on.plate.sprite.removeFromParent(); on.plate.map.dispose(); on.plate.sprite.material.dispose(); }
     const canvas = document.createElement('canvas');
@@ -156,7 +160,7 @@ async function buildStage() {
 const choice = { action: params.get('action') || 'walk', main: 'iron_sword', off: '', armour: '', trim: false, pitch: 0, mode: 'survival' };
 const state = { t: 0, pinned: null, demo: null, run: null, view: null, casePerspective: undefined, live: null, play: null, results: new Map() };
 const look = { yaw: 0, pitch: 0 }; // how far the viewer has turned the player's own eyes
-const effects = new Map(); // the effects switched on, and their levels
+const effects = new Map(); // the effect switched on, and its level: one at most
 
 for (const action of PLAYER_ACTIONS) {
   const b = document.createElement('button');
@@ -183,7 +187,9 @@ $('trim').onchange = () => { choice.trim = $('trim').checked; own(); };
 $('pitch').oninput = () => { choice.pitch = Number($('pitch').value); own(); };
 
 $('health').oninput = $('hunger').oninput = () => own();
-$('mode').onchange = () => { choice.mode = $('mode').value; own(); };
+// Creative has no health and no hunger to set.
+const showSliders = () => { $('bar-sliders').hidden = choice.mode === 'creative'; };
+$('mode').onchange = () => { choice.mode = $('mode').value; showSliders(); own(); };
 $('replay').onclick = () => restart();
 /** Back from a run, a case or a demonstration to the page's own choices. */
 function own() {
@@ -206,24 +212,28 @@ for (const { name, need, how, here } of RIDES) {
 }
 $('ride-vehicles').textContent = VEHICLES;
 
-// The effects, at the level chosen: up to three work at once, as in the game. A new one comes in at the bottom, the
-// others move up, and the top one goes out. One that is on is shown again when clicked; the one on show is switched off.
+// The effects, at the level chosen: one at a time, so that a showcase shows that effect and nothing else (in the game a
+// player holds up to three: player.js). A new one takes the place of the one before; the one that is on is switched off
+// when clicked, and its symbol goes. Replay shows it again.
 function showEffects() {
   for (const b of $('effect-buttons').children) b.classList.toggle('on', effects.has(b.dataset.effect));
-  $('effect-note').textContent = (effects.size ? `${effects.size} of ${MAX_PLAYER_EFFECTS} in use, the top one first:\n` : '') + [...effects].map(([id, level]) => { const e = PLAYER_EFFECTS.find((x) => x.id === id); return `${e.name} ${'I'.repeat(level).replace('IIII', 'IV')}: ${e.note}`; }).join('\n');
-  if (!effects.size) $('effect-note').textContent = 'None. Up to three can be in use; each shows what it does, once, and works on the player for real. A fourth puts out the top one.';
+  $('effect-note').textContent = [...effects].map(([id, level]) => { const e = PLAYER_EFFECTS.find((x) => x.id === id); return `${e.name} ${'I'.repeat(level).replace('IIII', 'IV')}: ${e.note}`; }).join('\n');
+  if (!effects.size) $('effect-note').textContent = 'None. One can be in use at a time: it shows what it does, once, and works on the player for real. A new one takes its place.';
 }
 for (const effect of PLAYER_EFFECTS) {
   const b = document.createElement('button');
-  b.textContent = effect.name;
+  const symbol = document.createElement('img');
+  symbol.src = effectIcon(effect.id);
+  symbol.alt = '';
+  b.append(symbol, effect.name);
   b.dataset.effect = effect.id;
   b.title = effect.note;
   if (!effect.works) b.className = 'idle';
   b.onclick = () => {
-    const shown = state.demo?.effect === effect.id;
+    const on = effects.has(effect.id);
     own();
-    if (!effects.delete(effect.id) || !shown) {
-      while (effects.size >= MAX_PLAYER_EFFECTS) effects.delete(effects.keys().next().value);
+    effects.clear();
+    if (!on) {
       effects.set(effect.id, Number($('effect-level').value));
       showDemo(effect.id);
     }
@@ -232,9 +242,11 @@ for (const effect of PLAYER_EFFECTS) {
   $('effect-buttons').append(b);
 }
 /** Play what an effect does, step by step (effectDemos.js). */
-function showDemo(id) { state.pinned = null; state.demo = { effect: id, rule: PLAYER_EFFECTS.find((e) => e.id === id).note, ...effectDemo(id, effects.get(id), [...effects].filter(([other]) => other !== id)) }; restart(); }
-$('effect-level').onchange = () => { const shown = state.demo?.effect; own(); for (const id of effects.keys()) effects.set(id, Number($('effect-level').value)); if (effects.has(shown)) showDemo(shown); showEffects(); };
-$('effect-clear').onclick = () => { own(); effects.clear(); showEffects(); };
+function showDemo(id) { state.pinned = null; state.demo = { rule: PLAYER_EFFECTS.find((e) => e.id === id).note, ...effectDemo(id, effects.get(id)) }; restart(); }
+$('effect-level').onchange = () => { const shown = state.demo?.effect[0]; own(); for (const id of effects.keys()) effects.set(id, Number($('effect-level').value)); if (effects.has(shown)) showDemo(shown); showEffects(); };
+/** Back to no effect at all. */
+function clearEffects() { own(); effects.clear(); showEffects(); }
+$('effect-clear').onclick = clearEffects;
 showEffects();
 
 // --- The view: the page's free camera, or one of the player's own, which P goes through as F5 does in the game ---
@@ -296,10 +308,10 @@ function showBars(view, t, dt) {
   if (!air.children.length) for (let i = 0; i < 10; i++) air.append(document.createElement('span'));
   air.style.visibility = view.live?.water && breath < 15 ? 'inherit' : 'hidden';
   for (const [i, bubble] of [...air.children].entries()) bubble.style.opacity = i < Math.ceil(breath / 1.5) ? 1 : 0;
-  // Creative and Spectator have no bars, as in the game.
+  // Creative and Spectator have no health, hunger or experience, as in the game.
   // Two players have theirs over their heads; these are for the view through one's own eyes.
-  $('bars').style.visibility = ['creative', 'spectator'].includes(player.gamemode) || (state.play.compare && perspective() !== 0) ? 'hidden' : 'visible';
-  drawEffects($('effect-hud'), player);
+  $('bars').style.visibility = !hasBars(player) || (choice.mode === 'creative' && state.play.from === ownSource) || (state.play.compare && perspective() !== 0) ? 'hidden' : 'visible';
+  drawEffects($('effect-hud'), symbolsOf({ playing: state.play.from, chosen: state.play.from === ownSource ? effects : null, player }));
 }
 
 /** Play it from the start. */
@@ -327,7 +339,7 @@ const DOING = {
   bow: { live: { shoot: true, shots: 1, target: 'zombie', targetAt: -7, loop: 4 }, measure: ['dealt'] },
   eat: { start: { hunger: 10 }, live: { saturation: 0, eat: 1, loop: 5 }, measure: ['hunger'] },
   fire: { start: { hunger: 17 }, live: { circle: true, fire: true, keys: () => FORWARD, loop: 11.5 }, measure: ['health'] },
-  dead: { live: { die: 1.5, loop: 6 }, measure: ['health'] },
+  dead: { live: { die: 1.5, loop: 6 } },
 };
 let ownSource = { key: null };
 /** The page's own choices, as something to play. */
@@ -401,7 +413,7 @@ function renderSummary({ from, step, index, steps, done }) {
   const speed = view.live ? Math.hypot(player.velocity.x, player.velocity.z) : view.move ? player.selectBaseSpeed() : 0;
   $('summary').textContent = [
     `speed: ${speed.toFixed(3)} m/s${view.move || view.live ? ' (the game\'s own, for this)' : ''}`,
-    ...(view.live ? [`health: ${player.health.toFixed(1).replace('.0', '')} of ${player.maxHealth}${player.absorption ? ` and ${player.absorption} golden` : ''} · height: ${player.position.y.toFixed(2)}`,
+    ...(view.live ? [`${hasBars(player) ? `health: ${player.health.toFixed(1).replace('.0', '')} of ${player.maxHealth}${player.absorption ? ` and ${player.absorption} golden` : ''} · ` : ''}height: ${player.position.y.toFixed(2)}`,
       `effects: ${[...player.statusEffects].map(([id, e]) => `${id.replaceAll('_', ' ')} ${e.level}`).join(', ') || 'none'}`] : []),
     `stride swing: ${(s.swing ?? 0).toFixed(2)} (Java: 4 x blocks a tick, at most 1)`,
     `right hand: ${label(view.main)} -- ${s.rightArmPose ?? 'empty'} pose`,
@@ -434,7 +446,7 @@ function renderSummary({ from, step, index, steps, done }) {
 /** The two players in numbers, and the examples that a view cannot show. */
 function showFacts({ view, example }) {
   const tables = [];
-  if (view.live && view.measure) tables.push({ head: view.compare ? ['', ...playerRoles(view.compare).map((role, i) => `${role}: ${i ? view.compare.label : view.compare.withLabel}`)] : null, rows: view.measure.map((what) => [MEASURES[what][0], live.measure(what), ...(view.compare ? [beside.measure(what)] : [])]) });
+  if (view.live && view.measure && numberRows(view.measure, [live, ...(view.compare ? [beside] : [])]).length) tables.push({ head: view.compare ? ['', ...playerRoles(view.compare).map((role, i) => `${role}: ${i ? view.compare.label : view.compare.withLabel}`)] : null, rows: numberRows(view.measure, view.compare ? [live, beside] : [live]) });
   if (example) tables.push(example);
   $('facts').hidden = !tables.length;
   $('facts').replaceChildren(...tables.map(({ title, head, rows }) => {
@@ -460,7 +472,7 @@ function resultItem(scenario, result) {
   li.append(head, q);
   if (result) { const pre = document.createElement('pre'); pre.textContent = result.detail; li.append(pre); }
   li.onclick = () => {
-    own(); // whatever was playing gives way
+    clearEffects(); // whatever was playing gives way, an effect too
     state.pinned = scenario;
     restart();
     // Checked as it is shown.
@@ -496,7 +508,7 @@ const itemOf = (id) => [...$('showcase-results').children].find((li) => li.datas
 
 /** Show and check every case, or one section's. */
 async function runShowcase(section = null) {
-  own(); // whatever was playing gives way, another run too
+  clearEffects(); // whatever was playing gives way, another run too
   const scenarios = playerScenarios().filter((s) => !section || s.group === section), results = [], run = { stopped: false, current: null, results, total: 0 };
   run.total = scenarios.length;
   state.run = run;

@@ -1,3 +1,4 @@
+import { makeBabyZombie } from './chickenJockey.js';
 import { serializeVillager, restoreVillager } from './villagerEconomy.js';
 
 /**
@@ -30,7 +31,7 @@ export const PERSISTED_MOB_FIELDS = [
   // Salmon.
   'size',
   // Rabbit and wolf.
-  'coat', 'rabbitType', 'wolfArmor', 'wolfArmorDurability', 'collarColor',
+  'coat', 'breed', 'rabbitType', 'wolfArmor', 'wolfArmorDurability', 'collarColor',
   // The killer bunny's 8 armour points and any other size- or variant-scaled armour.
   'armor',
   // Wolf, cat, horse.
@@ -60,7 +61,7 @@ export const PERSISTED_MOB_FIELDS = [
  * serialised. `owner` is the player for a tamed mob; anything else is recorded as null rather
  * than silently written as `[object Object]`.
  */
-export const PERSISTED_REFERENCES = ['owner'];
+export const PERSISTED_REFERENCES = ['owner', 'trustedPlayer'];
 
 /** The marker used for the player, who is the only reference target mobs hold. */
 export const PLAYER_REFERENCE = 'player';
@@ -150,6 +151,9 @@ export function restoreMobState(mob, state, { player = null, applyAppearance = n
 
   // A save from before this was kept cannot say, and nearly all of its endermen spawned by themselves.
   if (mob.type === 'enderman' && state.naturalSpawn === undefined) mob.naturalSpawn = undefined;
+
+  // A baby zombie is saved as one, and has to be made small again.
+  if (mob.isBaby && ['zombie', 'husk', 'zombie_villager', 'drowned'].includes(mob.type) && mob.mesh?.scale?.y === 1) makeBabyZombie(mob);
 
   if (applyAppearance) applyAppearance(mob);
   return mob;

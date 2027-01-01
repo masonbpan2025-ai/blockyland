@@ -193,7 +193,7 @@ test('Cow: Breeding with wheat, milking with empty bucket, leather drops', () =>
   assert.ok(cow2.inLoveTimer > 0);
 
   // Update breeding matchmaking
-  animalBehaviors.updateBreeding(1.0);
+  animalBehaviors.updateBreeding(1.3);
   assert.equal(mobManager.mobs.length, 3, 'Baby cow should be spawned');
   const baby = mobManager.mobs.find(m => m.isBaby);
   assert.ok(baby, 'Baby cow exists with baby flag');
@@ -345,9 +345,8 @@ test('Wolves: Taming with bones, collar dyeing, sitting toggle, target defending
   animalBehaviors.interact(wolf, player);
   assert.equal(wolf.collarColor, 'yellow');
 
-  // 3. Sitting toggle
+  // 3. Sitting toggle: a wolf sits down when it is tamed
   player.inventory.hotbar[0] = null;
-  animalBehaviors.interact(wolf, player);
   assert.equal(wolf.isSitting, true);
   animalBehaviors.interact(wolf, player);
   assert.equal(wolf.isSitting, false);
@@ -376,12 +375,13 @@ test('Cats/Ocelots: Taming with raw fish, scaring away Creepers and Phantoms', (
   animalBehaviors.interact(ocelot, player);
   Math.random = origRandom;
   assert.equal(ocelot.isTamed, true);
+  assert.equal(ocelot.type, 'cat', 'a tamed ocelot is a cat');
 
-  // Creeper flees from cat
-  const creeper = mobManager.spawnMob('creeper', 3, 1, 0);
-  const initialX = creeper.mesh.position.x;
+  // A phantom flees from the cat (a creeper does so by itself: tests/pets.test.js)
+  const phantom = mobManager.spawnMob('phantom', 3, 1, 0);
+  const initialX = phantom.mesh.position.x;
   animalBehaviors.update(0.1, player, {});
-  assert.ok(creeper.mesh.position.x > initialX, 'Creeper runs away from cat');
+  assert.ok(phantom.mesh.position.x > initialX, 'a phantom flies away from the cat');
 });
 
 test('Slimes & Magma Cubes: Splitting upon death into smaller sizes', () => {

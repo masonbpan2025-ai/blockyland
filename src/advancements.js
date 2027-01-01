@@ -47,8 +47,8 @@ export const DIMENSION_CRITERIA = { nether: ['nether/root', 'story/enter_the_net
 
 /** The hostile monsters "Monster Hunter" and "Monsters Hunted" count (Java's kill_a_mob list, 1.21.4). */
 export const HOSTILE_MOBS = ['blaze', 'bogged', 'breeze', 'cave_spider', 'creeper', 'drowned', 'elder_guardian', 'ender_dragon', 'enderman', 'endermite', 'evoker', 'ghast', 'guardian', 'hoglin', 'husk', 'magma_cube', 'phantom', 'piglin', 'piglin_brute', 'pillager', 'ravager', 'shulker', 'silverfish', 'skeleton', 'slime', 'spider', 'stray', 'vex', 'vindicator', 'witch', 'wither', 'wither_skeleton', 'zoglin', 'zombie', 'zombie_villager', 'zombified_piglin', 'creaking'];
-/** "Two by Two": every breedable animal (Java 1.21.4). */
-export const BREEDABLE = ['armadillo', 'axolotl', 'bee', 'camel', 'cat', 'chicken', 'cow', 'donkey', 'fox', 'frog', 'goat', 'hoglin', 'horse', 'llama', 'mooshroom', 'mule', 'ocelot', 'panda', 'pig', 'rabbit', 'sheep', 'sniffer', 'strider', 'turtle', 'wolf'];
+/** "Two by Two": every breedable animal (Java 1.21.4), but for the ocelot, which here turns into a cat when fed. */
+export const BREEDABLE = ['armadillo', 'axolotl', 'bee', 'camel', 'cat', 'chicken', 'cow', 'donkey', 'fox', 'frog', 'goat', 'hoglin', 'horse', 'llama', 'mooshroom', 'mule', 'panda', 'pig', 'rabbit', 'sheep', 'sniffer', 'strider', 'turtle', 'wolf'];
 
 /** "A Furious Cocktail" and "How Did We Get Here?": every listed effect active at once (wiki, Java 1.21.4). */
 export const COCKTAIL_EFFECTS = ['fire_resistance', 'invisibility', 'jump_boost', 'night_vision', 'poison', 'regeneration', 'resistance', 'slow_falling', 'slowness', 'speed', 'strength', 'water_breathing', 'weakness', 'infested', 'oozing', 'weaving', 'wind_charged'];
@@ -72,26 +72,48 @@ let active = null;
 /** Report a game event to the tracker of the running game, if any. */
 export function advancementEvent(type, data = {}) { try { active?.event(type, data); } catch (e) { console.error('advancement event', type, e); } }
 
+/** What the advancements that take many steps have counted so far. */
+const PROGRESS = ['killed', 'bred', 'eaten', 'netherBiomes'];
+const newProgress = (from) => Object.fromEntries(PROGRESS.map((k) => [k, new Set(Array.isArray(from?.[k]) ? from[k] : [])]));
+
+/** For the save file: what this player made, so that it is not made, and announced, again after loading. */
+export function captureAdvancements(player) {
+  const progress = player.advancementProgress;
+  return { advancements: [...(player.advancements ?? [])], advancementProgress: progress ? Object.fromEntries(PROGRESS.map((k) => [k, [...progress[k]]])) : null };
+}
+export function restoreAdvancements(player, saved) {
+  const known = Array.isArray(saved?.advancements);
+  player.advancements = new Set(known ? saved.advancements.filter((id) => typeof id === 'string') : []);
+  player.advancementProgress = newProgress(saved?.advancementProgress);
+  // A map saved before advancements were: what the player already has and where they are counts without a word.
+  player.advancementsUnsaved = !known;
+}
+/** A new world: nothing made yet. */
+export function forgetAdvancements(player) { restoreAdvancements(player, { advancements: [] }); }
+
 export class AdvancementTracker {
   constructor(game) {
     this.game = game;
     this.byId = new Map(WIKI_ADVANCEMENTS.map((a) => [a.id, a]));
     this.timer = 0;
     this.log = [];
-    this.progress = { killed: new Set(), bred: new Set(), eaten: new Set(), netherBiomes: new Set() };
-    this.lastDimension = null; this.netherEntry = null; this.levitationStart = null; this.striderRideStart = null; this.slowTimer = 0;
+    this.forgetTravels();
     this.seenTamed = new WeakSet();
     active = this;
   }
   /** Make this the tracker game events go to: a server with several players switches it to the player acting. */
   activate() { active = this; }
   get earned() { const p = this.game.player; return p ? (p.advancements ??= new Set()) : new Set(); }
+  get progress() { const p = this.game.player; return p ? (p.advancementProgress ??= newProgress()) : newProgress(); }
   has(id) { return this.earned.has(id); }
+  /** Journeys under way belong to the world they began in. */
+  forgetTravels() { this.lastDimension = null; this.lastOverworld = null; this.netherEntry = null; this.levitationStart = null; this.striderRideStart = null; this.slowTimer = 0; }
 
   grant(id) {
     const a = this.byId.get(id);
     if (!a || this.has(id)) return false;
     this.earned.add(id);
+    if (this.quiet) return true;
     this.log.push({ id, title: a.title });
     this.game.ui?.addChatMessage?.(`Player has made the advancement <span style="color:#55ff55">[${a.title}]</span>`, 'system');
     this.game.sounds?.playLevelUp?.();
@@ -105,7 +127,14 @@ export class AdvancementTracker {
     if (this.timer > 0) return;
     this.timer = 0.25;
     const inv = this.game.inventory, player = this.game.player;
-    if (!inv || !player) return;
+    if (!inv || !player || this.game.worldReady === false) return;
+    if (this.world !== player.advancements) { this.forgetTravels(); this.world = this.earned; } // another world was loaded
+    this.quiet = player.advancementsUnsaved === true;
+    player.advancementsUnsaved = false;
+    try { this.look(inv, player); } finally { this.quiet = false; }
+  }
+
+  look(inv, player) {
     const held = new Set();
     const name = (s) => (typeof s.id === 'number' ? (BLOCK_NAME.get(s.id) ?? s.id) : s.id);
     for (const s of [...(inv.hotbar ?? []), ...(inv.storage ?? []), inv.offhand, ...Object.values(inv.armor ?? {})]) if (s) held.add(String(name(s)));

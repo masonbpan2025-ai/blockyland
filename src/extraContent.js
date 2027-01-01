@@ -911,7 +911,7 @@ export const EXTRA_BLOCK_DEFS = {
   389: { name: 'Lodestone', hardness: 3.5, sound: 'stone', cube: true, textures: { all: 'lodestone.png' } },
   390: { name: 'Melon', hardness: 1, sound: 'stone', cube: true, textures: { all: 'melon.png' } },
   391: { name: 'Quartz Bricks', hardness: 0.8, sound: 'stone', cube: true, textures: { all: 'quartz_bricks.png' } },
-  392: { name: 'Target', hardness: 0.5, sound: 'stone', cube: true, textures: { all: 'target.png' } },
+  392: { name: 'Target', hardness: 0.5, sound: 'stone', cube: true, textures: { top: 'target_top.png', bottom: 'target_top.png', side: 'target_side.png' } },
   393: { name: 'Tinted Glass', hardness: 0.3, sound: 'stone', cube: true, transparent: true, textures: { all: 'tinted_glass.png' } },
   394: { name: 'Black Stained Glass Pane', hardness: 0.3, sound: 'glass', pane: true, transparent: true, textures: { all: 'black_stained_glass.png' } },
   395: { name: 'Blue Stained Glass Pane', hardness: 0.3, sound: 'glass', pane: true, transparent: true, textures: { all: 'blue_stained_glass.png' } },

@@ -16,17 +16,19 @@ export class RaidManager {
   }
 
   /**
-   * Called when player with Bad Omen enters a village
+   * Called when a player's Raid Omen runs out (omens.js). From `level` II the raid has a wave more.
    */
-  startRaid(player, villagePos) {
+  startRaid(player, villagePos, { level = 1 } = {}) {
     if (this.isRaidActive) return;
     this.isRaidActive = true;
     this.currentWave = 1;
+    this.maxWaves = level > 1 ? 4 : 3;
     this.villageCenter = villagePos.clone();
     this.raidMobs = [];
 
-    // Clear Bad Omen
+    // The omens are used up.
     player.clearStatusEffect?.('bad_omen');
+    player.clearStatusEffect?.('raid_omen');
 
     soundsAt(this.sounds, this.villageCenter)?.playRaidHorn?.();
     this.ui?.setBossBar?.('raid', `Raid - Wave 1/${this.maxWaves}`, 1.0, '#dc2626');

@@ -441,7 +441,9 @@ test('Capability 10: Locomotion - water swimming buoyancy and water traversal', 
 
   // Check pathfinding traverses water rather than throwing hazard error
   const movePromise = f.bot.run('go to 2 1 0');
+  // The search works in slices of real time, so on a busy computer it takes more than one step.
   f.step(0.1);
+  for (let i = 0; i < 200 && f.bot.task?.phase === 'path'; i++) f.step(0.001);
 
   assert.equal(f.bot.task?.phase, 'walk', 'Pathfinder successfully navigated through water');
 

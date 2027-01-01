@@ -563,6 +563,13 @@ function buildHelmet(item) {
   return helmetGroup;
 }
 
+/** A helmet, the body of a chestplate and its two sleeves (each from the shoulder down) for a mob, whose head's middle is its origin and which looks the other way. */
+export function armourForMob({ head = null, chest = null }) {
+  const turned = (piece, y) => { const group = new THREE.Group(); piece.position.y = y; group.rotation.y = Math.PI; group.add(piece); return group; };
+  const plate = chest ? buildChestplate({ id: chest }, 0.25) : null;
+  return { head: head ? turned(buildHelmet({ id: head }), -0.25) : null, chest: plate ? turned(plate.torso, 0) : null, sleeves: plate ? [turned(plate.leftArm, 0), turned(plate.rightArm, 0)] : [] };
+}
+
 function buildChestplate(item, armW) {
   const materials = createArmorMaterials(item);
 

@@ -38,7 +38,8 @@ export function blockIconFaces(id) {
     return { top, left: front, right: side, height: 1, topTint: null, sideTint: null, boxes };
   }
   // A full cube, opaque (stone) or see-through (glass, leaves, ice); or a slab.
-  const cube = occludesWholeFace(def) || (def.transparent && !def.shape && !partial(def));
+  // (`cubeIcon`: a redstone block that is one all the same, the Target.)
+  const cube = occludesWholeFace(def) || def.cubeIcon || (def.transparent && !def.shape && !partial(def));
   if (!cube && !def.slab) return null;
   const leaf = vegetationTint(def);
   const leafTint = leaf ? `rgb(${leaf.map((c) => Math.round(c * 255)).join(',')})` : null;

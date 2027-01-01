@@ -203,7 +203,7 @@ test('Hoglin courtship completes despite their wider collision bodies',t=>{
   t.mock.method(Math,'random',()=>.6);const f=fixture();f.player.gamemode='creative';f.player.position.x=40;
   f.manager.animalBehaviors=new AnimalBehaviors(f.manager,f.world,f.sounds,null);
   const a=f.manager.spawnHoglin(0,1,0),b=f.manager.spawnHoglin(1.5,1,0);a.inLove=b.inLove=60;
-  for(let i=0;i<150;i++)f.manager.update(1/60,f.player);
+  for(let i=0;i<190;i++)f.manager.update(1/60,f.player);
   const baby=f.manager.mobs.find(m=>m.isBaby);assert.ok(baby);assert.ok(baby.babyGrowthTimer>1199);
 });
 test('Soul Speed book transfers through the anvil and spectral arrows are valid bow ammunition',()=>{

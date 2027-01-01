@@ -13,7 +13,7 @@ const holder = (over = {}) => ({ isSneaking: true, isBlocking: true, shieldDisab
 
 test('in use only while crouching on foot with it in the left hand', () => {
   assert.equal(usesShield(holder()), true);
-  for (const over of [{ isSneaking: false }, { isFlying: true }, { isSwimming: true }, { shieldDisabledTimer: 1 }, { inventory: { getOffhandItem: () => null } }])
+  for (const over of [{ isSneaking: false }, { isFlying: true }, { isSwimming: true }, { shieldDisabledTimer: 1 }, { bowDraw: 0.1 }, { crossbowDraw: 0.1 }, { inventory: { getOffhandItem: () => null } }])
     assert.equal(usesShield(holder(over)), false, JSON.stringify(over));
 });
 
@@ -41,4 +41,28 @@ test('the mobs that strike with axes', () => {
   assert.equal(mobWeapon({ type: 'vindicator' }), 'iron_axe');
   assert.equal(mobWeapon({ type: 'piglin_brute' }), 'golden_axe');
   assert.equal(mobWeapon({ type: 'cow' }), null);
+});
+
+test('every kind of projectile is stopped, and none with Piercing', () => {
+  for (const type of ['arrow', 'projectile', 'trident', 'wither_skull', 'ghast_fireball', 'blaze_fireball', 'wind_charge', 'llama', 'player']) {
+    const shot = { from: { x: 0, y: 1, z: -5 }, type, hitY: 1.2 };
+    assert.equal(shieldStops(holder(), shot), true, type);
+    assert.equal(shieldStops(holder(), { ...shot, piercing: true }), false, type);
+    assert.equal(shieldStops(holder({ bowDraw: 0.01 }), shot), false, `${type}, in the instant a bow is drawn`);
+  }
+});
+
+test('in a shared world Piercing goes along with the hit', async () => {
+  const { sanitizeAttack } = await import('../src/multiplayer/shareProtocol.js');
+  assert.equal(sanitizeAttack({ target: 'b', damage: 6, projectile: 'arrow', piercing: true }).piercing, true);
+  assert.equal('piercing' in sanitizeAttack({ target: 'b', damage: 6, projectile: 'arrow', piercing: 'yes' }), false);
+  assert.equal('piercing' in sanitizeAttack({ target: 'b', damage: 6, piercing: true }), false, 'a blow does not pierce');
+  // The host passes it on to the one who is hit.
+  const { HOST_ID } = await import('../src/multiplayer/shareProtocol.js');
+  const source = await import('../src/multiplayer/shareSession.js'), Session = Object.values(source).find((c) => c?.prototype?.deliverAttack);
+  const at = { x: 0, y: 1, z: 0 }, got = [];
+  const host = { peers: new Map([['host', {}], ['a', {}]]), positions: new Map([['host', at], ['a', { x: 3, y: 1, z: 0 }]]), settings: { pvp: true }, guests: new Map([['host', { link: 1 }], ['a', { link: 2 }]]),
+    emit: (type, hit) => type === 'hurt' && got.push(hit), send: async (link, hit) => hit.t === 'hurt' && got.push(hit) };
+  assert.equal(Session.prototype.deliverAttack.call(host, 'a', 'A', { target: HOST_ID ?? 'host', damage: 6, projectile: 'arrow', piercing: true }), null);
+  assert.equal(got[0].piercing, true);
 });

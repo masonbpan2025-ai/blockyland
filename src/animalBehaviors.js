@@ -24,6 +24,7 @@ import { isUndeadHorse, isSkeletonHorse, isZombieHorse, equipUndeadHorse, shearU
 import { isJebSheep } from './sheepBehavior.js';
 import * as THREE from 'three';
 import { BLOCKS } from './blocks.js';
+import { FISH_CHANCE, CAT_FISH, LOVE, itemNameOf, mayBreed, readyForLove, raiseBaby, becomeCat } from './pets.js';
 
 // Re-exported so existing importers (mobShowcase, tests) keep working now that the
 // canonical sheep tables live in sheepBehavior.js.
@@ -66,13 +67,21 @@ export const BREEDING_FOODS = {
     'torchflower_seeds',
     'pitcher_pod'
   ],
-  wolf: ['beef', 'cooked_beef', 'porkchop', 'cooked_porkchop', 'chicken', 'cooked_chicken', 'mutton', 'cooked_mutton', 'rabbit', 'cooked_rabbit'],
-  cat: ['salmon', 'cod', 'cooked_salmon', 'cooked_cod'],
+  wolf: ['beef', 'cooked_beef', 'porkchop', 'cooked_porkchop', 'chicken', 'cooked_chicken', 'mutton', 'cooked_mutton', 'rabbit', 'cooked_rabbit',
+    'rotten_flesh', 'cod', 'cooked_cod', 'salmon', 'cooked_salmon', 'tropical_fish', 'pufferfish', 'rabbit_stew'],
+  // Raw fish only, which also tames it. (An ocelot has no food of its own: fish turns it into a cat, pets.js.)
+  cat: CAT_FISH,
+  fox: ['sweet_berries', 'glow_berries'],
+  // The bucket, not the fish; the water bucket comes back.
+  axolotl: ['tropical_fish_bucket'],
   horse: ['golden_apple', 'golden_carrot', 'enchanted_golden_apple'],
   donkey: ['golden_apple', 'golden_carrot', 'enchanted_golden_apple'],
   llama: ['hay_block'],
   trader_llama: ['hay_block']
 };
+
+/** Blocks that are also food for llamas and camels: in the hand they go by their number. */
+const HELD_BLOCKS = new Map([[BLOCKS.HAY_BLOCK, 'hay_block'], [BLOCKS.CACTUS, 'cactus']]);
 
 export class AnimalBehaviors {
   constructor(mobManager, world, sounds, entities) {
@@ -91,7 +100,7 @@ export class AnimalBehaviors {
   canInteract(mob, player, inventory = player?.inventory) {
     if (!mob || !player || !inventory) return false;
     const activeItem = inventory.getActiveItem();
-    const itemId = activeItem?.id;
+    const itemId = HELD_BLOCKS.get(activeItem?.id) ?? activeItem?.id;
     // Item ids are item NAMES, except for blocks, which carry their numeric id. Only a name can go
     // through a string operation, and `itemId.endsWith('_dye')` on a number threw: handleRightClick
     // asks this for every mob in the world before it reaches block placement, so with a sheep, wolf
@@ -101,12 +110,13 @@ export class AnimalBehaviors {
     const itemName = typeof itemId === 'string' ? itemId : '';
 
     if(mob.type==='wither_skeleton')return mob.health>0&&itemId==='name_tag'&&!!activeItem.customName;
+    if (mob.type === 'parrot') return mob.health > 0 && (itemId ? isParrotLethalFood(itemId) || (!mob.isTamed && isParrotTamingFood(itemId)) : !!mob.isTamed && (!mob.owner || mob.owner === player));
 
     if(isSquid(mob))return canInteractSquid(mob,itemId);
     if(mob.type==='strider')return canInteractStrider(mob,itemId);
     if (isEquine(mob)) return canInteractHorse(mob,itemId);
     if (!itemId) {
-      if ((mob.type === 'wolf' || mob.type === 'cat' || mob.type === 'ocelot') && mob.isTamed && mob.owner === player) return true;
+      if ((mob.type === 'wolf' || mob.type === 'cat') && mob.isTamed && mob.owner === player) return true;
       if ((mob.type === 'horse' || mob.type === 'donkey') && (mob.isTamed || !mob.isBaby)) return true;
       if (mob.type === 'pig' && (mob.isSaddled || mob.hasSaddle)) return !mob.rider && !mob.isBaby;
       if (isUndeadHorse(mob)) return !mob.rider && !mob.isBaby;
@@ -145,11 +155,9 @@ export class AnimalBehaviors {
       }
     }
 
-    // Cat taming or sitting
-    if (mob.type === 'cat' || mob.type === 'ocelot') {
-      if (!mob.isTamed && (itemId === 'salmon' || itemId === 'cod')) return true;
-      if (mob.isTamed && mob.owner === player) return true;
-    }
+    // Taming a cat or an ocelot, or a cat sitting
+    if (mob.type === 'ocelot' || (mob.type === 'cat' && !mob.isTamed)) return CAT_FISH.includes(itemId);
+    if (mob.type === 'cat' && mob.owner === player) return true;
 
     // Horse / donkey
     if (mob.type === 'horse' || mob.type === 'donkey') {
@@ -215,7 +223,7 @@ export class AnimalBehaviors {
     // Breeding food
     if (this.isBreedingFood(mob.type, itemId)) {
       if (mob.isBaby) return true; // growth acceleration
-      if ((!mob.breedingCooldown || mob.breedingCooldown <= 0) && (!mob.inLove || mob.inLove <= 0)) return true;
+      if (readyForLove(mob)) return true;
     }
 
     return false;
@@ -228,7 +236,7 @@ export class AnimalBehaviors {
   interact(mob, player, inventory = player?.inventory) {
     if (!mob || !player || !inventory) return false;
     const activeItem = inventory.getActiveItem();
-    const itemId = activeItem?.id;
+    const itemId = HELD_BLOCKS.get(activeItem?.id) ?? activeItem?.id;
     // Same split as `canInteract`: string tests read the name form, which is empty for a held block,
     // so right-clicking a sheep or a wolf while holding one no longer throws before it is handled.
     const itemName = typeof itemId === 'string' ? itemId : '';
@@ -264,7 +272,8 @@ export class AnimalBehaviors {
         if (!mob.isTamed && rollParrotTaming()) {
           mob.isTamed = true;
           mob.owner = player;
-        }
+          this.spawnHeartParticles(mob);
+        } else if (!mob.isTamed) this.spawnSmokeParticles(mob.mesh.position);
         return true;
       }
       return false;
@@ -403,7 +412,8 @@ export class AnimalBehaviors {
             mob.collarMesh.visible = true;
             mob.collarMesh.material.color.setHex(SHEEP_COLOR_HEX.red);
           }
-          this.spawnHeartParticles(mob.mesh.position);
+          this.spawnHeartParticles(mob);
+          mob.isSitting = true;
           if (this.sounds?.playWolf) this.sounds.playWolf();
         } else {
           this.spawnSmokeParticles(mob.mesh.position);
@@ -446,9 +456,11 @@ export class AnimalBehaviors {
         if (this.isBreedingFood('wolf', itemId) && mob.health < mob.maxHealth) {
           mob.health = Math.min(mob.maxHealth, mob.health + 4);
           if (player.gamemode !== 'creative') inventory.consumeActiveItem(1);
-          this.spawnHeartParticles(mob.mesh.position);
+          this.spawnHeartParticles(mob);
           return true;
         }
+        // Full of health, it is for a pup to grow on, or for love; otherwise the click is about sitting.
+        if (this.isBreedingFood('wolf', itemId) && (mob.isBaby || readyForLove(mob))) return this.feedForLove(mob, player, inventory, itemId);
         // Toggle sitting
         mob.isSitting = !mob.isSitting;
         if (this.sounds?.playClick) this.sounds.playClick();
@@ -456,32 +468,50 @@ export class AnimalBehaviors {
       }
     }
 
-    // 5. Cat / Ocelot: Taming with raw fish & sitting toggle
-    if (mob.type === 'cat' || mob.type === 'ocelot') {
-      if (!mob.isTamed && (itemId === 'salmon' || itemId === 'cod')) {
+    // 5. Cat: raw fish tames one in three; then it heals, breeds, or sits down and gets up.
+    if (mob.type === 'cat') {
+      if (!mob.isTamed) {
+        if (!CAT_FISH.includes(itemId)) return false;
         if (player.gamemode !== 'creative') inventory.consumeActiveItem(1);
-        if (Math.random() < 0.4) {
-          mob.isTamed = true;
-          mob.type = 'cat';
+        if (Math.random() < FISH_CHANCE) {
+          mob.isTamed = mob.isSitting = true;
           mob.owner = player;
           mob.collarColor = 'red';
-          if (mob.collarMesh) {
-            mob.collarMesh.visible = true;
-            mob.collarMesh.material.color.setHex(SHEEP_COLOR_HEX.red);
-          }
-          this.spawnHeartParticles(mob.mesh.position);
-          if (this.sounds?.playCat) this.sounds.playCat();
-        } else {
-          this.spawnSmokeParticles(mob.mesh.position);
+          this.spawnHeartParticles(mob);
+          this.sounds?.playCat?.();
+        } else this.spawnSmokeParticles(mob.mesh.position);
+        return true;
+      }
+      if (mob.owner !== player) return false;
+      if (itemName.endsWith('_dye') && SHEEP_COLOR_HEX[itemName.replace('_dye', '')]) {
+        mob.collarColor = itemName.replace('_dye', '');
+        if (player.gamemode !== 'creative') inventory.consumeActiveItem(1);
+        return true;
+      }
+      if (CAT_FISH.includes(itemId)) {
+        if (mob.health < mob.maxHealth) {
+          mob.health = Math.min(mob.maxHealth, mob.health + 2);
+          if (player.gamemode !== 'creative') inventory.consumeActiveItem(1);
+          this.sounds?.playEat?.();
+          return true;
         }
-        return true;
+        if (mob.isBaby || readyForLove(mob)) return this.feedForLove(mob, player, inventory, itemId);
       }
+      mob.isSitting = !mob.isSitting;
+      this.sounds?.playCat?.();
+      return true;
+    }
 
-      if (mob.isTamed && mob.owner === player) {
-        mob.isSitting = !mob.isSitting;
-        if (this.sounds?.playCat) this.sounds.playCat();
-        return true;
-      }
+    // 6. Ocelot: raw fish tames one in three, and that one turns into a cat.
+    if (mob.type === 'ocelot') {
+      if (!CAT_FISH.includes(itemId)) return false;
+      if (player.gamemode !== 'creative') inventory.consumeActiveItem(1);
+      if (Math.random() < FISH_CHANCE) {
+        becomeCat(this.mobManager, mob, player);
+        this.spawnHeartParticles(mob);
+        this.sounds?.playCat?.();
+      } else this.spawnSmokeParticles(mob.mesh.position);
+      return true;
     }
 
     // 7. Pig & Strider: Saddling & Mounting
@@ -568,7 +598,7 @@ export class AnimalBehaviors {
           }
           if (mob.isTamed && (!mob.breedingCooldown || mob.breedingCooldown <= 0) && (!mob.inLove || mob.inLove <= 0)) {
             mob.inLove = 30.0;
-            this.spawnHeartParticles(mob.mesh.position);
+            this.spawnHeartParticles(mob);
             fed = true;
           }
         }
@@ -653,7 +683,7 @@ export class AnimalBehaviors {
             fed = true;
           } else if (mob.health === mob.maxHealth && (!mob.breedingCooldown || mob.breedingCooldown <= 0) && (!mob.inLove || mob.inLove <= 0)) {
             mob.inLove = 30;
-            this.spawnHeartParticles(mob.mesh.position);
+            this.spawnHeartParticles(mob);
             fed = true;
           }
         }
@@ -766,13 +796,25 @@ export class AnimalBehaviors {
     }
 
     // 8. Animal Breeding (Love mode with food) & Baby growth acceleration
-    if (this.isBreedingFood(mob.type, itemId)) {
+    if (this.isBreedingFood(mob.type, itemId)) return this.feedForLove(mob, player, inventory, itemId);
+
+    return false;
+  }
+
+  /** Feed a mob its breeding food: a baby grows faster, an adult that may breed falls in love. */
+  feedForLove(mob, player, inventory, itemId) {
+    const spend = () => {
+      if (player.gamemode === 'creative') return;
+      inventory.consumeActiveItem(1);
+      if (itemNameOf(itemId).endsWith('_bucket')) inventory.addItem?.('water_bucket', false, 1);
+    };
+    {
       if (mob.isBaby) {
         // Wiki: each feeding removes 10% of the remaining growth time, with no effect below
         // 9 seconds. This used to be a flat "- 12" seconds for ordinary animals, which
         // happened to equal 10% of the wrong 120-second timer.
         accelerateBabyGrowth(mob);
-        if (player.gamemode !== 'creative') inventory.consumeActiveItem(1);
+        spend();
         if (this.mobManager?.spawnParticleBurst) {
           this.mobManager.spawnParticleBurst(mob.mesh.position.clone().add(new THREE.Vector3(0, 0.4, 0)), 0x22c55e, 6);
         }
@@ -787,12 +829,12 @@ export class AnimalBehaviors {
           if (mob.wattle) mob.wattle.visible = true;
         }
         return true;
-      } else if ((!mob.breedingCooldown || mob.breedingCooldown <= 0) && (!mob.inLove || mob.inLove <= 0)) {
-        mob.inLove = 30.0; // 30 seconds love mode
-        mob.inLoveTimer = 30.0;
+      } else if (readyForLove(mob)) {
+        mob.inLove = mob.inLoveTimer = LOVE.seconds;
+        mob.lovedBy = player; // whom a fox cub will trust
         mob.matingTimer = 0;
-        if (player.gamemode !== 'creative') inventory.consumeActiveItem(1);
-        this.spawnHeartParticles(mob.mesh.position);
+        spend();
+        this.spawnHeartParticles(mob);
         if (this.sounds?.playEat) this.sounds.playEat();
         return true;
       }
@@ -805,9 +847,9 @@ export class AnimalBehaviors {
     if (!type || !itemId) return false;
     if (type === 'bee') return isBeeBreedingFood(itemId);
     if (type === 'hoglin' && (itemId === BLOCKS.CRIMSON_FUNGUS || itemId?.id === BLOCKS.CRIMSON_FUNGUS)) return true;
-    const cleanId = String(typeof itemId === 'string' ? itemId : itemId?.id || '').toLowerCase().trim();
+    const cleanId = itemNameOf(itemId); // a block in the hand goes by its number
     const foods = BREEDING_FOODS[type];
-    if (Array.isArray(foods) && foods.includes(cleanId)) return true;
+    if (cleanId && Array.isArray(foods) && foods.some((food) => itemNameOf(food) === cleanId)) return true;
     if (type === 'chicken' && (cleanId.includes('seed') || cleanId.includes('pod'))) return true;
     if (type === 'cow' && cleanId.includes('wheat') && !cleanId.includes('seed')) return true;
     return false;
@@ -1001,8 +1043,8 @@ export class AnimalBehaviors {
         mob.inLove -= dt;
         mob.heartTimer = (mob.heartTimer || 0) - dt;
         if (mob.heartTimer <= 0) {
-          mob.heartTimer = 0.4 + Math.random() * 0.2;
-          this.spawnHeartParticles(mob.mesh.position);
+          mob.heartTimer = LOVE.hearts + Math.random() * 0.2;
+          this.spawnHeartParticles(mob, 2);
         }
         // Matchmake with nearest in-love mob of same type
         this.checkBreedingPair(mob, dt);
@@ -1084,6 +1126,8 @@ export class AnimalBehaviors {
           if (distToOwner > 20) {
             // Teleport to owner
             mob.mesh.position.copy(mob.owner.position).add(new THREE.Vector3(1, 0, 1));
+          } else if (mob.busy) {
+            // Fighting or running away: wolfCombat.js moves it.
           } else if (mob.target && mob.target.health > 0) {
             // Attack target
             const dir = mob.target.mesh.position.clone().sub(mob.mesh.position);
@@ -1118,7 +1162,7 @@ export class AnimalBehaviors {
       if (mob.type === 'cat' || mob.type === 'ocelot') {
         for (let j = 0; j < mobs.length; j++) {
           const other = mobs[j];
-          if ((other.type === 'creeper' || other.type === 'phantom') && other.health > 0) {
+          if (other.type === 'phantom' && other.health > 0) { // a creeper runs by itself (creeperBehavior.js)
             const dist = other.mesh.position.distanceTo(mob.mesh.position);
             if (dist < 14) {
               const fleeDir = other.mesh.position.clone().sub(mob.mesh.position);
@@ -1169,7 +1213,7 @@ export class AnimalBehaviors {
         if ((mob.temper || 0) > Math.floor((this.mobManager.random || Math.random)()*100)) {
           mob.owner=player;
           mob.isTamed = true;
-          this.spawnHeartParticles(mob.mesh.position);
+          this.spawnHeartParticles(mob);
           if(isPackEquine(mob))this.sounds?.playDonkey?.('ambient',mob.isBaby);else this.sounds?.playHorse?.();
         } else {
           mob.temper=Math.min(100,(mob.temper || 0)+5);
@@ -1466,11 +1510,11 @@ export class AnimalBehaviors {
     // within a 7x7x3 area", and otherwise shake their heads and do not breed. This is checked
     // before anything else, so two pandas full of bamboo in a stone room never produce a cub.
     if (mob.type === 'panda' && mob.inLove > 0 && !pandaCanBreed(this.mobManager, mob)) return;
-    if(mob.isBaby || mob.health<=0 || mob.breedingCooldown>0 || (isEquine(mob)&&(!mob.isTamed||mob.type==='mule')) || (isLlama(mob)&&!mob.isTamed))return;
+    if (!mayBreed(mob) || mob.breedingCooldown > 0) return;
     const mobs = this.mobManager.mobs;
     for (let i = 0; i < mobs.length; i++) {
       const other = mobs[i];
-      if (other !== mob && other.health>0 && (other.type === mob.type || (isEquine(mob)&&isEquine(other)&&other.type!=='mule')) && (!isEquine(other)||other.isTamed) && (!isLlama(other)||other.isTamed) && other.inLove > 0 && !other.isBaby && (!other.breedingCooldown || other.breedingCooldown <= 0)) {
+      if (other !== mob && other.health>0 && (other.type === mob.type || (isEquine(mob)&&isEquine(other)&&other.type!=='mule')) && mayBreed(other) && other.inLove > 0 && (!other.breedingCooldown || other.breedingCooldown <= 0)) {
         const dist = mob.mesh.position.distanceTo(other.mesh.position);
         // Scale with the bodies: a horse is 1.4 wide, so a flat 1.2 threshold was below the
         // distance two horses can physically reach and they could never mate.
@@ -1479,7 +1523,7 @@ export class AnimalBehaviors {
         const dims = (m) => this.mobManager?.getMobDimensions?.(m.type)?.width ?? m.width ?? 0.6;
         const bodyWidth = (dims(mob) + dims(other)) * 0.5;
         const courtshipRange = Math.max(base, bodyWidth + 0.5);
-        if (dist < 10.0 && dist >= courtshipRange) {
+        if (dist < LOVE.reach && dist >= courtshipRange) {
           // Approach each other actively
           const dir = other.mesh.position.clone().sub(mob.mesh.position);
           dir.y = 0;
@@ -1532,12 +1576,12 @@ export class AnimalBehaviors {
           mob.courtshipHeartTimer = (mob.courtshipHeartTimer || 0) - dt;
           if (mob.courtshipHeartTimer <= 0) {
             mob.courtshipHeartTimer = 0.35;
-            this.spawnHeartParticles(mob.mesh.position);
-            this.spawnHeartParticles(other.mesh.position);
+            this.spawnHeartParticles(mob);
+            this.spawnHeartParticles(other, 2);
           }
 
-          // After courtship duration (2.0s), birth the baby chick!
-          if (mob.matingTimer >= 2.0) {
+          // Two and a half seconds together, and the baby is born.
+          if (mob.matingTimer >= LOVE.together) {
             mob.inLove = 0;
             other.inLove = 0;
             mob.matingTimer = 0;
@@ -1556,6 +1600,15 @@ export class AnimalBehaviors {
               if (this.mobManager.spawnXpOrbs) this.mobManager.spawnXpOrbs(babyPos, frogXpGain);
               else this.entities?.spawnXpOrbs?.(babyPos, frogXpGain);
               this.spawnHeartParticles(babyPos);
+              break;
+            }
+            // A turtle carries its eggs home and lays them on the sand there (turtleBehavior.js): no baby yet.
+            if (mob.type === 'turtle') {
+              mob.hasEgg = true;
+              mob.homePosition ??= mob.mesh.position.clone();
+              const turtleXp = 1 + Math.floor(Math.random() * 7);
+              if (this.mobManager.spawnXpOrbs) this.mobManager.spawnXpOrbs(babyPos, turtleXp);
+              else this.entities?.spawnXpOrbs?.(babyPos, turtleXp);
               break;
             }
             // Wiki: "Breeding two sniffers now causes a sniffer egg to drop as an item." A sniffer pair
@@ -1577,6 +1630,7 @@ export class AnimalBehaviors {
               if(isEquine(mob))inheritHorse(baby,mob,other,this.mobManager);
         // Everything that varies between individuals of a species: genes, variants, coat colours.
         this.inheritBabyTraits(baby, mob, other);
+              raiseBaby(baby, mob, other, { applyWolfTamed, manager: this.mobManager });
               // Wiki: every breedable mob's baby gets the same 20-minute growth timer.
               startBabyGrowth(baby);
               baby.parent = mob;
@@ -1610,10 +1664,15 @@ export class AnimalBehaviors {
     }
   }
 
-  spawnHeartParticles(pos) {
-    if (this.mobManager?.spawnParticleBurst) {
-      this.mobManager.spawnParticleBurst(pos.clone().add(new THREE.Vector3(0, 1.0, 0)), 0xf43f5e, 10);
-    }
+  /** Hearts above a mob's head, or above a place. */
+  spawnHeartParticles(where, count = 5) {
+    const mob = where?.mesh ? where : null, at = mob ? mob.mesh.position : where;
+    const size = mob ? this.mobManager?.getMobDimensions?.(mob.type) : null;
+    const small = mob?.isBaby ? 0.5 : 1;
+    const top = new THREE.Vector3(at.x, at.y + (mob ? (size?.height ?? mob.height ?? 1) * small : 0.6), at.z);
+    const hearts = this.entities?.combatParticles;
+    if (hearts?.spawnLove) hearts.spawnLove(top, (size?.width ?? 0.6) * small, count);
+    else this.mobManager?.spawnParticleBurst?.(top, 0xf43f5e, count * 2);
   }
 
   spawnSmokeParticles(pos) {
@@ -1633,7 +1692,7 @@ export class AnimalBehaviors {
     if ((mob.temper || 0) > randomRoll) {
       mob.isTamed = true;
       mob.owner = player;
-      this.spawnHeartParticles(mob.mesh.position);
+      this.spawnHeartParticles(mob);
       if (this.sounds?.playPop) this.sounds.playPop();
     } else {
       mob.temper = Math.min(LLAMA_TEMPER.max, (mob.temper || 0) + LLAMA_TEMPER.perAttempt);

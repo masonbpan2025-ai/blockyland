@@ -285,7 +285,7 @@ export class WorldSyncManager {
    * Another player hit this one. Taken as a melee hit from where the attacker stood, so armour, a raised shield, the
    * hit-invulnerability window, Creative mode and the knockback all apply as they do to a mob's hit.
    */
-  takeHit({ attackerName, damage, from, weapon, isSprint, isCritical, knockbackLevel = 0, fireAspect = 0, projectile = null, flame = false, direction = null, push = null, floorY = null }) {
+  takeHit({ attackerName, damage, from, weapon, isSprint, isCritical, knockbackLevel = 0, fireAspect = 0, projectile = null, flame = false, direction = null, push = null, floorY = null, piercing = false }) {
     const player = this.game.player;
     if (!player || player.isDead) return;
     if (projectile === 'wind_charge') return this.takeWindCharge({ attackerName, damage, push, floorY });
@@ -298,7 +298,7 @@ export class WorldSyncManager {
     const damageType = projectile === 'arrow' ? 'arrow' : 'player';
     player.takeDamage(damage, source, damageType, null, {
       weapon, isSprint, isCritical, fromYaw: flight ? Math.atan2(-flight.x, -flight.z) : from?.yaw,
-      knockbackLevel: knockbackLevel || (isSprint ? 1 : 0), fromPlayer: true,
+      knockbackLevel: knockbackLevel || (isSprint ? 1 : 0), fromPlayer: true, piercing,
     });
     // Fire Aspect sets the player alight when the hit got through: 4 seconds a level; a Flame arrow for 5 (Flame).
     if (fireAspect > 0 && player.health < before) igniteActor(player, fireAspectSeconds(fireAspect));
@@ -356,10 +356,10 @@ export class WorldSyncManager {
   /**
    * A projectile this player fired moved from `from` to `to` this step: if it passed through another player, that is a
    * hit, judged by the host as a melee hit is (with a longer range). Arrows, snowballs and eggs call this.
-   * @param {{kind:'arrow'|'snowball'|'egg', damage?:number, flame?:boolean}} shot
+   * @param {{kind:'arrow'|'snowball'|'egg', damage?:number, flame?:boolean, piercing?:boolean}} shot
    * @returns {boolean} whether it hit someone, so the projectile stops there
    */
-  projectileHit(from, to, { kind, damage = 0, flame = false, punch = 0 } = {}) {
+  projectileHit(from, to, { kind, damage = 0, flame = false, punch = 0, piercing = false } = {}) {
     if (!this.client.connected || !from || !to) return false;
     const dir = new THREE.Vector3(to.x - from.x, to.y - from.y, to.z - from.z);
     const length = dir.length();
@@ -373,7 +373,7 @@ export class WorldSyncManager {
     if (peer?.dead || peer?.avatar?.mesh?.visible === false) return false;
     // Punch: a bow's knockback enchantment (wiki, Punch), carried as a hit's knockback level.
     const flight = knockbackDirection(dir);
-    const refused = this.client.attackPlayer(hit.peerId, damage, { projectile: kind, ...(flight ? { direction: flight } : {}), ...(flame ? { flame: true } : {}), ...(punch > 0 ? { knockbackLevel: punch } : {}) });
+    const refused = this.client.attackPlayer(hit.peerId, damage, { projectile: kind, ...(flight ? { direction: flight } : {}), ...(flame ? { flame: true } : {}), ...(piercing ? { piercing: true } : {}), ...(punch > 0 ? { knockbackLevel: punch } : {}) });
     // With PvP off the shot passes on, as it does in Java with pvp=false.
     if (refused === 'pvp_off') return false;
     if (refused === null) {

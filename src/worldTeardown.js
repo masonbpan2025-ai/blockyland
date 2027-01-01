@@ -6,6 +6,7 @@
 // emptied, with the simulation still running. It also left the chunk streamer believing the old chunk coordinates were
 // loaded, so the new world's chunks were never built -- the overlaid, error-filled world. This releases all of it.
 import { reset as resetLifecycle } from './worldLifecycle.js';
+import { forgetAdvancements } from './advancements.js';
 import { resetSurvivalState } from './deathAndRespawn.js';
 
 /**
@@ -95,6 +96,13 @@ export function teardownWorld(game) {
 
   step('paintings', () => game.paintings?.clear?.());
   step('lingering clouds', () => game.lingeringClouds?.clear?.());
+  // The trials under way, what hangs over them, and who opened which vault.
+  step('trials', () => {
+    game.trialSpawners?.drops?.clear?.();
+    game.trialSpawners = null;
+    game.vaults = null;
+    game.world?.trialStates?.clear?.();
+  });
   // A world's brewing stands are its own (and are saved with it).
   step('brewing stands', () => (game.ui?.brewingManager ?? game.brewingManager)?.stands?.clear?.());
 
@@ -150,6 +158,7 @@ export function teardownWorld(game) {
     // The recipe book starts over too (recipeBook.js): only the crafting table is known in a new world.
     player.knownRecipes = new Set();
     player.recipeBookSeen = new Set();
+    forgetAdvancements(player); // a new world has its own to make
   });
   step('inventory', () => {
     game.inventory?.clearAll?.();

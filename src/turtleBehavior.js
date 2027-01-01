@@ -229,7 +229,7 @@ export function tryLayTurtleEggs(manager, mob, dt, random = Math.random) {
     for (let dz = -1; dz <= 1 && !sand; dz++) {
       const x = Math.floor(pos.x) + dx;
       const z = Math.floor(pos.z) + dz;
-      const y = Math.floor(pos.y) - 1;
+      const y = Math.floor(pos.y + 0.1) - 1; // its feet sink a hair into the block it stands on
       if (isSandBlock(manager.blockNameAt?.(x, y, z))) sand = { x, y: y + 1, z };
     }
   }

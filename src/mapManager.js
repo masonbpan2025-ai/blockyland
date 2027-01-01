@@ -4,6 +4,7 @@ import { serializeWitherSkeleton, restoreWitherSkeleton } from './witherSkeleton
 // Which designed world owns a map is decided by the mod table, not by a name written in this file.
 import { resolveWorldMechanism } from './mods/loader.js';
 import { serializeSquid, restoreSquid } from './squidBehavior.js';
+import { keepsSeat, mountOf, restoreSeats } from './jockeys.js';
 import {serializeZombified,restoreZombified,restoreZombifiedLinks,isZombifiedPiglin} from './zombifiedPiglin.js';
 import { serializeStrider, restoreStrider, attachStriderPassenger } from './striderBehavior.js';
 import { serializeHorse, restoreHorse } from './horseBehavior.js';
@@ -71,11 +72,11 @@ function restoreDimensionMobs(game, mapData) {
   game.mobsByDimension = {};
   for (const [dimension, records] of Object.entries(mapData.dimensionMobs ?? {})) {
     if (dimension === game.world?.dimension || !Array.isArray(records)) continue;
-    const kept = [];
-    for (const m of records) {
+    const kept = [], back = [];
+    for (const [recordIndex, m] of records.entries()) {
       if (m.health <= 0) continue; // killed, and saved while it fell
       try {
-        const mob = game.mobs?.spawnMob?.(m.type, m.position.x, m.position.y, m.position.z);
+        const mob = game.mobs?.spawnMob?.(m.type, m.position.x, m.position.y, m.position.z, { noJockey: true });
         if (!mob) continue;
         if (m.health) { mob.health = m.health; mob.maxHealth = Math.max(mob.maxHealth || m.health, m.health); }
         mob.yaw = m.yaw ?? mob.yaw;
@@ -83,8 +84,10 @@ function restoreDimensionMobs(game, mapData) {
         const i = game.mobs.mobs.indexOf(mob); if (i >= 0) game.mobs.mobs.splice(i, 1);
         mob.mesh?.removeFromParent?.();
         kept.push(mob);
+        back[recordIndex] = mob;
       } catch (err) { console.warn(`Could not restore ${dimension} mob ${m?.type}:`, err); }
     }
+    restoreSeats(back, records);
     game.mobsByDimension[dimension] = kept;
   }
 }
@@ -123,6 +126,7 @@ export function serializeWorld(game, mapName = 'World 1', { chunks: withChunks =
     strider: serializeStrider(mob),
     squid: serializeSquid(mob),
     witherSkeleton: serializeWitherSkeleton(mob),
+    seat: keepsSeat(mob) ? list.indexOf(mountOf(mob)) : undefined,
     striderVehicle: mob.vehicle?.type==='strider' ? list.indexOf(mob.vehicle) : undefined,
     // Everything the per-mob blobs above do not cover: age, taming, variants, timers and roles.
     state: serializeMobState(mob, game),
@@ -441,7 +445,7 @@ async function restoreWorldAsync(game, mapData, options = {}) {
       try {
         const spawned = isZombifiedPiglin(m.type) ? game.mobs.spawnZombifiedPiglin(m.position.x, m.position.y, m.position.z, { natural: false }) :
                         m.type === 'strider' ? game.mobs.spawnStrider(m.position.x, m.position.y, m.position.z, { natural: false }) :
-                        game.mobs.spawnMob(m.type, m.position.x, m.position.y, m.position.z);
+                        game.mobs.spawnMob(m.type, m.position.x, m.position.y, m.position.z, { noJockey: true });
         restoredMobs[recordIndex] = spawned;
         restoreStrider(spawned, m.strider);
         restoreSquid(spawned, m.squid);
@@ -459,6 +463,7 @@ async function restoreWorldAsync(game, mapData, options = {}) {
       }
     }
     for (let i = 0; i < (mapData.mobs?.length || 0); i++) restoreZombifiedLinks(restoredMobs[i], mapData.mobs[i].zombified, restoredMobs);
+    restoreSeats(restoredMobs, mapData.mobs);
     for (let i = 0; i < (mapData.mobs?.length || 0); i++) {
       const vehicle = mapData.mobs[i].striderVehicle;
       if (Number.isInteger(vehicle) && restoredMobs?.[vehicle]?.type === 'strider' && restoredMobs[i]) attachStriderPassenger(restoredMobs[vehicle], restoredMobs[i]);
@@ -700,7 +705,7 @@ export function deserializeWorld(game, mapData, options = {}) {
     for (const [recordIndex,m] of mapData.mobs.entries()) {
       if (m.health <= 0) continue; // killed, and saved while it fell
       try {
-        const spawned = isZombifiedPiglin(m.type)?game.mobs.spawnZombifiedPiglin(m.position.x,m.position.y,m.position.z,{natural:false}):m.type==='strider'?game.mobs.spawnStrider(m.position.x,m.position.y,m.position.z,{natural:false}):game.mobs.spawnMob(m.type, m.position.x, m.position.y, m.position.z);
+        const spawned = isZombifiedPiglin(m.type)?game.mobs.spawnZombifiedPiglin(m.position.x,m.position.y,m.position.z,{natural:false}):m.type==='strider'?game.mobs.spawnStrider(m.position.x,m.position.y,m.position.z,{natural:false}):game.mobs.spawnMob(m.type, m.position.x, m.position.y, m.position.z, { noJockey: true });
         restoredMobs[recordIndex]=spawned;
         restoreStrider(spawned,m.strider);
         restoreSquid(spawned,m.squid);
@@ -722,6 +727,7 @@ export function deserializeWorld(game, mapData, options = {}) {
   }
 
   for(let i=0;i<(mapData.mobs?.length||0);i++)restoreZombifiedLinks(restoredMobs[i],mapData.mobs[i].zombified,restoredMobs);
+  restoreSeats(restoredMobs, mapData.mobs);
 
   for(let i=0;i<(mapData.mobs?.length||0);i++){
     const vehicle=mapData.mobs[i].striderVehicle;

@@ -132,13 +132,22 @@ test('every "Doing" button ends: none goes on for ever, and a bow is shot once',
   assert.equal(arrows, 1);
 });
 
-test('a demonstration keeps the other effects in use working, and a fourth puts out the top one', () => {
-  const others = [['speed', 1], ['strength', 1]], ids = (s) => [...s.player.statusEffects.keys()];
-  const [race] = effectDemo('jump_boost', 1, others).steps;
-  assert.deepEqual(ids(playLive(race.view, 0.1)), ['speed', 'strength', 'jump_boost'], 'the new one is the lowest');
-  assert.deepEqual(ids(playLive(plainOf(race.view), 0.1)), ['speed', 'strength'], 'beside it, all but the one shown');
-  const [sight] = effectDemo('blindness', 1, others).steps;
-  assert.deepEqual(ids(playLive(sight.view, 2.5)), ['speed', 'strength', 'blindness']);
+test('a demonstration has its own effect and no other; nothing of the one before is left', () => {
+  const ids = (s) => [...s.player.statusEffects.keys()], ran = (stage, view, seconds) => { stage.begin(view); for (let i = 0; i < seconds * 60; i++) stage.tick(1 / 60); return stage; };
+  const [race] = effectDemo('jump_boost').steps;
+  assert.deepEqual(ids(playLive(race.view, 0.1)), ['jump_boost']);
+  assert.deepEqual(ids(playLive(plainOf(race.view), 0.1)), [], 'the player beside has none');
+  const now = ({ player: p }) => [[...p.statusEffects.keys()], p.health, p.maxHealth, p.absorption, p.hunger, p.breath, ...p.position.toArray().map((v) => v.toFixed(4))];
+  const stage = playLive(race.view, 0.1), next = effectDemo('speed').steps[0].view, fresh = now(playLive(next, 1));
+  for (const { id } of PLAYER_EFFECTS) {
+    if (id === 'speed') continue;
+    ran(stage, effectDemo(id, 2).steps[0].view, 2.5);
+    assert.deepEqual(now(ran(stage, next, 1)), fresh, `Speed after ${id}`);
+  }
+});
+
+test('in the game a player holds three effects: a fourth puts out the top one', () => {
+  const ids = (s) => [...s.player.statusEffects.keys()];
   const four = playLive({ live: { effects: [['speed', 2], ['strength', 1], ['haste', 1]], apply: [[0.5, 'blindness', 1]], keys: () => ({ KeyW: true }) } }, 0.4), speed = () => Math.hypot(four.player.velocity.x, four.player.velocity.z);
   const fast = speed();
   for (let i = 0; i < 15; i++) four.tick(1 / 60);

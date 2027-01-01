@@ -172,6 +172,9 @@ function itemMesh(id, kind, visuals) {
   return new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0xb0b0b0, side: THREE.DoubleSide }));
 }
 
+/** The same for whoever else holds something. */
+export const heldItemMesh = (id, visuals) => itemMesh(id, heldItemKind(id), visuals);
+
 /** The two hand slots of a player model, made once: a group at the end of each arm, named 'hand_slot'. */
 export function handSlots(model) {
   if (model.userData.hands) return model.userData.hands;

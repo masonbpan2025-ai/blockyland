@@ -38,6 +38,7 @@ import {
   categoryOf,
 } from './mobCategories.js';
 import { Difficulty, difficultyRank } from './spawnValidation.js';
+import { keepsSeat } from '../jockeys.js';
 import { isPiglinBrute } from '../piglinBruteBehavior.js';
 import { isProvoked, DAYLIGHT_SECONDS } from '../endermanBehavior.js';
 
@@ -192,7 +193,10 @@ export class DespawnManager {
       if (!outcome) continue;
       // It teleports away rather than blinking out.
       if (outcome === 'daylight') this.manager.game?.entities?.spawnEndermanParticles?.(mob.mesh.position.clone(), 22);
+      // A jockey goes as one: the spider and who sits on it.
+      const rider = outcome !== 'peaceful' && keepsSeat(mob.rider) ? mob.rider : null;
       this.manager.removeMob(mob, outcome);
+      if (rider) { this.manager.removeMob(rider, outcome); removed++; }
       removed++;
       if (outcome === 'daylight') reasons.daylight = (reasons.daylight ?? 0) + 1;
       else if (outcome === 'peaceful') { reasons.peaceful++; this.stats.peacefulRemovals++; }
@@ -292,6 +296,7 @@ export class DespawnManager {
     if (mob.persistenceRequired) return true;
     // A passenger of another mob, a boat or a minecart is persistent in vanilla.
     if (mob.vehicle) return true;
+    if (keepsSeat(mob.rider) && (mob.rider.persistent || mob.rider.persistenceRequired)) return true; // and what carries one that is kept
     // An enderman holding a block is excluded from despawn while it carries it.
     if (mob.type === 'enderman' && mob.carriedBlock) return true;
     if (typeof this.manager.requiresCustomPersistence === 'function') {

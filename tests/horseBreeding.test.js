@@ -44,6 +44,7 @@ test('every breeding food works for every mob that lists one', () => {
       const mob = s.reset(type);
       if (!mob) continue;
       mob.isTamed = true;
+      mob.owner = s.player;
       mob.breedingCooldown = 0;
       hold(s, food);
       try {

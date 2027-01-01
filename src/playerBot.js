@@ -799,6 +799,7 @@ export class PlayerBot {
     const chunk = this.game.world.getChunk?.(Math.floor(x / 16), Math.floor(z / 16));
     if (chunk) this.game.rebuildChunkMesh?.(chunk);
     this.game.worldSync?.onBlockPlaced?.(x, y, z, blockId);
+    if (blockId === BLOCKS.CACTUS) this.game.settleCactus?.(x, y, z);
     soundsAt(this.game.sounds, [x, y, z])?.playPlace?.('stone');
   }
   lookAt(pos) {

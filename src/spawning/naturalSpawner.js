@@ -162,6 +162,8 @@ export class NaturalSpawner {
      * re-collected next tick, and the shuffle means the same chunks do not always lose.
      */
     this.budgetMs = 3;
+    /** What a passive pass that ran out of time still has to visit: `{ chunks, state }`, or null. */
+    this.passiveRest = null;
   }
 
   get world() {
@@ -219,7 +221,14 @@ export class NaturalSpawner {
       spawnEnemies,
       spawnPassives,
     });
-    if (spawningCategories.length === 0) {
+    // A passive pass comes only once in 400 ticks. When the budget cut it short, the chunks it had not reached used to
+    // be dropped, so a slow machine got hardly any animals. It now goes on in the next ticks, within the same budget.
+    if (spawnPassives) this.passiveRest = null;
+    const rest = this.passiveRestIn(state);
+    const restCategories = rest.length ? this.filteredCategories(state, { spawnFriendlies, spawnEnemies, spawnPassives: true })
+      .filter((category) => CATEGORY_INFO[category].isPersistent) : [];
+    if (!restCategories.length) this.passiveRest = null;
+    if (spawningCategories.length === 0 && restCategories.length === 0) {
       this.stats.lastMs = now() - started;
       return empty;
     }
@@ -227,29 +236,41 @@ export class NaturalSpawner {
     // Collect every eligible chunk and shuffle, exactly as `collectSpawningChunks` + `Util.shuffle`
     // do. The shuffle matters: when the category cap stops a category early, the chunk that loses is
     // random rather than always the same one.
-    const chunks = this.collectSpawningChunks(state);
+    const chunks = spawningCategories.length ? this.collectSpawningChunks(state) : [];
 
     passes = 1;
     let truncated = false;
-    for (const entry of chunks) {
-      if (now() - started > this.budgetMs) { truncated = true; break; }
-      chunksAttempted++;
-      for (let i = 0; i < spawningCategories.length; i++) {
-        const category = spawningCategories[i];
-        if (!state.canSpawnForCategory(category)) {
-          // A full category drops out for the remaining chunks, as vanilla's filtered list
-          // effectively does.
-          spawningCategories.splice(i, 1);
-          i--;
-          continue;
+    /** Visit chunks until the time is up; returns how many were done. The first is always done, so a pass ends. */
+    const visit = (entries, categories) => {
+      let done = 0;
+      for (const entry of entries) {
+        if (chunksAttempted > 0 && now() - started > this.budgetMs) { truncated = true; break; }
+        chunksAttempted++;
+        done++;
+        for (let i = 0; i < categories.length; i++) {
+          const category = categories[i];
+          if (!state.canSpawnForCategory(category)) {
+            // A full category drops out for the remaining chunks, as vanilla's filtered list
+            // effectively does.
+            categories.splice(i, 1);
+            i--;
+            continue;
+          }
+          const spawned = this.spawnForChunk(category, entry, state);
+          if (spawned.length) {
+            for (const mob of spawned) spawnedMobs.push(mob);
+          }
         }
-        const spawned = this.spawnForChunk(category, entry, state);
-        if (spawned.length) {
-          for (const mob of spawned) spawnedMobs.push(mob);
-        }
+        if (categories.length === 0) return entries.length;
       }
-      if (spawningCategories.length === 0) break;
+      return done;
+    };
+    if (restCategories.length) {
+      const left = rest.slice(visit(rest, restCategories));
+      this.passiveRest = left.length ? { chunks: left, state } : null;
     }
+    const done = visit(chunks, spawningCategories);
+    if (spawnPassives && done < chunks.length) this.passiveRest = { chunks: chunks.slice(done), state };
 
     const elapsed = now() - started;
     this.stats.passes += passes;
@@ -259,6 +280,18 @@ export class NaturalSpawner {
     if (elapsed > this.stats.maxMs) this.stats.maxMs = elapsed;
     if (truncated) this.stats.truncatedTicks++;
     return { passes, chunks: chunksAttempted, spawns: spawnedMobs.length };
+  }
+
+  /** The chunks an unfinished passive pass still has to visit, less those that players have since left. */
+  passiveRestIn(state) {
+    const rest = this.passiveRest;
+    if (!rest) return [];
+    if (rest.state !== state) {
+      const here = new Set(state.eligibleChunks.map((c) => `${c.cx},${c.cz}`));
+      rest.chunks = rest.chunks.filter((c) => here.has(`${c.cx},${c.cz}`));
+      rest.state = state;
+    }
+    return rest.chunks;
   }
 
   /**

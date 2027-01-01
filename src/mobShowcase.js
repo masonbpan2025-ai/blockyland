@@ -6,8 +6,10 @@ import { zombifiedScenarios } from './zombifiedPiglinScenarios.js';
 import { striderScenarios } from './striderScenarios.js';
 import { horseScenarios } from './horseScenarios.js';
 import { blazeScenarios } from './blazeScenarios.js';
+import { jockeyKind, jockeyScenarios } from './jockeyScenarios.js';
 import { DEBUG_MOBS } from './mobDebugSession.js';
 import { BREEDING_FOODS } from './animalBehaviors.js';
+import { dropsText, mayDrop } from './mobDropView.js';
 import { executeTrade, unlockTradesForLevel } from './villagerEconomy.js';
 import { BLOCKS } from './blocks.js';
 import { universalScenarios } from './mobBehaviorScenarios.js';
@@ -141,9 +143,10 @@ function baseScenarios(type,definition=null) {
   if(type!=='strider'&&BREEDING_FOODS[type]){
     // What breeding produces differs by species (wiki): most give a baby, a sniffer pair drops an egg item, and a frog pair
     // makes one frog pregnant, which then lays frogspawn on water.
-    const label=type==='sniffer'?'Feeding, courtship and a sniffer egg':type==='frog'?'Feeding, courtship and frogspawn laid on water':'Feeding, courtship and baby';
+    const label=type==='sniffer'?'Feeding, courtship and a sniffer egg':type==='frog'?'Feeding, courtship and frogspawn laid on water':type==='turtle'?'Feeding, courtship and a turtle with eggs':'Feeding, courtship and baby';
     add('breeding',label,type==='frog'?16:8,s=>{
-      const mate=s.manager.spawnMob(type,.8,0,0);if(!mate)throw new Error(`cannot spawn a mate of type ${type}`);s.player.gamemode='creative';s.mob.isTamed=mate.isTamed=true;
+      const mate=s.manager.spawnMob(type,.8,0,0);if(!mate)throw new Error(`cannot spawn a mate of type ${type}`);s.player.gamemode='creative';s.mob.isTamed=mate.isTamed=true;s.mob.owner=mate.owner=s.player;
+      if(type==='axolotl'){s.world.fluid=BLOCKS.WATER;s.world.dimension='overworld';s.mob.mesh.position.y=mate.mesh.position.y=1.2;}
       // Wiki: pandas breed only with a bamboo plant within a 7x7x3 area.
       if(type==='panda')s.world.setVoxel(2,0,2,BLOCKS.BAMBOO);
       if(type==='frog'){s.world.dimension='overworld';for(let x=3;x<=5;x++)for(let z=-1;z<=1;z++)s.world.setVoxel(x,-1,z,BLOCKS.WATER);}
@@ -151,6 +154,7 @@ function baseScenarios(type,definition=null) {
     },s=>{
       if(type==='sniffer')return s.entities.drops.some(d=>/sniffer_egg/.test(String(d.id)));
       if(type==='frog'){for(let x=2;x<=6;x++)for(let z=-2;z<=2;z++)for(let y=-1;y<=1;y++)if(s.world.getVoxel(x,y,z)===BLOCKS.FROGSPAWN)return true;return false;}
+      if(type==='turtle')return s.manager.mobs.some(m=>m.hasEgg)||!!s.manager.turtleEggs?.size;
       return s.manager.mobs.some(m=>m.isBaby);
     });
   }
@@ -161,7 +165,7 @@ function baseScenarios(type,definition=null) {
   }
   if(type==='villager')add('trade','Villager trade and inventory exchange',3,s=>{s.mob.profession='farmer';s.mob.trades=[];unlockTradesForLevel(s.mob,1);const t=s.mob.trades[0];if(t){s.inventory.hotbar=[{...t.cost,count:128},...(t.cost2?[{...t.cost2,count:128}]:[])];s.tradeResult=executeTrade(t,s.mob,s.inventory);}},s=>s.tradeResult?.success===true);
   if(['horse','donkey','mule','pig'].includes(type))add('ride','Saddle, mount and steering',5,s=>{s.player.gamemode='creative';s.mob.isTamed=true;s.mob.owner=s.player;equip(s,'saddle');interact(s,'saddle');interact(s,null);equip(s,type==='pig'?'carrot_on_a_stick':null);s.mounted=!!(s.mob.rider||s.manager.animalBehaviors.mount?.mob===s.mob||s.mob.isRidden);s.manager.game.controls={forward:true,backward:false,left:false,right:false,jump:false};s.player.keys={KeyW:true};s.player.yaw=s.mob.yaw=0;},s=>s.mounted&&s.mob.mesh.position.distanceTo(s.startPosition)>.1);
-  if(['wolf','cat','ocelot'].includes(type)){
+  if(['wolf','cat'].includes(type)){
     add('tame','Taming with food',3,s=>{s.player.gamemode='creative';for(let n=0;n<20&&!s.mob.isTamed;n++)interact(s,type==='wolf'?'bone':'cod');},s=>!!s.mob.isTamed);
     add('sit','Tamed companion sitting',2,s=>{s.mob.isTamed=true;s.mob.owner=s.player;interact(s,null);},s=>!!s.mob.isSitting);
   }
@@ -175,7 +179,8 @@ function baseScenarios(type,definition=null) {
   if(['blaze','magma_cube','ghast','strider','wither_skeleton','zombified_piglin'].includes(type))add('lava','Lava immunity',2,s=>{s.world.fluid=BLOCKS.LAVA;},s=>s.mob.health===s.mob.maxHealth);
   for(const skill of definition?.skills || [])add(`skill_${skill}`,`Skill: ${skill}`,3,s=>{s.mob.skills=[skill];s.mob.health=s.mob.maxHealth*.5;s.mob.skillCooldown=-1;s.manager.handleMobSkills(s.mob,s.player.position,.1);},s=>s.mob.skillCooldown>0);
   add('damage','Damage flash and knockback',.6,s=>{s.hit(Math.min(1,s.mob.health*.25));s.feedbackObserved=s.mob.hurtTime>0;},s=>s.feedbackObserved);
-  add('death','Death, drops and splitting',2,s=>s.hit(10000),s=>!s.manager.mobs.includes(s.mob));
+  // Killed by a player, so it drops all it can; what fell stays to be seen for a while.
+  add('death','Death, and what it drops',5,s=>{s.player.gamemode='survival';s.player.position.set(0,0,6);s.hit(10000);},s=>!s.manager.mobs.includes(s.mob));
   return cases;
 }
 
@@ -185,6 +190,7 @@ function baseScenarios(type,definition=null) {
  */
 const CURATED=new Set('wither_skeleton squid glow_squid blaze strider horse donkey mule zombified_piglin zombie_pigman'.split(' '));
 export function mobScenarios(type,definition=null) {
+  if(jockeyKind(type))return jockeyScenarios(type);
   const own=baseScenarios(type,definition);
   own.splice(Math.max(0,own.length-2),0,...quadrupedMotionScenarios(type));
   if(type==='polar_bear')own.unshift(...polarBearMotionScenarios());
@@ -217,7 +223,12 @@ export class MobShowcase {
     // Every scenario starts at night, so a stray does not burn while its fall is being measured; the ones about daylight set the clock themselves.
     s.manager.game.worldTime=18000;s.manager.game.isDaytime=false;
     this.elapsed=0;const c=this.cases[this.index];try{c.setup(s);}catch(e){this.finish('error',e.message);return;}this.report({id:c.id,label:c.label,index:this.index,total:this.cases.length,results:this.results});}
-  tick(dt){if(!this.running)return;try{this.cases[this.index].update?.(this.session,this.elapsed,dt);this.session.tick(dt);this.elapsed+=dt;if(this.elapsed>=this.cases[this.index].duration){this.session.checkDetail='';const ok=this.cases[this.index].check(this.session),detail=this.session.checkDetail||'';this.finish(ok===SCENARIO_SKIP?'unsupported':(ok?'observed':'not observed'),ok?'':detail);}}catch(e){this.finish('error',e.message);}}
+  tick(dt){if(!this.running)return;try{this.cases[this.index].update?.(this.session,this.elapsed,dt);this.session.tick(dt);this.elapsed+=dt;if(this.elapsed>=this.cases[this.index].duration){this.session.checkDetail='';const c=this.cases[this.index],ok=c.check(this.session),s=this.session;let detail=ok?'':s.checkDetail||'';
+      if(c.id==='death'){const may=mayDrop(s.fallen.type);detail=`dropped ${dropsText(s.entities.drops,s.entities.xp)}${may.length?`; may drop ${may.join(', ')}`:''}`;}
+      this.finish(ok===SCENARIO_SKIP?'unsupported':(ok?'observed':'not observed'),detail);}}catch(e){this.finish('error',e.message);}}
   finish(status,detail=''){const c=this.cases[this.index];this.results.push({id:c.id,label:c.label,status,detail});this.next();}
-  stop(cancelled=true){this.running=false;if(this.selection)this.session.reset(this.selection);if(cancelled)this.report({cancelled:true,results:this.results});}
+  stop(cancelled=true){this.running=false;
+    // After a death that was watched to its end, what fell stays on the floor until the next mob comes.
+    const fell=!cancelled&&this.results.at(-1)?.id==='death';
+    if(this.selection&&!fell)this.session.reset(this.selection);if(cancelled)this.report({cancelled:true,results:this.results});}
 }

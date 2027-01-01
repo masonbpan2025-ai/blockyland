@@ -719,6 +719,7 @@ export class ShareSession {
           projectile,
           ...(projectile && knockbackDirection(msg.direction) ? { direction: knockbackDirection(msg.direction) } : {}),
           flame: projectile === 'arrow' && msg.flame === true,
+          ...(projectile === 'arrow' && msg.piercing === true ? { piercing: true } : {}),
           ...(push ? { push, ...(Number.isFinite(msg.floorY) ? { floorY: msg.floorY } : {}) } : {}),
         });
         break;
@@ -823,6 +824,7 @@ export class ShareSession {
       projectile: attack.projectile ?? null,
       ...(attack.direction ? { direction: attack.direction } : {}),
       flame: Boolean(attack.flame),
+      ...(attack.piercing ? { piercing: true } : {}),
       // A wind charge's push (blocks a tick) and the height of its burst.
       ...(attack.push ? { push: attack.push, ...(Number.isFinite(attack.floorY) ? { floorY: attack.floorY } : {}) } : {}),
     };

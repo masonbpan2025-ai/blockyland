@@ -919,7 +919,7 @@ export const BLOCK_DEFS = {
   [BLOCKS.POWDER_SNOW]: {name:'Powder Snow',hardness:.25,solid:false,transparent:true,sound:'snow',drop:BLOCKS.POWDER_SNOW,textures:{all:'snow.png'}},
   [BLOCKS.DRIED_GHAST]: { name: 'Dried Ghast', hardness: 0, sound: 'stone', drop: BLOCKS.DRIED_GHAST, textures: { all: 'dried_ghast.svg' } },
   [BLOCKS.NETHER_BRICKS]: { name: 'Nether Bricks', hardness: 2, sound: 'stone', drop: BLOCKS.NETHER_BRICKS, textures: { all: 'nether_bricks.svg' } },
-  [BLOCKS.CRYING_OBSIDIAN]: { name: 'Crying Obsidian', hardness: 50, sound: 'stone', light: 10, lightColor: 0x9326ed, drop: BLOCKS.CRYING_OBSIDIAN, textures: { all: 'crying_obsidian.svg' } },
+  [BLOCKS.CRYING_OBSIDIAN]: { name: 'Crying Obsidian', hardness: 50, sound: 'stone', light: 10, lightColor: 0x9326ed, drop: BLOCKS.CRYING_OBSIDIAN, textures: { all: 'crying_obsidian.png' } },
   [BLOCKS.WARPED_FUNGUS]: { name: 'Warped Fungus', hardness: 0, sound: 'grass', solid: false, transparent: true, plant: true, shape: 'cross', drop: BLOCKS.WARPED_FUNGUS, textures: { all: 'warped_fungus.svg' } },
   [BLOCKS.CRIMSON_FUNGUS]: { name: 'Crimson Fungus', hardness: 0, sound: 'grass', solid: false, transparent: true, plant: true, shape: 'cross', drop: BLOCKS.CRIMSON_FUNGUS, textures: { all: 'crimson_fungus.svg' } },
   [BLOCKS.RESPAWN_ANCHOR]: { name: 'Respawn Anchor', hardness: 50, sound: 'stone', drop: BLOCKS.RESPAWN_ANCHOR, textures: { all: 'respawn_anchor.svg' } },
@@ -3060,7 +3060,8 @@ BLOCK_DEFS[BLOCKS.STONE_BUTTON] = {name: 'Stone Button', redstone: true, hardnes
 // Every pressure plate's hardness and blast resistance is 0.5 on the wiki (Module:Hardness values); this generic one was 1.5.
 BLOCK_DEFS[BLOCKS.PRESSURE_PLATE] = {name: 'Pressure Plate', redstone: true, hardness: 0.5, sound: 'stone', transparent: true, solid: false, textures: {all: 'redstone_white.svg'}, icon: '/assets/blocks/pressure_plate.svg'};
 BLOCK_DEFS[BLOCKS.DAYLIGHT_DETECTOR] = {name: 'Daylight Detector', redstone: true, hardness: 1.5, sound: 'stone', transparent: true, solid: false, textures: {all: 'redstone_white.svg'}, icon: '/assets/blocks/daylight_detector.svg'};
-BLOCK_DEFS[BLOCKS.TARGET_BLOCK] = {name: 'Target Block', redstone: true, hardness: 1.5, sound: 'stone', transparent: true, solid: true, textures: {all: 'redstone_white.svg'}, icon: '/assets/blocks/target_block.svg'};
+// A plain cube with Java's pictures (https://minecraft.wiki/w/Target), not one of the shapes redstoneGeometry.js builds.
+BLOCK_DEFS[BLOCKS.TARGET_BLOCK] = {name: 'Target Block', redstone: true, redstoneNativeModel: true, cubeIcon: true, hardness: 1.5, sound: 'stone', transparent: false, solid: true, textures: { top: 'target_top.png', bottom: 'target_top.png', side: 'target_side.png' }};
 BLOCK_DEFS[BLOCKS.IRON_DOOR] = {name: 'Iron Door', redstone: true, hardness: 5, sound: 'stone', transparent: true, solid: true, door: true, isIron: true, openId: BLOCKS.IRON_DOOR_OPEN, textures: {bottom: 'iron_door_bottom.png', top: 'iron_door_top.png', all: 'iron_door_bottom.png'}, icon: '/assets/items/iron_door.png', dropItem: 'iron_door'};
 BLOCK_DEFS[BLOCKS.IRON_TRAPDOOR] = {name: 'Iron Trapdoor', redstone: true, hardness: 5, sound: 'stone', transparent: true, solid: true, trapdoor: true, isIron: true, openId: BLOCKS.IRON_TRAPDOOR_OPEN, textures: {all: 'iron_trapdoor.png'}, icon: '/assets/items/iron_trapdoor.png', dropItem: 'iron_trapdoor'};
 BLOCK_DEFS[BLOCKS.NOTE_BLOCK] = {name: 'Note Block', redstone: true, hardness: 1.5, sound: 'stone', transparent: true, solid: true, textures: {all: 'redstone_white.svg'}, icon: '/assets/blocks/note_block.svg'};

@@ -231,8 +231,8 @@ test('Step 6: In-love chickens ignore held seeds, approach each other, court wit
   assert.equal(babyBefore, undefined, 'Baby chick has not appeared immediately (courtship delay)');
   assert.ok(entities.particles.length > 0, 'Red love hearts continuously appear during courtship');
 
-  // Advance remaining courtship time (another 1.2s -> total > 2.0s)
-  for (let tick = 0; tick < 12; tick++) {
+  // Advance remaining courtship time (another 1.8s -> total > 2.5s)
+  for (let tick = 0; tick < 18; tick++) {
     behaviors.update(0.1, player, {});
   }
 

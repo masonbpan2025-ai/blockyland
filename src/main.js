@@ -169,6 +169,10 @@ import { EnchantingManager } from './enchanting.js';
 import { buildCommandContext, runCommand, permissionRefusal } from './commandRunner.js';
 import { NetherPortalManager } from './netherPortal.js';
 import { RaidManager } from './raids.js';
+import { cactusBreaks } from './cactus.js';
+import { placementCell, otherHalfAt } from './replaceBlocks.js';
+import { omenInVillage, omenExpired } from './omens.js';
+import { OminousDrops, launchDown } from './ominousTrial.js';
 import { DeepDarkWardenManager } from './deepDarkWarden.js';
 import { BossFightManager } from './bossFights.js';
 import { WorldSyncManager } from './multiplayer/worldSyncManager.js';
@@ -582,6 +586,7 @@ export class Game {
     this.portalManager = new NetherPortalManager(this);
     this.raidManager = new RaidManager(this.mobs, this.world, this.sounds, this.ui, this.entities);
     this.raidManager.game = this;
+    this.player.onEffectExpired = (effect, data) => { if (omenExpired(effect, data, { player: this.player, mobs: this.mobs?.mobs, raids: this.raidManager, difficulty: this.difficulty })) this.ui?.addChatMessage?.('The raid begins!', 'system'); };
     this.deepDarkManager = new DeepDarkWardenManager(this.mobs, this.world, this.sounds, this.ui);
     this.deepDarkManager.game = this;
     this.bossManager = new BossFightManager(this.mobs, this.world, this.sounds, this.ui, this.entities);
@@ -3391,8 +3396,7 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
       const vault = this.world.vaultAt?.(bX, bY, bZ) ?? {};
       const wanted = vault.ominous ? 'ominous_trial_key' : 'trial_key';
       if (held?.id === wanted) {
-        this.vaults ??= new Vaults({ drop: (pos, stack) => this.entities?.spawnDroppedItem(new THREE.Vector3(pos.x, pos.y, pos.z), stack.id, !!stack.isBlock, stack.count ?? 1, { enchantments: stack.enchantments }) });
-        const out = this.vaults.use(bX, bY, bZ, 'player', { ominous: !!vault.ominous });
+        const out = this.vaultKeeper().use(bX, bY, bZ, 'player', { ominous: !!vault.ominous });
         if (out) { if (this.player.gamemode !== 'creative') this.inventory.consumeActiveItem(); }
         else this.ui?.addChatMessage?.('You have already opened this vault.', 'system');
         return;
@@ -3768,9 +3772,7 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
       )
     );
     if (isBedItem && this.targetBlock.normal) {
-      const placeX = bX + this.targetBlock.normal.x;
-      const placeY = bY + this.targetBlock.normal.y;
-      const placeZ = bZ + this.targetBlock.normal.z;
+      const [placeX, placeY, placeZ] = placementCell(this.world, this.targetBlock, BLOCKS.RED_BED_FOOT);
 
       // Determine horizontal facing direction (0: East +X, 1: West -X, 2: South +Z, 3: North -Z)
       const look = new THREE.Vector3();
@@ -3806,9 +3808,7 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
     const isDoorToPlace = doorBlockId !== null;
 
     if (isDoorToPlace && this.targetBlock.normal) {
-      const placeX = bX + this.targetBlock.normal.x;
-      const placeY = bY + this.targetBlock.normal.y;
-      const placeZ = bZ + this.targetBlock.normal.z;
+      const [placeX, placeY, placeZ] = placementCell(this.world, this.targetBlock, doorBlockId);
 
       const look = new THREE.Vector3();
       this.camera.getWorldDirection(look);
@@ -3853,9 +3853,7 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
     );
 
     if (isChestToPlace && this.targetBlock.normal) {
-      const placeX = bX + this.targetBlock.normal.x;
-      const placeY = bY + this.targetBlock.normal.y;
-      const placeZ = bZ + this.targetBlock.normal.z;
+      const [placeX, placeY, placeZ] = placementCell(this.world, this.targetBlock, BLOCKS.CHEST);
 
       // Check player bounding box collision before placing
       const playerPos = this.player.position;
@@ -3898,6 +3896,11 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
     this.placeBlockOnFace(activeItem);
   }
 
+  /** The vaults of this world: who has opened which. */
+  vaultKeeper() {
+    return this.vaults ??= new Vaults({ drop: (pos, stack) => this.entities?.spawnDroppedItem(new THREE.Vector3(pos.x, pos.y, pos.z), stack.id, !!stack.isBlock, stack.count ?? 1, { enchantments: stack.enchantments }) });
+  }
+
   /** Whether the world's own game (a mod) keeps this cell clear: asked for blocks, beds, doors, chests, fire and buckets. */
   modForbidsPlacing(x, y, z, item) {
     return this.modRuntime?.canPlaceBlock?.(x, y, z, item) === false;
@@ -3927,14 +3930,25 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
   }
 
   /** Place the held block against the targeted face. Returns whether a block was placed. */
+  /** A cactus was put here: of two towers that now touch, the lower breaks, or both (cactus.js). */
+  settleCactus(x, y, z) {
+    const chunks = new Set();
+    for (const [cx, cy, cz] of cactusBreaks(this.world, x, y, z)) {
+      this.world.setVoxel(cx, cy, cz, BLOCKS.AIR);
+      this.worldSync?.onBlockBroken?.(cx, cy, cz);
+      if (this.player.gamemode !== 'creative') this.spawnBlockDrops(new THREE.Vector3(cx + 0.5, cy + 0.5, cz + 0.5), BLOCKS.CACTUS);
+      chunks.add(this.world.getChunk(Math.floor(cx / 16), Math.floor(cz / 16)));
+    }
+    for (const chunk of chunks) if (chunk) this.rebuildChunkMesh(chunk);
+    if (chunks.size) this.sounds?.playBreak?.(BLOCK_DEFS[BLOCKS.CACTUS].sound);
+  }
+
   placeBlockOnFace(activeItem) {
     const canPlace = modeRules(this.player.gamemode).placeBlocks;
     const bX = this.targetBlock.x, bY = this.targetBlock.y, bZ = this.targetBlock.z;
     // Place Block on adjacent targeted face
     if (canPlace && activeItem && (activeItem.isBlock || BLOCK_DEFS[activeItem.id] || ITEMS[activeItem.id]?.isBlock) && this.targetBlock.normal) {
-      const placeX = bX + this.targetBlock.normal.x;
-      const placeY = bY + this.targetBlock.normal.y;
-      const placeZ = bZ + this.targetBlock.normal.z;
+      const [placeX, placeY, placeZ] = placementCell(this.world, this.targetBlock, blockIdForPlacement(activeItem));
 
       // Check player bounding box collision before placing
       const playerPos = this.player.position;
@@ -3975,7 +3989,9 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
         const attachment = isWallAttached(blockIdToPlace) ? attachStateForClick(blockIdToPlace, this.targetBlock.normal, this.world.getVoxel(bX, bY, bZ)) : null;
         if (isWallAttached(blockIdToPlace) && !attachment) return;
 
+        const otherHalf = otherHalfAt(this.world, placeX, placeY, placeZ); // of a sunflower it replaces
         this.world.setVoxel(placeX, placeY, placeZ, placedHere);
+        if (otherHalf) { this.world.setVoxel(...otherHalf, BLOCKS.AIR); this.worldSync?.onBlockBroken(...otherHalf); }
         if (twoTall) { this.world.setVoxel(placeX, placeY + 1, placeZ, BLOCKS.SUNFLOWER); this.worldSync?.onBlockPlaced(placeX, placeY + 1, placeZ, BLOCKS.SUNFLOWER); }
         this.farmingManager?.netherPlants?.register(placeX,placeY,placeZ);
         this.farmingManager?.chorus?.register(placeX,placeY,placeZ,0);
@@ -3994,6 +4010,7 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
           }
         }
         this.worldSync?.onBlockPlaced(placeX, placeY, placeZ, placedHere);
+        if (placedHere === BLOCKS.CACTUS) this.settleCactus(placeX, placeY, placeZ);
         this.world.leafDecay?.onPlaced(placeX, placeY, placeZ, blockIdToPlace);
         this.vibration(placeX, placeY, placeZ, 'block_place', { fromWool: isWool(blockIdToPlace) });
         // A shrieker a player placed cannot summon a warden (deepDarkWarden.js).
@@ -4930,10 +4947,11 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
       this.world.setVoxel(bx, by, bz, id);
       touched.add(`${Math.floor(bx / 16)},${Math.floor(bz / 16)}`);
       const props = meta?.state?.properties;
-      if (props && (props.facing || props.type === 'top')) {
-        this.world.applyStructureOrientation?.({ x: bx, y: by, z: bz, id, facing: props.facing ?? null, half: props.half ?? null, hinge: props.hinge ?? null, slabType: props.type === 'top' ? 'top' : null });
+      const lit = props?.lit === 'true' && BLOCK_DEFS[id]?.redstoneBulb;
+      if ((props && (props.facing || props.type === 'top')) || lit || meta?.spawner || meta?.trialSpawner || meta?.vault) {
+        this.world.applyStructureOrientation?.({ x: bx, y: by, z: bz, id, ...(lit ? { lit: true } : {}), ...(meta.spawner ? { spawner: meta.spawner } : {}), ...(meta.trialSpawner ? { trialSpawner: meta.trialSpawner } : {}), ...(meta.vault ? { vault: meta.vault } : {}), facing: props?.facing ?? null, half: props?.half ?? null, hinge: props?.hinge ?? null, slabType: props?.type === 'top' ? 'top' : null });
       }
-      if (meta?.lootTable && this.chestManager?.adoptChest) {
+      if (meta?.lootTable && id === BLOCKS.CHEST && this.chestManager?.adoptChest) {
         const lootChest = this.chestManager.adoptChest([bx, by, bz], 0, rollStructureLoot(meta.lootTable, (bx * 73856093) ^ (by * 19349663) ^ (bz * 83492791) ^ (this.seed ?? 0)));
         if (lootChest) lootChest.fromStructure = true;
       }
@@ -5366,14 +5384,19 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
     // Monster spawners placed by structures (monster rooms, mineshafts, fortresses, strongholds, bastions), and the
     // trial chambers' trial spawners.
     this.monsterSpawners ??= new MonsterSpawners({ world: this.world, mobs: this.mobs });
-    this.trialSpawners ??= new TrialSpawners({ world: this.world, mobs: this.mobs, drop: (pos, stack) => this.entities?.spawnDroppedItem(new THREE.Vector3(pos.x, pos.y, pos.z), stack.id, !!stack.isBlock, stack.count ?? 1, { enchantments: stack.enchantments }) });
+    this.trialSpawners ??= new TrialSpawners({ world: this.world, mobs: this.mobs, visuals: () => this.entities?.itemVisuals,
+      drops: new OminousDrops({ scene: this.scene, visuals: () => this.entities?.itemVisuals, launch: launchDown({ mobs: () => this.mobs, clouds: () => this.lingeringClouds, windCharges: () => this.windCharges }) }),
+      drop: (pos, stack) => this.entities?.spawnDroppedItem(new THREE.Vector3(pos.x, pos.y, pos.z), stack.id, !!stack.isBlock, stack.count ?? 1, { enchantments: stack.enchantments }) });
     this.monsterSpawnerClock = Math.min(40, (this.monsterSpawnerClock ?? 0) + worldDt * 20);
     while (this.monsterSpawnerClock >= 1) {
       this.monsterSpawnerClock -= 1;
       try {
         const seen = playerAsSeenByWorld(this.player, makeVector3);
         this.monsterSpawners.tick({ position: seen.position, gamemode: this.player.gamemode }, { difficulty: this.difficulty });
-        this.trialSpawners.tick([{ id: 'player', position: seen.position, gamemode: this.player.gamemode }], { difficulty: this.difficulty });
+        const here = [{ id: 'player', position: seen.position, gamemode: this.player.gamemode, body: this.player }];
+        this.trialSpawners.tick(here, { difficulty: this.difficulty });
+        this.trialSpawners.drops.update(1 / 20);
+        this.vaultKeeper().tick(this.world, here);
       } catch (err) { console.error('spawner:', err); break; }
     }
 
@@ -5427,13 +5450,8 @@ for(const slots of [this.inventory.hotbar,this.inventory.storage])for(let i=0;i<
     // 4b. Update Mob Expansion Managers (Raids, Deep Dark Warden, Bosses)
     if (this.raidManager) {
       this.raidManager.update(dt, this.player);
-      // Village entry with Bad Omen triggers Raid
-      if (this.player.hasStatusEffect?.('bad_omen') && !this.raidManager.isRaidActive) {
-        const villager = this.mobs?.mobs?.find(m => m.type === 'villager' && m.mesh?.position?.distanceTo(this.player.position) < 32);
-        if (villager) {
-          this.raidManager.startRaid(this.player, villager.mesh.position);
-        }
-      }
+      // Bad Omen in a village turns into Raid Omen, and that into a raid 30 seconds later (omens.js).
+      omenInVillage(this.player, this.mobs?.mobs, { difficulty: this.difficulty, raids: this.raidManager });
     }
     if (this.deepDarkManager) {
       this.deepDarkManager.update(dt, this.player);

@@ -10,6 +10,7 @@ import { PROFESSION_TRADES, instantiateTrade, calculateTradeCost } from './villa
 import { HERO_GIFTS } from './villagerLife.js';
 import { categoryChances } from './fishing.js';
 import { ITEMS } from './blocks.js';
+import { trialValues } from './trialSpawner.js';
 
 export const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 const WALK = () => ({ KeyW: true }), SPRINT = () => ({ KeyW: true, ControlLeft: true });
@@ -37,17 +38,16 @@ export function fishingTable(id, level) {
 }
 
 /**
- * The demonstration of an effect at a level: `{ title, rule, steps }`. `others`, [[effect, level], ...], are effects the
- * player has already, the oldest first: they work all through it, on the player beside as well, so that what differs
- * between the two is this effect alone.
+ * The demonstration of an effect at a level: `{ title, effect: [id, level], steps }`. The player has no other effect, and the one beside
+ * has none, so that what differs between the two is this effect alone.
  */
-export function effectDemo(id, level = 1, others = []) {
+export function effectDemo(id, level = 1) {
   const def = EFFECTS[id], name = def.scalesWithPotency ? `${def.name} ${ROMAN[level] ?? level}` : def.name;
-  const had = others.map(([other, l]) => [other, l, 600]), on = [...had, [id, level]];
+  const on = [[id, level]];
   /** The player with the effect beside one without. */
-  const beside = (title, live, measure, more = {}) => ({ title, view: { ...more, live: { effects: on, ...live }, compare: { label: `Without ${def.name}`, withLabel: `With ${name}`, live: { effects: had, apply: [] } }, measure } });
+  const beside = (title, live, measure, more = {}) => ({ title, view: { ...more, live: { effects: on, ...live }, compare: { label: `Without ${def.name}`, withLabel: `With ${name}`, live: { effects: [], apply: [] } }, measure } });
   /** Through the player's eyes (or at the body): two seconds without, then with. */
-  const before = (title, live, more = {}) => ({ title, view: { ...more, live: { loop: 7, ...live, effects: had, apply: [[2, id, level]] } } });
+  const before = (title, live, more = {}) => ({ title, view: { ...more, live: { loop: 7, ...live, apply: [[2, id, level]] } } });
   const sight = (title, live = {}, more = {}) => before(title, { blocks: LANDMARKS, ...live }, { perspective: 0, ...more });
   const race = (title, keys, loop = 2.4) => beside(title, { start: [0, 5], keys, loop }, ['speed', 'distance'], { main: 'iron_sword' });
   const swim = (title) => beside(title, { water: 3, start: [0, 10], keys: SPRINT, loop: 2.6 }, ['speed', 'distance'], { pool: 40 });
@@ -98,18 +98,28 @@ export function effectDemo(id, level = 1, others = []) {
       { title: '2. And give presents', view: { live: { effects: on, mobs: [{ type: 'villager', x: 0, z: -2, options: { profession: 'farmer' } }], gift: 2, loop: 6 } },
         example: { title: 'What they give', head: ['Villager', 'Presents'], rows: ['farmer', 'librarian', 'fisherman', 'armorer'].map((job) => [job, HERO_GIFTS[job].map((g) => ITEMS[g]?.name ?? g).join(', ')]) } },
     ],
-    bad_omen: () => [{ title: 'Near a village, a raid begins', view: { live: { effects: on, raid: 2.5, mobs: [{ type: 'villager', x: 2, z: 2, options: { profession: 'farmer' } }], loop: 7 } } }],
+    bad_omen: () => [
+      { title: '1. In a village it turns into Raid Omen', view: { live: { apply: [[1.5, id, level]], village: true, mobs: VILLAGER, loop: 6 }, measure: ['omen'] } },
+      { title: '2. Seen by a trial spawner it turns into Trial Omen', view: { live: { apply: [[3, id, level]], trial: { mob: 'zombie', at: [0, 0, -4] }, loop: 9 }, measure: ['trial'] } },
+    ],
     infested: () => [shot('Hurt, it can let silverfish out (one hit in ten; here every hit)', { lucky: true, hunger: 10 })],
     oozing: () => [dying('Killed, it leaves two slimes')],
     weaving: () => [dying('Killed, it leaves cobwebs')],
     wind_charged: () => [dying('Killed, it bursts in a gust of wind')],
-    raid_omen: () => [{ title: 'Nothing here', view: { live: { effects: on, loop: 5 } }, example: NOT_YET.raid_omen }],
-    trial_omen: () => [{ title: 'Nothing here', view: { live: { effects: on, loop: 5 } }, example: NOT_YET.trial_omen }],
+    raid_omen: () => [
+      { title: '1. After 30 seconds the raid begins, shown 6 times as fast', view: { rate: 6, live: { effects: [[id, level, 30]], village: true, mobs: VILLAGER, loop: 42 }, measure: ['omen'] }, example: raidTable() },
+      { title: '2. Milk calls it off', view: { rate: 6, live: { effects: [[id, level, 30]], village: true, mobs: VILLAGER, loop: 42 }, measure: ['omen'], apart: 5, compare: { label: 'With milk after 12 s', withLabel: `With ${name}`, live: { milk: 12 } } } },
+    ],
+    trial_omen: () => [
+      { ...beside('1. The trial spawner turns ominous: its mobs are armed', { trial: { mob: 'zombie', at: [0, 0, -4] }, loop: 7 }, ['trial'], { apart: 12 }), example: trialTable() },
+      beside('2. Every 8 seconds something falls from above', { trial: { mob: 'husk', at: [0, 0, -4] }, loop: 24 }, ['trial', 'health'], { apart: 12 }),
+      { title: '3. When every mob is beaten it gives a better reward', view: { live: { effects: on, trial: { mob: 'zombie', at: [0, 0, -4], beat: 3 }, loop: 13 }, measure: ['trial', 'drops'] } },
+    ],
   }[id];
   function swimBlind() {
     return beside('3. Cannot sprint-swim', { water: 3, start: [0, 6], keys: SPRINT, loop: 2.6 }, ['speed', 'distance'], { pool: 40 });
   }
-  return { title: name, steps: steps() };
+  return { title: name, effect: [id, level], steps: steps() };
 }
 
 /** Hunger lost in a minute, by the wiki's exhaustion: 4 a point; sprinting 0.1 a block, Hunger 0.1 a second a level. */
@@ -118,8 +128,17 @@ function hungerTable(level) {
   return { title: 'Hunger lost in a minute, with no saturation left', head: ['', 'Normally', `Hunger ${ROMAN[level]}`], rows: [['Standing', '0', effect.toFixed(1)], ['Sprinting', sprint.toFixed(1), (sprint + effect).toFixed(1)]] };
 }
 
-/** Why the last two do nothing. */
-export const NOT_YET = {
-  raid_omen: { title: 'Why it does nothing yet', head: ['In Java', 'In this game'], rows: [['Bad Omen turns into Raid Omen in a village, and the raid comes 30 s later', 'Bad Omen starts the raid at once, so Raid Omen has no part to play']] },
-  trial_omen: { title: 'Why it does nothing yet', head: ['In Java', 'In this game'], rows: [['Turns the trial spawners near the player ominous: harder mobs, better loot', 'There are trial spawners, but no ominous trials for it to start']] },
-};
+const VILLAGER = [{ type: 'villager', x: 2, z: 2, options: { profession: 'farmer' } }];
+
+/** How Raid Omen's level tells in the raid. */
+const raidTable = () => ({ title: 'What the level does', head: ['Raid Omen', 'Waves'], rows: [['I', '3'], ['II to V', '4']] });
+
+/** An ordinary trial beside an ominous one, by the game's own numbers (trialSpawner.js). */
+export function trialTable() {
+  const count = (mob, ominous) => { const v = trialValues(mob, 'normal', ominous); return `${v.total}, ${v.simultaneous} at a time`; };
+  return { title: 'What an ominous trial changes', head: ['', 'Ordinary', 'Ominous'], rows: [
+    ...[['Zombies, skeletons', 'zombie'], ['Spiders, slimes, silverfish', 'spider'], ['Breezes', 'breeze']].map(([who, mob]) => [who, count(mob, false), count(mob, true)]),
+    ['What they carry', 'Nothing special', 'Swords or bows, half of them helmets or chestplates'], ['From above', 'Nothing', 'Lingering potions, arrows, fire charges or wind charges'],
+    ['Reward', 'Trial Key (50%) or food', 'Ominous Trial Key (30%) or better food'],
+  ] };
+}
