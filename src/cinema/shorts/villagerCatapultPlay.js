@@ -24,11 +24,12 @@ export const PERCHED = { toss: [1.15, 1.75], look: [1.95, 2.3] };
 export function createPlay({ D, cast, row, rope, gem }) {
   const { act, still } = D, { gor, mag, urt } = cast.giants, C = cast.crew, V = cast.town, K = cast.guards, merchant = cast.merchant;
   for (const g of [gor, mag, urt]) g.userData.groundY = GY;
-  const leg = g => GIANT.leg * g.baseScale, at = n => shotBy(n).at;
+  const leg = g => (g.legLen ?? GIANT.leg) * g.baseScale, at = n => shotBy(n).at;
 
   // ------------------------------------------------------------------ the merchant
-  const hand = new T.Vector3(), up = new T.Vector3(0, 1, 0), inFist = (k, rise) => { merchant.updateMatrixWorld(true); return merchant['hand' + k].localToWorld(hand.set(0, -.07, 0)).addScaledVector(up, rise); };
+  const hand = new T.Vector3(), up = new T.Vector3(0, 1, 0), inFist = (k, rise) => { merchant.updateMatrixWorld(true); return merchant['hand' + k].localToWorld(hand.set(0, -.05, 0)).addScaledVector(up, rise); };
   function perched(t) {
+    merchant.props.setBlink?.(false);
     const [a, b] = PERCHED.toss, u = Math.min(1, Math.max(0, (t - a) / (b - a))), dip = S(a - .22, a - .05, t) * (1 - S(a - .05, a + .06, t)) + .7 * S(b - .04, b + .04, t) * (1 - S(b + .04, b + .3, t)), look = S(...PERCHED.look, t), breath = Math.sin(t * 2.1);
     still(merchant, PERCH.x, PERCH.z, PERCH.yaw - .22 * look, t, { y: PERCH.y, armR: [2.02 - .22 * dip + .02 * breath, .1], elbowR: .62 + .3 * dip, armL: [-.28, -.34], elbowL: 1.15, lean: -.03, spine: -.02, twist: -.1 - .4 * look, headYaw: -.15 - 1.1 * look, headPitch: .05 + .05 * look, headRoll: 0, legL: .04, legR: -.05 });
     gem.put(inFist('R', .06).addScaledVector(up, 4 * .44 * u * (1 - u)), { yaw: PERCH.yaw + SO + .34 * Math.sin(t * 1.5) + u * Math.PI * 2, scale: .85, glow: .8 }); // (its foot in the fist; in the air it goes up .44 m, what .6 s of flight is)
@@ -36,6 +37,7 @@ export function createPlay({ D, cast, row, rope, gem }) {
   /** Behind what is left of the parapet: up he comes, eyes first; the price has not changed. */
   function unbothered(t) {
     const rise = S(...TAG.up, t), g = S(...TAG.gem, t), nod = TAG.hmm.reduce((n, h) => n + S(h, h + .08, t) * (1 - S(h + .1, h + .3, t)), 0);
+    merchant.props.setBlink?.(t >= TAG.blink && t < TAG.blink + .16);
     still(merchant, STUMP.x, STUMP.z - .16, STUMP.yaw, t, { y: STUMP.y, crouch: .06 + .5 * (1 - rise), lean: .04 + .1 * (1 - rise), spine: .05 + .1 * (1 - rise), armL: [mix(mix(-.15, .5, rise), .84, g), .22], elbowL: mix(1.5, 1.16, g), armR: [mix(-.1, .72, rise), .1], elbowR: 1.5, headPitch: -.05 * nod, headYaw: .26 * (1 - S(27.3, 27.42, t)), twist: .03 });
     const p = inFist('L', .14); p.z -= .06; gem.put(p, { yaw: -.5 + .1 * Math.sin((t - 27) * 2.2), scale: .85, glow: .3 }); // (its lower third behind his fingers; turned from the sun, so that its side shows and nothing of it burns white)
   }
@@ -125,13 +127,14 @@ export function createPlay({ D, cast, row, rope, gem }) {
     runner(V.gunt, [[t14 - .3, 56.5, -125.3], [t14 + .86, 55.4, -119.5], [t14 + 1.4, 55.0, -117.2], [t14 + 2.05, 54.25, -115.3]], 'reel', { since: t14 + .9, side: -1, stay: true, more: t => { const k = S(t14 + 1.45, t14 + 1.75, t); return k > 0 ? { headYaw: .95 * k, twist: .4 * k, headPitch: .12 * k } : {}; } }),
     runner(K.ulf, [[t14 - .35, 52.6, -120.6], [t14 + .8, 47.0, -118.6]], 'cover'), runner(V.lise, [[t14 - .3, 58.8, -119.2], [t14 + 1.1, 67.0, -118.7]], 'arms'),
   ];
-  // shot 12: three soldiers down behind their boards by the post; each looks out in turn
-  const t15 = at(15), run15 = [runner(V.wyn, [[t15 - .9, 55.0, -116.2], [t15 + .1, 50.2, -117.2], [t15 + .9, 45.6, -117.6]], 'cover')];
+  // shot 12: three Iron Golems huddling nervously by the pillar; each peeks out in turn (no shields — pure vanilla golems)
+  const t15 = at(15), run15 = [runner(V.wyn, [[t15 - .9, 55.0, -120.2], [t15 - .15, 50.6, -120.5], [t15 + .25, 45.6, -120.8]], 'cover')];
   function behindBoards(t) {
     const peek = (a, b) => S(a, a + .2, t - t15) * (1 - S(b, b + .16, t - t15)), jolt = Math.exp(-6 * Math.max(0, t - 26.05)) * S(26.0, 26.05, t);
-    const one = (f, x, z, yaw, seed, p, o = {}) => still(f, x, z, yaw, t, { y: GY, ...huddle(t, { seed, peek: p, ...o.h }), armL: [mix(1.3, .95, p) + .02 * Math.sin(t * 27 + seed) + .25 * jolt, .2], elbowL: mix(1.12, 1.05, p), ...o.q }); // (the board upright before him, its face to the street)
-    one(K.rook, 48.72, -122.4, SO - .5, 2, peek(.2, .75), { h: { kneeling: true } });
-    one(K.hale, 48.5, -123.45, SO - .5, 1, peek(.5, 1.1)); one(K.bertil, 49.72, -122.85, SO - .6, 3, peek(.85, 1.5));
+    const one = (f, x, z, yaw, seed, p, o = {}) => still(f, x, z, yaw, t, { y: GY, ...huddle(t, { seed, peek: p, ...o.h }), armL: [mix(1.05, .75, p) + .02 * Math.sin(t * 27 + seed) + .2 * jolt, -.18], elbowL: mix(1.35, 1.1, p), armR: [mix(1.15, .8, p) + .02 * Math.sin(t * 23 + seed) + .18 * jolt, .18], elbowR: mix(1.4, 1.15, p), ...o.q });
+    one(K.rook, 48.2, -122.4, SO - .45, 2, peek(.2, .75), { h: { kneeling: true } });
+    one(K.hale, 47.4, -124.2, SO - .4, 1, peek(.5, 1.1));
+    one(K.bertil, 49.95, -123.3, SO - .55, 3, peek(.85, 1.5));
     for (const r of run15) r.pose(t);
   }
 

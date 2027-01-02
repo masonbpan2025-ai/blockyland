@@ -98,8 +98,8 @@ const STAND = [];
 const standards = createStandards(scene, STAND, { pole: M.dark, cloth: M.banner, ground: GY });
 console.info(`[short] the host: ${host.men.length} men`); mark('engines and host');
 
-// ------------------------------------------------------------------ the cast
-const cast = { giants: CAST.giants(), crew: await CAST.crew(), town: CAST.townsfolk(), guards: CAST.soldiers(), merchant: CAST.merchant() };
+// ------------------------------------------------------------------ the cast (100% original main-game mobs)
+const cast = { giants: await CAST.giants(), crew: await CAST.crew(), town: await CAST.townsfolk(), guards: await CAST.soldiers(), merchant: await CAST.merchant() };
 const all = [...Object.values(cast.giants), ...Object.values(cast.crew), ...Object.values(cast.town), ...Object.values(cast.guards), cast.merchant];
 const gem = await CAST.emerald(scene);
 const D = await createDirector({ story, stage, cast: all, audioDir: null });
@@ -124,7 +124,12 @@ const script = faceScript({
     b_(HITS.cornice.t + 1.75, 'gunt', 'surprise'), b_(at(15) + .3, 'rook', 'alarm'), b_(at(15) + .65, 'hale', 'surprise'), b_(at(15) + 1.0, 'bertil', 'alarm'),
   ].sort((a, b) => a.t - b.t),
 });
-function faces(t) { for (const a of all) if (a.visible) a.updateMatrixWorld(true); script.apply(t, undefined, { headShare: .5 }); }
+function faces(t) {
+  for (const a of all) if (a.visible) a.updateMatrixWorld(true);
+  // Original Minecraft mobs keep their authentic vanilla faces (no Broken Blocks painted face overlay).
+  const acting = all.filter(a => a.visible && a.face?.acting).map(a => a.name);
+  if (acting.length) script.apply(t, acting, { headShare: .5 });
+}
 
 // ------------------------------------------------------------------ dust and smoke
 const air = createAir(scene, { max: 1700 }), wallDust = { color: '#ece8e0' }, CLOUD = {};
@@ -186,7 +191,7 @@ const C = {
   // close on the faces at the windows, then thrown back as it strikes
   11: t => { const u = S(21.6, 22.0, t), w = S(22.1, 23.4, t); return { pos: v(mix(6.6, 14.8, u), GY + mix(23.1, 22.3, u), mix(-116.6, -110.6, u)), look: v(mix(3.1, 4.9, u), GY + mix(22.9, 21.8, u) - 2 * w, mix(-127, -125, u)), fov: mix(50, 70, u) }; },
   14: t => ({ pos: v(52.9, GY + 1.3, -112.4), look: v(mix(55.9, 55.2, S(23.5, 24.4, t)), GY + mix(5.6, 4.2, S(23.5, 24.4, t)), -124), fov: 64, roll: -.02 }),
-  15: t => ({ pos: v(46.5 + .04 * Math.sin(t * 7), GY + 1.15 + .03 * Math.sin(t * 9), -119.2), look: v(49.0, GY + 1.45, -123.3), fov: mix(45, 42, lin(15)(t)), roll: .02 * Math.sin(t * 3) }),
+  15: t => ({ pos: v(45.55 + .04 * Math.sin(t * 7), GY + 1.55 + .03 * Math.sin(t * 9), -116.7), look: v(48.45, GY + 1.62, -123.2), fov: mix(54, 51, lin(15)(t)), roll: .02 * Math.sin(t * 3) }),
   // the tag: still, square on him, a little over the parapet so that its top (and not its blank front) carries the caption; the broken stones on the roof are behind his head
   16: t => { const u = lin(16)(t); return { pos: v(STUMP.x - .15, STUMP.y + 1.97, STUMP.z + mix(3.8, 3.62, u)), look: v(STUMP.x - .03, STUMP.y + 1.42, STUMP.z), fov: 43 }; },
 };

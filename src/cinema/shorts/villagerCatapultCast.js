@@ -1,47 +1,78 @@
-// The cast of "POV: You Raised Emerald Prices". The engines' crew, the townsfolk and the soldiers are the CATAPULT skill test's
-// own (catapultOpusCast.js, unchanged). Made for the short: the merchant (the game's plains villager: bald, one brow, the
-// long nose, brown robe to the feet, green eyes), his emerald (the game's item picture, extruded) and two illager giants.
+// The cast of "POV: You Raised Emerald Prices" — 100% original Minecraft main-game mobs (src/cinema/shorts/README.md).
+// Zero imports from brokenCastGemini4.js, broken-blocks/, catapultOpusCast.js, or custom ogre rigs:
+//   - merchant:   original Plains Fletcher Villager (with vanilla-skin eyelid blink)
+//   - townsfolk:  10 original Villagers across vanilla professions (incl. baby Pip)
+//   - soldiers:   7 original Iron Golems (village defenders — no human helmets or Broken Blocks shields)
+//   - crew:       6 original Pillagers & Vindicators (undressed vanilla illagers)
+//   - giants:     3 scaled-up original Illagers (Pillager, Vindicator, Evoker) loading the catapult boulders
+//   - emerald:    the game's emerald item picture, extruded into 3D
 import * as T from 'three';
-import * as IF from '../ironFigure.js';
-import * as SF from '../cineFigureSurface.js';
-import { CAST_KIT, FACE_STYLE } from '../brokenCastGemini4.js';
-import { replacePaintedFace } from '../cineFaceAct.js';
 import { itemPixels } from '../minecraftWeapons.js';
-import { createGiant } from '../cineCatapultOpusGiant.js';
-import * as TEST from '../skillTests/catapultOpusCast.js';
+import { createVanillaVillager, createVanillaIllager, createVanillaIronGolem } from './originalMobs.js';
 
-const { part, paintedFace } = IF, { person } = CAST_KIT;
-const M = (c, cols, rows, kind, seed, over) => SF.mosaic(c, cols, rows, { kind, seed, over });
-
-/** The game's long nose back on the test's townsfolk and soldiers (the acting face puts a figure's nose box away), a little shorter than the game's so that a mouth that screams shows under it. */
-const nosed = (cast, k) => { for (const f of Object.values(cast)) { const n = f.props.nose, h = n.geometry.parameters?.height ?? .22; n.visible = true; n.scale.y = k; n.position.y += h * (1 - k) / 2; } return cast; };
-export const crew = TEST.crew, townsfolk = () => nosed(TEST.townsfolk(), .74), soldiers = () => nosed(TEST.soldiers(), .8);
-
-/** Illager giants: the grey skin, the one dark brow and the long nose of the game's raiders on the skill's giant. */
-export function giants() {
-  const ill = (skin, iris, o) => ({ ...TEST.GIANT_LOOKS.gor, skin, iris, brow: '#26272b', browThick: .5, browW: 2.6, eyeDX: 2.0, lip: '#15100f', weathered: .4, ...o });
-  const nose = (f, skin) => { part(f.head, [.15, .3, .15], [0, .12, -.335], { all: M(SF.tone(skin, .97, 'skin'), 2, 4, 'skin', 7) }).name = 'game nose'; };
-  const gor = createGiant({ name: 'gor', look: ill('#949b99', '#b8321a', { bearing: { lidU: .14, browY: -.16, browTilt: 6 } }), dress: 'hauler', scale: 2.55, seed: 3, cloth: '#3a2a30' });
-  const mag = createGiant({ name: 'mag', look: ill('#868f8c', '#8c4a10', { eyeDX: 2.15, mouthScale: 1.7, bearing: { lidU: .2, browY: -.18, browTilt: 4 } }), dress: 'brute', scale: 2.42, wide: 1.08, seed: 5, cloth: '#3c3f44' });
-  const urt = createGiant({ name: 'urt', look: ill('#9ba09a', '#6a8a10', { eyeH: 1.25, bearing: { lidU: .12, browY: -.12, browTilt: 8 } }), dress: 'chief', scale: 2.66, seed: 8, cloth: '#55332c' });
-  nose(gor, '#949b99'); nose(mag, '#868f8c'); nose(urt, '#9ba09a');
+/** Three scaled-up original Illager mobs (Pillager, Vindicator, Evoker) serving the catapults. */
+export async function giants() {
+  const [gor, mag, urt] = await Promise.all([
+    createVanillaIllager({ name: 'gor', kind: 'pillager', scale: 2.38, giant: true }),
+    createVanillaIllager({ name: 'mag', kind: 'vindicator', scale: 2.28, giant: true }),
+    createVanillaIllager({ name: 'urt', kind: 'evoker', scale: 2.42, giant: true }),
+  ]);
   return { gor, mag, urt };
 }
 
-const ROBE = '#5c3b2f', ROBE_D = '#432a22', ROBE_L = '#7a5140', SKIN = '#c08a6c', GOLD = '#d8a93a';
-/** The merchant. His face acts; his brows meet in one bar over the nose, as the game's villager's do. */
-export function merchant() {
-  FACE_STYLE.human = false;
-  const look = { skin: SKIN, iris: '#1f9a2c', brow: '#332113', browThick: .5, browW: 3.6, eyeDX: 1.72, eyeW: 1.9, eyeH: 1.9, irisIn: .42, browGap: .02, mouthScale: 1.6, mouthY: .845, lip: '#4a241a' };
-  // the game's robe: a dark coat open on a lighter tunic, a pale hem; a trader's gold edge down the opening
-  const front = M(ROBE, 8, 12, 'cloth', 501, g => { g.r(0, 0, .3, 1, SF.tone(ROBE_D, 1, 'cloth')); g.r(.7, 0, .3, 1, SF.tone(ROBE_D, 1, 'cloth')); g.r(.28, 0, .05, 1, GOLD); g.r(.67, 0, .05, 1, GOLD); g.r(.38, 0, .24, .12, SKIN); });
-  const skirt = M(ROBE_D, 9, 12, 'cloth', 506, g => { g.r(0, .9, 1, .1, GOLD); g.r(0, .82, 1, .04, SF.tone(ROBE_L, 1, 'cloth')); });
-  const f = person({ name: 'merchant', nose: false, skin: SKIN, face: { iris: look.iris }, tall: 1.0, wide: .54, robe: ROBE, skirt: [ROBE_D, .68, skirt], boot: '#3c3a38', hand: SKIN, legs: M(ROBE_D, 4, 12, 'cloth', 502), sleeve: M(ROBE, 4, 12, 'cloth', 503, g => { g.r(0, .8, 1, .1, GOLD); }), front, side: M(ROBE_D, 5, 12, 'cloth', 504), back: M(ROBE_D, 8, 12, 'cloth', 505, g => { g.r(0, 0, 1, .08, GOLD); }),
-    extras: g => {
-      const [, hh, hd] = g.spec.head.size, n = [.135, .225, .15], nose = part(g.head, n, [0, hh * .5 - n[1] / 2 + .025, -hd / 2 - n[2] / 2], { all: M(SF.tone(SKIN, .96, 'skin'), 2, 4, 'skin', 507) }); nose.name = 'game nose'; g.props.gameNose = nose;
-      SF.belt(g, { colour: '#2f5a34', buckle: '#35d873' });
-    } });
-  replacePaintedFace(f, look, paintedFace); f.userData.skin = SKIN; IF.wristFists?.(f); IF.shoulderCaps?.(f); SF.surfaceFigure(f, { skin: SKIN }); return f;
+/** Six undressed original Pillagers and Vindicators working engine A. */
+export async function crew() {
+  const defs = [
+    ['captain', 'vindicator', 1.0],
+    ['lanyard', 'pillager', 0.94],
+    ['hauler', 'pillager', 0.98],
+    ['spoke', 'pillager', 0.92],
+    ['bracer', 'vindicator', 0.96],
+    ['loader', 'pillager', 0.93],
+  ];
+  const entries = await Promise.all(defs.map(async ([name, kind, scale]) => [name, await createVanillaIllager({ name, kind, scale })]));
+  return Object.fromEntries(entries);
+}
+
+/** Ten original Minecraft Villagers across vanilla biome outfits and professions (plus baby villager Pip). */
+export async function townsfolk() {
+  const defs = [
+    ['osric', 'plains',  'librarian',   0.98, false],
+    ['marta', 'plains',  'farmer',      0.92, false],
+    ['pip',   'plains',  'nitwit',      0.54, true],
+    ['harl',  'plains',  'butcher',     0.97, false],
+    ['edda',  'taiga',   'cleric',      0.90, false],
+    ['wyn',   'savanna', 'cartographer',0.95, false],
+    ['tobb',  'plains',  'shepherd',    0.98, false],
+    ['lise',  'desert',  'mason',       0.92, false],
+    ['gunt',  'plains',  'toolsmith',   1.00, false],
+    ['aldo',  'snow',    'weaponsmith', 0.94, false],
+  ];
+  const entries = await Promise.all(defs.map(async ([name, type, profession, tall, baby]) => [
+    name,
+    await createVanillaVillager({ name, type, profession, tall, baby }),
+  ]));
+  return Object.fromEntries(entries);
+}
+
+/** Seven original Minecraft Iron Golems defending the village (replaces the Broken Blocks steel knights). */
+export async function soldiers() {
+  const defs = [
+    ['rook',   0.90],
+    ['hale',   0.94],
+    ['finn',   0.86],
+    ['bertil', 0.91],
+    ['joss',   0.90],
+    ['ulf',    0.92],
+    ['kester', 0.91],
+  ];
+  const entries = await Promise.all(defs.map(async ([name, scale]) => [name, await createVanillaIronGolem({ name, scale })]));
+  return Object.fromEntries(entries);
+}
+
+/** The merchant: an original Plains Fletcher Villager (iconic for the 32 sticks / emerald trade joke), with vanilla blink. */
+export async function merchant() {
+  return createVanillaVillager({ name: 'merchant', type: 'plains', profession: 'fletcher', tall: 1.0, blink: true });
 }
 
 /**
