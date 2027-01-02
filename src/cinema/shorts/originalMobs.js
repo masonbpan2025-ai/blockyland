@@ -379,3 +379,145 @@ export async function createVanillaIronGolem({ name, scale = 0.94 } = {}) {
   fig.baseScale = scale;
   return fig;
 }
+
+/**
+ * Original Minecraft Creeper (public/assets/entity/creeper.png, 64 x 32).
+ * Exact vanilla boxes: head 8x8x8, body 8x12x4, four stubby legs 4x6x4.
+ * Provides poseLegs(phase, stride) and setFuse(u, flashOn) for authentic swelling & white flash.
+ */
+export async function createVanillaCreeper({ name, scale = 1.0 } = {}) {
+  const sheet = await compositeSheet(['assets/entity/creeper.png']);
+  const fig = new T.Group();
+  fig.name = name;
+  const bodyRoot = new T.Group();
+  fig.add(bodyRoot);
+
+  const mats = [];
+  const makeBox = (size, box) => {
+    const m = uvMaterials(sheet, box);
+    mats.push(...m);
+    const mesh = new T.Mesh(new T.BoxGeometry(...size), m);
+    mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
+  };
+
+  // 4 stubby legs pivoting at hip height (y = 6 * PX)
+  const legDefs = [
+    ['legFL', -2 * PX, -4 * PX],
+    ['legFR',  2 * PX, -4 * PX],
+    ['legBL', -2 * PX,  4 * PX],
+    ['legBR',  2 * PX,  4 * PX],
+  ];
+  const legs = {};
+  for (const [key, lx, lz] of legDefs) {
+    const pivot = new T.Group();
+    pivot.position.set(lx, 6 * PX, lz);
+    const mesh = makeBox([4 * PX, 6 * PX, 4 * PX], [0, 16, 4, 6, 4]);
+    mesh.position.y = -3 * PX;
+    pivot.add(mesh);
+    bodyRoot.add(pivot);
+    legs[key] = pivot;
+  }
+
+  // Body (8 x 12 x 4) resting from y = 6*PX to 18*PX
+  const body = makeBox([8 * PX, 12 * PX, 4 * PX], [16, 16, 8, 12, 4]);
+  body.position.y = 12 * PX;
+  bodyRoot.add(body);
+
+  // Head pivot at y = 18 * PX (neck)
+  const head = new T.Group();
+  head.position.set(0, 18 * PX, 0);
+  const skull = makeBox([8 * PX, 8 * PX, 8 * PX], [0, 0, 8, 8, 8]);
+  skull.position.y = 4 * PX;
+  head.add(skull);
+  bodyRoot.add(head);
+
+  fig.head = head;
+  fig.body = body;
+  fig.legs = legs;
+  fig.bodyRoot = bodyRoot;
+  fig.baseScale = scale;
+  fig.scale.setScalar(scale);
+  fig.userData.vanillaMob = 'creeper';
+  fig.height = 26 * PX;
+
+  fig.poseLegs = (phase = 0, stride = 0) => {
+    const s = Math.sin(phase) * stride * 0.7;
+    legs.legFL.rotation.x = s;
+    legs.legBR.rotation.x = s;
+    legs.legFR.rotation.x = -s;
+    legs.legBL.rotation.x = -s;
+  };
+  fig.setFuse = (u = 0, flash = 0) => {
+    const f = Math.max(0, Math.min(1, u));
+    const swell = 1 + 0.34 * f * f;
+    const squash = 1 - 0.08 * f * f;
+    bodyRoot.scale.set(swell, squash, swell);
+    const e = Math.max(0, Math.min(1, flash));
+    for (const m of mats) {
+      m.emissive.setHex(0xffffff);
+      m.emissiveIntensity = e * 2.2;
+    }
+  };
+  return fig;
+}
+
+/**
+ * Extruded 3D Minecraft Poppy (public/assets/blocks/poppy.png, 16 x 16).
+ * Each opaque pixel becomes a tiny crisp voxel block so the Iron Golem holds a real 3D poppy.
+ */
+export async function createVanillaPoppy(scene, { px = 0.032 } = {}) {
+  const img = await loadImage('assets/blocks/poppy.png');
+  const W = img.naturalWidth, H = img.naturalHeight;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
+  const data = ctx.getImageData(0, 0, W, H).data;
+  const solid = (x, y) => x >= 0 && y >= 0 && x < W && y < H && data[(y * W + x) * 4 + 3] > 127;
+  let yMax = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (solid(x, y)) yMax = Math.max(yMax, y + 1);
+  const pos = [], nor = [], uv = [], idx = [], d = px * 0.55;
+  const face = (corners, n, u) => {
+    const i = pos.length / 3;
+    for (const q of corners) { pos.push(...q); nor.push(...n); uv.push(...u); }
+    idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  };
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (!solid(x, y)) continue;
+      // Anchor stem bottom cleanly at y = 0 so the flower grows straight out of the Golem's hand
+      const l = (x - W / 2) * px, r = l + px, b = (yMax - 1 - y) * px, t = b + px;
+      const u = [(x + 0.5) / W, 1 - (y + 0.5) / H];
+      face([[l, b, d], [r, b, d], [r, t, d], [l, t, d]], [0, 0, 1], u);
+      face([[r, b, -d], [l, b, -d], [l, t, -d], [r, t, -d]], [0, 0, -1], u);
+      if (!solid(x + 1, y)) face([[r, b, d], [r, b, -d], [r, t, -d], [r, t, d]], [1, 0, 0], u);
+      if (!solid(x - 1, y)) face([[l, b, -d], [l, b, d], [l, t, d], [l, t, -d]], [-1, 0, 0], u);
+      if (!solid(x, y - 1)) face([[l, t, d], [r, t, d], [r, t, -d], [l, t, -d]], [0, 1, 0], u);
+      if (!solid(x, y + 1)) face([[l, b, -d], [r, b, -d], [r, b, d], [l, b, d]], [0, -1, 0], u);
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  const map = new T.CanvasTexture(c);
+  map.colorSpace = T.SRGBColorSpace; map.magFilter = T.NearestFilter; map.minFilter = T.NearestFilter;
+  const mesh = new T.Mesh(g, new T.MeshStandardMaterial({ map, roughness: 0.72, metalness: 0 }));
+  mesh.name = 'the poppy';
+  mesh.castShadow = true;
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  scene.add(mesh);
+  const e = new T.Euler();
+  return {
+    mesh,
+    hide() { mesh.visible = false; },
+    put(at, { yaw = 0, roll = 0, pitch = 0, scale = 1 } = {}) {
+      mesh.visible = true;
+      mesh.position.copy(at);
+      mesh.quaternion.setFromEuler(e.set(pitch, yaw, roll, 'YXZ'));
+      mesh.scale.setScalar(scale);
+      mesh.updateMatrixWorld(true);
+    },
+  };
+}

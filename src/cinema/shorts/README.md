@@ -7,6 +7,12 @@ This folder documents the rules and end-to-end automated pipeline for videos pro
 >
 > Unless the user **explicitly requests** otherwise (for example, asking for *The Age of Broken Blocks* cast, human characters, or custom stylized OCs), **every video in `cinema-lab` MUST use original Minecraft characters — mobs from the main game — only.**
 
+> [!IMPORTANT]
+> **Temporary Output Cleanup & Commit/Push (Mandatory After Publish)**
+>
+> 1. **Clean up temp files:** Renders produce hundreds of megabytes per video (`bundle/`, `frames/`, `stills/`, `soundtrack.wav`, `.mp4`, logs, and staged thumbnails). Once a video is **uploaded, verified** (`processingStatus: succeeded`, custom thumbnail live, `privacyStatus: public`), **delete all temporary output files for that run** (`outputs/cinema-lab/<name>/`, `.tmp/shorts-thumb/`, and any scratch briefs/logs you created under `.tmp/`). **Delete ONLY your own `<name>/` folder and staging files** — never delete other agents' folders under `outputs/` or unrelated `.tmp/` caches.
+> 2. **Always commit and push when finished:** For `cinema-lab` Shorts, always commit and push your own finished source files (`short-<name>.html`, `src/cinema/shorts/*.js`, `src/cinema/shorts/README.md`) right after finishing — stage **only your own files by name** (never `git add -A` / `git add .`, never `outputs/`, `.tmp/`, or other agents' edits), pass `npm run test:preflight` before pushing, and never use `--no-verify`.
+
 ## 1. Character Rules
 
 ### Allowed (Default)
@@ -32,9 +38,9 @@ This folder documents the rules and end-to-end automated pipeline for videos pro
   - Entry page: `short-<name>.html` (or film HTML page)
   - Modules: `src/cinema/shorts/<name>{Story,Set,Cast,Play,Film,Sound}.js`, reusable vanilla-mob kit `src/cinema/shorts/originalMobs.js`, and vertical renderer `src/cinema/shorts/render-vertical.mjs`
   - Documentation & briefs: `src/cinema/shorts/README.md` (this file; top-level `cinema-*` is reserved for ignored media by `scripts/checkLargeFiles.mjs`), stories/notes per `docs/SHIPPING.md`
-- **Generated run output (gitignored, never committed):**
+- **Generated run output (gitignored, never committed — delete after Stage 7 verification):**
   - `outputs/cinema-lab/<name>/` — `bundle/`, `frames/`, `stills/`, `soundtrack.wav`, `check.json`, `report.json`, `storyboard.jpg`, `<name>.mp4`, `round-XX/REVIEW.md`, `logs/`
-  - Temporary staging (e.g., thumbnails, description text): `.tmp/`
+  - Temporary staging (e.g., thumbnails, description text, scratch briefs/logs): `.tmp/`
 - **YouTube OAuth credentials (outside the repo):**
   - `~/.config/blockyland-youtube/client_secret.json` and `token.json` (used by `scripts/youtube.mjs`; never commit or print).
 
@@ -44,6 +50,7 @@ This folder documents the rules and end-to-end automated pipeline for videos pro
 1. Brief & Story  ->  2. Isolated Code (original mobs)  ->  3. Build Bundle
         ->  4. Render + Audio + Checks  ->  5. Builder/Critic Review
         ->  6. Fix Pass & Re-render  ->  7. Thumbnail + YouTube Upload + Verify
+        ->  8. Clean Up Temporary Outputs  ->  9. Commit & Push Source (mandatory)
 ```
 
 ### Stage 1 — Story, Format & Creative Brief
@@ -125,7 +132,32 @@ An independent reviewer inspects `storyboard.jpg`, close-up proof frames from **
    ```
    *(Note: YouTube Data API v3 cannot replace the MP4 bytes of an existing video ID. Any video fix requires uploading a new video ID and unlisting/archiving the superseded one.)*
 
-## 4. Pre-Upload Verification Checklist
+### Stage 8 — Clean Up Temporary Output Files (Mandatory)
+Do **not** skip this step. Once `node scripts/youtube.mjs video <id>` confirms `privacyStatus: "public"` (or your intended final privacy state), `processingStatus` is `succeeded`, and the live thumbnail is verified, remove **all** temporary output files for that run so large renders do not pile up on disk:
+
+```powershell
+foreach ($p in @(
+  'outputs/cinema-lab/<name>',
+  '.tmp/shorts-thumb',
+  '.tmp/<name>-brief.md',
+  '.tmp/<name>-log.txt'
+)) {
+  if (Test-Path -LiteralPath $p) {
+    Remove-Item -LiteralPath $p -Recurse -Force
+  }
+}
+```
+- **Only delete your own run's paths.** Never wipe `outputs/cinema-lab/` as a whole, and never touch other agents' folders under `outputs/` or unrelated `.tmp/` caches.
+- Source code (`short-<name>.html`, `src/cinema/shorts/*.js`) stays untouched — every video can be rebuilt and re-rendered deterministically from committed code.
+
+### Stage 9 — Commit & Push Finished Source Code (Mandatory)
+Once Stage 8 cleanup is complete, commit and push **only your own source files** (overriding the default "wait to be asked" habit for finished `cinema-lab` Shorts):
+1. Stage files explicitly by name (`git add short-<name>.html src/cinema/shorts/<name>*.js ...`) — never `git add -A` or `git add .`, and never include `outputs/`, `.tmp/`, credentials, or another agent's uncommitted changes.
+2. Run `git commit -m "..."` (the pre-commit hook checks file sizes and staged content).
+3. Run `npm run test:preflight` and confirm it passes before pushing.
+4. Run `git push origin master` (never `--no-verify`).
+
+## 4. Pre-Upload & Post-Publish Verification Checklist
 - [ ] Every visible character (hero, crew, townsfolk, defenders, giants, crowd) is an original main-game mob — **zero** Broken Blocks human faces/helmets/ogres (unless explicitly requested).
 - [ ] Static import check confirms zero `brokenCast*` / `broken-blocks/` / `catapultOpusCast` imports in the video's cast file.
 - [ ] `report.json` shows `errors: []`, native resolution & fps, loudness near `-14 LUFS`, true peak ≤ `-1.5 dBTP`.
@@ -134,3 +166,5 @@ An independent reviewer inspects `storyboard.jpg`, close-up proof frames from **
 - [ ] Thumbnail staged at exact resolution and visually verified after YouTube processing finishes.
 - [ ] Every GitHub URL in the description points to a committed file on `origin/master`.
 - [ ] Run outputs (`outputs/`, `.tmp/`) and credentials remain uncommitted.
+- [ ] **Post-publish cleanup complete:** `outputs/cinema-lab/<name>/` and all temporary `.tmp/` staging files/logs for this run have been deleted (without touching other agents' folders under `outputs/`).
+- [ ] **Committed & pushed:** finished source files staged by name (no `outputs/` or `.tmp/`), `npm run test:preflight` passed, and pushed to `origin/master`.
