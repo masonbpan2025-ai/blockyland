@@ -46,7 +46,7 @@ function slimJoints(fig) { for (const k of ['foreL', 'foreR', 'shinL', 'shinR'])
  */
 function liftDarks(fig) {
   const step = (a, b, v) => { const u = Math.max(0, Math.min(1, (v - a) / (b - a))); return u * u * (3 - 2 * u); }, done = new Set();
-  fig.traverse(o => { if (!o.isMesh || /tendril|heart/.test(o.name)) return; for (const m of [].concat(o.material)) {
+  fig.traverse(o => { if (!o.isMesh || /tendril|heart|face/.test(o.name)) return; for (const m of [].concat(o.material)) {
     const c = m.map?.image; if (!c?.getContext) continue; m.map.needsUpdate = true; if (done.has(c)) continue; done.add(c);
     const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height), p = d.data;
     // (the sheet is see-through in places, where the game shows the hollow behind the ribs; drawn on a closed box they were black holes: they take the face's own dark)

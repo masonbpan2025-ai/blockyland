@@ -22,19 +22,30 @@ import { impactCam, auditCamera } from '../cineCamera.js';
 import { createDustInstanced } from '../cineActing.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
-// an export is drawn at the original Theater's own size, 1280 x 720 (?size=1920 for a larger one)
+// an export is drawn at the original Theater's own size, 1280 x 720 (?size=1920 for a larger one), or native 1080 x 1920 vertical (?vertical) for Shorts
 const QUERY = new URLSearchParams(location.search);
-if (QUERY.has('export')) { const width = Number(QUERY.get('size')) || 1280; Object.assign(FRAME, { width, height: Math.round(width * 9 / 16), supersample: 1 }); }
+const VERTICAL = QUERY.has('vertical');
+if (QUERY.has('export')) {
+  if (VERTICAL) Object.assign(FRAME, { width: 1080, height: 1920, supersample: 1 });
+  else { const width = Number(QUERY.get('size')) || 1280; Object.assign(FRAME, { width, height: Math.round(width * 9 / 16), supersample: 1 }); }
+}
 
-const SAYS = { '1': 'rows 1-2 · ref 60.0-62.8 · the Warden sets itself; the Golem takes its guard and goes', '4': 'rows 4-5 · ref 66.5-68.8 · the Warden\'s fists and the pier', '6': 'rows 6-7 · ref 68.8-70.8 · the Golem\'s knee; the low exchange', '11': 'rows 11-14 · ref 73.3-85.0 (shorter here) · the stand-off', '15': 'rows 15-18 · ref 85.0-88.5 · the backfist, the turn over the sweep, the knee taken away and the punch that throws the Golem', '19': 'rows 19-24 · ref 88.5-94.0 · into the wall; the Golem gets up and gives it back', '28': 'rows 28-31 · ref 103.0-109.3 · the Warden alone; the mill, the elbow, the hook', '32': 'rows 32-35 · ref 109.3-116.8 · the high kick; the body blows; the Golem is driven back', '39': 'rows 39-42 · ref 118.5-125.0 · down the arena' };
 const story = {
-  ...BODY_FIGHT_OPUS_STORY, id: 'bodyfight-golem-warden', title: 'IRON GOLEM vs WARDEN', englishTitle: 'BODY FIGHT SKILL TEST · GAME MOBS',
-  tagline: 'The body-fight skill test, blow for blow, with the Iron Golem and the Warden in a battle arena.',
-  labels: BODY_FIGHT_OPUS_STORY.labels.map(l => ({ ...l, text: SAYS[SHOTS.find(s => Math.abs(s.t0 - l.from) < 1e-6)?.id] ?? l.text })),
+  ...BODY_FIGHT_OPUS_STORY,
+  id: 'bodyfight-golem-warden',
+  title: 'IRON GOLEM vs WARDEN',
+  englishTitle: '',
+  brand: '',
+  chrome: false,
+  noTitle: true,
+  noEndCard: true,
+  tagline: '',
+  labels: [],
 };
 
 // ------------------------------------------------------------------ the arena
 const stage = await createStage({ seed: 6040, chunks: 3, cine: true });
+if (VERTICAL) { stage.camera.aspect = 9 / 16; stage.camera.updateProjectionMatrix(); }
 const { scene } = stage, groundAt = () => GY;
 const plan = buildArena(stage);
 const world = meshWorld(stage, { surfaces: { pbr: true } });
@@ -147,8 +158,9 @@ const BIG = BLASTS.map(b => ({ t: b.t, shot: b.shot, at: b.at, dir: [b.way[0], b
 const tier = i => ({ stop: 0, shake: i.shake, punch: i.punch, roll: i.roll });
 /** Whom each lens is on (the eyes it holds sharp), and the size it keeps its aperture for. */
 const ON = { 1: 'S medium', 2: 'N medium', 3: 'NS wide', 4: 'S close', 5: 'N close', 6: 'S medium', 7: 'NS wide', 8: 'S medium', 9: 'S medium', 10: 'S medium', 11: 'S close', 12: 'N close', 13: 'S close', 14: 'N medium', 15: 'NS wide', 16: 'NS wide', 17: 'NS wide', 18: 'NS wide', 19: 'N wide', 20: 'N medium', 21: 'N close', 22: 'NS wide', 23: 'S medium', 24: 'S medium', 25: 'NS wide', 26: 'NS medium', 27: 'N medium', 28: 'S close', 29: 'S medium', 32: 'N medium', 33: 'NS wide', 34: 'NS wide', 36: 'N close', 37: 'NS wide', 38: 'N close', 39: 'N wide', 40: 'N medium', 41: 'N close', 42: 'N close' };
+const vertFov = fov => Math.min(86, 2 * Math.atan(Math.tan(fov * Math.PI / 360) * 2.55) * 180 / Math.PI);
 const shots = rig.shots(SHOTS.map(s => {
-  const [who, size] = ON[s.id].split(' '), cam = t => { const L = lensAt(s, s.from + (t - s.t0) * (24000 / 1001)), back = s.id === '23' ? 1 : 0; return { pos: V(L.pos[0] + back * .2, L.pos[1] + GY + back * .15, L.pos[2] + aside(s) + back), look: V(L.look[0] + back * .1, L.look[1] + GY + back * .04, L.look[2] + aside(s)), fov: L.fov, roll: L.roll }; }; // (row 23 from one block further back: the Warden's arm, twice as thick as Yue's, stood across the whole picture)
+  const [who, size] = ON[s.id].split(' '), cam = t => { const L = lensAt(s, s.from + (t - s.t0) * (24000 / 1001)), back = s.id === '23' ? 1 : 0; return { pos: V(L.pos[0] + back * .2, L.pos[1] + GY + back * .15, L.pos[2] + aside(s) + back), look: V(L.look[0] + back * .1, L.look[1] + GY + back * .04, L.look[2] + aside(s)), fov: VERTICAL ? vertFov(L.fov) : L.fov, roll: L.roll }; }; // (row 23 from one block further back: the Warden's arm, twice as thick as Yue's, stood across the whole picture)
   return { at: s.t0, scene: 'fight', name: `row ${s.id}`, cam: impactCam(cam, BIG.filter(i => i.shot === s.id), { tier }), look: { name: 'natural', subject: [...who].map(k => WHO[k]), size, ...(size !== 'wide' ? { expose: true } : {}) } };
 }));
 const shotAt = t => shots[Math.max(0, shots.findLastIndex(s => t >= s.at - 1e-6))];
@@ -163,6 +175,18 @@ const directors = { fight: t => pose(t) };
 function reset(t) { dust.update(t); shocks.update(t, frameAt(t).shot.id); pier.update(t); wall.update(t); }
 
 await D.mount({ shots, directors, reset, light, grade: () => 'none', physics, soundtrack: () => soundtrackOf({ story, SHOTS, HITS, MV, filmOf }), wavBase64, watch: [] });
+if (VERTICAL) {
+  const vc = document.createElement('canvas'); vc.width = FRAME.width; vc.height = FRAME.height;
+  const vctx = vc.getContext('2d', { alpha: false });
+  window.pilot.capture = t => {
+    window.pilot.renderFrame(t);
+    vctx.drawImage(stage.renderer.domElement, 0, 0, vc.width, vc.height);
+    const vg = vctx.createRadialGradient(vc.width / 2, vc.height / 2, vc.height * 0.25, vc.width / 2, vc.height / 2, vc.height * 0.68);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.28)');
+    vctx.fillStyle = vg; vctx.fillRect(0, 0, vc.width, vc.height);
+    return vc.toDataURL('image/jpeg', 0.96).split(',')[1];
+  };
+}
 
 // ------------------------------------------------------------------ for the checks and the study sheets
 window.pilot.cast = cast;

@@ -8,6 +8,18 @@ This folder documents the rules and end-to-end automated pipeline for videos pro
 > Unless the user **explicitly requests** otherwise (for example, asking for *The Age of Broken Blocks* cast, human characters, or custom stylized OCs), **every video in `cinema-lab` MUST use original Minecraft characters — mobs from the main game — only.**
 
 > [!IMPORTANT]
+> **Skill-Usage Maximization Rule (Mandatory — Even for Shorts)**
+>
+> Even for short-form `cinema-lab` videos and Shorts, **maximize reuse of existing skills and test scenes** under `film/guides/` and `src/cinema/skillTests/` instead of inventing simplified hand-made choreography, cameras, or effects (matching `src/cinema/broken-blocks/GUIDELINE.md` §0, `film/BUILDER_CRITIC.md` §1, `film/README.md` "The first rule", and `film/guides/SKILL_CALLS.md` Rules 0, 0b, 0c).
+>
+> **Lesson learned (`short-warden-golem` vs `bodyfight-golem-warden`):** When `short-warden-golem` re-wrote a simplified fight by hand, pacing slowed down and knock-back flew opposite to the hit. When `bodyfight-golem-warden` reused `skilltest-body-fight-opus-theater` directly (swapping only the cast to vanilla Iron Golem + Warden and the set to a Minecraft battle arena), movement, hit-stop, contact accuracy (63/66 blows), camera work, shock rings, and sound immediately matched movie quality.
+>
+> - **Reuse first, bend the story slightly to fit, invent last:** Consult `film/guides/SCENE_MENU.md`, `film/guides/SKILL_CALLS.md`, `film/references/skill-tests/NOTES.md`, and the relevant test's `frames30/` / `NOTES.md` *before* writing any story beat or code. Keep what the beat means and adjust minor details to match an existing closed skill (`BODY_FIGHT`, `SWORD_FIGHT`, `ARCHERY`, `HORSE_RIDING`, `CATAPULT`, `BODY_ACTING`, `FACIAL_ACTING`, `CAMERA_SHOTS`, `CINEMATIC_LOOK`, etc.) rather than writing custom substitutes.
+> - **Always pass this rule to subagents (including Claude Code):** Every brief sent to another agent to build or review a `cinema-lab` video must require checking `film/guides/SKILL_CALLS.md` + `SCENE_MENU.md` and maximizing skill/test-scene reuse, and must name the exact skill test(s) it adapts.
+> - **Justify any unavoidable invention:** Anything written by hand that no game asset or skill covers must be recorded in the video's brief/plan (or `INVENTIONS.md`) with: (1) what was checked in the game and `film/guides/`, (2) why none of them fits (even with the story adjusted slightly), and (3) why the invention is strictly necessary.
+> - **No debug/skill-test chrome in final uploads:** Set `chrome: false`, `labels: []`, `brand: ''`, `englishTitle: ''`, `noTitle: true`, and `noEndCard: true` on the `story` object (unless intentional captions are designed) so test row labels and `Blockyland Studios` top bars never leak into published Shorts or videos.
+
+> [!IMPORTANT]
 > **Temporary Output Cleanup & Commit/Push (Mandatory After Publish)**
 >
 > 1. **Clean up temp files:** Renders produce hundreds of megabytes per video (`bundle/`, `frames/`, `stills/`, `soundtrack.wav`, `.mp4`, logs, and staged thumbnails). Once a video is **uploaded, verified** (`processingStatus: succeeded`, custom thumbnail live, `privacyStatus: public`), **delete all temporary output files for that run** (`outputs/cinema-lab/<name>/`, `.tmp/shorts-thumb/`, and any scratch briefs/logs you created under `.tmp/`). **Delete ONLY your own `<name>/` folder and staging files** — never delete other agents' folders under `outputs/` or unrelated `.tmp/` caches.
@@ -54,11 +66,11 @@ This folder documents the rules and end-to-end automated pipeline for videos pro
 ```
 
 ### Stage 1 — Story, Format & Creative Brief
-1. Choose a short, high-retention hook built around a Blockyland cinema skill (`film/guides/*.md`, e.g. `CATAPULT.md`).
+1. Choose a short, high-retention hook built around a Blockyland cinema skill (`film/guides/*.md`, e.g. `CATAPULT.md`, `BODY_FIGHT.md`). **Start from the skill menu (`film/guides/SCENE_MENU.md`, `film/guides/SKILL_CALLS.md`, `film/references/skill-tests/NOTES.md`)** and adapt the story beat slightly if needed so existing closed skill modules and test scenes carry as much of the video as possible (per the Skill-Usage Maximization Rule above).
 2. Lock format up front:
    - **YouTube Shorts:** native `1080×1920` (9:16), `30 fps`, ~`25–35 s`, hard cut loop ending, captions inside safe zone (`y ∈ [180, 1540]`, horizontal margins ≥ `150 px`).
    - **Long-form:** `1920×1080` (16:9).
-3. Write a cast table mapping **every role to a main-game mob** (and verify no Broken Blocks characters are listed).
+3. Write a cast table mapping **every role to a main-game mob** (and verify no Broken Blocks characters are listed), plus a short **skill inventory** naming which `film/guides/` test scene(s) and modules each shot reuses (and justifying any unavoidable hand-made invention).
 
 ### Stage 2 — Isolated Scene & Code Construction
 Create isolated files under `src/cinema/shorts/` (never edit shared game/skill files unless required):
@@ -97,7 +109,8 @@ Check progress with `node film/scripts/wait-job.mjs ...`.
 An independent reviewer inspects `storyboard.jpg`, close-up proof frames from **every shot containing characters**, and cast/play code:
 - **Cast fidelity:** Are 100% of visible characters original main-game mobs (no Broken Blocks human faces, hair, helmets, crests, shields, or custom ogres)?
 - **Grips & physics (`S-*`):** Items seated in hands, feet on ground, zero clipping or floating blocks.
-- **Visuals & framing (`V-*`):** Subjects clearly framed, captions inside Shorts safe zones, no dead background artifacts, eyes open on loop end frame.
+- **Skill reuse (`S-*`):** Did the video reuse existing `film/guides/` skills and test-scene modules wherever applicable (matching `SKILL_CALLS.md` / `SCENE_MENU.md`), without hand-rolling inferior substitutes for pacing, knock-back, camera, or lighting? Are any hand-made inventions explicitly justified?
+- **Visuals, text & framing (`V-*`):** Subjects clearly framed, **no leaked skill-test labels or top-bar chrome** (`chrome: false`, `labels: []`), captions inside Shorts safe zones, mob faces readable (e.g. Warden gaping mouth, no blank head squares), no dead background artifacts, eyes open on loop end frame.
 - Records numbered findings in `outputs/cinema-lab/<name>/round-XX/REVIEW.md`.
 
 ### Stage 6 — Improvement Pass & Targeted Re-render

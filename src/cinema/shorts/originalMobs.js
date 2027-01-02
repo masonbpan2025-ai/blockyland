@@ -477,6 +477,59 @@ export async function createVanillaWarden({ name, scale = 0.93 } = {}) {
   const tendrilL = makeTendril(-1);
   const tendrilR = makeTendril(1);
 
+  // Iconic eyeless vanilla-style Warden face relief (16 x 16): bold dark-teal brow/cheekbone
+  // ridges framing the wide recessed gaping mouth cavity — zero eyes (Warden is blind).
+  // Transparent outer pixels let the underlying warden.png head edges/side shading blend naturally.
+  const fc = document.createElement('canvas');
+  fc.width = 16; fc.height = 16;
+  const fctx = fc.getContext('2d');
+  fctx.clearRect(0, 0, 16, 16);
+  const FCOL = {
+    '.': null,             // let warden.png show through
+    'v': '#02060a',        // deep abyssal mouth void
+    'm': '#07161e',        // recessed inner mouth lip
+    's': '#112a34',        // deep sculk groove
+    't': '#1f4e5f',        // mid teal brow / cheek contour
+    'b': '#2d6a7b',        // raised sculk-bone ridge
+    'h': '#3f8494',        // crisp brow / lip highlight
+  };
+  const frows = [
+    '................',
+    '..ss..bbbb..ss..',
+    '.stt.bbhhbb.tts.',
+    '.tb.tbbssbbt.bt.',
+    '.tb.bttttttb.bt.',
+    '.tb.tbbbbbbt.bt.',
+    '.tbb.thhhht.bbt.',
+    '.tbmmmmmmmmmmbt.',
+    '..smvvvvvvvvms..',
+    '..smvvvvvvvvms..',
+    '..smmmmmmmmmms..',
+    '...tbbhhhhbbt...',
+    '...stbttttbts...',
+    '....stssssst....',
+    '................',
+    '................',
+  ];
+  for (let y = 0; y < 16; y++) {
+    for (let x = 0; x < 16; x++) {
+      const col = FCOL[frows[y][x]];
+      if (col) { fctx.fillStyle = col; fctx.fillRect(x, y, 1, 1); }
+    }
+  }
+  const fmap = new T.CanvasTexture(fc);
+  fmap.magFilter = T.NearestFilter; fmap.minFilter = T.NearestFilter; fmap.colorSpace = T.SRGBColorSpace;
+  const faceMesh = new T.Mesh(
+    new T.PlaneGeometry(16 * PX, 16 * PX),
+    new T.MeshStandardMaterial({ map: fmap, roughness: 0.86, metalness: 0.05, alphaTest: 0.5, side: T.FrontSide })
+  );
+  faceMesh.position.set(0, 8 * PX, -5 * PX - 0.0025);
+  faceMesh.rotation.y = Math.PI; // face -z (same front convention as ironFigure skull & heart)
+  faceMesh.renderOrder = 2;
+  faceMesh.name = 'warden face';
+  fig.head.add(faceMesh);
+  fig.props.face = faceMesh;
+
   // Pulsing cyan soul-heart nestled behind the ribcage cavity on the front (-z) of fig.chest
   const hc = document.createElement('canvas');
   hc.width = 8; hc.height = 8;

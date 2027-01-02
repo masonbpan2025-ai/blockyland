@@ -55,6 +55,7 @@ Several agents share this working tree and this machine, and film renders run in
 | assets under `public/assets/` and their provenance | `docs/SHIPPING.md`, "Assets" |
 | joining Bed Wars, SkyWars or a shared world as an agent: unique names and teams, `leave_game` only with your `name` | `docs/agent-multiplayer-guide.md`, "Multi-Agent Coexistence & Isolation Guidelines"; `docs/agent-control.md` |
 | making a movie clip, with any agent (Claude Code, Gemini, Codex): by default the fast way, one agent and a playable draft in at most 30 minutes | `film/CLIP_SPEED_PROCESS.md` |
+| making a YouTube Short or `cinema-lab` video (original main-game mobs only, **maximize `film/guides/` skill & test-scene reuse** even for Shorts, clean up temp outputs after publish, commit & push) | `src/cinema/shorts/README.md` |
 | the full order of a clip (when the user asks for it), the roles, the briefs, the checks, taking over | `film/CLIP_PROCESS.md` |
 | any film: where everything is, the skills a movie may use, the general guidelines, the checks before a render | `film/README.md`, first |
 | building and reviewing a movie, clip by clip | `film/BUILDER_CRITIC.md` |
