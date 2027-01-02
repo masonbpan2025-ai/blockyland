@@ -1,10 +1,9 @@
-// "Iron Golem vs Warden": 24 s native 1080x1920 vertical Short built around the BODY_FIGHT skill.
-// Single source of truth for shot boundaries, hit-stop clock (STOPS / warp / unwarp / frameAt / filmOf),
-// force grades (WEIGHT / HITS / blastsOf), and Shorts safe-zone captions.
+// "Iron Golem vs Warden" (r2): 16.5 s native 1080x1920 vertical Short at TRUE 60 fps BODY_FIGHT speed.
+// Single source of truth for shot boundaries, hit-stop clock, force grades, and safe-zone captions.
 import { RATE, gradeOf } from '../cineBodyFightOpus.js';
 import { SHOTS as LENSES, TAKES } from './wardenGolemMoves.js';
 
-export const FPS = 30;
+export const FPS = 60;
 let T0 = 0;
 export const SHOTS = LENSES.map(s => {
   const t0 = T0;
@@ -26,7 +25,7 @@ export const WEIGHT = Object.freeze({
   roll:  [0, 0, 0.004, 0.014, 0.024],
 });
 
-export const CATCH_UP = 0.13, BETWEEN = 0.34;
+export const CATCH_UP = 0.12, BETWEEN = 0.30;
 const shotOfHit = (id, q) => SHOTS.find(s => s.take === id && q.f >= s.from - 0.6 && q.f < s.to);
 
 export const STOPS = [];
@@ -118,25 +117,24 @@ export function blastsOf() {
   return out.sort((a, b) => a.t - b.t);
 }
 
-// Safe-zone vertical captions (keep center unobstructed for towering titan silhouettes)
 export const CAPTION_BOX = { x: 540, topY: 225, bottomY: 1455, maxWidth: 860 };
 export const CAPTIONS = [
-  { from: 0.05, to: 1.75, text: 'WARDEN vs IRON GOLEM', sub: '500 HP  vs  100 HP', pos: 'top' },
-  { from: 5.55, to: 7.40, text: 'HE DODGED?!', pos: 'top' },
-  { from: 10.60, to: 13.45, text: '500 HP vs PURE IRON', pos: 'top' },
-  { from: 16.05, to: 18.00, text: 'WAIT FOR IT...', pos: 'top' },
-  { from: 21.15, to: DURATION, text: 'WHO WINS? 👇', sub: 'COMMENT BELOW', pos: 'top' },
+  { from: 0.03, to: 1.00, text: 'WARDEN vs IRON GOLEM', sub: '500 HP  vs  100 HP', pos: 'top' },
+  { from: 3.45, to: 4.88, text: 'HE DODGED?!', pos: 'top' },
+  { from: 7.35, to: 9.45, text: '500 HP vs PURE IRON', pos: 'top' },
+  { from: 11.00, to: 12.60, text: 'WAIT FOR IT...', pos: 'top' },
+  { from: 14.95, to: DURATION, text: 'WHO WINS? 👇', sub: 'COMMENT BELOW', pos: 'top' },
 ];
 
 export const WARDEN_GOLEM_STORY = {
   id: 'short-warden-golem',
   title: 'Iron Golem vs Warden',
   englishTitle: 'Iron Golem vs Warden #Shorts',
-  tagline: '100 HP village defender vs 500 HP Deep Dark titan — unarmed BODY_FIGHT brawl in the Ancient City.',
+  tagline: '100 HP village defender vs 500 HP Deep Dark titan — 60 fps BODY_FIGHT brawl in the Ancient City.',
   brand: 'Blocky Studio',
   duration: DURATION,
   fps: FPS,
-  posterTime: 6.45,
+  posterTime: 4.25,
   noTitle: true,
   noEndCard: true,
   audioDir: null,

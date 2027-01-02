@@ -2,6 +2,7 @@
 // Heavy iron clangs, Warden sculk heartbeat & roar, air shockwaves, deepslate shatter, and war drum pulse.
 import { createEpicSound } from '../epicSound.js';
 import { STRIDE, RATE, BAKE_FPS } from '../cineBodyFightOpus.js';
+import { KEY_F } from './wardenGolemMoves.js';
 
 export async function soundtrackOf({ story, SHOTS, HITS, MV, filmOf }) {
   const SR = 48000;
@@ -49,10 +50,11 @@ export async function soundtrackOf({ story, SHOTS, HITS, MV, filmOf }) {
   }
 
   // Warden sculk heartbeat at opening, stalemate, and cliffhanger loop!
-  for (const t of [0.22, 1.05, 11.95, 12.65, 13.30, 21.85, 22.80]) heartbeat(t, 0.42);
-  wardenRoar(0.45, 0.95, 0.34);
-  wardenRoar(13.85, 0.72, 0.30);
-  wardenRoar(21.95, 0.95, 0.32);
+  const cs = filmOf(KEY_F.CAUGHT_START, 'r5'), up = filmOf(KEY_F.UPPERCUT, 'r7'), st = filmOf(358, 'r8');
+  for (const t of [0.15, 0.62, cs - 0.1, cs + 0.28, st + 0.25, st + 0.95]) heartbeat(t, 0.42);
+  wardenRoar(0.22, 0.72, 0.34);
+  wardenRoar(filmOf(228, 'r6a'), 0.55, 0.30);
+  wardenRoar(st + 0.3, 0.85, 0.32);
 
   // Synced BODY_FIGHT hits!
   for (const h of HITS) {
@@ -117,24 +119,25 @@ export async function soundtrackOf({ story, SHOTS, HITS, MV, filmOf }) {
     }
   }
 
-  // Driving Deep Dark cinematic war drums & dark bass drone
-  E.strings(0, 1.85, ['C2', 'G2'], { gain: 0.055 });
-  E.strings(1.85, 10.6 - 1.85, ['C2', 'G2', 'Eb3'], { gain: 0.044, trem: 0.24 });
-  E.strings(10.6, 13.7 - 10.6, ['Db2', 'Ab2', 'F3'], { gain: 0.048, trem: 0.28 });
-  E.strings(13.7, 21.3 - 13.7, ['Bb1', 'F2', 'Db3'], { gain: 0.052, trem: 0.26 });
-  E.strings(21.3, story.duration - 21.3, ['C2', 'G2', 'C3'], { gain: 0.06 });
+  // Driving Deep Dark cinematic war drums & dark bass drone locked to KEY_F
+  const tF = filmOf(24, 'r2'), tC = filmOf(174, 'r5'), tW = filmOf(264, 'r6b'), tR = filmOf(304, 'r7'), tE = filmOf(358, 'r8');
+  E.strings(0, tF, ['C2', 'G2'], { gain: 0.055 });
+  E.strings(tF, tC - tF, ['C2', 'G2', 'Eb3'], { gain: 0.044, trem: 0.24 });
+  E.strings(tC, tW - tC, ['Db2', 'Ab2', 'F3'], { gain: 0.048, trem: 0.28 });
+  E.strings(tW, tE - tW, ['Bb1', 'F2', 'Db3'], { gain: 0.052, trem: 0.26 });
+  E.strings(tE, story.duration - tE, ['C2', 'G2', 'C3'], { gain: 0.06 });
 
-  const beat = 60 / 142;
-  for (const [a, b, lift] of [[1.85, 11.8, 1.0], [13.7, 16.3, 1.15], [18.3, 21.1, 1.2]]) {
+  const beat = 60 / 152;
+  for (const [a, b, lift] of [[tF, cs, 1.05], [filmOf(228, 'r6a'), tW, 1.18], [tR, tE - 0.1, 1.25]]) {
     for (let t = a, n = 0; t < b; t += beat / 2, n++) {
       const m = n % 8;
       if (m === 0 || m === 3 || m === 6) E.warDrum(t, { gain: (m === 0 ? 0.22 : 0.15) * lift, pitch: m === 0 ? 0.76 : 0.98, p: m === 0 ? 0 : 0.22 });
       else if (m !== 1) E.fieldDrum(t, { gain: 0.045 * lift, p: -0.28 });
     }
   }
-  E.timpani(filmOf(158, 'r3'), 'C2', { gain: 0.34 });
-  E.timpani(filmOf(393, 'r6b'), 'Bb1', { gain: 0.38 });
-  E.timpani(filmOf(474, 'r7'), 'C2', { gain: 0.42 });
+  E.timpani(filmOf(KEY_F.PIER_BURST, 'r3'), 'C2', { gain: 0.34 });
+  E.timpani(filmOf(KEY_F.WALL_HIT, 'r6b'), 'Bb1', { gain: 0.38 });
+  E.timpani(up, 'C2', { gain: 0.42 });
 
   const buffer = await ctx.startRendering();
   for (let c = 0; c < buffer.numberOfChannels; c++) {

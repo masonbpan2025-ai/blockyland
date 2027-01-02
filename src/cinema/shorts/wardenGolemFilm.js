@@ -4,7 +4,7 @@
 import * as T from 'three';
 import { WARDEN_GOLEM_STORY as story, SHOTS, HITS, FPS, WEIGHT, DURATION, CAPTIONS, CAPTION_BOX, blastsOf, frameAt, filmOf, heldAt, placeHits } from './wardenGolemStory.js';
 import { createShocks } from '../cineBodyFightOpusFx.js';
-import { createMoves, TAKES } from './wardenGolemMoves.js';
+import { createMoves, TAKES, KEY_F } from './wardenGolemMoves.js';
 import { GY, CHUNKS, PIER, WALL, buildAncientCity, lightAncientCity, createDeepslateWall, noise2 } from './wardenGolemSet.js';
 import { buildCast } from './wardenGolemCast.js';
 import { soundtrackOf } from './wardenGolemSound.js';
@@ -79,9 +79,9 @@ const hitAt = (id, by, f) => TAKES[id][by].hits.find(q => Math.abs(q.f - f) < 0.
 mark('moves baked');
 
 // ------------------------------------------------------------------ Breakable deepslate brick pillar & reinforced wall
-const BURST_T = filmOf(158.0, 'r3');
-const WALL_T = filmOf(393.0, 'r6b');
-const burstSpot = hitAt('r3', 'N', 158.0);
+const BURST_T = filmOf(KEY_F.PIER_BURST, 'r3');
+const WALL_T = filmOf(KEY_F.WALL_HIT, 'r6b');
+const burstSpot = hitAt('r3', 'N', KEY_F.PIER_BURST);
 const wallSpot = V(WALL.x, GY + 1.75, 0.0);
 const near = (c, at, ry, rz) => Math.hypot((c.y - (at.y - GY)) / ry, (c.z - at.z) / rz) + (noise2(c.y, c.z, 7) - 0.5) * 0.48;
 
@@ -172,7 +172,7 @@ puff(BURST_T, [PIER.x - 0.1, burstSpot.y, burstSpot.z], [-1, 0.15], 0.95, 28, { 
 for (const [dy, dz] of [[0.9, 0.3], [1.8, -0.3], [2.5, 0.2]]) {
   puff(WALL_T, [WALL.x - 0.2, GY + dy, dz], [-1, dz], 1.1, 38, { color: 0x6d7d89 });
 }
-puff(filmOf(491, 'r7'), [0.55, GY + 0.12, 0], [-1, 0], 0.9, 28, { color: 0x3b6e7d });
+puff(filmOf(KEY_F.WARDEN_FALL, 'r7'), [0.25, GY + 0.12, 0], [-1, 0], 0.9, 28, { color: 0x3b6e7d });
 
 const lensAt = (s, f) => {
   const K = s.cam;
@@ -263,9 +263,10 @@ function pose(t) {
     a.updateMatrixWorld(true);
   }
   // Pulsing Warden cyan heart (speeds up during stalemate & ending!) & burning red Iron Golem eyes
-  const beatRate = (t > 10.6 && t < 13.7) ? 3.8 : t > 21.0 ? 3.0 : 1.7;
+  const c0 = filmOf(KEY_F.CAUGHT_START, 'r5'), c1 = filmOf(KEY_F.CAUGHT_END, 'r5'), e0 = filmOf(KEY_F.UPPERCUT, 'r7');
+  const beatRate = (t > c0 && t < c1) ? 3.8 : t > e0 ? 3.0 : 1.7;
   warden.props.setHeart(0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * Math.PI * 2 * beatRate)));
-  golem.props.setEyeGlow(t > 18.0 ? 1.0 : 0.65);
+  golem.props.setEyeGlow(t > filmOf(304, 'r7') ? 1.0 : 0.65);
   return { shot, f };
 }
 
