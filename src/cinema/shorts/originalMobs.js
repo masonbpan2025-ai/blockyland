@@ -256,6 +256,227 @@ const HUMANOID_MOB = {
   armIllager:  [40, 46, 4, 12, 4],
 };
 
+/** Build a small crisp transparent pixel-art expression overlay on the front (-z) face of a mob/player head. */
+function attachExpressionOverlay(fig, { widthPx, heightPx, zOffset, name, palettes }) {
+  const [hw, hh] = fig.spec.head.size;
+  const overlays = {};
+  for (const [mode, { rows, colors }] of Object.entries(palettes)) {
+    const c = document.createElement('canvas');
+    c.width = widthPx; c.height = heightPx;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, widthPx, heightPx);
+    for (let y = 0; y < heightPx; y++) {
+      const row = rows[y] ?? '';
+      for (let x = 0; x < widthPx; x++) {
+        const col = colors[row[x]];
+        if (col) { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); }
+      }
+    }
+    const map = new T.CanvasTexture(c);
+    map.magFilter = T.NearestFilter; map.minFilter = T.NearestFilter; map.colorSpace = T.SRGBColorSpace;
+    const mat = new T.MeshStandardMaterial({ map, roughness: 0.88, metalness: 0, alphaTest: 0.5, side: T.FrontSide });
+    const mesh = new T.Mesh(new T.PlaneGeometry(hw, hh), mat);
+    mesh.position.set(0, hh / 2, zOffset);
+    mesh.rotation.y = Math.PI; // face -z
+    mesh.renderOrder = 2;
+    mesh.visible = false;
+    mesh.name = `${name} ${mode}`;
+    fig.head.add(mesh);
+    overlays[mode] = mesh;
+  }
+  fig.props.expressionOverlays = overlays;
+  fig.props.setExpression = mode => {
+    for (const [k, m] of Object.entries(overlays)) m.visible = (k === mode);
+  };
+}
+
+// ------------------------------------------------------------------ Vanilla player UV layout (64 x 64 modern Steve)
+const STEVE_UV = {
+  head: [0, 0, 8, 8, 8],
+  hat:  [32, 0, 8, 8, 8],
+  body: [16, 16, 8, 12, 4],
+  armR: [40, 16, 4, 12, 4],
+  armL: [32, 48, 4, 12, 4],
+  legR: [0, 16, 4, 12, 4],
+  legL: [16, 48, 4, 12, 4],
+};
+
+/**
+ * Original Minecraft Steve (public/assets/entity/player/wide/steve.png, 64 x 64).
+ * Exact modern vanilla skin, teal shirt, indigo pants, grey boots, square 8x8x8 head,
+ * plus crisp pixel-art 'determined' brow/eye overlay for intense standoff endings.
+ */
+export async function createVanillaSteve({ name = 'steve', scale = 1.10, wide = 0.54 } = {}) {
+  const sheet = await compositeSheet(['assets/entity/player/wide/steve.png']);
+  const S = STEVE_UV;
+  const fig = makeFigure({
+    name,
+    scale,
+    leg: { size: [4 * PX, 12 * PX, 4 * PX], gap: Math.max(0.01, (wide - 0.5) * 0.5), faces: { all: '#555555' }, joint: 0.5 },
+    torso: { size: [wide, 12 * PX, 4 * PX], waist: 0.35, faces: { all: '#555555' } },
+    arm: { size: [4 * PX, 12 * PX, 4 * PX], shoulderY: 11 * PX, inset: 0, joint: 0.5, faces: { all: '#555555' } },
+    head: { size: [8 * PX, 8 * PX, 8 * PX], neck: 0, faces: { all: '#555555' } },
+  });
+  paintMesh(fig.skull, sheet, S.head);
+  // Keep Steve's face matte so direct afternoon sunlight never blooms out his white eye pixels
+  const steveSkull = fig.skull.children.find(c => c.isSkinnedMesh || c.isMesh);
+  if (steveSkull?.material) for (const m of [].concat(steveSkull.material)) m.roughness = 0.97;
+  paintMesh(fig.torso, sheet, S.body);
+  paintMesh(fig.legR, sheet, S.legR);
+  paintMesh(fig.legL, sheet, S.legL);
+  paintMesh(fig.armR, sheet, S.armR);
+  paintMesh(fig.armL, sheet, S.armL);
+  addOverlay(fig.head, sheet, S.hat, [8 * PX, 8 * PX, 8 * PX], [0, 4 * PX, 0], 0.032);
+  attachExpressionOverlay(fig, {
+    widthPx: 8, heightPx: 8, zOffset: -4 * PX - 0.0025, name: 'steve expr',
+    palettes: {
+      determined: {
+        // Subtle furrowed dark-brown brow above Steve's blue-violet eyes (row 4 stays fully visible!)
+        colors: { '.': null, 'b': '#2b1b10', 'm': '#5a321f', 'd': '#3f2214' },
+        rows: [
+          '........',
+          '........',
+          '.b....b.',
+          '..b..b..',
+          '........',
+          '........',
+          '...mm...',
+          '........',
+        ],
+      },
+      intense: {
+        colors: { '.': null, 'b': '#24160c', 'm': '#4f2a19', 'd': '#361b0f' },
+        rows: [
+          '........',
+          '........',
+          '.bb..bb.',
+          '..b..b..',
+          '........',
+          '........',
+          '..dmm d.'.replace(' ', ''),
+          '........',
+        ],
+      },
+    },
+  });
+  fig.userData.vanillaMob = 'steve';
+  fig.baseScale = scale;
+  return fig;
+}
+
+// ------------------------------------------------------------------ Vanilla Zombie Villager UV layout (64 x 64)
+// Vanilla zombie_villager.png places the 4x12x4 arms at [44,22,4,12,4] (top 48..51, bottom 52..55, sides 44..59 y=26..37).
+const ZV_UV = {
+  head: [0, 0, 8, 10, 8],
+  hat:  [32, 0, 8, 10, 8],
+  nose: [24, 0, 2, 4, 2],
+  body: [16, 20, 8, 12, 6],
+  coat: [0, 38, 8, 18, 6],
+  leg:  [0, 22, 4, 12, 4],
+  arm:  [44, 22, 4, 12, 4],
+};
+
+/**
+ * Original Minecraft Zombie Villager (public/assets/entity/zombie_villager/zombie_villager.png + type/<biome>.png + optional profession).
+ * Exact vanilla proportions matching https://minecraft.wiki/w/Zombie_Villager:
+ * green zombie skin, red glowing eyes under heavy brow, villager nose, torn brown plains robe, blocky arms & legs.
+ */
+export async function createVanillaZombieVillager({ name = 'zombie_villager', scale = 0.98, wide = 0.46, type = 'plains', profession = null } = {}) {
+  const layers = [
+    'assets/entity/zombie_villager/zombie_villager.png',
+    type ? `assets/entity/zombie_villager/type/${type}.png` : null,
+    profession ? `assets/entity/zombie_villager/profession/${profession}.png` : null,
+  ];
+  const sheet = await compositeSheet(layers);
+  const Z = ZV_UV;
+  const fig = makeFigure({
+    name,
+    scale,
+    leg: { size: [4 * PX, 12 * PX, 4 * PX], gap: Math.max(0.01, (wide - 0.5) * 0.5), faces: { all: '#4c6632' }, joint: 0.5 },
+    torso: { size: [wide, 12 * PX, 6 * PX], waist: 0.35, faces: { all: '#4c6632' } },
+    arm: { size: [4 * PX, 12 * PX, 4 * PX], shoulderY: 11 * PX, inset: 0, joint: 0.5, faces: { all: '#4c6632' } },
+    head: { size: [8 * PX, 10 * PX, 8 * PX], neck: 0, faces: { all: '#4c6632' } },
+  });
+  paintMesh(fig.skull, sheet, Z.head);
+  const torsoMesh = fig.torso.children.find(c => c.isSkinnedMesh);
+  if (torsoMesh) torsoMesh.material = bodyWithCoatMaterials(sheet, Z.body, Z.coat);
+  for (const k of ['L', 'R']) {
+    const legMesh = fig['leg' + k].children.find(c => c.isSkinnedMesh);
+    if (legMesh) legMesh.material = legWithSkirtMaterials(sheet, Z.leg, Z.coat, k === 'R');
+    paintMesh(fig['arm' + k], sheet, Z.arm);
+  }
+  addVanillaNose(fig, sheet, Z.nose);
+  // Subtle emissive red glint on the Zombie Villager's front face eyes so they read sharply in bright daylight
+  const skullMesh = fig.skull.children.find(c => c.isSkinnedMesh || c.isMesh);
+  if (skullMesh?.material?.[5]) {
+    const frontMat = skullMesh.material[5];
+    const [fx, fy, fw, fh] = netRects(Z.head).front;
+    const ec = document.createElement('canvas');
+    ec.width = fw * 8; ec.height = fh * 8;
+    const ectx = ec.getContext('2d'); ectx.imageSmoothingEnabled = false;
+    const src = sheet.canvas.getContext('2d').getImageData(fx, fy, fw, fh).data;
+    let hasRed = false;
+    for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
+      const i = (y * fw + x) * 4, r = src[i], g = src[i + 1], b = src[i + 2], a = src[i + 3];
+      if (a > 20 && r > 130 && r > g * 2.0 && r > b * 2.0) {
+        hasRed = true;
+        ectx.fillStyle = `rgb(${r},${Math.min(60, g)},${Math.min(50, b)})`;
+        ectx.fillRect(x * 8, y * 8, 8, 8);
+      }
+    }
+    if (hasRed) {
+      const emap = new T.CanvasTexture(ec);
+      emap.magFilter = T.NearestFilter; emap.minFilter = T.NearestFilter; emap.colorSpace = T.SRGBColorSpace;
+      frontMat.emissive.setHex(0xff2211);
+      frontMat.emissiveMap = emap;
+      frontMat.emissiveIntensity = 0.85;
+      fig.props.eyeMat = frontMat;
+    }
+  }
+  const hat = addOverlay(fig.head, sheet, Z.hat, [8 * PX, 10 * PX, 8 * PX], [0, 5 * PX, 0], 0.04);
+  if (hat) hat.name = 'zombie villager hat';
+  attachExpressionOverlay(fig, {
+    widthPx: 8, heightPx: 10, zOffset: -4 * PX - 0.0025, name: 'zv expr',
+    palettes: {
+      determined: {
+        // Slanted angry green brow strictly ABOVE row 6 so the glowing red Zombie Villager eyes stay fully uncovered!
+        colors: { '.': null, 'g': '#283d18', 'd': '#1a2910' },
+        rows: [
+          '........',
+          '........',
+          '........',
+          '........',
+          '.gg..gg.',
+          '..dg.gd.',
+          '........',
+          '........',
+          '........',
+          '........',
+        ],
+      },
+      intense: {
+        colors: { '.': null, 'g': '#1f3112', 'd': '#131f0b' },
+        rows: [
+          '........',
+          '........',
+          '........',
+          '........',
+          '.gg..gg.',
+          '..dd.dd.',
+          '........',
+          '........',
+          '........',
+          '........',
+        ],
+      },
+    },
+  });
+  fig.userData.vanillaMob = 'zombie_villager';
+  fig.userData.type = type;
+  fig.baseScale = scale;
+  return fig;
+}
+
 /**
  * Original Minecraft Villager (villager.png + type/<type>.png + profession/<profession>.png).
  * Uses exact vanilla proportions, unibrow, green eyes, nose, hat, and robe coat.
