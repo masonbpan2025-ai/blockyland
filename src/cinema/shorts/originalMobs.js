@@ -381,6 +381,145 @@ export async function createVanillaIronGolem({ name, scale = 0.94 } = {}) {
 }
 
 /**
+ * Original Minecraft Warden (public/assets/entity/warden/warden.png, 128 x 128).
+ * Exact vanilla proportions: massive horned head (16x16x10), hulking ribcage body (18x21x11),
+ * giant arms (8x28x8), thick legs (6x13x6), cyan-tipped ear tendrils, and pulsing soul heart.
+ */
+export async function createVanillaWarden({ name, scale = 0.93 } = {}) {
+  const sheet = await compositeSheet(['assets/entity/warden/warden.png']);
+  const W = {
+    head:  [0, 0, 16, 16, 10],
+    body:  [0, 26, 18, 21, 11],
+    armR:  [44, 50, 8, 28, 8],
+    armL:  [0, 58, 8, 28, 8],
+    legR:  [76, 48, 6, 13, 6],
+    legL:  [76, 76, 6, 13, 6],
+  };
+  const fig = makeFigure({
+    name,
+    scale,
+    leg: { size: [6 * PX, 13 * PX, 6 * PX], gap: 5 * PX, faces: { all: '#10242c' }, joint: 0.5 },
+    torso: { size: [18 * PX, 21 * PX, 11 * PX], waist: 0.35, faces: { all: '#10242c' } },
+    arm: { size: [8 * PX, 28 * PX, 8 * PX], shoulderY: 19 * PX, inset: 0, joint: 0.5, faces: { all: '#10242c' } },
+    head: { size: [16 * PX, 16 * PX, 10 * PX], neck: 0, faces: { all: '#10242c' } },
+  });
+
+  // Helper that builds a subtle cyan emissive mask straight from bright teal/cyan pixels in the vanilla sheet.
+  const uvGlowMaterials = (box, glowBoost = 1.6) => {
+    const R = netRects(box);
+    return FACE_ORDER.map(k => {
+      const [x0, y0, rw, rh] = R[k];
+      const map = rectTexture(sheet, [x0, y0, rw, rh], { flip: k === 'top' });
+      const ec = document.createElement('canvas');
+      ec.width = rw * 8; ec.height = rh * 8;
+      const ectx = ec.getContext('2d'); ectx.imageSmoothingEnabled = false;
+      const imgData = sheet.canvas.getContext('2d').getImageData(x0, y0, rw, rh);
+      let anyGlow = false;
+      for (let y = 0; y < rh; y++) {
+        for (let x = 0; x < rw; x++) {
+          const i = (y * rw + x) * 4;
+          const r = imgData.data[i], g = imgData.data[i + 1], b = imgData.data[i + 2], a = imgData.data[i + 3];
+          if (a > 20 && g > 110 && b > 115 && g > r * 1.45) {
+            anyGlow = true;
+            ectx.fillStyle = `rgb(${r},${g},${b})`;
+            ectx.fillRect(x * 8, (k === 'top' ? rh - 1 - y : y) * 8, 8, 8);
+          }
+        }
+      }
+      const mat = new T.MeshStandardMaterial({ map, roughness: 0.82, metalness: 0.08 });
+      if (anyGlow) {
+        const emap = new T.CanvasTexture(ec);
+        emap.magFilter = T.NearestFilter; emap.minFilter = T.NearestFilter; emap.colorSpace = T.SRGBColorSpace;
+        mat.emissive.setHex(0xffffff);
+        mat.emissiveMap = emap;
+        mat.emissiveIntensity = glowBoost;
+      }
+      return mat;
+    });
+  };
+  const paintGlow = (obj, box, boost) => {
+    const mesh = obj?.isMesh ? obj : obj?.children?.find(c => c.isSkinnedMesh || c.isMesh);
+    if (mesh) mesh.material = uvGlowMaterials(box, boost);
+  };
+
+  paintGlow(fig.skull, W.head, 1.5);
+  paintGlow(fig.torso, W.body, 1.8);
+  paintGlow(fig.armR, W.armR, 1.4);
+  paintGlow(fig.armL, W.armL, 1.4);
+  paintGlow(fig.legR, W.legR, 1.1);
+  paintGlow(fig.legL, W.legL, 1.1);
+
+  // Iconic vanilla Warden ear tendrils extruded from the sheet's glowing cyan sensor cluster (x:55..67, y:6..16)
+  const makeTendril = (side) => {
+    const c = document.createElement('canvas');
+    c.width = 12 * 4; c.height = 10 * 4;
+    const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(sheet.canvas, 55, 6, 12, 10, 0, 0, c.width, c.height);
+    const map = new T.CanvasTexture(c);
+    map.magFilter = T.NearestFilter; map.minFilter = T.NearestFilter; map.colorSpace = T.SRGBColorSpace;
+    const mat = new T.MeshStandardMaterial({
+      map,
+      emissive: new T.Color('#19d7e6'),
+      emissiveMap: map,
+      emissiveIntensity: 0.9,
+      alphaTest: 0.5,
+      side: T.DoubleSide,
+      roughness: 0.7,
+    });
+    const m = new T.Mesh(new T.PlaneGeometry(12 * PX, 10 * PX), mat);
+    m.position.set(side * (8 * PX + 5.2 * PX), 12.5 * PX, 0);
+    if (side < 0) m.scale.x = -1;
+    m.castShadow = true;
+    m.name = side < 0 ? 'tendrilL' : 'tendrilR';
+    fig.head.add(m);
+    return { mesh: m, mat };
+  };
+  const tendrilL = makeTendril(-1);
+  const tendrilR = makeTendril(1);
+
+  // Pulsing cyan soul-heart nestled behind the ribcage cavity on the front (-z) of fig.chest
+  const hc = document.createElement('canvas');
+  hc.width = 8; hc.height = 8;
+  const hctx = hc.getContext('2d');
+  const hrows = [
+    '..####..',
+    '.##**##.',
+    '##****##',
+    '##****##',
+    '##****##',
+    '.##**##.',
+    '..####..',
+    '........',
+  ];
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+    const ch = hrows[y][x];
+    if (ch === '#') { hctx.fillStyle = '#0ea5b8'; hctx.fillRect(x, y, 1, 1); }
+    else if (ch === '*') { hctx.fillStyle = '#7cf7ff'; hctx.fillRect(x, y, 1, 1); }
+  }
+  const hmap = new T.CanvasTexture(hc);
+  hmap.magFilter = T.NearestFilter; hmap.minFilter = T.NearestFilter; hmap.colorSpace = T.SRGBColorSpace;
+  const heartMat = new T.MeshBasicMaterial({ map: hmap, transparent: true, opacity: 0.92, side: T.DoubleSide, depthWrite: false });
+  const heart = new T.Mesh(new T.PlaneGeometry(8 * PX, 8 * PX), heartMat);
+  heart.position.set(0, 6.2 * PX, -5.5 * PX - 0.012);
+  heart.rotation.y = Math.PI;
+  heart.renderOrder = 3;
+  heart.name = 'warden heart';
+  fig.chest.add(heart);
+
+  fig.props.setHeart = (pulse = 0.5) => {
+    const p = Math.max(0, Math.min(1, pulse));
+    heartMat.opacity = 0.35 + 0.65 * p;
+    heart.scale.setScalar(0.92 + 0.14 * p);
+    const ti = 0.45 + 1.55 * p;
+    tendrilL.mat.emissiveIntensity = ti;
+    tendrilR.mat.emissiveIntensity = ti;
+  };
+  fig.userData.vanillaMob = 'warden';
+  fig.baseScale = scale;
+  return fig;
+}
+
+/**
  * Original Minecraft Creeper (public/assets/entity/creeper.png, 64 x 32).
  * Exact vanilla boxes: head 8x8x8, body 8x12x4, four stubby legs 4x6x4.
  * Provides poseLegs(phase, stride) and setFuse(u, flashOn) for authentic swelling & white flash.
